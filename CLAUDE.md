@@ -272,7 +272,8 @@ protected; the ledger protects the data from it.
 `DEFAULT_SETTINGS`: `max_per_day=2`, `min_gap_minutes=240`, `ui_theme=system`, `ui_home=auto` (`/` → `/lessons` once a lesson exists, else `/knowledge`), `share_name=""`,
 `nudge_every=10` (interactions between lesson cues; 0 = every turn), `nudge_scope=session` (count
 per chat session, or `global`) — the quiet session-scoped pacing is an explicit product decision;
-never raise cue frequency by default.
+never raise cue frequency by default. `nudge_in_course=continue` (lesson cues during an active
+course; `pause` = wait until it is over).
 `DEFAULT_PROFILE` (`core/db.ts`) seeds 24 topics only via `complete_onboarding` (an empty knowledge
 table reliably means onboarding hasn't run).
 
@@ -320,8 +321,12 @@ document self-contained (disk, artifact). Vendored licences live in `THIRD_PARTY
 from a few words of its title (`get_lessons` `search`, several matches → a pick), explores
 prerequisites one question per message as Yes / Roughly / No choices, asks pick-type checks as
 choices and typed ones as text, keeps code in the seed's language (only JS-family code gets a real
-runner; the rest get simulations / predict-the-output / spot-the-bug), and **both hooks pause
-lesson cues while a course is active** (`db.hasActiveCourse`, no counter bump). `/devcoach:course`
+runner; the rest get simulations / predict-the-output / spot-the-bug). **A course in progress does
+not silence the coach** (user decision, 2026-12-04: a course lasts weeks and `hasActiveCourse` is
+global, so the old unconditional pause switched lessons off in every session): cues keep coming,
+and the skill answers one that lands on a course turn with `skip_lesson`. The pause is opt-in,
+`nudge_in_course=pause`, and lives in the cue engine (`cuesPausedByCourse` in `evaluateCue` /
+`explainCue`, no counter bump) so both hooks and `doctor`'s verdict agree. `/devcoach:course`
 is the plugin command.
 **The docs home runs the demo course** (`website/src/components/Tour`, the Courses tab): the
 `devcoach-demo-course` plugin in `website/docusaurus.config.ts` reads the screenshot fixture's course
@@ -392,7 +397,8 @@ short links (secret Gist) and ephemeral one-use links.
 ## Cue engine (`core/coach.ts`)
 
 `evaluateCue(db, sessionId, {planMode})` — the Stop hook's decision, mutating: plan-mode gate
-(plan turns never count nor cue) → onboarding gate → bump counter (`stop_hook_active` stops never
+(plan turns never count nor cue) → onboarding gate → course pause (only with
+`nudge_in_course=pause`, not counted) → bump counter (`stop_hook_active` stops never
 reach it) → threshold (`isRetryArmed ? min(NUDGE_RETRY_AFTER=3, nudge_every) : nudge_every`) →
 rate limit (denied stops keep accumulating) → cue: `markCuePending(session, scope)` (reset + arm
 retry). Every silent exit returns a human-readable `reason` (consumed by doctor +

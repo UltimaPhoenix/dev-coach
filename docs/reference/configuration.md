@@ -46,6 +46,7 @@ They live in the `settings` table of the database and travel in every backup.
 | `min_gap_minutes` | The least time between two lessons, in minutes. `0` means no gap.<br/>Allowed: 0 to 1440. | default 240 (4 h) |
 | `nudge_every` | How many interactions (replies of your agent) come between two lesson cues. `0` means a cue on every reply, within the two limits above.<br/>Allowed: 0 to 1000. | default 10 |
 | `nudge_scope` | Count interactions per chat session, or all your sessions together.<br/>Allowed: `session`, `global`. | default session |
+| `nudge_in_course` | What lesson cues do while a [course](../usage/courses.md) is in progress. `continue`: they keep coming, a course silences nothing. `pause`: they wait, without counting, until the course is completed or abandoned.<br/>Allowed: `continue`, `pause`. | default continue |
 | `share_name` | The name put on lessons you share. Empty: your git `user.name`, else anonymous. Sharing with `devcoach share --by <name>` while it is empty also sets it.<br/>Allowed: up to 80 characters. | default empty |
 | `ui_theme` | The dashboard's colours. `system` follows your OS. Dashboard only.<br/>Allowed: `system`, `light`, `dark`. | default system |
 | `ui_home` | Where the dashboard opens. `auto`: Lessons once you have one, the knowledge map before. Dashboard only.<br/>Allowed: `auto`, `lessons`, `knowledge`. | default auto |
@@ -80,8 +81,8 @@ it: <code style={{ whiteSpace: "nowrap" }}>{"--port <n>"}</code> picks another p
   raise `nudge_every` or lower `max_per_day`. The quietest setting is 1000 for `nudge_every` with 1
   for `max_per_day`.
 - **`devcoach set` does not check ranges.** It checks only that `nudge_every` starts with a whole
-  number of 0 or more (`1.5` and `12abc` pass), that `nudge_scope` is `session` or `global`, and that
-  `share_name` is at most 80 characters. Anything else is stored as typed, and a value outside its
+  number of 0 or more (`1.5` and `12abc` pass), that `nudge_scope` is `session` or `global`, that
+  `nudge_in_course` is `continue` or `pause`, and that `share_name` is at most 80 characters. Anything else is stored as typed, and a value outside its
   range, or a word, can stop lessons or remove a limit. Your agent's tool and the dashboard do check.
 - **The dashboard's gap is a list of presets.** With another value set elsewhere (say 100 minutes), the
   list shows *No cooldown*, and saving the form stores 0. Pick the gap again before you save.
@@ -104,7 +105,7 @@ counted: you ask for a lesson. Short sessions may end with no lesson at all; tha
 | **in plan mode** (Claude Code and Codex CLI) | Planning is not coachable work. |
 | **the one your agent writes because devcoach asked for it** | It is the turn that answers devcoach's own cue. |
 | **any reply before onboarding** | The hook offers onboarding instead. |
-| **any reply while a course is in progress** | Cues pause, so nothing interrupts the course, until you complete or abandon it. |
+| **any reply while a course is in progress, if `nudge_in_course` is `pause`** | You asked for no cue until the course is over. Counting resumes when you complete or abandon it. By default a course changes nothing. |
 | **any reply while this devcoach can only read the database** | It cannot save anything ([two versions](data.md#two-versions)). |
 
 </RefTable>

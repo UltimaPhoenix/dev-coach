@@ -367,6 +367,19 @@ describe("cli", () => {
     expect((await run(["settings"])).out).toContain("nudge_scope");
   });
 
+  it("set accepts/validates nudge_in_course, and settings lists it", async () => {
+    expect((await run(["settings"])).out).toMatch(/nudge_in_course\s*│\s*continue/);
+    expect((await run(["set", "nudge_in_course", "pause"])).out).toContain(
+      "Set nudge_in_course = pause",
+    );
+    expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("pause");
+    const bogus = await run(["set", "nudge_in_course", "sometimes"]);
+    expect(bogus.code).toBe(1);
+    expect(bogus.out).toContain("continue | pause");
+    await run(["set", "nudge_in_course", "continue"]);
+    expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("continue");
+  });
+
   it("parseHookPayload: extracts stop_hook_active and permission_mode", () => {
     expect(parseHookPayload(JSON.stringify({ stop_hook_active: true })).stop_hook_active).toBe(
       true,

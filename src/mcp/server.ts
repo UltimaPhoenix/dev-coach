@@ -23,6 +23,7 @@ import {
   FeedbackSchema,
   type Lesson,
   LevelSchema,
+  NudgeInCourseSchema,
   NudgeScopeSchema,
   parseLesson,
   RepositoryPlatformSchema,
@@ -119,6 +120,7 @@ const settingsOutput = z.object({
   ui_home: UiHomeSchema,
   nudge_every: z.number().int(),
   nudge_scope: NudgeScopeSchema,
+  nudge_in_course: NudgeInCourseSchema,
   share_name: z.string().nullable(),
 });
 
@@ -756,16 +758,26 @@ export function createServer(): McpServer {
       description:
         "Update a coaching setting. max_per_day: integer 1-20. min_gap_minutes: integer 0-1440 " +
         "(0 = no cooldown). nudge_every: integer 0-1000 interactions between lesson cues " +
-        "(0 = cue every turn). nudge_scope: 'session' | 'global'. share_name: the sender name " +
-        "proposed when sharing a lesson (max 80 chars, empty clears). Returns the full updated Settings.",
+        "(0 = cue every turn). nudge_scope: 'session' | 'global'. nudge_in_course: 'continue' " +
+        "(lesson cues keep coming while a course is in progress — the default) | 'pause' (they " +
+        "wait until it is completed or abandoned). share_name: the sender name proposed when " +
+        "sharing a lesson (max 80 chars, empty clears). Returns the full updated Settings.",
       inputSchema: z.object({
         key: z
-          .enum(["max_per_day", "min_gap_minutes", "nudge_every", "nudge_scope", "share_name"])
+          .enum([
+            "max_per_day",
+            "min_gap_minutes",
+            "nudge_every",
+            "nudge_scope",
+            "nudge_in_course",
+            "share_name",
+          ])
           .describe("Setting key"),
         value: z
           .string()
           .describe(
-            "New value (integer string; 'session'|'global' for nudge_scope; free text for share_name)",
+            "New value (integer string; 'session'|'global' for nudge_scope; 'continue'|'pause' " +
+              "for nudge_in_course; free text for share_name)",
           ),
       }),
       outputSchema: settingsOutput,
@@ -793,6 +805,12 @@ export function createServer(): McpServer {
       if (args.key === "nudge_scope") {
         if (args.value !== "session" && args.value !== "global") {
           return errResult("nudge_scope must be 'session' or 'global'");
+        }
+        return save(args.value);
+      }
+      if (args.key === "nudge_in_course") {
+        if (args.value !== "continue" && args.value !== "pause") {
+          return errResult("nudge_in_course must be 'continue' or 'pause'");
         }
         return save(args.value);
       }

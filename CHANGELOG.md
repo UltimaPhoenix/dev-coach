@@ -17,6 +17,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   for outside a cue restarts no counter.
 
 ### Changed
+- **A course in progress no longer silences the coach.** Lesson cues used to pause for as long as
+  any course was active — in every chat, for the weeks a course can last. They now keep coming;
+  a cue that lands on a course turn is declined by the coach, so the course is never interrupted.
+  To get the old behaviour back: `devcoach set nudge_in_course pause` (also on the dashboard's
+  Settings page, and through your agent). `devcoach doctor` now names a pause in its verdict.
 - **Database schema v7** (`nudge_state.asked`). A devcoach older than this release that shares the
   same `~/.devcoach` (another channel, a Homebrew CLI not yet upgraded) opens it read-only until
   it is updated, and says so.

@@ -310,8 +310,8 @@ rm -rf ~/.claude/plugins/data/devcoach-ultimaphoenix
 
 Run `/devcoach:setup` first. When all is in place, the pace is quiet on purpose: by default a lesson
 is cued after about ten interactions in a chat session, at most two a day and at least four hours
-apart (each a [setting](../reference/configuration.md)), and cues pause while a course is in
-progress. The [terminal check](#check-it-worked) ends with a verdict on the next stop. Anything else:
+apart (each a [setting](../reference/configuration.md)). The [terminal check](#check-it-worked)
+ends with a verdict on the next stop. Anything else:
 [Troubleshooting](../troubleshooting.md).
 
 ## The CLI next to the plugin

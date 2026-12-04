@@ -123,6 +123,10 @@ export type UiHome = z.infer<typeof UiHomeSchema>;
 export const NudgeScopeSchema = z.enum(["session", "global"]);
 export type NudgeScope = z.infer<typeof NudgeScopeSchema>;
 
+// What lesson cues do while a course is in progress: keep coming, or wait until it is over.
+export const NudgeInCourseSchema = z.enum(["continue", "pause"]);
+export type NudgeInCourse = z.infer<typeof NudgeInCourseSchema>;
+
 export const SettingsSchema = z.object({
   max_per_day: z.number().int().default(2),
   min_gap_minutes: z.number().int().default(240),
@@ -132,6 +136,9 @@ export const SettingsSchema = z.object({
   nudge_every: z.number().int().min(0).default(10),
   // Count interactions per chat session, or globally across sessions.
   nudge_scope: NudgeScopeSchema.default("session"),
+  // Lesson cues while a course is active: `continue` (a course can last weeks — it must not
+  // silence the coach), or `pause` until the course is completed or abandoned.
+  nudge_in_course: NudgeInCourseSchema.default("continue"),
   // Sender name proposed when sharing a lesson (null = not set → git user.name, then anonymous).
   share_name: z.string().nullable().default(null),
 });

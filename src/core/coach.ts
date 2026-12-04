@@ -11,6 +11,7 @@ import {
   getLessonById,
   getSettings,
   getTaughtTopicIds,
+  hasActiveCourse,
   importLessons,
   insertLessonIfAbsent,
   isOnboardingComplete,
@@ -292,6 +293,18 @@ function pacingAt(db: DatabaseSync, session: string, settings: Settings, n: numb
 const describePacing = (p: Pacing): string =>
   `${p.n}/${p.threshold}${p.retry ? " (retry window)" : ""}`;
 
+/** The note of a stop or a prompt the user's own setting keeps quiet during a course. */
+const COURSE_PAUSE_NOTE = "course in progress — cues paused";
+
+/**
+ * A course lasts days or weeks and it is one conversation among many, so by default lesson cues
+ * keep coming while one is active. They wait for it only when the user asked for that
+ * (`nudge_in_course=pause`) — then without counting, until it is completed or abandoned.
+ */
+function cuesPausedByCourse(db: DatabaseSync, settings: Settings): boolean {
+  return settings.nudge_in_course === "pause" && hasActiveCourse(db);
+}
+
 /**
  * Decide whether this stop cues a lesson. Mutates pacing state: bumps the interaction
  * counter (plan-mode stops never count — planning is not coachable work) and, when it
@@ -309,6 +322,7 @@ export function evaluateCue(
   if (!isOnboardingComplete(db).knowledge_ready) return none("onboarding not complete");
 
   const settings = getSettings(db);
+  if (cuesPausedByCourse(db, settings)) return none(COURSE_PAUSE_NOTE);
   const session = sessionId ?? NO_SESSION;
   let pacing = "pacing disabled (nudge_every=0)";
   if (settings.nudge_every > 0) {
@@ -342,6 +356,9 @@ export function explainCue(
       return { wouldCue: false, reasons: ["onboarding not complete — no knowledge topics yet"] };
     }
     const settings = getSettings(db);
+    if (cuesPausedByCourse(db, settings)) {
+      return { wouldCue: false, reasons: [`${COURSE_PAUSE_NOTE} (nudge_in_course=pause)`] };
+    }
     if (settings.nudge_every > 0) {
       const session = sessionId ?? NO_SESSION;
       const next = peekNudge(db, session, settings.nudge_scope) + 1;

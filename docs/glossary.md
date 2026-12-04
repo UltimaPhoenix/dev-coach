@@ -131,7 +131,8 @@ next cue is due. In Claude Code and Codex CLI, plan-mode replies don't count.
 ### Cue {/* #cue */}
 
 A hook's signal to your agent that a lesson is due. Your agent answers with a lesson or, with
-nothing worth teaching, declines. Lesson cues pause while a course is in progress.
+nothing worth teaching, declines. Lesson cues keep coming while a course is in progress, unless you
+set `nudge_in_course` to `pause`.
 [One coached turn →](./how-it-works.md#coaching-loop)
 
 ## Courses {/* #courses */}

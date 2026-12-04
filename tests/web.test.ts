@@ -65,6 +65,17 @@ describe("web app", () => {
     expect(settings).toContain('name="ui_home" value="auto" checked');
   });
 
+  it("settings offers what lesson cues do during a course; cues continue unless asked", async () => {
+    const before = await (await get("/settings")).text();
+    expect(before).toContain('<option value="continue" selected>');
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge_in_course: "pause" });
+    expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("pause");
+    expect(await (await get("/settings")).text()).toContain('<option value="pause" selected>');
+    // a form without the field, or with a value nobody offers, falls back to the default
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge_in_course: "bogus" });
+    expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("continue");
+  });
+
   it("GET /knowledge renders profile and reflects added topic", async () => {
     const added = await post("/knowledge", { topic: "rust", confidence: "7", group: "Languages" });
     expect(added.status).toBe(303);

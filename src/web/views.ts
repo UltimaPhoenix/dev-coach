@@ -1599,6 +1599,14 @@ ${
         </div>
       </div>
       <div>
+        <label for="nudge-in-course" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">While a course is in progress</label>
+        <select id="nudge-in-course" name="nudge_in_course" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
+          <option value="continue" ${d.settings.nudge_in_course === "continue" ? "selected" : ""}>Lesson cues keep coming</option>
+          <option value="pause" ${d.settings.nudge_in_course === "pause" ? "selected" : ""}>Lesson cues wait until the course is over</option>
+        </select>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">A course can last weeks; by default it does not silence the coach.</p>
+      </div>
+      <div>
         <label for="share-name" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Your name (for sharing)</label>
         <input id="share-name" type="text" name="share_name" maxlength="80" value="${d.settings.share_name ?? ""}" placeholder="git user.name when empty" autocomplete="off" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
         <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Proposed as the sender when you share a lesson. Empty → your git name.</p>

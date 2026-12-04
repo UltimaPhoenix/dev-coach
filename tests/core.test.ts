@@ -151,6 +151,7 @@ describe("db knowledge + groups + settings", () => {
       ui_home: "auto",
       nudge_every: 10,
       nudge_scope: "session",
+      nudge_in_course: "continue",
       share_name: null,
     });
     db.setSetting(c, "max_per_day", "5");
@@ -262,6 +263,47 @@ describe("db knowledge + groups + settings", () => {
     db.clearCuePending(c, "global", "not technical");
     expect(db.listNudgeSessions(c)).toEqual([]);
     expect(stops("b", 1).reason).toBe("paced (1/5)");
+  });
+
+  const activeCourse = (id: string) => ({
+    id,
+    lesson_id: null,
+    topic_id: "ts",
+    title: "A course",
+    goal: null,
+    prerequisites: [],
+    status: "active" as const,
+    created_at: "2026-09-19T10:00:00Z",
+    updated_at: "2026-09-19T10:00:00Z",
+    completed_at: null,
+  });
+
+  it("a course in progress does not silence the coach, unless nudge_in_course=pause", () => {
+    c = pacedProfile(3);
+    db.insertCourse(c, activeCourse("weeks-long"));
+    // the default: the course is one conversation among many — stops count and cue as usual
+    expect(stops("work", 2).reason).toBe("paced (2/3)");
+    expect(coach.explainCue(c, "work").wouldCue).toBe(true);
+    expect(coach.primeCue(c, "work")).toBe(true);
+    expect(stops("work", 1).cue).toBe(true);
+    db.clearCuePending(c, "session", "answered");
+
+    // opted in: cues wait for the course, and the waiting stops are not counted
+    db.setSetting(c, "nudge_in_course", "pause");
+    expect(stops("work", 5)).toMatchObject({
+      cue: false,
+      reason: "course in progress — cues paused",
+    });
+    expect(db.peekNudge(c, "work", "session")).toBe(0);
+    const paused = coach.explainCue(c, "work");
+    expect(paused.wouldCue).toBe(false);
+    expect(paused.reasons).toEqual(["course in progress — cues paused (nudge_in_course=pause)"]);
+    expect(coach.primeCue(c, "work")).toBe(false);
+    expect(db.isSessionAsked(c, "work")).toBe(false);
+
+    // …until the course is over
+    db.updateCourseStatus(c, "weeks-long", "completed", "2026-09-20T10:00:00Z");
+    expect(stops("work", 3).cue).toBe(true);
   });
 
   it("primeCue marks the session it asks, and only when the next stop would cue", () => {

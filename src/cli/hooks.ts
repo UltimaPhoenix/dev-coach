@@ -242,7 +242,8 @@ type StopDecision =
  * a single lock/journal cycle, and atomic against a concurrent stop (two sessions
  * can never both cue from the same counter state).
  *
- * Order: forced-continuation suppression → onboarding → cue engine.
+ * Order: forced-continuation suppression → onboarding → cue engine (plan mode, the course
+ * pause the user may have asked for, pacing, rate limit).
  */
 function decideStop(
   conn: DatabaseSync,
@@ -257,10 +258,6 @@ function decideStop(
     if (!opts.onboardCue || plan) return { kind: "silent", note: "onboarding not complete" };
     return { kind: "onboard", note: "onboarding cue (empty knowledge)" };
   }
-  // A course in progress is a multi-turn conversation (prerequisite Q&A, one step per message):
-  // a lesson cue landing in the middle would force a dead skip_lesson turn. Pause without
-  // touching the counters; cues resume as soon as the course is completed or abandoned.
-  if (db.hasActiveCourse(conn)) return { kind: "silent", note: "course in progress — cues paused" };
   const d = coach.evaluateCue(conn, payload.session_id, { planMode: plan });
   return d.cue
     ? { kind: "cue", nextLessonNumber: d.nextLessonNumber, note: d.reason }
@@ -368,10 +365,7 @@ export function cmdPromptHook(
   try {
     // Read-only on a newer database: a primed lesson could not be saved — never prime.
     wouldCue = db.withConnection(
-      (conn) =>
-        db.compatOf(conn) === null &&
-        !db.hasActiveCourse(conn) &&
-        coach.primeCue(conn, payload.session_id),
+      (conn) => db.compatOf(conn) === null && coach.primeCue(conn, payload.session_id),
     );
   } catch (err) {
     hookDebugLog(hookName, payload.session_id, `error: ${err}`);
