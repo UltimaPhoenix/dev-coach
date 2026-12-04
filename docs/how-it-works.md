@@ -158,7 +158,9 @@ flowchart TD
 - A course in progress and plan mode skip the turn without counting it. (Gemini CLI has no plan
   mode.)
 - A turn held back by a limit still counts, so the lesson comes at the first turn the limits allow.
-- The count is per chat session, or across all sessions when `nudge_scope` is `global`.
+- The count is per chat session, or across all sessions when `nudge_scope` is `global`. Per
+  session, each count is its own: a cue, a lesson or a skip restarts the session that was asked
+  and no other. A lesson you ask for outside a cue restarts none.
 - Only your own lessons use the limits. A lesson someone shared with you never does.
 
 If lessons never come, see [Troubleshooting](./troubleshooting.md).

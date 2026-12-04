@@ -211,7 +211,8 @@ defaults:
 
 - **Each reply your agent finishes is one interaction.** In Claude Code and Codex CLI, plan-mode
   replies don't count. A cue comes after a set number of them in one chat, so a short chat can end
-  without a lesson.
+  without a lesson. Each chat keeps its own count: a lesson or a skipped cue in one chat never
+  restarts another's.
 - **The daily cap counts any 24 hours**, not the calendar day, and the gap keeps two cued lessons
   apart.
 - **While a course is in progress,** lesson cues pause.

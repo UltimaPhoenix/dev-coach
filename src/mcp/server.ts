@@ -394,8 +394,8 @@ export function createServer(): McpServer {
         });
         db.withConnection((c) => {
           db.insertLesson(c, lesson);
-          // A lesson was delivered → reset the interaction-pacing counters.
-          db.resetNudge(c);
+          // A lesson was delivered → the cue is answered: the asked counters restart.
+          db.resetNudge(c, db.getSettings(c).nudge_scope);
         });
 
         // Deliberately NO elicitation here: the card-last flow means log_lesson runs
@@ -635,7 +635,7 @@ export function createServer(): McpServer {
     },
     async (args) => {
       try {
-        db.withConnection((c) => db.clearCuePending(c, args.reason));
+        db.withConnection((c) => db.clearCuePending(c, db.getSettings(c).nudge_scope, args.reason));
         return { content: [txt("Cue skipped — pacing re-armed. Output nothing to the user.")] };
       } catch (err) {
         return errResult(`skip_lesson failed: ${err}`);

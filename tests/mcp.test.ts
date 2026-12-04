@@ -202,7 +202,8 @@ describe("mcp server", () => {
     // skip_lesson records the decline and resolves the pacing window: pending cue
     // disarmed AND counters restarted (a primed turn resolves before the Stop hook).
     db.withConnection((c) => {
-      db.markCuePending(c);
+      db.bumpNudge(c, "s-other", "session");
+      db.markCuePending(c, "s-skip", "session");
       db.bumpNudge(c, "s-skip", "session");
     });
     const skip: any = await client.callTool({
@@ -214,6 +215,29 @@ describe("mcp server", () => {
     expect(cueState.pending).toBe(false);
     expect(cueState.last_skip_reason).toBe("pure conversation, nothing technical");
     expect(db.withConnection((c) => db.peekNudge(c, "s-skip", "session"))).toBe(0);
+    // …of the session that was asked: another session's counter is its own.
+    expect(db.withConnection((c) => db.peekNudge(c, "s-other", "session"))).toBe(1);
+
+    // log_lesson answers a prime the same way: the asked session restarts, the other does not.
+    db.withConnection((c) => {
+      db.bumpNudge(c, "s-primed", "session");
+      db.markSessionAsked(c, "s-primed");
+    });
+    await client.callTool({
+      name: "log_lesson",
+      arguments: {
+        id: "t-primed",
+        topic_id: "python",
+        categories: ["python"],
+        title: "Primed",
+        level: "mid",
+        summary: "s",
+        body: "Body.",
+      },
+    });
+    expect(db.withConnection((c) => db.peekNudge(c, "s-primed", "session"))).toBe(0);
+    expect(db.withConnection((c) => db.peekNudge(c, "s-other", "session"))).toBe(1);
+    await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "t-primed" } });
 
     // An empty body is rejected — a lesson with no content is useless in the UI.
     const emptyBody: any = await client.callTool({

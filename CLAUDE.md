@@ -248,7 +248,8 @@ logs only method names since 2026-07, so not even the version was visible on goo
 `lessons` (19 cols incl. `categories` JSON, `feedback`, `starred`, git metadata, `body`,
 `imported` + `shared_by`), `courses` + `course_steps` (schema v5, see Courses below),
 `knowledge` (topic, confidence 0–10, updated_at), `settings`, `knowledge_group_names`,
-`knowledge_groups` (composite PK), `nudge_state` (per-session lesson-cue counter) and `cue_state`
+`knowledge_groups` (composite PK), `nudge_state` (per-session lesson-cue counter + `asked`, schema
+v7: a prime or a cue addressed to that session is not answered yet) and `cue_state`
 (single row: `pending`, `last_cue_at`, `last_skip_reason` — cue lifecycle; both runtime only,
 never backed up), `schema_migrations` (one-shot data migrations by name — runtime, never backed
 up) plus 6 indexes (incl. the unique `(course_id, anchor)` on `course_steps`). All DDL is
@@ -392,12 +393,23 @@ short links (secret Gist) and ephemeral one-use links.
 
 `evaluateCue(db, sessionId, {planMode})` — the Stop hook's decision, mutating: plan-mode gate
 (plan turns never count nor cue) → onboarding gate → bump counter (`stop_hook_active` stops never
-reach it) → threshold (`pending ? min(NUDGE_RETRY_AFTER=3, nudge_every) : nudge_every`) →
-rate limit (denied stops keep accumulating) → cue: `markCuePending` (reset counters + arm retry).
-Every silent exit returns a human-readable `reason` (consumed by doctor + `DEVCOACH_HOOK_DEBUG`).
-`explainCue` is the read-only dry run (doctor verdict, prompt-hook priming). Resolution:
-`log_lesson` → `resetNudge`; `skip_lesson` → `clearCuePending(reason)`
-(both restart counters — a primed turn resolves BEFORE the Stop hook, so no block is needed).
+reach it) → threshold (`isRetryArmed ? min(NUDGE_RETRY_AFTER=3, nudge_every) : nudge_every`) →
+rate limit (denied stops keep accumulating) → cue: `markCuePending(session, scope)` (reset + arm
+retry). Every silent exit returns a human-readable `reason` (consumed by doctor +
+`DEVCOACH_HOOK_DEBUG`). `explainCue` is the read-only dry run (doctor verdict); `primeCue` is the
+prompt hook's version of it — the same dry run plus, when it primes, `markSessionAsked`.
+Resolution: `log_lesson` → `resetNudge(scope)`; `skip_lesson` → `clearCuePending(scope, reason)`
+(a primed turn resolves BEFORE the Stop hook, so no block is needed).
+**Who restarts** (the bug behind "devcoach went quiet", 2026-12): the MCP tools are never told
+which session calls them, so every cue, lesson and skip used to `DELETE FROM nudge_state` — with
+`nudge_scope=session` one long non-technical chat (primed every 10 turns, skipped every time)
+kept every working session from reaching its own threshold. The hooks know the session, so they
+mark it (`nudge_state.asked`: the prime in `primeCue`, the cue in `markCuePending`) and the answer
+restarts the asked rows only (`restartAnsweredCounters`); the retry window is per session
+(`isSessionAsked`). `global` keeps the old rules: one sum, one restart, `cue_state.pending` as the
+shared retry flag. A lesson nobody was asked for (user-requested, skill-initiated) restarts no
+counter under `session` — the rate limit is what keeps it from repeating. Two sessions primed in
+the same minutes both restart on the first answer: the error is always towards fewer cues.
 Note: current Claude Code shows a generic "Stop hook error occurred" notice on ANY blocking Stop
 hook (verified empirically) — hence priming-first design; blocks are the rare fallback.
 

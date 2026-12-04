@@ -5,7 +5,6 @@ import {
   countFilteredLessons,
   countLessonsSince,
   getAllKnowledge,
-  getCueState,
   getKnowledgeEntries,
   getKnowledgeGroupList,
   getLastLessonTimestamp,
@@ -15,14 +14,16 @@ import {
   importLessons,
   insertLessonIfAbsent,
   isOnboardingComplete,
+  isRetryArmed,
   markCuePending,
+  markSessionAsked,
   NUDGE_RETRY_AFTER,
   peekNudge,
   setFeedback,
   upsertKnowledge,
   withTransaction,
 } from "./db";
-import type { Lesson, Profile, RateLimitResult } from "./models";
+import type { Lesson, Profile, RateLimitResult, Settings } from "./models";
 import {
   isSameSharedLesson,
   parseSharedInput,
@@ -266,10 +267,36 @@ export interface CueDecision {
   nextLessonNumber: number;
 }
 
+/** The counter key of a stop whose client sent no session id. */
+const NO_SESSION = "__nosession__";
+
+interface Pacing {
+  n: number;
+  threshold: number;
+  retry: boolean;
+}
+
+/**
+ * Where a session stands at its `n`-th counted stop. Below the full threshold only an
+ * unanswered cue brings the next one forward (the retry window); a session the prompt hook
+ * has just primed is asked too, but it reaches the full threshold on its own.
+ */
+function pacingAt(db: DatabaseSync, session: string, settings: Settings, n: number): Pacing {
+  const retry = n < settings.nudge_every && isRetryArmed(db, session, settings.nudge_scope);
+  const threshold = retry
+    ? Math.min(NUDGE_RETRY_AFTER, settings.nudge_every)
+    : settings.nudge_every;
+  return { n, threshold, retry };
+}
+
+const describePacing = (p: Pacing): string =>
+  `${p.n}/${p.threshold}${p.retry ? " (retry window)" : ""}`;
+
 /**
  * Decide whether this stop cues a lesson. Mutates pacing state: bumps the interaction
  * counter (plan-mode stops never count — planning is not coachable work) and, when it
- * cues, resets the counter and arms the shorter retry threshold (markCuePending).
+ * cues, resets the counter and arms the shorter retry threshold (markCuePending) — with
+ * `nudge_scope=session`, for this session alone: the others keep counting on their own.
  * Rate-limited stops keep accumulating so the cue fires at the first allowed stop.
  */
 export function evaluateCue(
@@ -282,20 +309,17 @@ export function evaluateCue(
   if (!isOnboardingComplete(db).knowledge_ready) return none("onboarding not complete");
 
   const settings = getSettings(db);
+  const session = sessionId ?? NO_SESSION;
   let pacing = "pacing disabled (nudge_every=0)";
   if (settings.nudge_every > 0) {
-    const n = bumpNudge(db, sessionId ?? "__nosession__", settings.nudge_scope);
-    const { pending } = getCueState(db);
-    const threshold = pending
-      ? Math.min(NUDGE_RETRY_AFTER, settings.nudge_every)
-      : settings.nudge_every;
-    pacing = `${n}/${threshold}${pending ? " (retry window)" : ""}`;
-    if (n < threshold) return none(`paced (${pacing})`);
+    const at = pacingAt(db, session, settings, bumpNudge(db, session, settings.nudge_scope));
+    pacing = describePacing(at);
+    if (at.n < at.threshold) return none(`paced (${pacing})`);
   }
   const rate = checkRateLimit(db);
   if (!rate.allowed) return none(`rate limited: ${rate.reason ?? "denied"}`);
 
-  markCuePending(db);
+  markCuePending(db, session, settings.nudge_scope);
   return {
     cue: true,
     reason: `cue (${pacing})`,
@@ -319,18 +343,14 @@ export function explainCue(
     }
     const settings = getSettings(db);
     if (settings.nudge_every > 0) {
-      const n = peekNudge(db, sessionId ?? "__nosession__", settings.nudge_scope) + 1;
-      const { pending } = getCueState(db);
-      const threshold = pending
-        ? Math.min(NUDGE_RETRY_AFTER, settings.nudge_every)
-        : settings.nudge_every;
-      if (n < threshold) {
+      const session = sessionId ?? NO_SESSION;
+      const next = peekNudge(db, session, settings.nudge_scope) + 1;
+      const at = pacingAt(db, session, settings, next);
+      if (at.n < at.threshold) {
         wouldCue = false;
-        reasons.push(
-          `pacing: next stop would be ${n}/${threshold}${pending ? " (retry window)" : ""}`,
-        );
+        reasons.push(`pacing: next stop would be ${describePacing(at)}`);
       } else {
-        reasons.push(`pacing: next stop reaches the threshold (${n}/${threshold})`);
+        reasons.push(`pacing: next stop reaches the threshold (${at.n}/${at.threshold})`);
       }
     } else {
       reasons.push("pacing disabled (nudge_every=0) — every eligible stop cues");
@@ -346,4 +366,15 @@ export function explainCue(
   } catch (err) {
     return { wouldCue: false, reasons: [`check failed: ${err}`] };
   }
+}
+
+/**
+ * The prompt-stage decision: when this turn's stop would cue, the session is asked up front
+ * (the prime) and marked as asked, so that the lesson or the skip it answers with restarts
+ * its own counter and nobody else's. Writes only when it primes.
+ */
+export function primeCue(db: DatabaseSync, sessionId: string | null): boolean {
+  if (!explainCue(db, sessionId).wouldCue) return false;
+  markSessionAsked(db, sessionId ?? NO_SESSION);
+  return true;
 }

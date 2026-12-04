@@ -887,8 +887,11 @@ export function cmdDoctor(): void {
             : ""),
       );
       const cue = db.getCueState(conn);
-      if (cue.pending) warn(`a cue is pending since ${cue.last_cue_at} (retry threshold armed)`);
-      else if (cue.last_skip_reason) log(`    last skip: "${sanitizeLine(cue.last_skip_reason)}"`);
+      if (cue.pending) {
+        const armedFor = settings.nudge_scope === "session" ? " for the session it asked" : "";
+        warn(`a cue is pending since ${cue.last_cue_at} (retry threshold armed${armedFor})`);
+      } else if (cue.last_skip_reason)
+        log(`    last skip: "${sanitizeLine(cue.last_skip_reason)}"`);
       const rate = coach.checkRateLimit(conn);
       if (rate.allowed) ok("rate limit: allowed");
       else warn(`rate limit: ${rate.reason}`);

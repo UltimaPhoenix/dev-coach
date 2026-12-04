@@ -351,11 +351,11 @@ const PROMPT_EVENT_NAME: Record<HookClient, string> = {
 };
 
 /**
- * Prompt-stage hook (Claude/Codex UserPromptSubmit, Gemini BeforeAgent): read-only peek
- * (never bumps — the stop hook owns the counter). When this turn's stop would reach the
- * pacing threshold, prime the model up front via invisible additionalContext so the
- * lesson lands at the natural end of the reply; the stop hook stays as enforcement if
- * it doesn't.
+ * Prompt-stage hook (Claude/Codex UserPromptSubmit, Gemini BeforeAgent): a peek that never
+ * bumps — the stop hook owns the counter. When this turn's stop would reach the pacing
+ * threshold, prime the model up front via invisible additionalContext so the lesson lands
+ * at the natural end of the reply, and mark this session as the one that was asked (the
+ * only write, `coach.primeCue`); the stop hook stays as enforcement if it doesn't.
  */
 export function cmdPromptHook(
   payload: HookPayload = readHookPayload(),
@@ -371,7 +371,7 @@ export function cmdPromptHook(
       (conn) =>
         db.compatOf(conn) === null &&
         !db.hasActiveCourse(conn) &&
-        coach.explainCue(conn, payload.session_id).wouldCue,
+        coach.primeCue(conn, payload.session_id),
     );
   } catch (err) {
     hookDebugLog(hookName, payload.session_id, `error: ${err}`);
