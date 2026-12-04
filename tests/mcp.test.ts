@@ -310,6 +310,22 @@ describe("mcp server", () => {
       arguments: { key: "min_gap_minutes", value: "nope" },
     });
     expect(bad2.isError).toBe(true);
+    // nudge_in_course: the default is `continue`; `pause` is the opt-in, anything else is refused
+    expect(ok.structuredContent.nudge_in_course).toBe("continue");
+    const paused: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge_in_course", value: "pause" },
+    });
+    expect(paused.structuredContent.nudge_in_course).toBe("pause");
+    const bad3: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge_in_course", value: "sometimes" },
+    });
+    expect(bad3.isError).toBe(true);
+    await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge_in_course", value: "continue" },
+    });
 
     const ui: any = await client.callTool({ name: "open_ui", arguments: { port: 80 } });
     expect(text(ui)).toContain("out of valid range");

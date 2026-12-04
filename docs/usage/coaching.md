@@ -215,7 +215,8 @@ defaults:
   restarts another's.
 - **The daily cap counts any 24 hours**, not the calendar day, and the gap keeps two cued lessons
   apart.
-- **While a course is in progress,** lesson cues pause.
+- **A course in progress changes nothing** by default. To hold cues until it is over:
+  `devcoach set nudge_in_course pause`.
 
 To change the pace from a terminal:
 

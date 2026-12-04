@@ -772,6 +772,7 @@ export function createApp(opts: AppOptions = {}): Hono {
     const nudgeEvery = Math.max(0, Number.parseInt(textField(body, "nudge_every", "10"), 10) || 0);
     let nudgeScope = textField(body, "nudge_scope", "session");
     if (nudgeScope !== "session" && nudgeScope !== "global") nudgeScope = "session";
+    const nudgeInCourse = textField(body, "nudge_in_course") === "pause" ? "pause" : "continue";
     db.withConnection((conn) => {
       db.setSetting(conn, "max_per_day", String(maxPerDay));
       db.setSetting(conn, "min_gap_minutes", String(Number.isNaN(minGap) ? 240 : minGap));
@@ -779,6 +780,7 @@ export function createApp(opts: AppOptions = {}): Hono {
       db.setSetting(conn, "ui_home", home);
       db.setSetting(conn, "nudge_every", String(nudgeEvery));
       db.setSetting(conn, "nudge_scope", nudgeScope);
+      db.setSetting(conn, "nudge_in_course", nudgeInCourse);
       db.setSetting(conn, "share_name", db.normalizeShareName(textField(body, "share_name")));
     });
     return c.redirect("/settings", 303);

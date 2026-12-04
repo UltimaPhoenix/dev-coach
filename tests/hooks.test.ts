@@ -91,7 +91,7 @@ describe("hooks in-process (runHook dispatcher + payload-injected entrypoints)",
     expect(JSON.parse(cue.out).systemMessage).toContain("checking whether a lesson is due");
   });
 
-  it("cues pause while a course is active and resume once it is over", () => {
+  it("cues keep coming during a course; nudge_in_course=pause holds them until it is over", () => {
     seedProfile();
     db.withConnection((c) =>
       db.insertCourse(c, {
@@ -107,13 +107,23 @@ describe("hooks in-process (runHook dispatcher + payload-injected entrypoints)",
         completed_at: null,
       }),
     );
+    // the default: a course in progress changes nothing for either hook
+    expect(capture(() => cmdPromptHook(payload())).out).toContain("additionalContext");
+    expect(JSON.parse(capture(() => cmdStopHook(payload())).out).decision).toBe("block");
+
+    // opted in: both hooks stay silent while the course is active…
+    db.withConnection((c) => db.setSetting(c, "nudge_in_course", "pause"));
     expect(capture(() => cmdStopHook(payload()))).toEqual({ out: "", code: 0 });
     expect(capture(() => cmdPromptHook(payload()))).toEqual({ out: "", code: 0 });
+    // …and speak again as soon as it is completed or abandoned
     db.withConnection((c) =>
       db.updateCourseStatus(c, "paused", "abandoned", "2026-09-19T11:00:00Z"),
     );
     expect(JSON.parse(capture(() => cmdStopHook(payload())).out).decision).toBe("block");
-    db.withConnection((c) => db.deleteCourseRows(c, "paused"));
+    db.withConnection((c) => {
+      db.deleteCourseRows(c, "paused");
+      db.setSetting(c, "nudge_in_course", "continue");
+    });
   });
 
   it("the cue delegates to the skill instead of duplicating its rules", () => {

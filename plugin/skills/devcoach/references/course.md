@@ -9,9 +9,13 @@ self-contained HTML document that **you write with your file tools** at the path
 `create_course` returns — never pasted into the chat.
 
 Never start a course inside a cued turn: resolve the cue first (`log_lesson` or
-`skip_lesson`, the hard rules), then begin on the user's next message. While a course is
-active the hooks pause lesson cues, so the conversation is yours until it is completed or
-abandoned — finish it, or set it `abandoned`, rather than leaving it hanging.
+`skip_lesson`, the hard rules), then begin on the user's next message. Lesson cues keep
+coming while a course is active — a course lasts days, and the user works on other things
+meanwhile — so one can land on a course turn (a prerequisite question, a step, a check).
+There the course is the teaching: answer that cue with `skip_lesson` (reason: a course turn)
+and go on with the course, never a lesson card in the middle of it. A user who wants no cue
+at all until the course is over sets `nudge_in_course` to `pause` (`update_settings`). Finish
+a course, or set it `abandoned`, rather than leaving it hanging.
 
 **Ask with choices when the answer is a pick; ask in text when the answer must be typed.**
 In a client with a question UI (AskUserQuestion in Claude Code) every yes / no / roughly

@@ -81,6 +81,20 @@ describe("db edge cases", () => {
     expect(db.getSettings(c).max_per_day).toBe(2);
   });
 
+  it("nudge_in_course: absent or unknown reads as continue, and a backup carries it", () => {
+    const c = db.getInitializedConnection(":memory:");
+    c.exec("DELETE FROM settings WHERE key = 'nudge_in_course'"); // a database from before it
+    expect(db.getSettings(c).nudge_in_course).toBe("continue");
+    db.setSetting(c, "nudge_in_course", "bogus");
+    expect(db.getSettings(c).nudge_in_course).toBe("continue");
+    db.setSetting(c, "nudge_in_course", "pause");
+    const zip = db.createBackupZip(c);
+    const restored = db.getInitializedConnection(":memory:");
+    expect(db.getSettings(restored).nudge_in_course).toBe("continue");
+    db.restoreBackupZip(restored, zip);
+    expect(db.getSettings(restored).nudge_in_course).toBe("pause");
+  });
+
   it("restoreBackupZip restores grouped and ungrouped topics", () => {
     const zip = zipSync({
       "knowledge.json": strToU8(

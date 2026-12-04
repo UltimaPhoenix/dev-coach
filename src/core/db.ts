@@ -95,6 +95,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   ui_home: "auto",
   nudge_every: "10",
   nudge_scope: "session",
+  nudge_in_course: "continue",
   share_name: "",
 };
 
@@ -858,6 +859,7 @@ export function getSettings(db: DatabaseSync): Settings {
     ui_home: home,
     nudge_every: Number.isFinite(nudgeEvery) && nudgeEvery >= 0 ? nudgeEvery : 10,
     nudge_scope: nudgeScope,
+    nudge_in_course: data.nudge_in_course === "pause" ? "pause" : "continue",
     share_name: data.share_name?.trim() || null,
   };
 }
@@ -1283,6 +1285,9 @@ function restoreSettingsSection(db: DatabaseSync, unzipped: Unzipped, result: Re
   if ("nudge_every" in s) setSetting(db, "nudge_every", String(s.nudge_every));
   if (s.nudge_scope === "session" || s.nudge_scope === "global") {
     setSetting(db, "nudge_scope", s.nudge_scope);
+  }
+  if (s.nudge_in_course === "continue" || s.nudge_in_course === "pause") {
+    setSetting(db, "nudge_in_course", s.nudge_in_course);
   }
   if (typeof s.share_name === "string") {
     setSetting(db, "share_name", normalizeShareName(s.share_name));

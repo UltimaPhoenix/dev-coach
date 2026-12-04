@@ -367,6 +367,7 @@ function cmdSettings(): void {
         ["min_gap_minutes", `${s.min_gap_minutes} (${gapLabel})`],
         ["nudge_every", s.nudge_every === 0 ? "0 (off)" : String(s.nudge_every)],
         ["nudge_scope", s.nudge_scope],
+        ["nudge_in_course", s.nudge_in_course],
         ["share_name", s.share_name ?? c.dim("(unset → git user.name)")],
       ],
     ),
@@ -420,13 +421,24 @@ function cmdStats(): void {
 }
 
 function cmdSet(key: string, value: string): void {
-  const validKeys = ["max_per_day", "min_gap_minutes", "nudge_every", "nudge_scope", "share_name"];
+  const validKeys = [
+    "max_per_day",
+    "min_gap_minutes",
+    "nudge_every",
+    "nudge_scope",
+    "nudge_in_course",
+    "share_name",
+  ];
   if (!validKeys.includes(key)) {
     log(c.red(`Unknown key '${key}'. Valid keys: ${validKeys.join(", ")}`));
     process.exit(1);
   }
   if (key === "nudge_scope" && value !== "session" && value !== "global") {
     log(c.red(`Invalid nudge_scope '${value}'. Use: session | global`));
+    process.exit(1);
+  }
+  if (key === "nudge_in_course" && value !== "continue" && value !== "pause") {
+    log(c.red(`Invalid nudge_in_course '${value}'. Use: continue | pause`));
     process.exit(1);
   }
   if (key === "share_name") {
@@ -1032,7 +1044,8 @@ function buildProgram(): Command {
   program
     .command("set")
     .description(
-      "Update a setting (max_per_day | min_gap_minutes | nudge_every | nudge_scope | share_name)",
+      "Update a setting (max_per_day | min_gap_minutes | nudge_every | nudge_scope | " +
+        "nudge_in_course | share_name)",
     )
     .argument("<key>", "Setting key")
     .argument("<value>", "New value")
