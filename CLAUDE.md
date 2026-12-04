@@ -544,7 +544,13 @@ deployment branch policy (develop, main, `v*`) refuses them on any other ref. In
 jobs the token lives in the `env` of the one step that pushes and reaches git as a header via
 `scripts/ci/git-token-auth.sh` (never in a URL, never on disk); actions are referenced by major
 tag (Dependabot's `github-actions` ecosystem bumps them). `npm` and `mcp-registry` stay tokenless
-(OIDC). The docs site
+(OIDC). **The CLA check and `pull_request_target`**: since 2026-12-02 GitHub blocks that
+event on public repositories by default (`startup_failure`, no job — the required `CLA Assistant`
+status never arrives and every PR is BLOCKED). The repository has an Actions policy that allows
+`issue_comment` + `pull_request_target` for `.github/workflows/cla.yml` only; its definition is
+`.github/actions-policy-cla.json` and the header of `cla.yml` says how to recreate it. Never drop
+its `workflow_path` condition (it would restrict every workflow's events), and never make the CLA
+job check out the PR's code. The docs site
 deploys both branches from one Pages artifact:
 `main` at `/dev-coach/`, `develop` at `/dev-coach/next/` (`DOCS_NEXT=1` build: noindex, no sitemap,
 banner). Then `publish` (`npm publish`, OIDC
