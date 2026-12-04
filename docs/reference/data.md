@@ -208,7 +208,8 @@ erDiagram
 </WideDiagram>
 
 `lessons` has 19 columns; the diagram shows the ones you would ask about. Three more tables hold runtime
-state and are never backed up: `nudge_state` (the reply counter of each of the 50 most recent sessions),
+state and are never backed up: `nudge_state` (the reply counter of each of the 50 most recent sessions,
+and whether a cue is waiting for that session's answer),
 `cue_state` (whether a cue is waiting for an answer, and the last skip reason) and `schema_migrations`
 (one-off data fixes already applied).
 
@@ -291,7 +292,8 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 CREATE TABLE IF NOT EXISTS nudge_state (
     session_id    TEXT PRIMARY KEY,
     interactions  INTEGER NOT NULL DEFAULT 0,
-    updated_at    TEXT NOT NULL
+    updated_at    TEXT NOT NULL,
+    asked         INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS cue_state (

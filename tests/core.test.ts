@@ -175,8 +175,8 @@ describe("db knowledge + groups + settings", () => {
     expect(db.bumpNudge(c, "s2", "session")).toBe(1);
     // global: SUM across all sessions (s1=2, s2=1, s3=1 → 4)
     expect(db.bumpNudge(c, "s3", "global")).toBe(4);
-    // reset clears every counter
-    db.resetNudge(c);
+    // with global pacing a recorded lesson restarts every counter
+    db.resetNudge(c, "global");
     expect(db.bumpNudge(c, "s1", "session")).toBe(1);
     // prune keeps the table bounded to MAX_NUDGE_SESSIONS
     for (let i = 0; i < db.MAX_NUDGE_SESSIONS + 5; i++) db.bumpNudge(c, `p${i}`, "session");
@@ -191,7 +191,7 @@ describe("db knowledge + groups + settings", () => {
       last_skip_reason: null,
     });
     db.bumpNudge(c, "s1", "session");
-    db.markCuePending(c);
+    db.markCuePending(c, "s1", "session");
     const armed = db.getCueState(c);
     expect(armed.pending).toBe(true);
     expect(armed.last_cue_at).not.toBeNull();
@@ -199,13 +199,97 @@ describe("db knowledge + groups + settings", () => {
     expect(db.peekNudge(c, "s1", "session")).toBe(0);
     // skip resolves the whole window: pending disarmed AND counters restarted
     db.bumpNudge(c, "s1", "session");
-    db.clearCuePending(c, "nothing technical");
+    db.clearCuePending(c, "session", "nothing technical");
     expect(db.getCueState(c).pending).toBe(false);
     expect(db.getCueState(c).last_skip_reason).toBe("nothing technical");
     expect(db.peekNudge(c, "s1", "session")).toBe(0);
-    db.markCuePending(c);
-    db.resetNudge(c); // log_lesson path
+    db.markCuePending(c, "s1", "session");
+    db.resetNudge(c, "session"); // log_lesson path
     expect(db.getCueState(c).pending).toBe(false);
+  });
+
+  const pacedProfile = (every: number, scope: "session" | "global" = "session") => {
+    const conn = freshDb();
+    db.upsertKnowledge(conn, "ts", 5);
+    db.setSetting(conn, "nudge_every", String(every));
+    db.setSetting(conn, "nudge_scope", scope);
+    db.setSetting(conn, "min_gap_minutes", "0");
+    db.setSetting(conn, "max_per_day", "99");
+    return conn;
+  };
+  const stops = (session: string, times: number) => {
+    let last = coach.evaluateCue(c, session, { planMode: false });
+    for (let i = 1; i < times; i++) last = coach.evaluateCue(c, session, { planMode: false });
+    return last;
+  };
+
+  it("session pacing: one session's cue and its answer leave the other counters alone", () => {
+    c = pacedProfile(5);
+    stops("work", 3);
+    expect(stops("chat", 5).cue).toBe(true);
+    // the cue restarts the asked session only — and the retry window is its own
+    expect(db.peekNudge(c, "chat", "session")).toBe(0);
+    expect(db.peekNudge(c, "work", "session")).toBe(3);
+    expect(stops("work", 1).reason).toBe("paced (4/5)");
+    expect(stops("chat", 1).reason).toBe("paced (1/3 (retry window))");
+
+    // skip_lesson answers the cue: chat restarts at the full threshold, work is untouched
+    db.clearCuePending(c, "session", "not technical");
+    expect(db.peekNudge(c, "work", "session")).toBe(4);
+    expect(stops("chat", 1).reason).toBe("paced (1/5)");
+    // …and work still cues on its own fifth stop
+    expect(stops("work", 1).cue).toBe(true);
+
+    // a lesson answers it the same way
+    db.resetNudge(c, "session");
+    expect(db.peekNudge(c, "work", "session")).toBe(0);
+    expect(db.peekNudge(c, "chat", "session")).toBe(1);
+  });
+
+  it("session pacing: a lesson nobody was asked for restarts no counter", () => {
+    c = pacedProfile(5);
+    stops("work", 4);
+    db.resetNudge(c, "session");
+    expect(db.peekNudge(c, "work", "session")).toBe(4);
+  });
+
+  it("global pacing: sessions count together, restart together and share the retry window", () => {
+    c = pacedProfile(5, "global");
+    stops("a", 2);
+    expect(stops("b", 3).cue).toBe(true);
+    expect(db.listNudgeSessions(c)).toEqual([]);
+    expect(stops("a", 1).reason).toBe("paced (1/3 (retry window))");
+    db.clearCuePending(c, "global", "not technical");
+    expect(db.listNudgeSessions(c)).toEqual([]);
+    expect(stops("b", 1).reason).toBe("paced (1/5)");
+  });
+
+  it("primeCue marks the session it asks, and only when the next stop would cue", () => {
+    c = pacedProfile(3);
+    stops("work", 2);
+    stops("chat", 1);
+    expect(coach.primeCue(c, "chat")).toBe(false);
+    expect(db.isSessionAsked(c, "chat")).toBe(false);
+    expect(coach.primeCue(c, "work")).toBe(true);
+    expect(db.isSessionAsked(c, "work")).toBe(true);
+    expect(db.peekNudge(c, "work", "session")).toBe(2); // a prime never counts
+
+    // answered inside the primed turn: the stop that follows is silent, chat kept its stop
+    db.clearCuePending(c, "session", "not technical");
+    expect(stops("work", 1).reason).toBe("paced (1/3)");
+    expect(db.peekNudge(c, "chat", "session")).toBe(1);
+
+    // an ignored prime is enforced by the stop hook, as before — at the full threshold, which
+    // the note says: being asked by a prime is not a retry
+    stops("work", 1);
+    expect(coach.primeCue(c, "work")).toBe(true);
+    expect(coach.explainCue(c, "work").reasons.join()).toContain("reaches the threshold (3/3)");
+    expect(stops("work", 1)).toMatchObject({ cue: true, reason: "cue (3/3)" });
+
+    // no session id (a client that sends none) still primes and marks its shared counter
+    db.setSetting(c, "nudge_every", "1");
+    expect(coach.primeCue(c, null)).toBe(true);
+    expect(db.isSessionAsked(c, "__nosession__")).toBe(true);
   });
 
   it("evaluateCue: gates in order, resets on emission, retries, counts plan mode", () => {
@@ -234,7 +318,7 @@ describe("db knowledge + groups + settings", () => {
     expect(coach.evaluateCue(c, "s1", opts).cue).toBe(true);
 
     // plan mode: never counts and never cues
-    db.resetNudge(c);
+    db.resetNudge(c, "session");
     for (let i = 1; i <= 4; i++) coach.evaluateCue(c, "s1", opts);
     const plan = coach.evaluateCue(c, "s1", { planMode: true });
     expect(plan.cue).toBe(false);
@@ -243,7 +327,7 @@ describe("db knowledge + groups + settings", () => {
     expect(coach.evaluateCue(c, "s1", opts).cue).toBe(true); // 5th real stop cues
 
     // rate limited: accumulates without cueing and without arming the retry
-    db.resetNudge(c);
+    db.resetNudge(c, "session");
     db.setSetting(c, "max_per_day", "0");
     for (let i = 1; i <= 5; i++) coach.evaluateCue(c, "s1", opts);
     const limited = coach.evaluateCue(c, "s1", opts);
@@ -458,6 +542,25 @@ describe("lesson sharing — storage & pacing", () => {
       db.SCHEMA_VERSION,
     );
     expect(coach.importSharedLesson(c, payloadFor("m1")).inserted).toBe(1);
+  });
+
+  it("migrates a v6 database in place: nudge_state gains `asked`, the counters survive", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "dc-db-")), "v6.db");
+    const old = db.getInitializedConnection(path);
+    old.exec("ALTER TABLE nudge_state DROP COLUMN asked");
+    old.exec(
+      "INSERT INTO nudge_state (session_id, interactions, updated_at) VALUES ('s1', 4, 'x')",
+    );
+    old.exec("PRAGMA user_version = 6");
+    old.close();
+    c = db.getInitializedConnection(path);
+    expect(db.peekNudge(c, "s1", "session")).toBe(4);
+    expect(db.isSessionAsked(c, "s1")).toBe(false);
+    db.markSessionAsked(c, "s1");
+    expect(db.isSessionAsked(c, "s1")).toBe(true);
+    expect((c.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(
+      db.SCHEMA_VERSION,
+    );
   });
 
   it("v4 rewrites pre-existing dont_know answers to understood — once", () => {

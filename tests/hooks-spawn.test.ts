@@ -76,10 +76,33 @@ describe("hooks via real child processes (piped stdin)", () => {
     expect(JSON.parse(hook("stop-hook", home, payload)).decision).toBe("block");
 
     // log_lesson equivalent (resetNudge) disarms the retry → full threshold again.
-    db.withConnection((c) => db.resetNudge(c), dbPathOf(home));
+    db.withConnection((c) => db.resetNudge(c, "session"), dbPathOf(home));
     expect(hook("stop-hook", home, payload)).toBe("");
     expect(hook("stop-hook", home, payload)).toBe("");
     expect(interactions(home, "s1")).toBe(2);
+  }, 60_000);
+
+  it("session pacing: a primed session's answer and a cue never touch another session", () => {
+    const home = freshHome();
+    seedProfile(home, 3);
+    const work = { session_id: "work", permission_mode: "default" };
+    const chat = { session_id: "chat", permission_mode: "default" };
+    for (const payload of [work, work, chat, chat])
+      expect(hook("stop-hook", home, payload)).toBe("");
+
+    // chat's next stop would cue: the prompt hook primes it, and the model answers with a
+    // skip (what skip_lesson records) before the stop.
+    expect(hook("prompt-hook", home, chat)).toContain("additionalContext");
+    const scope = db.withConnection((c) => db.getSettings(c).nudge_scope, dbPathOf(home));
+    db.withConnection((c) => db.clearCuePending(c, scope, "not technical"), dbPathOf(home));
+    expect(interactions(home, "chat")).toBe(0);
+    expect(interactions(home, "work")).toBe(2);
+    expect(hook("stop-hook", home, chat)).toBe(""); // answered: no block after the skip
+
+    // work reaches its own threshold on its own third stop; the cue restarts work only.
+    expect(JSON.parse(hook("stop-hook", home, work)).decision).toBe("block");
+    expect(interactions(home, "work")).toBe(0);
+    expect(interactions(home, "chat")).toBe(1);
   }, 60_000);
 
   it("stop_hook_active and plan-mode stops are silent and never count", () => {

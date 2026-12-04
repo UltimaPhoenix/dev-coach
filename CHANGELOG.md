@@ -6,6 +6,21 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Fixed
+- **A lesson or a skipped cue in one chat no longer restarts every other chat's count.** With the
+  default `nudge_scope=session`, each chat is meant to count its own replies — but every cue,
+  `log_lesson` and `skip_lesson` wiped the counters of all sessions. One long non-technical chat
+  (primed every 10 replies, skipped every time) was enough to keep the working sessions next to it
+  from ever reaching their own cue. Now the hooks mark the session they ask, and its answer
+  restarts that session alone; the 3-reply retry after an unanswered cue belongs to that session
+  too. `nudge_scope=global` is unchanged, and so are the daily cap and the gap. A lesson you ask
+  for outside a cue restarts no counter.
+
+### Changed
+- **Database schema v7** (`nudge_state.asked`). A devcoach older than this release that shares the
+  same `~/.devcoach` (another channel, a Homebrew CLI not yet upgraded) opens it read-only until
+  it is updated, and says so.
+
 ## [2.8.0] — 2026-11-23
 
 ### Added

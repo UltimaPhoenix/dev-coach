@@ -139,9 +139,9 @@ export function getConnection(dbPath: string = DB_PATH, readOnly = false): Datab
  * the newer build re-ran a one-shot data migration on top). Reads keep working; every write
  * fails with `SchemaTooNewError`, which names both versions.
  */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 /** The oldest release able to WRITE a database at SCHEMA_VERSION — bump with the schema. */
-export const SCHEMA_MIN_APP_VERSION = "2.6.0";
+export const SCHEMA_MIN_APP_VERSION = "2.9.0";
 const SCHEMA_APP_VERSION_KEY = "schema_app_version";
 const SCHEMA_MIN_APP_VERSION_KEY = "schema_min_app_version";
 
@@ -388,10 +388,12 @@ export function initSchema(db: DatabaseSync, fromVersion = 0): void {
 
     -- Runtime-only: per-session interaction counter for lesson-cue pacing.
     -- Never exported/imported (backup carries config, not this state).
+    -- asked=1 (v7) between a prime or a cue addressed to THIS session and its resolution.
     CREATE TABLE IF NOT EXISTS nudge_state (
         session_id    TEXT PRIMARY KEY,
         interactions  INTEGER NOT NULL DEFAULT 0,
-        updated_at    TEXT NOT NULL
+        updated_at    TEXT NOT NULL,
+        asked         INTEGER NOT NULL DEFAULT 0
     );
 
     -- Runtime-only, single row: cue lifecycle. pending=1 between an emitted cue and
@@ -435,6 +437,7 @@ function migrate(db: DatabaseSync, fromVersion: number, upgradedBefore: boolean)
     "ALTER TABLE lessons ADD COLUMN body TEXT",
     "ALTER TABLE lessons ADD COLUMN imported INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE lessons ADD COLUMN shared_by TEXT",
+    "ALTER TABLE nudge_state ADD COLUMN asked INTEGER NOT NULL DEFAULT 0",
   ]) {
     try {
       db.exec(ddl);
@@ -925,9 +928,41 @@ export function peekNudge(db: DatabaseSync, sessionId: string, scope: string): n
   return Number(row?.n ?? 0);
 }
 
-/** Clear all interaction counters and disarm the retry window — a lesson was recorded. */
-export function resetNudge(db: DatabaseSync): void {
-  runSql(db, "DELETE FROM nudge_state");
+/**
+ * A prime or a cue was addressed to this session: the lesson or the skip that answers it
+ * restarts THIS counter. The MCP tools that record the answer are never told which session
+ * called them, so the hooks — which are — leave the mark here.
+ */
+export function markSessionAsked(db: DatabaseSync, sessionId: string): void {
+  runSql(
+    db,
+    "INSERT INTO nudge_state (session_id, interactions, updated_at, asked) VALUES (?, 0, ?, 1) " +
+      "ON CONFLICT(session_id) DO UPDATE SET asked = 1",
+    sessionId,
+    new Date().toISOString(),
+  );
+}
+
+export function isSessionAsked(db: DatabaseSync, sessionId: string): boolean {
+  const row = getRow(db, "SELECT asked FROM nudge_state WHERE session_id = ?", sessionId);
+  return Number(row?.asked ?? 0) === 1;
+}
+
+/**
+ * Restart the counters an answered cue has used up. `global` counts every session together,
+ * so all of them restart; `session` restarts only the sessions that were asked — every other
+ * session keeps the stops it has counted on its own.
+ */
+function restartAnsweredCounters(db: DatabaseSync, scope: NudgeScope): void {
+  runSql(
+    db,
+    scope === "global" ? "DELETE FROM nudge_state" : "DELETE FROM nudge_state WHERE asked = 1",
+  );
+}
+
+/** A lesson was recorded: the cue is answered and the retry window disarms. */
+export function resetNudge(db: DatabaseSync, scope: NudgeScope): void {
+  restartAnsweredCounters(db, scope);
   runSql(db, "UPDATE cue_state SET pending = 0 WHERE id = 1");
 }
 
@@ -954,30 +989,53 @@ export function getCueState(db: DatabaseSync): CueState {
   };
 }
 
-/** A cue was emitted: re-start pacing from zero and arm the shorter retry threshold. */
-export function markCuePending(db: DatabaseSync): void {
+/**
+ * Whether the shorter retry threshold applies to this session's next stop: a cue it was
+ * asked is still unanswered. With `global` pacing the open cue belongs to every session.
+ */
+export function isRetryArmed(db: DatabaseSync, sessionId: string, scope: NudgeScope): boolean {
+  return scope === "global" ? getCueState(db).pending : isSessionAsked(db, sessionId);
+}
+
+/**
+ * A cue was emitted to `sessionId`: pacing restarts from zero and the shorter retry
+ * threshold is armed — for every session when they count together (`global`), for the
+ * asked session alone otherwise.
+ */
+export function markCuePending(db: DatabaseSync, sessionId: string, scope: NudgeScope): void {
+  const now = new Date().toISOString();
   runSql(
     db,
     "INSERT INTO cue_state (id, pending, last_cue_at) VALUES (1, 1, ?) " +
       "ON CONFLICT(id) DO UPDATE SET pending = 1, last_cue_at = excluded.last_cue_at",
-    new Date().toISOString(),
+    now,
   );
-  runSql(db, "DELETE FROM nudge_state");
+  if (scope === "global") {
+    runSql(db, "DELETE FROM nudge_state");
+    return;
+  }
+  runSql(
+    db,
+    "INSERT INTO nudge_state (session_id, interactions, updated_at, asked) VALUES (?, 0, ?, 1) " +
+      "ON CONFLICT(session_id) DO UPDATE SET interactions = 0, asked = 1",
+    sessionId,
+    now,
+  );
 }
 
 /**
- * The model declined explicitly (skip_lesson): the pacing window is resolved just like
- * a delivered lesson — counters restart, the retry window disarms, the why is kept.
+ * The model declined explicitly (skip_lesson): the cue is answered just like a delivered
+ * lesson — the asked counters restart, the retry window disarms, the why is kept.
  * This also lets a primed turn resolve BEFORE the Stop hook, so no block is needed.
  */
-export function clearCuePending(db: DatabaseSync, reason?: string): void {
+export function clearCuePending(db: DatabaseSync, scope: NudgeScope, reason?: string): void {
   runSql(
     db,
     "INSERT INTO cue_state (id, pending, last_skip_reason) VALUES (1, 0, ?) " +
       "ON CONFLICT(id) DO UPDATE SET pending = 0, last_skip_reason = excluded.last_skip_reason",
     reason ?? null,
   );
-  runSql(db, "DELETE FROM nudge_state");
+  restartAnsweredCounters(db, scope);
 }
 
 export function isOnboardingComplete(db: DatabaseSync): { knowledge_ready: boolean } {
