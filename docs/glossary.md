@@ -131,7 +131,9 @@ next cue is due. In Claude Code and Codex CLI, plan-mode replies don't count.
 ### Cue {/* #cue */}
 
 A hook's signal to your agent that a lesson is due. Your agent answers with a lesson or, with
-nothing worth teaching, declines. Lesson cues pause while a course is in progress.
+nothing worth teaching, declines. Lesson cues keep coming while a course is in progress, unless you
+set `nudge_in_course` to `pause`. Set `nudge_every` to 0 (`devcoach set nudge off`) and no cue comes at
+all: you get a lesson when you ask for one.
 [One coached turn →](./how-it-works.md#coaching-loop)
 
 ## Courses {/* #courses */}
@@ -181,7 +183,7 @@ Your lessons, knowledge map, courses and settings in your browser, where you can
 
 The folder your coaching data lives in: a SQLite database (`coaching.db`), the coaching notebook
 (`learning-state.md`) and your course files (`courses/`). Every agent on the computer uses it.
-[Where it lives →](./reference/configuration.md#data-location)
+[Where it lives →](./reference/data.md#data-location)
 
 ### `devcoach doctor` {/* #doctor */}
 

@@ -20,6 +20,25 @@ export const readSkill = (): string => {
   return readFileSync(join(base, "SKILL.md"), "utf8");
 };
 
+/**
+ * One lesson-format file of the skill (assets/formats/<name>.md): the instructions a model
+ * follows to write the card. The files are the source; the briefing hands the active one over.
+ */
+export function readLessonFormat(name: string): string {
+  const base = findAssets();
+  if (base === null || !/^[a-z-]+$/.test(name)) return "";
+  try {
+    return readFileSync(join(base, "formats", `${name}.md`), "utf8");
+  } catch {
+    return "";
+  }
+}
+
+/** Every lesson-format file, for the copies of the skill folder (`devcoach install`). */
+export function readSkillFormats(): SkillReference[] {
+  return readMarkdownFolder("formats");
+}
+
 export interface SkillReference {
   name: string;
   content: string;
@@ -31,13 +50,18 @@ export interface SkillReference {
  * without a skill directory (Claude Desktop).
  */
 export function readSkillReferences(): SkillReference[] {
+  return readMarkdownFolder("references");
+}
+
+/** The markdown files of one folder of the skill, by name; none when the folder is missing. */
+function readMarkdownFolder(folder: string): SkillReference[] {
   const base = findAssets();
   if (base === null) return [];
   try {
-    return readdirSync(join(base, "references"))
+    return readdirSync(join(base, folder))
       .filter((f) => f.endsWith(".md"))
-      .sort()
-      .map((f) => ({ name: f, content: readFileSync(join(base, "references", f), "utf8") }));
+      .sort((a, b) => a.localeCompare(b))
+      .map((f) => ({ name: f, content: readFileSync(join(base, folder, f), "utf8") }));
   } catch {
     return [];
   }

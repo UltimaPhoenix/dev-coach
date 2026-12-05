@@ -218,12 +218,12 @@ export function buildLessonCue(nextLessonNumber: number, client: HookClient = "c
     "If the devcoach skill is not available, fall back to: call get_briefing (one call: " +
     "profile, taught topics, notebook); pick ONE untaught profile topic at or " +
     "above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs " +
-    "tied to the task plus a `💡 *Senior tip:*` line, clean markdown without bands or a " +
-    "title line); THEN write the card as the FINAL message of the turn: plain markdown (no " +
-    "'>' blockquote) between two band headings `### ──────── 🎓 devcoach ────────` and " +
-    "`### ──────── [topic] · [level] ────────`, with `**[Title]** · [Category] · [Level]`, " +
-    "the body you passed, and the tip — saving is not showing; the card in the final " +
-    "message is the only thing the user sees. If instead the work does not warrant a lesson " +
+    "tied to the task plus a `💡 **Senior tip:**` line, clean markdown: no '>' markers, no " +
+    "header, no title line); THEN write the card as the FINAL message of the turn: ONE " +
+    "markdown blockquote where EVERY line starts with '>' (blank lines and code lines too) — " +
+    "first `> \\`🎓 devcoach\\` · [topic] · [level]`, then `> **[Title]**`, then the body you " +
+    "passed and the tip — saving is not showing; the card in the final message is the only " +
+    "thing the user sees. If instead the work does not warrant a lesson " +
     "(pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a " +
     "one-line reason.\n\n" +
     "The rate-limit check is already done by this hook — skip it. Work in silence: never " +
@@ -242,7 +242,8 @@ type StopDecision =
  * a single lock/journal cycle, and atomic against a concurrent stop (two sessions
  * can never both cue from the same counter state).
  *
- * Order: forced-continuation suppression → onboarding → cue engine.
+ * Order: forced-continuation suppression → onboarding → cue engine (plan mode, the course
+ * pause the user may have asked for, pacing, rate limit).
  */
 function decideStop(
   conn: DatabaseSync,
@@ -257,10 +258,6 @@ function decideStop(
     if (!opts.onboardCue || plan) return { kind: "silent", note: "onboarding not complete" };
     return { kind: "onboard", note: "onboarding cue (empty knowledge)" };
   }
-  // A course in progress is a multi-turn conversation (prerequisite Q&A, one step per message):
-  // a lesson cue landing in the middle would force a dead skip_lesson turn. Pause without
-  // touching the counters; cues resume as soon as the course is completed or abandoned.
-  if (db.hasActiveCourse(conn)) return { kind: "silent", note: "course in progress — cues paused" };
   const d = coach.evaluateCue(conn, payload.session_id, { planMode: plan });
   return d.cue
     ? { kind: "cue", nextLessonNumber: d.nextLessonNumber, note: d.reason }
@@ -351,11 +348,11 @@ const PROMPT_EVENT_NAME: Record<HookClient, string> = {
 };
 
 /**
- * Prompt-stage hook (Claude/Codex UserPromptSubmit, Gemini BeforeAgent): read-only peek
- * (never bumps — the stop hook owns the counter). When this turn's stop would reach the
- * pacing threshold, prime the model up front via invisible additionalContext so the
- * lesson lands at the natural end of the reply; the stop hook stays as enforcement if
- * it doesn't.
+ * Prompt-stage hook (Claude/Codex UserPromptSubmit, Gemini BeforeAgent): a peek that never
+ * bumps — the stop hook owns the counter. When this turn's stop would reach the pacing
+ * threshold, prime the model up front via invisible additionalContext so the lesson lands
+ * at the natural end of the reply, and mark this session as the one that was asked (the
+ * only write, `coach.primeCue`); the stop hook stays as enforcement if it doesn't.
  */
 export function cmdPromptHook(
   payload: HookPayload = readHookPayload(),
@@ -368,10 +365,7 @@ export function cmdPromptHook(
   try {
     // Read-only on a newer database: a primed lesson could not be saved — never prime.
     wouldCue = db.withConnection(
-      (conn) =>
-        db.compatOf(conn) === null &&
-        !db.hasActiveCourse(conn) &&
-        coach.explainCue(conn, payload.session_id).wouldCue,
+      (conn) => db.compatOf(conn) === null && coach.primeCue(conn, payload.session_id),
     );
   } catch (err) {
     hookDebugLog(hookName, payload.session_id, `error: ${err}`);

@@ -129,7 +129,7 @@ learning*, 4–6 *comfortable*, 7–9 *strong*, 10 *expert*. Once the list is co
 
 On a new machine? Give the path of your devcoach backup zip: your settings, knowledge map, lessons,
 notebook and courses are restored. What a restore keeps and replaces is in
-[Configuration](../reference/configuration.md#backup-strategy).
+[Your data](../reference/data.md#backup-strategy).
 
 ## Your first lesson
 
@@ -157,6 +157,30 @@ Each lesson is saved with where it happened: project folder, repository, branch 
 then Claude Code also shows *🎓 devcoach: checking whether a lesson is due…* next to a generic *Stop
 hook error occurred*: that is devcoach asking for the lesson, and it is harmless
 ([Troubleshooting](../troubleshooting.md)).
+
+### Choosing how the card looks
+
+The card has four formats, and you can see each one before you choose:
+
+- **In the terminal**, `devcoach set lesson_format` opens a picker: move with ↑/↓ and the lesson
+  below is redrawn in the highlighted format; Enter saves, Esc leaves it as it was.
+  `devcoach set lesson_format boxed` sets one directly and prints the same preview.
+- **On the dashboard**, Settings has *Lesson card in the chat*: the preview under the list changes
+  as you pick.
+- `devcoach setup` asks for it too, and so can your agent (*use the boxed lesson format*).
+
+| Format | What you see |
+| --- | --- |
+| `quote-color` (default) | One quote from the `🎓 devcoach` label to the tip, with the rail and the label in devcoach's teal and the text upright. |
+| `boxed` | The same lesson inside a closed teal frame. |
+| `quote` | The plain quote: a grey rail, and in Claude Code the text in italics. |
+| `bands` | Two bold dash bands around the lesson, the card of earlier versions. |
+
+Teal and the frame are painted by devcoach, not written by the model, so they show where
+devcoach can draw: Claude Code with the devcoach plugin. In Gemini CLI, Codex CLI, the Claude
+Desktop chat, or with devcoach installed without the plugin, `quote-color` and `boxed` are the
+plain quote. In Claude Code the card takes its colour when the reply is complete; while it is
+being written it shows as the plain quote. A new format applies from the next lesson.
 
 ## The feedback loop
 
@@ -213,10 +237,12 @@ defaults:
 
 - **Each reply your agent finishes is one interaction.** In Claude Code and Codex CLI, plan-mode
   replies don't count. A cue comes after a set number of them in one chat, so a short chat can end
-  without a lesson.
+  without a lesson. Each chat keeps its own count: a lesson or a skipped cue in one chat never
+  restarts another's.
 - **The daily cap counts any 24 hours**, not the calendar day, and the gap keeps two cued lessons
   apart.
-- **While a course is in progress,** lesson cues pause.
+- **A course in progress changes nothing** by default. To hold cues until it is over:
+  `devcoach set nudge_in_course pause`.
 
 To change the pace from a terminal:
 
@@ -234,8 +260,17 @@ Or ask your agent (*set my max lessons per day to 3*), or use the Settings page 
 [Configuration](../reference/configuration.md#rate-limits).
 
 **Fewer still, or none?** The fewest the settings allow is `nudge_every` 1000 with `max_per_day` 1.
-`nudge_every` 0 is not *off*: it cues on every reply. To stop lessons (your data stays in
-`~/.devcoach`):
+To get lessons only when you ask for one, turn the cues off:
+
+```bash
+# No lesson on its own; "teach me something" still works
+devcoach set nudge off
+# Back to the default pace
+devcoach set nudge on
+```
+
+`nudge off` sets `nudge_every` to 0; on the dashboard's Settings page, put 0 in *Interactions
+between lessons*. To stop devcoach altogether (your data stays in `~/.devcoach`):
 
 ```bash
 # Plugin: pause (enable resumes)

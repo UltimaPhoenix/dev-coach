@@ -1,3 +1,23 @@
+# The CLA check is the one required status on `develop` and `main`.
+#
+# It runs on `pull_request_target` because a fork's pull request gets a read-only token under
+# `pull_request`, and the action has to write the status, the comment and the signature. Since
+# 2026-12-02 GitHub blocks that event on public repositories by default: the run ends in
+# `startup_failure` with no job, the status never arrives and every pull request stays BLOCKED
+# (seen on #214).
+#
+# The repository therefore carries an Actions policy (Settings → Actions → Policies, "CLA
+# Assistant may run on pull_request_target") that allows `issue_comment` and
+# `pull_request_target` for THIS file only. Its definition is `.github/actions-policy-cla.json`;
+# to recreate it:
+#
+#   gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" \
+#     repos/UltimaPhoenix/dev-coach/actions/policies --input .github/actions-policy-cla.json
+#
+# Keep `conditions.workflow_path`: a policy without it restricts the events of EVERY workflow
+# (CI would stop starting on push). A new trigger in this file must be added to the policy's
+# `allowed_events` too. The job is safe under this event because it never checks out or runs the
+# pull request's code — keep it that way.
 name: CLA Assistant
 
 on:

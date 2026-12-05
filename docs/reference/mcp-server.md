@@ -403,11 +403,13 @@ Set one setting by key:
 
 - `max_per_day`: 1–20
 - `min_gap_minutes`: 0–1440
-- `nudge_every`: 0–1000
+- `nudge_every`: 0–1000 (1: a cue on every reply; 0: lesson cues off, no lesson the user did not ask for)
 - `nudge_scope`: `session` or `global`
+- `nudge_in_course`: `continue` or `pause`
+- `lesson_format`: `quote-color`, `boxed`, `quote` or `bands`
 - `share_name`: ≤ 80 chars, empty clears
 
-`value` is always passed as a string. Returns all seven settings. `ui_theme` and `ui_home` are set on
+`value` is always passed as a string. Returns all eight settings. `ui_theme` and `ui_home` are set on
 the dashboard.
 
 ### When a call fails
@@ -474,7 +476,7 @@ yourself ([Install](../install/index.md) shows what each agent gets).
 
 ## Data models
 
-The database tables are in [Database schema](configuration.md#database-schema-reference). `log_lesson`
+The database tables are in [Database schema](data.md#database-schema-reference). `log_lesson`
 takes these arguments (snake_case, checked by Zod):
 
 ```json title="log_lesson arguments"

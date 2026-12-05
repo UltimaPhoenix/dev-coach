@@ -12,7 +12,7 @@ import * as courses from "../core/courses";
 import * as db from "../core/db";
 import { detectGitUserName } from "../core/git";
 import { hasCode, hasHighlighter, highlighterBlock } from "../core/highlighter";
-import type { KnowledgeEntry, Lesson, UiHome } from "../core/models";
+import { type KnowledgeEntry, type Lesson, parseLessonFormat, type UiHome } from "../core/models";
 import { type Channel, describeRuntime, doctorHint } from "../core/runtime";
 import {
   buildSharePayload,
@@ -282,7 +282,11 @@ export function createApp(opts: AppOptions = {}): Hono {
         allGroups: profile.groups.map((g) => g.name),
         stats,
         rateLimit,
-        pacing: { maxPerDay: settings.max_per_day, minGapMinutes: settings.min_gap_minutes },
+        pacing: {
+          maxPerDay: settings.max_per_day,
+          minGapMinutes: settings.min_gap_minutes,
+          cuesOff: settings.nudge_every === 0,
+        },
         doctor,
         uiTheme: settings.ui_theme,
       }),
@@ -492,6 +496,7 @@ export function createApp(opts: AppOptions = {}): Hono {
         pacing: {
           maxPerDay: data.settings.max_per_day,
           minGapMinutes: data.settings.min_gap_minutes,
+          cuesOff: data.settings.nudge_every === 0,
         },
         doctor,
       }),
@@ -772,6 +777,8 @@ export function createApp(opts: AppOptions = {}): Hono {
     const nudgeEvery = Math.max(0, Number.parseInt(textField(body, "nudge_every", "10"), 10) || 0);
     let nudgeScope = textField(body, "nudge_scope", "session");
     if (nudgeScope !== "session" && nudgeScope !== "global") nudgeScope = "session";
+    const nudgeInCourse = textField(body, "nudge_in_course") === "pause" ? "pause" : "continue";
+    const lessonFormat = parseLessonFormat(textField(body, "lesson_format"));
     db.withConnection((conn) => {
       db.setSetting(conn, "max_per_day", String(maxPerDay));
       db.setSetting(conn, "min_gap_minutes", String(Number.isNaN(minGap) ? 240 : minGap));
@@ -779,6 +786,8 @@ export function createApp(opts: AppOptions = {}): Hono {
       db.setSetting(conn, "ui_home", home);
       db.setSetting(conn, "nudge_every", String(nudgeEvery));
       db.setSetting(conn, "nudge_scope", nudgeScope);
+      db.setSetting(conn, "nudge_in_course", nudgeInCourse);
+      db.setSetting(conn, "lesson_format", lessonFormat);
       db.setSetting(conn, "share_name", db.normalizeShareName(textField(body, "share_name")));
     });
     return c.redirect("/settings", 303);

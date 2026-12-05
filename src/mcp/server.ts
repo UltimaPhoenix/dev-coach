@@ -6,6 +6,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
@@ -21,14 +22,19 @@ import {
   CourseStepStatusSchema,
   confidenceInputSchema,
   FeedbackSchema,
+  LESSON_FORMATS,
   type Lesson,
+  LessonFormatSchema,
   LevelSchema,
+  NudgeInCourseSchema,
   NudgeScopeSchema,
   parseLesson,
   RepositoryPlatformSchema,
   UiHomeSchema,
   UiThemeSchema,
+  writtenAs,
 } from "../core/models";
+import { stripCardChrome } from "../core/prompts";
 import { describeRuntime, displayPath, runtimeLine } from "../core/runtime";
 import {
   buildSharePayload,
@@ -41,7 +47,7 @@ import {
   sharedLessonFilename,
 } from "../core/share";
 import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
-import { readSkill, readSkillReferences } from "../skill";
+import { readLessonFormat, readSkill, readSkillReferences } from "../skill";
 import { VERSION } from "../version";
 
 // ── Result helpers ───────────────────────────────────────────────────────────
@@ -84,15 +90,23 @@ const lessonOutput = z.object({
 // placed there is never seen (verified via session transcripts).
 const logLessonOutput = lessonOutput.extend({
   reply_check: z.string(),
+  // The format the card is written in: what the client's painter draws it as.
+  lesson_format: LessonFormatSchema,
 });
 
 const CARD_REPLY_CHECK =
   "Saved — but saving does NOT display anything. The user sees ONLY plain text you " +
   "write in your reply; the title/body inside this tool call's ARGUMENTS are invisible " +
   "to them, and having composed them does not count as having shown the card. Did you " +
-  "already write the full card (both ### band headings + title line + body + tip) as " +
-  "plain reply text, outside any tool call? If yes: output nothing. If no: write the " +
-  "card now, as the final text of your reply. Never write it twice.";
+  "already write the full card (in the lesson format the briefing gave you: its header, the " +
+  "title, the body, the tip) as plain reply text, outside any tool call? If yes: output nothing. " +
+  "If no: write the card now, as the final text of your reply. Never write it twice.";
+
+/** The active lesson format and the text of its file: what a model follows to write the card. */
+function lessonFormatPayload(c: DatabaseSync): { name: string; instructions: string } {
+  const name = db.getSettings(c).lesson_format;
+  return { name, instructions: readLessonFormat(writtenAs(name)) };
+}
 
 /** Present when this devcoach is older than the database it opened (read-only, see core/db). */
 const compatOutput = z
@@ -119,6 +133,8 @@ const settingsOutput = z.object({
   ui_home: UiHomeSchema,
   nudge_every: z.number().int(),
   nudge_scope: NudgeScopeSchema,
+  nudge_in_course: NudgeInCourseSchema,
+  lesson_format: LessonFormatSchema,
   share_name: z.string().nullable(),
 });
 
@@ -223,6 +239,10 @@ function briefingPayload(): Payload {
           needs_onboarding: !(knowledgeReady && notebookReady),
         },
         rate_limit: rateLimit,
+        // "off" (`nudge_every` 0): the user turned lesson cues off — no lesson unless they ask.
+        nudge: db.getSettings(c).nudge_every === 0 ? "off" : "on",
+        // How the card is written: the user's setting and the instructions of its format file.
+        lesson_format: lessonFormatPayload(c),
         taught_topics: coach.listTaughtTopics(c),
         profile: coach.getProfile(c),
         // Non-null when this devcoach is older than the file: reads work, writes will fail.
@@ -340,9 +360,9 @@ export function createServer(): McpServer {
           .string()
           .min(1)
           .describe(
-            "Clean lesson markdown: the prose + 💡 Senior tip only — NO card bands, NO '>' " +
-              "blockquote, and do not repeat title/category/level (those are their own fields). " +
-              "Required, non-empty.",
+            "Clean lesson markdown: the prose + 💡 Senior tip only — NOT the card: no '>' " +
+              "quote markers, no `🎓 devcoach` header, no title/topic/level line (those are their " +
+              "own fields), no feedback line. Required, non-empty.",
           ),
         task_context: z.string().nullish().describe("What the user was doing when taught"),
         project: z.string().nullish().describe("Project name (auto-detected from git if omitted)"),
@@ -379,7 +399,8 @@ export function createServer(): McpServer {
           title: args.title,
           level: args.level,
           summary: args.summary,
-          body: args.body,
+          // The card is chat chrome: stored, shared and shown on the dashboard is the body alone.
+          body: stripCardChrome(args.body, args.title),
           task_context: args.task_context ?? null,
           project: args.project ?? git.project ?? usage.project ?? null,
           repository: args.repository ?? git.repository ?? usage.repository ?? null,
@@ -392,10 +413,12 @@ export function createServer(): McpServer {
             usage.repository_platform ??
             null,
         });
-        db.withConnection((c) => {
+        const lessonFormat = db.withConnection((c) => {
           db.insertLesson(c, lesson);
-          // A lesson was delivered → reset the interaction-pacing counters.
-          db.resetNudge(c);
+          // A lesson was delivered → the cue is answered: the asked counters restart.
+          const settings = db.getSettings(c);
+          db.resetNudge(c, settings.nudge_scope);
+          return settings.lesson_format;
         });
 
         // Deliberately NO elicitation here: the card-last flow means log_lesson runs
@@ -411,7 +434,11 @@ export function createServer(): McpServer {
         // doubling the card.
         return {
           content: [txt(`Lesson saved. ${CARD_REPLY_CHECK}`), txt(JSON.stringify(lesson))],
-          structuredContent: { ...lesson, reply_check: CARD_REPLY_CHECK },
+          structuredContent: {
+            ...lesson,
+            reply_check: CARD_REPLY_CHECK,
+            lesson_format: lessonFormat,
+          },
         };
       } catch (err) {
         return errResult(`log_lesson failed: ${err}`);
@@ -635,7 +662,7 @@ export function createServer(): McpServer {
     },
     async (args) => {
       try {
-        db.withConnection((c) => db.clearCuePending(c, args.reason));
+        db.withConnection((c) => db.clearCuePending(c, db.getSettings(c).nudge_scope, args.reason));
         return { content: [txt("Cue skipped — pacing re-armed. Output nothing to the user.")] };
       } catch (err) {
         return errResult(`skip_lesson failed: ${err}`);
@@ -756,16 +783,31 @@ export function createServer(): McpServer {
       description:
         "Update a coaching setting. max_per_day: integer 1-20. min_gap_minutes: integer 0-1440 " +
         "(0 = no cooldown). nudge_every: integer 0-1000 interactions between lesson cues " +
-        "(0 = cue every turn). nudge_scope: 'session' | 'global'. share_name: the sender name " +
-        "proposed when sharing a lesson (max 80 chars, empty clears). Returns the full updated Settings.",
+        "(1 = a cue on every turn; 0 = off: no cue, and no lesson the user did not ask for). nudge_scope: 'session' | 'global'. nudge_in_course: 'continue' " +
+        "(lesson cues keep coming while a course is in progress — the default) | 'pause' (they " +
+        "wait until it is completed or abandoned). lesson_format: how the lesson card is " +
+        "written in the chat — 'quote-color' (the default: a quote, painted in devcoach's teal " +
+        "where the client can), 'boxed' (a quote, painted as a closed teal frame where the " +
+        "client can), 'quote' (the plain quote) or 'bands' (two dash bands, the card of " +
+        "earlier versions). share_name: the sender name proposed when " +
+        "sharing a lesson (max 80 chars, empty clears). Returns the full updated Settings.",
       inputSchema: z.object({
         key: z
-          .enum(["max_per_day", "min_gap_minutes", "nudge_every", "nudge_scope", "share_name"])
+          .enum([
+            "max_per_day",
+            "min_gap_minutes",
+            "nudge_every",
+            "nudge_scope",
+            "nudge_in_course",
+            "lesson_format",
+            "share_name",
+          ])
           .describe("Setting key"),
         value: z
           .string()
           .describe(
-            "New value (integer string; 'session'|'global' for nudge_scope; free text for share_name)",
+            "New value (integer string; 'session'|'global' for nudge_scope; 'continue'|'pause' " +
+              "for nudge_in_course; a format name for lesson_format; free text for share_name)",
           ),
       }),
       outputSchema: settingsOutput,
@@ -793,6 +835,18 @@ export function createServer(): McpServer {
       if (args.key === "nudge_scope") {
         if (args.value !== "session" && args.value !== "global") {
           return errResult("nudge_scope must be 'session' or 'global'");
+        }
+        return save(args.value);
+      }
+      if (args.key === "nudge_in_course") {
+        if (args.value !== "continue" && args.value !== "pause") {
+          return errResult("nudge_in_course must be 'continue' or 'pause'");
+        }
+        return save(args.value);
+      }
+      if (args.key === "lesson_format") {
+        if (!LessonFormatSchema.safeParse(args.value).success) {
+          return errResult(`lesson_format must be one of: ${LESSON_FORMATS.join(", ")}`);
         }
         return save(args.value);
       }

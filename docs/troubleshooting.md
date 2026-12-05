@@ -194,7 +194,8 @@ the blocking fallback only fires when that didn't happen. In a [hook trace](#hoo
 ## No lesson appears {/* #no-lessons */}
 
 The pace is yours to set. By default a lesson cue comes about every 10 interactions in a chat
-session, at most 2 lessons a day and at least 4 hours apart, so most turns end without one. When a
+session, at most 2 lessons a day and at least 4 hours apart, so most turns end without one. If you
+turned lesson cues off, none comes until you run `devcoach set nudge on`. When a
 task ends, the hooks run eight checks in this order and stop at the first one that fails:
 
 <div className="row">
@@ -215,8 +216,8 @@ flowchart TD
 | 1 · Hooks wired | doctor: `✗ no devcoach hooks` → run `devcoach install` |
 | 2 · Database not from a newer devcoach | `error: SchemaTooNewError` → [update this install](#database-newer) |
 | 3 · Profile set up | `onboarding cue` → answer the setup question |
-| 4 · No course in progress | `course in progress` → finish or abandon the course |
-| 5 · Not in plan mode | `plan mode` → leave plan mode |
+| 4 · Not in plan mode | `plan mode` → leave plan mode |
+| 5 · Cues not set to wait for a course | `course in progress` → finish or abandon the course, or `devcoach set nudge_in_course continue` |
 | 6 · 10th counted turn (3rd after an unanswered cue) | `paced (4/10)` → keep working, or lower `nudge_every` |
 | 7 · Under 2 lessons in 24 hours | `rate limited: Daily limit reached` → wait, or raise `max_per_day` |
 | 8 · 4 hours since the last one | `rate limited: Too soon` → wait, or lower `min_gap_minutes` |
@@ -256,19 +257,17 @@ tail -f ~/.devcoach/hook.log     # in a second terminal
 One session on the demo data:
 
 ```text title="~/.devcoach/hook.log"
-2026-11-21T23:32:47.045Z prompt-hook 0bfef42a no prime
-2026-11-21T23:32:47.206Z stop-hook 0bfef42a course in progress — cues paused
-2026-11-21T23:32:47.951Z prompt-hook 0bfef42a no prime
-2026-11-21T23:32:48.076Z stop-hook 0bfef42a paced (1/10)
+2026-12-04T20:18:48.961Z prompt-hook 0bfef42a no prime
+2026-12-04T20:18:49.207Z stop-hook 0bfef42a paced (1/10)
 …
-2026-11-21T23:32:48.513Z stop-hook 0bfef42a paced (3/10)
+2026-12-04T20:18:50.179Z stop-hook 0bfef42a paced (3/10)
 …
-2026-11-21T23:32:49.894Z prompt-hook 0bfef42a priming
-2026-11-21T23:32:50.023Z stop-hook 0bfef42a cue (10/10)
-2026-11-21T23:32:50.472Z stop-hook 0bfef42a hook-forced continuation
+2026-12-04T20:18:53.332Z prompt-hook 0bfef42a priming
+2026-12-04T20:18:53.577Z stop-hook 0bfef42a cue (10/10)
+2026-12-04T20:18:53.819Z stop-hook 0bfef42a hook-forced continuation
 …
-2026-11-21T23:32:52.658Z prompt-hook 0bfef42a no prime
-2026-11-21T23:32:52.785Z stop-hook 0bfef42a rate limited: Too soon: last lesson 0m ago, minimum interval is 4h 0m (3h 59m remaining)
+2026-12-04T20:18:58.930Z prompt-hook 0bfef42a no prime
+2026-12-04T20:18:59.177Z stop-hook 0bfef42a rate limited: Too soon: last lesson 0m ago, minimum interval is 4h 0m (3h 59m remaining)
 ```
 
 <details>
@@ -276,7 +275,8 @@ One session on the demo data:
 
 | Decision | What it means |
 |---|---|
-| `course in progress — cues paused` | A [course](./usage/courses.md#what-happens-next) is active. Cues pause, without counting, until it is completed or abandoned |
+| `lesson cues are off — lessons only on request` | `nudge_every` is 0 (`devcoach set nudge off`). No turn is counted and no cue comes; ask your agent for a lesson, or `devcoach set nudge on` |
+| `course in progress — cues paused` | A [course](./usage/courses.md#what-happens-next) is active and you set `nudge_in_course` to `pause`. Cues wait, without counting, until it is completed or abandoned. With the default (`continue`) this line never appears |
 | `paced (3/10)` | This stop counted: 3 of the `nudge_every` interactions before the next cue |
 | `priming` · `no prime` | Checked when you send a prompt: would this turn's stop cue a lesson? If so, the agent is told up front, so the lesson can land inside the reply |
 | `cue (10/10)` | The Stop hook asks for the lesson. With priming in place this is the fallback, for a turn that ended without one (see [above](#stop-hook-error)) |

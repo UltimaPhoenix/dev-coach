@@ -65,6 +65,64 @@ describe("web app", () => {
     expect(settings).toContain('name="ui_home" value="auto" checked');
   });
 
+  it("settings: 0 interactions between lessons turns the cues off, and the form says so", async () => {
+    const before = db.withConnection((c) => db.getSettings(c).nudge_every);
+    const page = await (await get("/settings")).text();
+    expect(page).toContain("0 turns cues off: lessons only when you ask for one.");
+    expect(page).not.toContain('name="nudge"');
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge_every: "0" });
+    expect(db.withConnection((c) => db.getSettings(c).nudge_every)).toBe(0);
+    expect(await (await get("/settings")).text()).toContain(
+      'name="nudge_every" min="0" max="1000" value="0"',
+    );
+    await post("/settings", {
+      max_per_day: "2",
+      min_gap_minutes: "240",
+      nudge_every: String(before),
+    });
+    expect(db.withConnection((c) => db.getSettings(c).nudge_every)).toBe(before);
+  });
+
+  it("settings offers what lesson cues do during a course; cues continue unless asked", async () => {
+    const before = await (await get("/settings")).text();
+    expect(before).toContain('<option value="continue" selected>');
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge_in_course: "pause" });
+    expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("pause");
+    expect(await (await get("/settings")).text()).toContain('<option value="pause" selected>');
+    // a form without the field, or with a value nobody offers, falls back to the default
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge_in_course: "bogus" });
+    expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("continue");
+  });
+
+  it("settings offers the lesson card's format; teal is the default", async () => {
+    const before = await (await get("/settings")).text();
+    expect(before).toContain('<option value="quote-color" selected>');
+    for (const name of ["boxed", "quote", "bands"])
+      expect(before).toContain(`<option value="${name}" >`);
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_format: "boxed" });
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("boxed");
+    expect(await (await get("/settings")).text()).toContain('<option value="boxed" selected>');
+    // a form without the field, or with a name nobody offers, falls back to the default
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_format: "bogus" });
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("quote-color");
+  });
+
+  it("settings previews a lesson in every format and shows the selected one", async () => {
+    const page = await (await get("/settings")).text();
+    expect(page).toContain(`x-data="{ format: 'quote-color' }"`);
+    expect(page).toContain('x-model="format"');
+    for (const name of ["quote-color", "boxed", "quote", "bands"]) {
+      expect(page).toContain(`data-format-preview="${name}"`);
+      expect(page).toContain(`x-show="format === '${name}'"`);
+    }
+    // only the selected format is visible before Alpine runs
+    expect(page).toMatch(/x-show="format === 'quote-color'"\s+data-format-preview/);
+    expect(page).toMatch(/x-show="format === 'boxed'" style="display:none"/);
+    expect(page).toContain("Cache stampede: when every server hits the DB at once");
+    expect(page).toContain("──────── 🎓 devcoach ────────");
+    expect(page).toContain("Never painted.");
+  });
+
   it("GET /knowledge renders profile and reflects added topic", async () => {
     const added = await post("/knowledge", { topic: "rust", confidence: "7", group: "Languages" });
     expect(added.status).toBe(303);

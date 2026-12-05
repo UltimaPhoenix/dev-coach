@@ -153,17 +153,19 @@ They combine: `devcoach lessons --period week --level senior --starred`.
 | `settings` | Your pacing and sharing settings. |
 | `set max_per_day <n>` | 1 to 20; default 2. |
 | `set min_gap_minutes <n>` | 0 to 1440; default 240. |
-| `set nudge_every <n>` | 0 to 1000; default 10. 0 cues a lesson on every reply, within the two limits above. |
+| `set nudge <on\|off>` | Words for `nudge_every`: `off` sets it to 0, `on` sets it back to 10 when it was 0. |
+| `set nudge_every <n>` | 0 to 1000; default 10. 1 cues a lesson on every reply, within the two limits above. 0 turns lesson cues off: lessons only when you ask. |
 | `set nudge_scope <scope>` | `session` (default) or `global`. |
 | `set share_name <name>` | Up to 80 characters. `""` clears it, and your git `user.name` is used again. |
 
 </RefTable>
 
 :::warning[`devcoach set` does not check these ranges]
-It checks only that `nudge_scope` is `session` or `global`, that `nudge_every` starts with a whole
-number of 0 or more, and the length of `share_name`. Anything else is stored as you type it, and a
+`devcoach set lesson_format` with no value opens a picker with a preview of each format (in a
+terminal; a script must pass the value). It checks only that `nudge_scope` is `session` or `global`, that `nudge_in_course` is `continue` or
+`pause`, that `lesson_format` is `quote-color`, `boxed`, `quote` or `bands`, that `nudge_every` starts with a whole number of 0 or more, and the length of `share_name`. Anything else is stored as you type it, and a
 value out of range, or a word, can stop lessons or remove a limit. Your agent and the dashboard check the ranges.
-`devcoach settings` shows a `nudge_every` of 0 as `0 (off)`: it is not off. What each setting does:
+A `nudge_every` of 0 turns lesson cues off. What each setting does:
 [Configuration](../reference/configuration.md#settings).
 :::
 
@@ -197,7 +199,7 @@ not encrypted.
 
 The onboarding your agent offers, `devcoach setup` and the
 [dashboard's Settings page](./web-ui.md#settings-settings) can restore a backup too. What is inside the
-zip, and a dated daily backup: [Configuration & data](../reference/configuration.md#backup-strategy).
+zip, and a dated daily backup: [Your data](../reference/data.md#backup-strategy).
 
 ## Sharing a lesson
 

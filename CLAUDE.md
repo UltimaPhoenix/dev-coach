@@ -58,7 +58,7 @@ dev-coach/
 │   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult
 │   │   ├── db.ts           # node:sqlite schema + migrations + query helpers + DEFAULT_PROFILE
 │   │   ├── coach.ts        # rate limit, cue engine (evaluateCue/explainCue), profile, stats
-│   │   ├── git.ts  detect.ts  prompts.ts   # prompts.ts renders the lesson card (formatLessonForDisplay)
+│   │   ├── git.ts  detect.ts  prompts.ts   # prompts.ts: the lesson card (formatLessonForDisplay) + stripCardChrome
 │   │   ├── share.ts  share-fetch.ts   # lesson sharing: payload, code/link/.devcoach.md codecs, parseSharedInput; URL fetch
 │   │   ├── claude-history.ts   # cross-project stack scan of ~/.claude (projects map, manifests, activity, memories)
 │   │   ├── courses.ts      # courses: directory + document validation over the db.ts rows (see Courses below)
@@ -118,6 +118,13 @@ writer (one transaction, idempotent) for MCP, CLI and the dashboard. Schema v4 r
 Every tool registers a `title` + read-only/destructive annotations, a tight Zod `inputSchema` with
 `.describe()` on each param, `outputSchema`/`structuredContent` for model-shaped returns
 (`Lesson`/`Profile`/`Settings`), and returns `{ isError: true, … }` with a recovery hint on failure.
+**The card** is ONE markdown blockquote — `` > `🎓 devcoach` · topic · level ``, the bold title,
+the body, the `💡 **Senior tip:**`, every line behind `>` (blank and code lines too) — so a rail
+runs along the whole lesson in Claude Code and in the GFM chats; the feedback line sits under
+it, outside the quote (`formatLessonForDisplay` = the same shape for shares). `log_lesson`
+stores `stripCardChrome(body, title)`: the quote markers, the header, the title line, the
+feedback line and the `###` dash bands of the pre-2.8 card come off, so the database, the
+dashboard and every share hold the lesson only (a body that quotes a passage on purpose keeps it).
 `log_lesson` is a **pure save** — it never elicits — and resets the pacing counters. Inline
 elicitation was removed: in the card-last flow the tool runs before the card is visible, so the
 "Did that land?" dialog asked about an unseen lesson (observed live in Claude Code, which DOES
@@ -189,6 +196,44 @@ user-invocable slash commands, **not** auto-injected — so coaching is driven b
   repairs/normalizes hook entries without `--force` and skips them when the devcoach plugin is
   enabled (double registration would double-count).
 
+**The paint** (`assets/hooks/`, mirrored into `plugin/skills/devcoach/hooks/` by `plugin:sync`):
+Claude Code draws any quote with a grey rail and italics, and no markdown a model writes can
+carry a colour. `register.tsx` is a Claude Code *mod* (a hooks module, named under `modules` in
+`plugin/hooks/hooks.json` beside the classic hooks): its `ui.render` hook on `AssistantMessage`
+finds the quoted card (`card.ts` `splitCard`: the `🎓 devcoach` header outside any code fence),
+and draws it itself — `borderStyle="quote"` in the teal `accentFor(theme)` picks (the site's
+`#5eead4` / `#0f766e`, the terminal's cyan on the ANSI themes), the label in the same teal, the
+body through `Markdown`, upright. It changes the drawing only: the stored message stays the
+quote, the reply's own text goes through `next`. It calls `$.ui.resolve` and `$.config.list`
+and nothing else, and listens to devcoach's own two tools (a test holds that). Verified in real sessions (2.1.337, light and dark, 100
+and 64 columns): the streaming preview is NOT painted (the card turns teal when the reply is
+complete), `disableAllHooks` turns the module off too, a card shown inside a code fence is left
+alone. `card.ts` has no engine import so `tests/card-paint.test.ts` loads it as it is, and
+checks it against `formatLessonForDisplay`. Biome lints the mirror (`assets/` is ignored), so
+keep the source in its style.
+
+**Lesson formats** (`assets/formats/<name>.md`, the `lesson_format` setting, `LESSON_FORMATS`
+in `core/models.ts`): `quote-color` (default), `boxed`, `quote`, `bands`. The files are the
+source of how a card is written; `SKILL.md` only points at them and `get_briefing` hands the
+active one over as `lesson_format: { name, instructions }` (`lessonFormatPayload`), so the model
+needs no extra read. Two layers, never to be confused: what the model WRITES (`writtenAs`:
+`quote-color` and `boxed` are written exactly as `quote`; `bands` is the other text) and what
+devcoach PAINTS (`paintFor` in `assets/hooks/card.ts`: rail, box, none). The painter learns the
+format from devcoach's own tool results — `log_lesson` answers `lesson_format: <name>`,
+`get_briefing` the object — through a `tool.call` hook on those two tools under both server
+names; a `tool.call` hook receives an MCP tool's structured result as JSON TEXT (verified,
+2.1.337), hence `formatIn` parses. Until a result arrives (a resumed session, a shared lesson
+shown) the card gets the default rail. `devcoach share` and the hook's no-skill fallback always
+write the quote. Adding a format = a file in `assets/formats/`, a name in `LESSON_FORMATS`, a
+line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
+(`tests/lesson-formats.test.ts` holds files and names together).
+**Previews** (`core/card-preview.ts`): ONE description of how a sample lesson looks per format
+(frame, painted, italic, lines, a note), drawn twice — `cli/format-picker.ts` (ANSI:
+`renderCardPreview`, and `pickLessonFormat`, the raw-mode picker behind `devcoach set
+lesson_format` with no value; a missing value anywhere else stays a usage error, exit 2) and
+`lessonFormatPreview` in `web/views.ts` (all four rendered, Alpine `x-show` on the select's
+`x-model`). It mirrors what Claude Code shows; it never writes a card.
+
 **The launcher** (`assets/launcher/launch.mjs`, the single source for the plugin and the Gemini
 extension; `tests/launcher.test.ts` runs it as real child processes against a fake `npm`): installs
 the pinned devcoach once into `<data>/runtime/<version>/` — npm runs in `<version>.tmp-<pid>/` and
@@ -248,7 +293,8 @@ logs only method names since 2026-07, so not even the version was visible on goo
 `lessons` (19 cols incl. `categories` JSON, `feedback`, `starred`, git metadata, `body`,
 `imported` + `shared_by`), `courses` + `course_steps` (schema v5, see Courses below),
 `knowledge` (topic, confidence 0–10, updated_at), `settings`, `knowledge_group_names`,
-`knowledge_groups` (composite PK), `nudge_state` (per-session lesson-cue counter) and `cue_state`
+`knowledge_groups` (composite PK), `nudge_state` (per-session lesson-cue counter + `asked`, schema
+v7: a prime or a cue addressed to that session is not answered yet) and `cue_state`
 (single row: `pending`, `last_cue_at`, `last_skip_reason` — cue lifecycle; both runtime only,
 never backed up), `schema_migrations` (one-shot data migrations by name — runtime, never backed
 up) plus 6 indexes (incl. the unique `(course_id, anchor)` on `course_steps`). All DDL is
@@ -269,9 +315,15 @@ from the stamp OR the presence of `courses` (a v5+ build was here) — a stamp a
 downgraded never repeats them. An already-shipped build without the guard (≤ 2.4.0) is not
 protected; the ledger protects the data from it.
 `DEFAULT_SETTINGS`: `max_per_day=2`, `min_gap_minutes=240`, `ui_theme=system`, `ui_home=auto` (`/` → `/lessons` once a lesson exists, else `/knowledge`), `share_name=""`,
-`nudge_every=10` (interactions between lesson cues; 0 = every turn), `nudge_scope=session` (count
+`nudge_every=10` (interactions between lesson cues; 1 = every turn; **0 = off**: no hook ever cues
+and the briefing's derived `nudge: "off"` tells the agent not to volunteer a lesson — only explicit
+requests are served. `devcoach set nudge off|on` are CLI words for it, not a setting: `off` writes 0,
+`on` writes the default when it was 0. Until schema v8, 0 meant "every turn", like 1: the one-shot
+`v8-nudge-every-zero-is-one` rewrites a stored 0 to 1, and the schema bump keeps a build that still
+reads 0 as "every turn" read-only), `nudge_scope=session` (count
 per chat session, or `global`) — the quiet session-scoped pacing is an explicit product decision;
-never raise cue frequency by default.
+never raise cue frequency by default. `nudge_in_course=continue` (lesson cues during an active
+course; `pause` = wait until it is over).
 `DEFAULT_PROFILE` (`core/db.ts`) seeds 24 topics only via `complete_onboarding` (an empty knowledge
 table reliably means onboarding hasn't run).
 
@@ -319,8 +371,12 @@ document self-contained (disk, artifact). Vendored licences live in `THIRD_PARTY
 from a few words of its title (`get_lessons` `search`, several matches → a pick), explores
 prerequisites one question per message as Yes / Roughly / No choices, asks pick-type checks as
 choices and typed ones as text, keeps code in the seed's language (only JS-family code gets a real
-runner; the rest get simulations / predict-the-output / spot-the-bug), and **both hooks pause
-lesson cues while a course is active** (`db.hasActiveCourse`, no counter bump). `/devcoach:course`
+runner; the rest get simulations / predict-the-output / spot-the-bug). **A course in progress does
+not silence the coach** (user decision, 2026-12-04: a course lasts weeks and `hasActiveCourse` is
+global, so the old unconditional pause switched lessons off in every session): cues keep coming,
+and the skill answers one that lands on a course turn with `skip_lesson`. The pause is opt-in,
+`nudge_in_course=pause`, and lives in the cue engine (`cuesPausedByCourse` in `evaluateCue` /
+`explainCue`, no counter bump) so both hooks and `doctor`'s verdict agree. `/devcoach:course`
 is the plugin command.
 **The docs home runs the demo course** (`website/src/components/Tour`, the Courses tab): the
 `devcoach-demo-course` plugin in `website/docusaurus.config.ts` reads the screenshot fixture's course
@@ -391,13 +447,25 @@ short links (secret Gist) and ephemeral one-use links.
 ## Cue engine (`core/coach.ts`)
 
 `evaluateCue(db, sessionId, {planMode})` — the Stop hook's decision, mutating: plan-mode gate
-(plan turns never count nor cue) → onboarding gate → bump counter (`stop_hook_active` stops never
-reach it) → threshold (`pending ? min(NUDGE_RETRY_AFTER=3, nudge_every) : nudge_every`) →
-rate limit (denied stops keep accumulating) → cue: `markCuePending` (reset counters + arm retry).
-Every silent exit returns a human-readable `reason` (consumed by doctor + `DEVCOACH_HOOK_DEBUG`).
-`explainCue` is the read-only dry run (doctor verdict, prompt-hook priming). Resolution:
-`log_lesson` → `resetNudge`; `skip_lesson` → `clearCuePending(reason)`
-(both restart counters — a primed turn resolves BEFORE the Stop hook, so no block is needed).
+(plan turns never count nor cue) → onboarding gate → cues off (`nudge_every=0`, not counted) → course pause (only with
+`nudge_in_course=pause`, not counted) → bump counter (`stop_hook_active` stops never
+reach it) → threshold (`isRetryArmed ? min(NUDGE_RETRY_AFTER=3, nudge_every) : nudge_every`) →
+rate limit (denied stops keep accumulating) → cue: `markCuePending(session, scope)` (reset + arm
+retry). Every silent exit returns a human-readable `reason` (consumed by doctor +
+`DEVCOACH_HOOK_DEBUG`). `explainCue` is the read-only dry run (doctor verdict); `primeCue` is the
+prompt hook's version of it — the same dry run plus, when it primes, `markSessionAsked`.
+Resolution: `log_lesson` → `resetNudge(scope)`; `skip_lesson` → `clearCuePending(scope, reason)`
+(a primed turn resolves BEFORE the Stop hook, so no block is needed).
+**Who restarts** (the bug behind "devcoach went quiet", 2026-12): the MCP tools are never told
+which session calls them, so every cue, lesson and skip used to `DELETE FROM nudge_state` — with
+`nudge_scope=session` one long non-technical chat (primed every 10 turns, skipped every time)
+kept every working session from reaching its own threshold. The hooks know the session, so they
+mark it (`nudge_state.asked`: the prime in `primeCue`, the cue in `markCuePending`) and the answer
+restarts the asked rows only (`restartAnsweredCounters`); the retry window is per session
+(`isSessionAsked`). `global` keeps the old rules: one sum, one restart, `cue_state.pending` as the
+shared retry flag. A lesson nobody was asked for (user-requested, skill-initiated) restarts no
+counter under `session` — the rate limit is what keeps it from repeating. Two sessions primed in
+the same minutes both restart on the first answer: the error is always towards fewer cues.
 Note: current Claude Code shows a generic "Stop hook error occurred" notice on ANY blocking Stop
 hook (verified empirically) — hence priming-first design; blocks are the rare fallback.
 
@@ -532,7 +600,13 @@ deployment branch policy (develop, main, `v*`) refuses them on any other ref. In
 jobs the token lives in the `env` of the one step that pushes and reaches git as a header via
 `scripts/ci/git-token-auth.sh` (never in a URL, never on disk); actions are referenced by major
 tag (Dependabot's `github-actions` ecosystem bumps them). `npm` and `mcp-registry` stay tokenless
-(OIDC). The docs site
+(OIDC). **The CLA check and `pull_request_target`**: since 2026-12-02 GitHub blocks that
+event on public repositories by default (`startup_failure`, no job — the required `CLA Assistant`
+status never arrives and every PR is BLOCKED). The repository has an Actions policy that allows
+`issue_comment` + `pull_request_target` for `.github/workflows/cla.yml` only; its definition is
+`.github/actions-policy-cla.json` and the header of `cla.yml` says how to recreate it. Never drop
+its `workflow_path` condition (it would restrict every workflow's events), and never make the CLA
+job check out the PR's code. The docs site
 deploys both branches from one Pages artifact:
 `main` at `/dev-coach/`, `develop` at `/dev-coach/next/` (`DOCS_NEXT=1` build: noindex, no sitemap,
 banner). Then `publish` (`npm publish`, OIDC

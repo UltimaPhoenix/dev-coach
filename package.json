@@ -1,6 +1,6 @@
 {
   "name": "devcoach",
-  "version": "2.7.1",
+  "version": "2.10.0",
   "mcpName": "io.github.UltimaPhoenix/devcoach",
   "description": "Learn from the code your AI writes: one short lesson at a time on what you don't know yet, drawn from a task your agent just finished. Free and 100% local.",
   "license": "AGPL-3.0-only",
@@ -59,18 +59,18 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.9",
+    "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/server": "^2.4.0",
     "commander": "^15.1.0",
     "fflate": "^0.8.3",
-    "hono": "^4.13.19",
+    "hono": "^4.13.23",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@modelcontextprotocol/client": "^2.4.0",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

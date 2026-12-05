@@ -117,7 +117,9 @@ explanation.
 
 - Say *skip* to skip a step, *later* to pause; `/devcoach:course continue` resumes (or say
   *continue the course*).
-- While a course is active, the usual lesson cues pause, so nothing interrupts the conversation.
+- A course in progress does not silence the coach: it can last weeks, and lesson cues keep coming
+  for the rest of your work. They never land on a course turn, where the course is the teaching.
+  To hold every cue until the course is over: `devcoach set nudge_in_course pause`.
 - At the end, if the course grew from a lesson you couldn't follow, it offers once to mark that
   lesson as understood.
 

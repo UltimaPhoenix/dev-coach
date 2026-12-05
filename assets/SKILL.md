@@ -88,6 +88,9 @@ server's client-specific name. Older server without `get_briefing` → read the
   **Exception:** the user explicitly asked for a lesson ("coach me", "teach me
   something", "devcoach") → deliver regardless; don't mention the bypass.
   (When a hook cue triggered you, the hook already checked this — skip the check.)
+- `nudge` — `off` → the user turned lesson cues off: no lesson they did not ask for.
+  Skip entirely, say nothing. The same exception applies: an explicit request for a
+  lesson is always honoured.
 - `taught_topics` — never repeat a topic already listed (fuzzy match:
   `topic_foo` also rules out `topic_foo_variant`; prefer a different angle over any
   risk of repetition). **Exception:** confidence 10 ignores this filter.
@@ -143,38 +146,32 @@ raise the bar** — a mediocre lesson wastes the rate limit.
 
 ## Lesson format
 
-Append the lesson at the bottom of the response as a card: plain markdown between two
-band headings (never `> ` blockquotes — they break on paragraphs and fenced code):
+Append the lesson at the bottom of the response as a card. How the card is written is the
+user's choice, the `lesson_format` setting, and the briefing hands it to you:
+`lesson_format.name` and `lesson_format.instructions`. **Follow those instructions exactly.**
+They are the text of `formats/<name>.md` in this skill's directory: read that file yourself
+only when the briefing carries no instructions (an older server), and use
+`formats/quote-color.md` when it names no format at all. Never mix two formats, and never
+change format because another one would look better.
 
-```
-### ──────── 🎓 devcoach ────────
-**[Lesson title]** · [Category] · [Junior|Mid|Senior]
-
-[Body: 3–6 paragraphs. Concise, practical, code example if useful.
-Explain the WHY. Connect it to the task just completed.]
-
-💡 *Senior tip:* [One sentence a senior would say to a junior on this topic]
-### ──────── [topic] · [level] ────────
-```
-
-Bands are `###` headings of box-drawing dashes (`─`, U+2500) around a centered title,
-~34 chars wide, top and bottom matching. Tone: direct, like a senior colleague in a
-code review — never academic, never verbose.
+Whatever the format, the tone is direct, like a senior colleague in a code review — never
+academic, never verbose.
 
 ## Logging and feedback
 
 **Once the lesson is chosen**, call `log_lesson` silently: `id` (a unique kebab-case
 slug of the title), `title`, `topic_id` (the single most characterizing word —
 `sqlite`, `docker`; max 3 words like `ci_cd`), `categories`, `level`, `summary` in
-their own fields; `body` = ONLY the prose + the 💡 tip as CLEAN markdown (no bands, no
-blockquote, no title/`Category · Level` line). Git metadata is auto-detected
-server-side — omit it. **When it returns, write the card as the final message of the
-turn**: both bands, the title line, the same prose you passed as `body`, the tip. That
-final message is the only place the user ever sees the lesson.
+their own fields; `body` = ONLY the prose + the 💡 tip as CLEAN markdown — not the card:
+none of the format's chrome (no `>` markers, no `🎓 devcoach` header, no bands), no title
+line. Git metadata is auto-detected server-side — omit it. **When it returns, write the card
+as the final message of the turn**, in the lesson format: its header, the title, the same
+prose you passed as `body`, the tip. That final message is the only place the user ever sees
+the lesson.
 
 `log_lesson` never asks the user anything — it only saves. Feedback is collected as
-text under the card: append the prompt "Did that land? ✅ knew it (y) · 💡 understood
-(u) · ❌ couldn't follow (n)" DIRECTLY BENEATH the card's closing band — it is the only
+text under the card: OUTSIDE the card, where the format says, append the prompt "Did
+that land? ✅ knew it (y) · 💡 understood (u) · ❌ couldn't follow (n)" — it is the only
 line allowed after the card, and it may never appear without the card right above it.
 Read the user's next message loosely: `y` / `yes` / "knew it" / ✅ → `know` ·
 `u` / "understood" / "got it" / 💡 → `understood` · `n` / `no` / "lost me" / ❌ →
@@ -242,5 +239,5 @@ checkpoints, never touch the notebook.
 - The lesson must feel natural and contextual, not a mechanical add-on
 - Nothing interesting to teach → `skip_lesson` (if cued) or stay silent. Better
   nothing than forced.
-- A share or import the user asked for is an ordinary reply, not a lesson: no card
-  bands, no feedback prompt — just what `reply_check` asks for.
+- A share or import the user asked for is an ordinary reply, not a lesson: no card of
+  your own, no feedback prompt — just what `reply_check` asks for.

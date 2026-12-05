@@ -85,7 +85,7 @@ describe("cli", () => {
     expect(onb.out).toContain("complete_onboarding");
     db.withConnection((c) => {
       db.upsertKnowledge(c, "python", 4);
-      db.setSetting(c, "nudge_every", "0"); // disable interaction pacing for this test
+      db.setSetting(c, "nudge_every", "1"); // every stop is eligible: pacing out of the way
     });
     // Profile exists → silent: exit 0 with no decision payload.
     const silent = await run(["onboard-hook"]);
@@ -119,7 +119,7 @@ describe("cli", () => {
           );
         }
         db.upsertKnowledge(c, "python", 4);
-        db.setSetting(c, "nudge_every", "0"); // isolate the notebook-checkpoint gate
+        db.setSetting(c, "nudge_every", "1"); // isolate the notebook-checkpoint gate
       });
     seed(5); // next lesson is #6 → not a checkpoint → skip the notebook update
     expect((await run(["lesson-ready"])).out).toContain("Skip the notebook update this time");
@@ -365,6 +365,83 @@ describe("cli", () => {
     expect((await run(["set", "nudge_scope", "global"])).out).toContain("Set nudge_scope");
     expect((await run(["set", "nudge_scope", "bogus"])).code).toBe(1);
     expect((await run(["settings"])).out).toContain("nudge_scope");
+  });
+
+  it("nudge_every 0 turns lesson cues off; set nudge off|on are the words for it", async () => {
+    const before = db.withConnection((c) => db.getSettings(c).nudge_every);
+    await run(["set", "nudge_every", "25"]);
+
+    // the number itself
+    const zero = await run(["set", "nudge_every", "0"]);
+    expect(zero.out).toContain("Set nudge_every = 0");
+    expect(zero.out).toContain("Lesson cues are off");
+    expect(db.withConnection((c) => db.getSettings(c).nudge_every)).toBe(0);
+    expect((await run(["settings"])).out).toMatch(/nudge_every\s*│\s*0 \(off\)/);
+    const one = await run(["set", "nudge_every", "1"]);
+    expect(one.out).toContain("A lesson cue on every reply");
+    expect((await run(["set", "nudge_every", "25"])).out).not.toContain("Lesson cue");
+    const invalid = await run(["set", "nudge_every", "never"]);
+    expect(invalid.code).toBe(1);
+    expect(invalid.out).toContain("0 = off");
+
+    // the shortcut: off is 0; on restores the default pace, or leaves a pace that is already on
+    const off = await run(["set", "nudge", "off"]);
+    expect(off.out).toContain("Set nudge_every = 0");
+    expect(off.out).toContain("Lesson cues are off");
+    expect(db.withConnection((c) => db.getSettings(c).nudge_every)).toBe(0);
+    expect((await run(["set", "nudge", "on"])).out).toContain("Set nudge_every = 10");
+    expect(db.withConnection((c) => db.getSettings(c).nudge_every)).toBe(10);
+    await run(["set", "nudge_every", "25"]);
+    expect((await run(["set", "nudge", "on"])).out).toContain("Set nudge_every = 25");
+    const bogus = await run(["set", "nudge", "sometimes"]);
+    expect(bogus.code).toBe(1);
+    expect(bogus.out).toContain("on | off");
+    // no row of its own: `nudge` is a word for nudge_every, not a setting
+    expect((await run(["settings"])).out).not.toMatch(/│ nudge\s+│/);
+
+    await run(["set", "nudge_every", String(before)]);
+  });
+
+  it("set accepts/validates nudge_in_course, and settings lists it", async () => {
+    expect((await run(["settings"])).out).toMatch(/nudge_in_course\s*│\s*continue/);
+    expect((await run(["set", "nudge_in_course", "pause"])).out).toContain(
+      "Set nudge_in_course = pause",
+    );
+    expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("pause");
+    const bogus = await run(["set", "nudge_in_course", "sometimes"]);
+    expect(bogus.code).toBe(1);
+    expect(bogus.out).toContain("continue | pause");
+    await run(["set", "nudge_in_course", "continue"]);
+    expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("continue");
+  });
+
+  it("set accepts/validates lesson_format, and settings lists it", async () => {
+    expect((await run(["settings"])).out).toMatch(/lesson_format\s*│\s*quote-color/);
+    expect((await run(["set", "lesson_format", "boxed"])).out).toContain(
+      "Set lesson_format = boxed",
+    );
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("boxed");
+    const bogus = await run(["set", "lesson_format", "sparkles"]);
+    expect(bogus.out).toContain("Use: quote-color | boxed | quote | bands");
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("boxed");
+    await run(["set", "lesson_format", "quote-color"]);
+  });
+
+  it("set lesson_format previews the card; with no value and no terminal it names the formats", async () => {
+    const boxed = await run(["set", "lesson_format", "boxed"]);
+    expect(boxed.out).toMatch(/╭─+╮/);
+    expect(boxed.out).toContain("🎓 devcoach · redis · senior");
+    expect(boxed.out).toContain("Painted by devcoach in Claude Code");
+    const bands = await run(["set", "lesson_format", "bands"]);
+    expect(bands.out).toContain("──────── 🎓 devcoach ────────");
+    const bare = await run(["set", "lesson_format"]);
+    expect(bare.out).toContain(
+      "lesson_format needs a value here: quote-color | boxed | quote | bands",
+    );
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("bands");
+    const other = await run(["set", "max_per_day"]);
+    expect(other.out).toContain("Missing value. Use: devcoach set max_per_day <value>");
+    await run(["set", "lesson_format", "quote-color"]);
   });
 
   it("parseHookPayload: extracts stop_hook_active and permission_mode", () => {

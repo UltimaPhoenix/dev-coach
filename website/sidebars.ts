@@ -15,6 +15,8 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Start here",
       collapsed: false,
+      // Like the other sections: the label opens a page that sends the reader to the right one.
+      link: { type: "doc", id: "start" },
       items: ["index", "why", "how-it-works"],
     },
     {
@@ -51,7 +53,13 @@ const sidebars: SidebarsConfig = {
       label: "Reference",
       collapsed: false,
       link: { type: "doc", id: "reference/index" },
-      items: ["reference/configuration", "reference/privacy", "reference/mcp-server", "reference/license"],
+      items: [
+        "reference/configuration",
+        "reference/data",
+        "reference/privacy",
+        "reference/mcp-server",
+        "reference/license",
+      ],
     },
     {
       type: "category",

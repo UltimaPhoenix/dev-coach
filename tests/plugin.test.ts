@@ -90,6 +90,8 @@ describe("claude code plugin packaging", () => {
       "scripts/launch.mjs",
       "scripts/launch.config.json",
       "skills/devcoach/SKILL.md",
+      "skills/devcoach/hooks/register.tsx",
+      "skills/devcoach/hooks/card.ts",
       "commands/course.md",
       "commands/setup.md",
       "package.json",

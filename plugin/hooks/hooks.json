@@ -22,5 +22,8 @@
         ]
       }
     ]
-  }
+  },
+  "modules": [
+    "../skills/devcoach/hooks/register.tsx"
+  ]
 }

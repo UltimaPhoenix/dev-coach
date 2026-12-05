@@ -202,7 +202,8 @@ describe("mcp server", () => {
     // skip_lesson records the decline and resolves the pacing window: pending cue
     // disarmed AND counters restarted (a primed turn resolves before the Stop hook).
     db.withConnection((c) => {
-      db.markCuePending(c);
+      db.bumpNudge(c, "s-other", "session");
+      db.markCuePending(c, "s-skip", "session");
       db.bumpNudge(c, "s-skip", "session");
     });
     const skip: any = await client.callTool({
@@ -214,6 +215,29 @@ describe("mcp server", () => {
     expect(cueState.pending).toBe(false);
     expect(cueState.last_skip_reason).toBe("pure conversation, nothing technical");
     expect(db.withConnection((c) => db.peekNudge(c, "s-skip", "session"))).toBe(0);
+    // …of the session that was asked: another session's counter is its own.
+    expect(db.withConnection((c) => db.peekNudge(c, "s-other", "session"))).toBe(1);
+
+    // log_lesson answers a prime the same way: the asked session restarts, the other does not.
+    db.withConnection((c) => {
+      db.bumpNudge(c, "s-primed", "session");
+      db.markSessionAsked(c, "s-primed");
+    });
+    await client.callTool({
+      name: "log_lesson",
+      arguments: {
+        id: "t-primed",
+        topic_id: "python",
+        categories: ["python"],
+        title: "Primed",
+        level: "mid",
+        summary: "s",
+        body: "Body.",
+      },
+    });
+    expect(db.withConnection((c) => db.peekNudge(c, "s-primed", "session"))).toBe(0);
+    expect(db.withConnection((c) => db.peekNudge(c, "s-other", "session"))).toBe(1);
+    await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "t-primed" } });
 
     // An empty body is rejected — a lesson with no content is useless in the UI.
     const emptyBody: any = await client.callTool({
@@ -286,6 +310,45 @@ describe("mcp server", () => {
       arguments: { key: "min_gap_minutes", value: "nope" },
     });
     expect(bad2.isError).toBe(true);
+    // nudge_in_course: the default is `continue`; `pause` is the opt-in, anything else is refused
+    expect(ok.structuredContent.nudge_in_course).toBe("continue");
+    const paused: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge_in_course", value: "pause" },
+    });
+    expect(paused.structuredContent.nudge_in_course).toBe("pause");
+    const bad3: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge_in_course", value: "sometimes" },
+    });
+    expect(bad3.isError).toBe(true);
+    await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge_in_course", value: "continue" },
+    });
+
+    // nudge_every 0 turns lesson cues off. The briefing carries it, so an agent that is about to
+    // volunteer a lesson learns the user turned them off.
+    const paceBefore = String(ok.structuredContent.nudge_every);
+    const briefingOn: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(JSON.parse(text(briefingOn)).nudge).toBe("on");
+    const off: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge_every", value: "0" },
+    });
+    expect(off.structuredContent.nudge_every).toBe(0);
+    const briefingOff: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(JSON.parse(text(briefingOff)).nudge).toBe("off");
+    // `nudge` is the CLI's word for it, not a setting of its own
+    const bad4: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge", value: "off" },
+    });
+    expect(bad4.isError).toBe(true);
+    await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge_every", value: paceBefore },
+    });
 
     const ui: any = await client.callTool({ name: "open_ui", arguments: { port: 80 } });
     expect(text(ui)).toContain("out of valid range");
@@ -295,6 +358,98 @@ describe("mcp server", () => {
     ).toBe("true");
     await client.close();
     await server.close();
+  });
+
+  it("log_lesson stores the lesson, not the card: a quoted card passed as body comes off", async () => {
+    const { client } = await connect();
+    const card = [
+      "> `🎓 devcoach` · sqlite · mid",
+      ">",
+      "> **busy_timeout is a ceiling, not a queue**",
+      ">",
+      "> Two writers met: the second one failed at once.",
+      ">",
+      "> ```ts",
+      '> db.exec("PRAGMA busy_timeout = 5000");',
+      "> ```",
+      ">",
+      "> 💡 **Senior tip:** keep write transactions short.",
+      "",
+      "Did that land? ✅ knew it (y) · 💡 understood (u) · ❌ couldn't follow (n)",
+    ].join("\n");
+    const log: any = await client.callTool({
+      name: "log_lesson",
+      arguments: {
+        id: "quoted-card",
+        topic_id: "sqlite",
+        categories: ["sqlite"],
+        title: "busy_timeout is a ceiling, not a queue",
+        level: "mid",
+        summary: "s",
+        body: card,
+      },
+    });
+    const clean = [
+      "Two writers met: the second one failed at once.",
+      "",
+      "```ts",
+      'db.exec("PRAGMA busy_timeout = 5000");',
+      "```",
+      "",
+      "💡 **Senior tip:** keep write transactions short.",
+    ].join("\n");
+    expect(log.structuredContent.body).toBe(clean);
+    // …and that is what the database (hence the dashboard and every share) holds.
+    expect(db.withConnection((c) => db.getLessonById(c, "quoted-card"))?.body).toBe(clean);
+  });
+
+  it("the briefing hands over the lesson format, and a saved lesson names it for the painter", async () => {
+    const { client } = await connect();
+    const briefing: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    // The default: a quote, painted where the client can. Its instructions are quote.md's.
+    expect(briefing.structuredContent.lesson_format.name).toBe("quote-color");
+    expect(briefing.structuredContent.lesson_format.instructions).toContain(
+      "> `🎓 devcoach` · [topic] · [junior|mid|senior]",
+    );
+    const boxed: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_format", value: "boxed" },
+    });
+    expect(boxed.structuredContent.lesson_format).toBe("boxed");
+    const refused: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_format", value: "sparkles" },
+    });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain("quote-color, boxed, quote, bands");
+    const saved: any = await client.callTool({
+      name: "log_lesson",
+      arguments: {
+        id: "t-format",
+        topic_id: "python",
+        categories: ["python"],
+        title: "Format",
+        level: "mid",
+        summary: "s",
+        body: "Body.",
+      },
+    });
+    expect(saved.structuredContent.lesson_format).toBe("boxed");
+    // bands is the one format written differently: the briefing carries its own file.
+    await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_format", value: "bands" },
+    });
+    const banded: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(banded.structuredContent.lesson_format.name).toBe("bands");
+    expect(banded.structuredContent.lesson_format.instructions).toContain(
+      "### ──────── 🎓 devcoach ────────",
+    );
+    await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "t-format" } });
+    await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_format", value: "quote-color" },
+    });
   });
 
   it("log_lesson never elicits, even when the client declares the capability", async () => {

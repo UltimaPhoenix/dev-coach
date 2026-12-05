@@ -10,6 +10,13 @@ import * as db from "../core/db";
 import { detectStack, mergeStacks } from "../core/detect";
 import { detectGitContext, detectGitUserName } from "../core/git";
 import {
+  DEFAULT_LESSON_FORMAT,
+  LESSON_FORMATS,
+  type LessonFormat,
+  LessonFormatSchema,
+  parseLessonFormat,
+} from "../core/models";
+import {
   buildSharePayload,
   encodeShareCode,
   renderShareLink,
@@ -22,6 +29,7 @@ import {
 import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
 import { stripControlCharsDeep } from "../core/text";
 import { VERSION } from "../version";
+import { pickLessonFormat, renderCardPreview } from "./format-picker";
 import { cmdDoctor, cmdInstall, cmdUninstall, skillHint } from "./install";
 import { openInBrowser } from "./open";
 import {
@@ -30,6 +38,7 @@ import {
   colorize,
   confidenceBar,
   confidenceColor,
+  readingWidth,
   renderTable,
   rule,
   sanitizeForTerminal,
@@ -367,6 +376,8 @@ function cmdSettings(): void {
         ["min_gap_minutes", `${s.min_gap_minutes} (${gapLabel})`],
         ["nudge_every", s.nudge_every === 0 ? "0 (off)" : String(s.nudge_every)],
         ["nudge_scope", s.nudge_scope],
+        ["nudge_in_course", s.nudge_in_course],
+        ["lesson_format", s.lesson_format],
         ["share_name", s.share_name ?? c.dim("(unset → git user.name)")],
       ],
     ),
@@ -419,14 +430,94 @@ function cmdStats(): void {
   readOnlyNotice(compat);
 }
 
+/** `set nudge on|off`: the two words for `nudge_every` — off is 0, on restores the default pace. */
+function cmdSetNudge(value: string): void {
+  if (value !== "on" && value !== "off") {
+    log(c.red(`Invalid nudge '${value}'. Use: on | off`));
+    process.exit(1);
+  }
+  const every = db.withConnection((conn) => {
+    const current = db.getSettings(conn).nudge_every;
+    const turnedOn = current === 0 ? Number(db.DEFAULT_SETTINGS.nudge_every) : current;
+    const next = value === "off" ? 0 : turnedOn;
+    if (next !== current) db.setSetting(conn, "nudge_every", String(next));
+    return next;
+  });
+  log(c.green(`Set nudge_every = ${every}`));
+  noteCues(every);
+}
+
+/** What a `nudge_every` means for the person who just set it. */
+function noteCues(every: number): void {
+  if (every === 0) {
+    console.error(c.dim("Lesson cues are off: ask your agent for a lesson when you want one."));
+  } else if (every === 1) {
+    console.error(c.dim("A lesson cue on every reply, within the daily limit and the gap."));
+  }
+}
+
+/** The card of a lesson format, as the chat would show it: printed after a choice. */
+function logLessonFormatPreview(format: LessonFormat): void {
+  log("");
+  for (const line of renderCardPreview(format, Math.min(readingWidth(), 76))) log(line);
+}
+
+/**
+ * `devcoach set <key> [value]`. Without a value, `lesson_format` opens the picker (a list of the
+ * formats and a preview of the highlighted one); any other key needs its value.
+ */
+async function cmdSetOrPick(key: string, value: string | undefined): Promise<void> {
+  if (value !== undefined) {
+    cmdSet(key, value);
+    if (key === "lesson_format") logLessonFormatPreview(parseLessonFormat(value));
+    return;
+  }
+  if (key !== "lesson_format" || !process.stdin.isTTY) {
+    const usage =
+      key === "lesson_format"
+        ? `lesson_format needs a value here: ${LESSON_FORMATS.join(" | ")}`
+        : `Missing value. Use: devcoach set ${key} <value>`;
+    log(c.red(usage));
+    process.exit(2); // a usage error, as a missing argument is
+  }
+  const current = db.withConnection((conn) => db.getSettings(conn).lesson_format);
+  const choice = await pickLessonFormat(current, { input: process.stdin, output: process.stdout });
+  if (choice === null) {
+    log(c.dim(`Unchanged: lesson_format = ${current}`));
+    return;
+  }
+  db.withConnection((conn) => db.setSetting(conn, "lesson_format", choice));
+  log(c.green(`Set lesson_format = ${choice}`));
+}
+
+/** The settings whose value is one word of a fixed list, with the words `devcoach set` takes. */
+const WORD_SETTINGS: Record<string, readonly string[]> = {
+  nudge_scope: ["session", "global"],
+  nudge_in_course: ["continue", "pause"],
+  lesson_format: LESSON_FORMATS,
+};
+
 function cmdSet(key: string, value: string): void {
-  const validKeys = ["max_per_day", "min_gap_minutes", "nudge_every", "nudge_scope", "share_name"];
+  if (key === "nudge") {
+    cmdSetNudge(value);
+    return;
+  }
+  const validKeys = [
+    "max_per_day",
+    "min_gap_minutes",
+    "nudge_every",
+    "nudge_scope",
+    "nudge_in_course",
+    "lesson_format",
+    "share_name",
+  ];
   if (!validKeys.includes(key)) {
     log(c.red(`Unknown key '${key}'. Valid keys: ${validKeys.join(", ")}`));
     process.exit(1);
   }
-  if (key === "nudge_scope" && value !== "session" && value !== "global") {
-    log(c.red(`Invalid nudge_scope '${value}'. Use: session | global`));
+  const words = WORD_SETTINGS[key];
+  if (words && !words.includes(value)) {
+    log(c.red(`Invalid ${key} '${value}'. Use: ${words.join(" | ")}`));
     process.exit(1);
   }
   if (key === "share_name") {
@@ -445,6 +536,10 @@ function cmdSet(key: string, value: string): void {
       log(c.red(`Invalid nudge_every '${value}'. Use a non-negative integer (0 = off).`));
       process.exit(1);
     }
+    db.withConnection((conn) => db.setSetting(conn, key, String(n)));
+    log(c.green(`Set nudge_every = ${n}`));
+    noteCues(n);
+    return;
   }
   db.withConnection((conn) => db.setSetting(conn, key, value));
   log(c.green(`Set ${key} = ${value}`));
@@ -703,6 +798,13 @@ async function cmdSetup(): Promise<void> {
       log(c.red(`Must be ${lo}–${hi}.`));
     }
   };
+  const askLessonFormat = async (): Promise<LessonFormat> => {
+    for (;;) {
+      const parsed = LessonFormatSchema.safeParse(await ask("Format", DEFAULT_LESSON_FORMAT));
+      if (parsed.success) return parsed.data;
+      log(c.red(`Use: ${LESSON_FORMATS.join(" | ")}`));
+    }
+  };
 
   try {
     log(rule(c.bold("devcoach setup")));
@@ -806,6 +908,15 @@ async function cmdSetup(): Promise<void> {
     const maxPerDay = await askInt("Max lessons per day", 2, 1, 20);
     const minGap = await askInt("Min gap between lessons (minutes)", 240, 0, 1440);
 
+    log(`\n${c.bold("Step 5")} — Lesson card`);
+    log(c.dim("  quote-color  a quote, in devcoach's teal where your client can paint it"));
+    log(c.dim("  boxed        a quote, in a closed teal frame where your client can paint it"));
+    log(c.dim("  quote        the plain quote"));
+    log(c.dim("  bands        two dash bands, the card of earlier versions"));
+    const lessonFormat = await askLessonFormat();
+    logLessonFormatPreview(lessonFormat);
+    log(c.dim("\n  Change it later, with a preview of each: devcoach set lesson_format"));
+
     const profile = db.withConnection((conn) => {
       conn.exec(
         "DELETE FROM knowledge; DELETE FROM knowledge_groups; DELETE FROM knowledge_group_names;",
@@ -815,6 +926,7 @@ async function cmdSetup(): Promise<void> {
         for (const t of ts) db.assignTopicToGroup(conn, t, g);
       db.setSetting(conn, "max_per_day", String(maxPerDay));
       db.setSetting(conn, "min_gap_minutes", String(minGap));
+      db.setSetting(conn, "lesson_format", lessonFormat);
       return coach.getProfile(conn);
     });
 
@@ -1032,11 +1144,12 @@ function buildProgram(): Command {
   program
     .command("set")
     .description(
-      "Update a setting (max_per_day | min_gap_minutes | nudge_every | nudge_scope | share_name)",
+      "Update a setting: max_per_day | min_gap_minutes | nudge_every | nudge_scope | " +
+        "nudge_in_course | lesson_format | share_name. Lesson cues: nudge off | nudge on",
     )
     .argument("<key>", "Setting key")
-    .argument("<value>", "New value")
-    .action((key: string, value: string) => cmdSet(key, value));
+    .argument("[value]", "New value (lesson_format without one opens a picker with previews)")
+    .action((key: string, value: string | undefined) => cmdSetOrPick(key, value));
 
   program
     .command("knowledge-add")

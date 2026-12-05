@@ -323,14 +323,16 @@ Address: `/settings`
 you see now. It switches the theme in this browser only, until you save a theme here. *System*
 follows your OS as it changes. The page has three panels.
 
-**Coaching** holds the seven settings, applied with *Save settings*:
+**Coaching** holds the eight settings, applied with *Save settings*:
 
 | On the form | Setting |
 |---|---|
 | Max lessons per day | `max_per_day` |
 | Minimum gap between lessons | `min_gap_minutes` |
-| Interactions between lessons | `nudge_every` |
+| Interactions between lessons (0 turns lesson cues off) | `nudge_every` |
 | Count interactions | `nudge_scope` |
+| While a course is in progress | `nudge_in_course` |
+| Lesson card in the chat | `lesson_format` |
 | Your name (for sharing) | `share_name` |
 | UI theme | `ui_theme` |
 | Home page | `ui_home` |
@@ -353,7 +355,7 @@ move your profile to another machine, or keep a copy before a big change.
   is not encrypted.
 - **Restore backup:** adds what you are missing from a backup zip, and never removes a lesson, a
   topic or a course. Your settings, your notebook and the confidence of topics you both have take
-  the backup's values ([details](../reference/configuration.md#backup-strategy)).
+  the backup's values ([details](../reference/data.md#backup-strategy)).
 - **Download lessons** and **Import lessons:** your lessons alone, as JSON, and back. An import skips
   the lessons you already have.
 

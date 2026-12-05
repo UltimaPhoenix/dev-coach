@@ -46,7 +46,7 @@ function capture(fn: () => void): { out: string; code: number | null } {
 const seedProfile = (): void =>
   db.withConnection((c) => {
     db.upsertKnowledge(c, "typescript", 5);
-    db.setSetting(c, "nudge_every", "0");
+    db.setSetting(c, "nudge_every", "1"); // every eligible stop cues
     db.setSetting(c, "min_gap_minutes", "0");
     db.setSetting(c, "max_per_day", "99");
   });
@@ -91,7 +91,7 @@ describe("hooks in-process (runHook dispatcher + payload-injected entrypoints)",
     expect(JSON.parse(cue.out).systemMessage).toContain("checking whether a lesson is due");
   });
 
-  it("cues pause while a course is active and resume once it is over", () => {
+  it("cues keep coming during a course; nudge_in_course=pause holds them until it is over", () => {
     seedProfile();
     db.withConnection((c) =>
       db.insertCourse(c, {
@@ -107,13 +107,33 @@ describe("hooks in-process (runHook dispatcher + payload-injected entrypoints)",
         completed_at: null,
       }),
     );
+    // the default: a course in progress changes nothing for either hook
+    expect(capture(() => cmdPromptHook(payload())).out).toContain("additionalContext");
+    expect(JSON.parse(capture(() => cmdStopHook(payload())).out).decision).toBe("block");
+
+    // opted in: both hooks stay silent while the course is active…
+    db.withConnection((c) => db.setSetting(c, "nudge_in_course", "pause"));
     expect(capture(() => cmdStopHook(payload()))).toEqual({ out: "", code: 0 });
     expect(capture(() => cmdPromptHook(payload()))).toEqual({ out: "", code: 0 });
+    // …and speak again as soon as it is completed or abandoned
     db.withConnection((c) =>
       db.updateCourseStatus(c, "paused", "abandoned", "2026-09-19T11:00:00Z"),
     );
     expect(JSON.parse(capture(() => cmdStopHook(payload())).out).decision).toBe("block");
-    db.withConnection((c) => db.deleteCourseRows(c, "paused"));
+    db.withConnection((c) => {
+      db.deleteCourseRows(c, "paused");
+      db.setSetting(c, "nudge_in_course", "continue");
+    });
+  });
+
+  it("nudge_every 0 silences both hooks; a number brings the cue back", () => {
+    seedProfile();
+    db.withConnection((c) => db.setSetting(c, "nudge_every", "0"));
+    expect(capture(() => cmdPromptHook(payload()))).toEqual({ out: "", code: 0 });
+    expect(capture(() => cmdStopHook(payload()))).toEqual({ out: "", code: 0 });
+    db.withConnection((c) => db.setSetting(c, "nudge_every", "1"));
+    expect(capture(() => cmdPromptHook(payload())).out).toContain("additionalContext");
+    expect(JSON.parse(capture(() => cmdStopHook(payload())).out).decision).toBe("block");
   });
 
   it("the cue delegates to the skill instead of duplicating its rules", () => {
@@ -128,7 +148,7 @@ describe("hooks in-process (runHook dispatcher + payload-injected entrypoints)",
   });
 
   it("gemini hooks emit Gemini's wire shapes (deny decision, BeforeAgent prime, no Skill tool)", () => {
-    // Profile seeded by the previous test; nudge_every=0 → every eligible stop cues.
+    // Profile seeded by the previous test; nudge_every=1 → every eligible stop cues.
     const cue = capture(() => cmdStopHook(payload(), "gemini"));
     const parsed = JSON.parse(cue.out);
     expect(parsed.decision).toBe("deny");

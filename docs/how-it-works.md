@@ -144,9 +144,9 @@ this order and stops at the first one that fails:
 %%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 22, "padding": 8, "wrappingWidth": 320}}}%%
 flowchart TD
     T(["Your agent ends a turn"]) --> O
-    O["<b>1 · Is your profile set up?</b><br/>No: asks for setup (not in plan mode)<br/><code>onboarding cue</code>"] --> C
-    C["<b>2 · No course in progress?</b><br/>One is: silent, not counted<br/><code>course in progress — cues paused</code>"] --> P
-    P["<b>3 · Not in plan mode?</b><br/>It is: silent, not counted<br/><code>plan mode (not counted)</code>"] --> N
+    O["<b>1 · Is your profile set up?</b><br/>No: asks for setup (not in plan mode)<br/><code>onboarding cue</code>"] --> P
+    P["<b>2 · Not in plan mode?</b><br/>It is: silent, not counted<br/><code>plan mode (not counted)</code>"] --> C
+    C["<b>3 · Cues set to wait for a course?</b><br/>And one is in progress: silent, not counted<br/><code>course in progress — cues paused</code>"] --> N
     N["<b>4 · Count the turn. 10 reached?</b><br/>(3 after an unanswered cue)<br/>No: silent<br/><code>paced (4/10)</code>"] --> D
     D["<b>5 · Under 2 lessons in 24 hours?</b><br/>No: silent, keeps counting<br/><code>rate limited: Daily limit reached</code>"] --> G
     G["<b>6 · 4 hours since the last one?</b><br/>No: silent, keeps counting<br/><code>rate limited: Too soon</code>"] --> L
@@ -155,10 +155,16 @@ flowchart TD
 
 - The numbers are the defaults of `nudge_every`, `max_per_day` and `min_gap_minutes`. Each one is a
   setting ([Configuration](./reference/configuration.md#settings)).
-- A course in progress and plan mode skip the turn without counting it. (Gemini CLI has no plan
-  mode.)
+- With `nudge_every` at 0 (`devcoach set nudge off`) the checks end after the first: no turn is
+  counted and no cue comes (`lesson cues are off`). You get a lesson when you ask for one.
+- Plan mode skips the turn without counting it. (Gemini CLI has no plan mode.)
+- A course in progress changes nothing by default: it can last weeks, and it must not silence the
+  coach. Check 3 applies only if you set `nudge_in_course` to `pause`; then the turn is skipped
+  without counting until the course is completed or abandoned.
 - A turn held back by a limit still counts, so the lesson comes at the first turn the limits allow.
-- The count is per chat session, or across all sessions when `nudge_scope` is `global`.
+- The count is per chat session, or across all sessions when `nudge_scope` is `global`. Per
+  session, each count is its own: a cue, a lesson or a skip restarts the session that was asked
+  and no other. A lesson you ask for outside a cue restarts none.
 - Only your own lessons use the limits. A lesson someone shared with you never does.
 
 If lessons never come, see [Troubleshooting](./troubleshooting.md).

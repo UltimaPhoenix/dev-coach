@@ -7,6 +7,91 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 ## [Unreleased]
 
 ### Added
+- **The lesson card comes in devcoach's teal in Claude Code.** With the devcoach plugin, the
+  card's rail and its `🎓 devcoach` label are drawn in the brand teal and the lesson reads
+  upright instead of in italics; code keeps its colours. While the reply is still being written
+  the card shows as a plain quote, and takes its colour when the reply is complete. Everywhere
+  else (Gemini CLI, Codex CLI, the Claude Desktop chat, devcoach installed without the plugin,
+  a session with `disableAllHooks`) the card stays the quote. Needs a Claude Code with mods
+  (2.1.287 or later; checked on 2.1.337).
+- **Choose the lesson card's format: `lesson_format`.** `quote-color` (the default: the quote
+  in devcoach's teal), `boxed` (the same lesson in a closed teal frame), `quote` (the plain
+  quote, never painted) or `bands` (the two dash bands of earlier versions). Set it with
+  `devcoach set lesson_format <name>`, on the dashboard's Settings page, in `devcoach setup`, or
+  ask your agent. A new format applies from the next lesson.
+- **See a format before you choose it.** `devcoach set lesson_format` with no value opens a
+  picker in the terminal: ↑/↓ move through the four formats and a sample lesson below is
+  redrawn in the highlighted one, Enter saves, Esc cancels. Setting a format directly prints
+  the same preview. On the dashboard, the preview under *Lesson card in the chat* changes as
+  you pick.
+- **The formats are files of the skill.** `formats/<name>.md` in the skill folder holds how each
+  card is written; `SKILL.md` points at them and the briefing hands the active one to the
+  agent (`lesson_format`: its name and its instructions), so a format changes in one file.
+  `devcoach install` and the plugin carry the folder.
+
+### Changed
+- **The lesson card is one quote.** A rail runs down the whole lesson — the `🎓 devcoach` label
+  with the topic and the level, the title, the text, the tip — so it stands apart from the
+  agent's reply in Claude Code (where the lesson reads in italics) and in Claude Desktop. Code
+  blocks, colours, lists and links work inside it. The feedback line stays under the card. The
+  `###` dash bands are gone. What is saved is the lesson alone: if a model hands the whole card to
+  `log_lesson`, the quote markers, the header, the title and the feedback line are removed before
+  it is stored, so the dashboard and shared lessons never show them.
+
+## [2.10.0] — 2026-12-05
+
+### Added
+- **Lesson cues can be turned off.** Set `nudge_every` to 0: `devcoach set nudge off` is the short
+  form, *Interactions between lessons* on the dashboard's Settings page takes a 0, and your agent
+  can do it too. No reply is counted and no lesson comes on its own. Asking for one (*teach me
+  something*) still works, and `devcoach set nudge on` goes back to the default pace.
+  `devcoach doctor` and the hook trace say when cues are off, and the dashboard's empty Lessons
+  page no longer promises lessons that will not come.
+
+### Changed
+- **`nudge_every` 0 now means off.** It used to mean a cue on every reply, exactly like 1, while
+  `devcoach settings` labelled it `0 (off)`. If you had 0 it becomes 1, once, so nothing changes
+  for you. For a cue on every reply, use 1.
+- **Database schema v8** (the new meaning of 0). A devcoach older than this release that shares
+  the same `~/.devcoach` (another channel, a Homebrew CLI not yet upgraded) opens it read-only
+  until it is updated, and says so.
+- Dependencies, lockfiles only: `cross-spawn` 7.1.2 (the test client's); docs site: `cross-spawn` 7.1.2,
+  `http-proxy-middleware` 2.0.12, `webpack-dev-server` 5.2.7, `webpack-dev-middleware` 7.4.6, `ws`
+  7.5.14 and 8.23.1, `terser` 5.51.4.
+
+### Fixed
+- Docs: the configuration reference still said a cue, a lesson or a skip restart every session's
+  counter, and that `doctor`'s verdict ignores courses; the dashboard guide and the MCP reference
+  did not list `nudge_in_course`.
+
+## [2.9.0] — 2026-12-05
+
+### Fixed
+- **A lesson or a skipped cue in one chat no longer restarts every other chat's count.** With the
+  default `nudge_scope=session`, each chat is meant to count its own replies — but every cue,
+  `log_lesson` and `skip_lesson` wiped the counters of all sessions. One long non-technical chat
+  (primed every 10 replies, skipped every time) was enough to keep the working sessions next to it
+  from ever reaching their own cue. Now the hooks mark the session they ask, and its answer
+  restarts that session alone; the 3-reply retry after an unanswered cue belongs to that session
+  too. `nudge_scope=global` is unchanged, and so are the daily cap and the gap. A lesson you ask
+  for outside a cue restarts no counter.
+
+### Changed
+- **A course in progress no longer silences the coach.** Lesson cues used to pause for as long as
+  any course was active — in every chat, for the weeks a course can last. They now keep coming;
+  a cue that lands on a course turn is declined by the coach, so the course is never interrupted.
+  To get the old behaviour back: `devcoach set nudge_in_course pause` (also on the dashboard's
+  Settings page, and through your agent). `devcoach doctor` now names a pause in its verdict.
+- **Database schema v7** (`nudge_state.asked`). A devcoach older than this release that shares the
+  same `~/.devcoach` (another channel, a Homebrew CLI not yet upgraded) opens it read-only until
+  it is updated, and says so.
+- Dependencies: hono 4.13.23, @hono/node-server 2.1.11; tooling: Biome 2.6.9, Vitest 5.1.2,
+  @types/node 26.6.11; docs site: marked 18.3.0, @types/react 19.3.3, `launch-editor` 2.14.2
+  (lockfile only).
+
+## [2.8.0] — 2026-11-23
+
+### Added
 - **Windows, in one line.** `irm https://ultimaphoenix.github.io/dev-coach/install.ps1 | iex`
   installs a private Node.js LTS (from nodejs.org, checksum-verified, Authenticode-signed) and the
   devcoach bundle under `%LOCALAPPDATA%\devcoach`, puts `devcoach` on the user PATH, registers an
