@@ -36,6 +36,7 @@ with [`devcoach doctor`](#doctor).
 | `This lesson code is damaged or incomplete`, `too large to be a lesson`, `shared by a newer devcoach` or `Only public http(s) URLs can be imported` | [Sharing](#sharing) |
 | A share link's page says no dashboard answered, cannot check it, or hides the Import button | [Sharing](#sharing) |
 | No message, and no lesson | [No lesson](#no-lessons) |
+| The lesson card is a grey quote in italics, not teal | [Card not in teal](#card-not-teal) |
 | A `✗` or `→` line in `devcoach doctor` | [Reading doctor](#doctor) |
 
 ## Reading `devcoach doctor` {/* #doctor */}
@@ -399,6 +400,23 @@ How sharing works is in [Sharing lessons](./usage/sharing.md).
 | Safari says it can't check my dashboard | Safari (WebKit) blocks the background request an https page would make to `http://127.0.0.1`, so the page skips the check. Nothing is wrong | If the dashboard is running, **Import** works as usual: it opens your dashboard as a normal link. Otherwise use **Copy code** or **Download .devcoach.md** |
 | Chrome asked to allow local network access, or the page says the browser blocks it | Chrome 142+ asks once before a website may reach `127.0.0.1` | Allow it (icon left of the address bar → *Local network access*), then *retry*; **Import** works whatever the answer |
 | The link page hides the Import button | The code is longer than a URL Node's dashboard accepts (~12,000 characters) | Use **Copy code** or **Download .devcoach.md** and import that |
+
+## The lesson card is not in teal {/* #card-not-teal */}
+
+The teal rail, the teal label and the frame of `boxed` are painted by the devcoach plugin, not
+written by the model, so they need a client the plugin can draw in. Check, in this order:
+
+| Check | What to do |
+|---|---|
+| The client | Only Claude Code paints. Gemini CLI, Codex CLI and the Claude Desktop chat show the plain quote. |
+| The plugin | devcoach must be installed as the Claude Code plugin. Installed with `devcoach install` (Homebrew, npm, Scoop) it works, and the card is the plain quote. |
+| The format | `devcoach settings` must say `lesson_format` is `quote-color` or `boxed`. `quote` and `bands` are never painted. |
+| `disableAllHooks` | With `"disableAllHooks": true` in Claude Code's settings the plugin cannot draw either. |
+| Claude Code's version | Painting needs a recent Claude Code (2.1.287 or later). |
+| The reply is still being written | While a reply streams the card is the plain quote. It takes its colour when the reply is complete. |
+
+After `devcoach set lesson_format …`, the new look applies from the next lesson; in a session you
+resume, earlier cards show the default rail until then.
 
 ## Known limitations
 
