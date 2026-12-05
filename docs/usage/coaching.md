@@ -180,10 +180,10 @@ The card has four formats, and you can see each one before you choose:
 | `quote` | The plain quote: a grey rail, and in Claude Code the text in italics. |
 | `bands` | Two bold dash bands around the lesson, the card of earlier versions. |
 
-Teal and the frame are painted by devcoach, not written by the model, so they show where
-devcoach can draw: Claude Code with the devcoach plugin. In Gemini CLI, Codex CLI, the Claude
-Desktop chat, or with devcoach installed without the plugin, `quote-color` and `boxed` are the
-plain quote. In Claude Code the card takes its colour when the reply is complete; while it is
+Teal and the frame are drawn by devcoach, not written by the model, so they show where devcoach
+can draw: Claude Code with the devcoach plugin, and the Claude Desktop chat, where devcoach
+displays the card itself under the lesson's tool call. In Gemini CLI, Codex CLI, or Claude Code
+with devcoach installed without the plugin, `quote-color` and `boxed` are the plain quote. In Claude Code the card takes its colour when the reply is complete; while it is
 being written it shows as the plain quote. A new format applies from the next lesson.
 
 ## The feedback loop

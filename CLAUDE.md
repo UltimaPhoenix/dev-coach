@@ -65,7 +65,7 @@ dev-coach/
 │   │   ├── runtime.ts      # where devcoach runs from: classifyPath (channel × Node manager × OS), describeRuntime, the stderr startup line,
 │   │   │                   #   doctorHint (channel → the diagnostic the dashboard's first-run / empty states show)
 │   │   ├── text.ts         # stripControlChars(+Inline/Deep): escape sequences + control chars out of someone else's text
-│   ├── mcp/server.ts       # McpServer: 25 tools + 11 resources + devcoach_instructions prompt
+│   ├── mcp/server.ts       # McpServer: 25 tools + 12 resources + devcoach_instructions prompt
 │   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
 │   │                       #   install.ts (install/uninstall/doctor) + mcp-command.ts (resolveCommand, chooseServerCommand, checkServerCommand)
 │   └── web/app.ts          # Hono app (33 routes incl. POST /shutdown) + views.ts (hono/html pages); assets/static/share.js
@@ -151,7 +151,7 @@ real rolling date window, not `scanClaudeHistory`'s top-N-by-recency cap) used b
 (Deep)" onboarding spawns a subagent to read real local conversation history — see `assets/
 references/onboarding.md` for the full flow and its privacy tradeoff.
 
-## MCP resources (11)
+## MCP resources (12)
 
 **The skill reads state through the `get_briefing` / `get_onboarding` / `get_profile` tools**, built
 from the same payload builders as the resources (`profilePayload`/`briefingPayload`/`onboardingPayload`
@@ -240,6 +240,34 @@ line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
 lesson_format` with no value; a missing value anywhere else stays a usage error, exit 2) and
 `lessonFormatPreview` in `web/views.ts` (all four rendered, Alpine `x-show` on the select's
 `x-model`). It mirrors what Claude Code shows; it never writes a card.
+
+**The lesson card as an MCP App** (chat clients that draw MCP Apps: Claude Desktop):
+`log_lesson` carries `_meta.ui.resourceUri = ui://devcoach/lesson-card.html` and the server
+serves that page (`text/html;profile=mcp-app`, `prefersBorder: false`) from
+`assets/static/lesson-card-app.html`. The page is BUILT and tracked: `npm run app:build`
+(`scripts/build-lesson-app.mjs`: esbuild bundles `scripts/lesson-app/view.mjs` + `card.mjs`,
+and inlines the dashboard's vendored marked + DOMPurify into `template.html`);
+`tests/lesson-app.test.ts` fails when the tracked file is stale. The view speaks the protocol
+itself (JSON-RPC over postMessage, spec 2026-01-26: `ui/initialize`, the tool-input /
+tool-result / host-context notifications, `size-changed`, `ui/resource-teardown`) instead of
+bundling the MCP Apps SDK, which would add 650 KB (zod, the MCP client) to an 83 KB page;
+`@modelcontextprotocol/ext-apps` is a DEV dependency, the reference: the tests hold
+`APP_MIME_TYPE` and `drawsApps` to its constants and `getUiCapability`, and the page was checked
+in a local host built on its `AppBridge`. **Who writes the card**: where the client declared the
+UI extension at initialize (`drawsApps(getClientCapabilities())`), `get_briefing` answers
+`lesson_format.shown_by = "devcoach"` with the instructions of `references/card-display.md` and
+`log_lesson` answers `card_shown: true` with a reply check that forbids the card — the model
+writes only the feedback line (SKILL.md's hard rule 1 names the exception). Everywhere else
+nothing changes. The page draws all four formats; it calls no tool (feedback buttons would be
+the next slice). Not yet verified in the real Claude Desktop.
+**Terminal and app together** (the maintainer's own use: one Claude Code session watched from
+the desktop app too): Claude Code declares only `elicitation` and `roots` at initialize
+(probed, 2.1.337), so in its sessions the model always writes the card and the page is never
+assumed; the plugin's hook then draws for each attached surface. `npm run test:mod`
+(`scripts/test-mod.mjs` stages `assets/hooks` + `tests/mod/card.test.tsx` and runs `claude
+plugin test`; CI runs it with the published Claude Code) holds the returned tree valid on
+`terminal`, `desktop`, `vscode` and `mobile`, and the format read from `log_lesson`'s JSON-text
+result. The kit judges the tree, not the paint: how the app draws it was not seen.
 
 **The launcher** (`assets/launcher/launch.mjs`, the single source for the plugin and the Gemini
 extension; `tests/launcher.test.ts` runs it as real child processes against a fake `npm`): installs

@@ -1,5 +1,5 @@
 // MCP server on the official MCP TypeScript SDK v2 (@modelcontextprotocol/server).
-// 25 tools, 11 resources, and the devcoach_instructions prompt. Tools follow the build-mcp-server
+// 25 tools, 12 resources, and the devcoach_instructions prompt. Tools follow the build-mcp-server
 // review: title + hint annotations, tight Zod schemas with .describe(), outputSchema/structuredContent
 // for model returns, isError on failure. log_lesson is a pure save (never elicits);
 // feedback arrives next turn via submit_feedback.
@@ -47,7 +47,13 @@ import {
   sharedLessonFilename,
 } from "../core/share";
 import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
-import { readLessonFormat, readSkill, readSkillReferences } from "../skill";
+import {
+  readLessonCardApp,
+  readLessonFormat,
+  readSkill,
+  readSkillReference,
+  readSkillReferences,
+} from "../skill";
 import { VERSION } from "../version";
 
 // ── Result helpers ───────────────────────────────────────────────────────────
@@ -90,6 +96,8 @@ const lessonOutput = z.object({
 // placed there is never seen (verified via session transcripts).
 const logLessonOutput = lessonOutput.extend({
   reply_check: z.string(),
+  // True when the client displays the card itself (an MCP App): the model then writes none.
+  card_shown: z.literal(true).optional(),
   // The format the card is written in: what the client's painter draws it as.
   lesson_format: LessonFormatSchema,
 });
@@ -102,9 +110,45 @@ const CARD_REPLY_CHECK =
   "title, the body, the tip) as plain reply text, outside any tool call? If yes: output nothing. " +
   "If no: write the card now, as the final text of your reply. Never write it twice.";
 
-/** The active lesson format and the text of its file: what a model follows to write the card. */
-function lessonFormatPayload(c: DatabaseSync): { name: string; instructions: string } {
+// ── The lesson card as an MCP App ─────────────────────────────────────────────
+// A chat client that draws MCP Apps (Claude Desktop) shows devcoach's own card under the
+// `log_lesson` call: the tool names a `ui://` page, the client frames it and hands it the tool's
+// result. In such a client the model writes no card. The constants are the MCP Apps
+// specification's (2026-01-26); tests/lesson-app.test.ts holds them to the official SDK's.
+export const LESSON_CARD_URI = "ui://devcoach/lesson-card.html";
+export const APP_MIME_TYPE = "text/html;profile=mcp-app";
+const UI_EXTENSION = "io.modelcontextprotocol/ui";
+
+/** True when the client said, at initialize, that it renders MCP Apps pages. */
+export function drawsApps(capabilities: unknown): boolean {
+  const extensions = (capabilities as { extensions?: Record<string, unknown> } | undefined)
+    ?.extensions;
+  const ui = extensions?.[UI_EXTENSION] as { mimeTypes?: unknown } | undefined;
+  return Array.isArray(ui?.mimeTypes) && ui.mimeTypes.includes(APP_MIME_TYPE);
+}
+
+const CARD_SHOWN_REPLY_CHECK =
+  "Saved AND shown: this client displays devcoach's lesson card to the user, right under this " +
+  "tool call. Do NOT write the card (no header, no title, no body, no tip): the user would read " +
+  'the lesson twice. Write only the feedback line, as plain text: "Did that land? ✅ knew it ' +
+  "(y) · 💡 understood (u) · ❌ couldn't follow (n)\".";
+
+interface LessonFormatPayload {
+  name: string;
+  instructions: string;
+  /** Present when the client draws the card: the model then writes none. */
+  shown_by?: "devcoach";
+}
+
+/**
+ * The active lesson format and what a model follows: the text of its file, or, where the client
+ * displays the card itself, the instructions for that case.
+ */
+function lessonFormatPayload(c: DatabaseSync, isShownByClient: boolean): LessonFormatPayload {
   const name = db.getSettings(c).lesson_format;
+  if (isShownByClient) {
+    return { name, shown_by: "devcoach", instructions: readSkillReference("card-display.md") };
+  }
   return { name, instructions: readLessonFormat(writtenAs(name)) };
 }
 
@@ -214,7 +258,7 @@ function profilePayload(): Payload {
   }
 }
 
-function briefingPayload(): Payload {
+function briefingPayload(isCardShownByClient = false): Payload {
   try {
     let notebook = "";
     try {
@@ -242,7 +286,7 @@ function briefingPayload(): Payload {
         // "off" (`nudge_every` 0): the user turned lesson cues off — no lesson unless they ask.
         nudge: db.getSettings(c).nudge_every === 0 ? "off" : "on",
         // How the card is written: the user's setting and the instructions of its format file.
-        lesson_format: lessonFormatPayload(c),
+        lesson_format: lessonFormatPayload(c, isCardShownByClient),
         taught_topics: coach.listTaughtTopics(c),
         profile: coach.getProfile(c),
         // Non-null when this devcoach is older than the file: reads work, writes will fail.
@@ -337,6 +381,8 @@ export function createServer(): McpServer {
         "one they were given.",
     },
   );
+  // Whether this client draws the lesson card itself (it declared MCP Apps at initialize).
+  const showsCards = () => drawsApps(server.server.getClientCapabilities());
 
   // ── Tools ──────────────────────────────────────────────────────────────────
 
@@ -344,6 +390,8 @@ export function createServer(): McpServer {
     "log_lesson",
     {
       title: "Log Lesson",
+      // A client that draws MCP Apps shows the lesson card from this page; others ignore it.
+      _meta: { ui: { resourceUri: LESSON_CARD_URI } },
       description:
         "Save a delivered lesson to the coaching log. Git metadata (project, repository, branch, " +
         "commit_hash, folder, repository_platform) is auto-detected from the workspace when omitted. " +
@@ -432,12 +480,15 @@ export function createServer(): McpServer {
         // card prints it now; one that printed it stops. Never echo the rendered card
         // here — after the tool-approval pause the model re-printed the echo,
         // doubling the card.
+        const isCardShown = showsCards();
+        const replyCheck = isCardShown ? CARD_SHOWN_REPLY_CHECK : CARD_REPLY_CHECK;
         return {
-          content: [txt(`Lesson saved. ${CARD_REPLY_CHECK}`), txt(JSON.stringify(lesson))],
+          content: [txt(`Lesson saved. ${replyCheck}`), txt(JSON.stringify(lesson))],
           structuredContent: {
             ...lesson,
-            reply_check: CARD_REPLY_CHECK,
+            reply_check: replyCheck,
             lesson_format: lessonFormat,
+            ...(isCardShown ? { card_shown: true as const } : {}),
           },
         };
       } catch (err) {
@@ -1057,7 +1108,7 @@ export function createServer(): McpServer {
       inputSchema: z.object({}),
       annotations: readOnly("Lesson Briefing"),
     },
-    () => stateResult("get_briefing", briefingPayload()),
+    () => stateResult("get_briefing", briefingPayload(showsCards())),
   );
 
   server.registerTool(
@@ -1457,6 +1508,28 @@ export function createServer(): McpServer {
   });
 
   server.registerResource(
+    "lesson-card",
+    LESSON_CARD_URI,
+    {
+      title: "Lesson Card",
+      description:
+        "The page a chat client frames to display a lesson card (an MCP App): the view of " +
+        "log_lesson. Self-contained, no network access.",
+      mimeType: APP_MIME_TYPE,
+    },
+    (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: APP_MIME_TYPE,
+          text: readLessonCardApp(),
+          // The card brings its own rail or frame: no border or background from the host.
+          _meta: { ui: { prefersBorder: false } },
+        },
+      ],
+    }),
+  );
+  server.registerResource(
     "profile",
     "devcoach://profile",
     meta("Knowledge Profile", "Current knowledge map — topics, confidence scores, and groups."),
@@ -1581,7 +1654,7 @@ export function createServer(): McpServer {
       "Everything needed before delivering a lesson in ONE read: onboarding status, " +
         "rate limit, taught topics, knowledge profile, and the coaching notebook.",
     ),
-    (uri) => jsonResource(uri, briefingPayload()),
+    (uri) => jsonResource(uri, briefingPayload(showsCards())),
   );
 
   server.registerResource(

@@ -56,7 +56,9 @@
     "plugin:sync": "node scripts/sync-plugin.mjs",
     "plugin:zip": "node scripts/sync-plugin.mjs && node scripts/build-plugin-zip.mjs",
     "gemini:zip": "node scripts/sync-plugin.mjs && node scripts/build-gemini-extension.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "app:build": "node scripts/build-lesson-app.mjs",
+    "test:mod": "node scripts/test-mod.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -69,8 +71,10 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
+    "esbuild": "^0.28.2",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

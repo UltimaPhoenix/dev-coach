@@ -39,6 +39,25 @@ export function readSkillFormats(): SkillReference[] {
   return readMarkdownFolder("formats");
 }
 
+/**
+ * The page a chat client loads to draw the lesson card (an MCP App): one self-contained HTML
+ * file, built by `npm run app:build`. Empty when the package carries none.
+ */
+export function readLessonCardApp(): string {
+  const base = findAssets();
+  if (base === null) return "";
+  try {
+    return readFileSync(join(base, "static", "lesson-card-app.html"), "utf8");
+  } catch {
+    return "";
+  }
+}
+
+/** One on-demand reference of the skill by file name (assets/references/<name>), or "". */
+export function readSkillReference(name: string): string {
+  return readSkillReferences().find((ref) => ref.name === name)?.content ?? "";
+}
+
 export interface SkillReference {
   name: string;
   content: string;
