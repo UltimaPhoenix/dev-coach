@@ -11,25 +11,21 @@ import { accentFor, formatIn, paintFor, splitCard } from "./card";
 
 const LABEL = "🎓 devcoach";
 
-// devcoach's tools as the plugin names them, and as a plain MCP entry does. Their results say
-// which lesson format the user chose.
-const FORMAT_TOOLS = [
-  "mcp__plugin_devcoach_devcoach__log_lesson",
-  "mcp__plugin_devcoach_devcoach__get_briefing",
-  "mcp__devcoach__log_lesson",
-  "mcp__devcoach__get_briefing",
-];
+// devcoach's two tools whose results say which lesson format the user chose, as the plugin
+// names its server (`plugin_devcoach_devcoach`) and as a plain MCP entry does (`devcoach`).
+const FORMAT_TOOLS = /^mcp__(plugin_devcoach_devcoach|devcoach)__(log_lesson|get_briefing)$/;
 
 export const register: Register = (on) => {
   // The format of the last lesson saved or briefing read in this session. Until one arrives
   // (a shared lesson shown, a resumed session) the card gets the default paint.
   let format: string | null = null;
 
+  // It only listens: the call runs as it would without this hook, also when the hook fails.
   on("tool.call", { tool: FORMAT_TOOLS }, async ($, e, next) => {
     const ran = await next(e);
     format = formatIn(ran.result) ?? format;
     return ran;
-  });
+  }).catch(($, e, next) => next(e));
 
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
     const paint = paintFor(format);
