@@ -155,6 +155,8 @@ flowchart TD
 
 - The numbers are the defaults of `nudge_every`, `max_per_day` and `min_gap_minutes`. Each one is a
   setting ([Configuration](./reference/configuration.md#settings)).
+- With `nudge` set to `off` the checks end after the first: no turn is counted and no cue comes
+  (`lesson cues are off`). You get a lesson when you ask for one.
 - Plan mode skips the turn without counting it. (Gemini CLI has no plan mode.)
 - A course in progress changes nothing by default: it can last weeks, and it must not silence the
   coach. Check 3 applies only if you set `nudge_in_course` to `pause`; then the turn is skipped

@@ -81,6 +81,20 @@ describe("db edge cases", () => {
     expect(db.getSettings(c).max_per_day).toBe(2);
   });
 
+  it("nudge: absent or unknown reads as on, and a backup carries off", () => {
+    const c = db.getInitializedConnection(":memory:");
+    c.exec("DELETE FROM settings WHERE key = 'nudge'"); // a database from before it
+    expect(db.getSettings(c).nudge).toBe("on");
+    db.setSetting(c, "nudge", "0");
+    expect(db.getSettings(c).nudge).toBe("on");
+    db.setSetting(c, "nudge", "off");
+    const zip = db.createBackupZip(c);
+    const restored = db.getInitializedConnection(":memory:");
+    expect(db.getSettings(restored).nudge).toBe("on");
+    db.restoreBackupZip(restored, zip);
+    expect(db.getSettings(restored).nudge).toBe("off");
+  });
+
   it("nudge_in_course: absent or unknown reads as continue, and a backup carries it", () => {
     const c = db.getInitializedConnection(":memory:");
     c.exec("DELETE FROM settings WHERE key = 'nudge_in_course'"); // a database from before it

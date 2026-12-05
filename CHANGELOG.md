@@ -6,6 +6,23 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **Lesson cues can be turned off.** `devcoach set nudge off` (also *Lesson cues* on the
+  dashboard's Settings page, and through your agent) stops every cue: no reply is counted and no
+  lesson comes on its own. Asking for one (*teach me something*) still works, and
+  `devcoach set nudge on` brings the cues back where the count had stopped. `devcoach doctor` and
+  the hook trace say when cues are off, and the dashboard's empty Lessons page no longer promises
+  lessons that will not come.
+
+### Fixed
+- `devcoach settings` showed a `nudge_every` of 0 as `0 (off)`, and an error of `devcoach set`
+  said `0 = off`. 0 has always meant a cue on every reply: the CLI now says `0 (every reply)`, and
+  `devcoach set nudge_every 0` points at `devcoach set nudge off`. The docs no longer need to warn
+  about it.
+- Docs: the configuration reference still said a cue, a lesson or a skip restart every session's
+  counter, and that `doctor`'s verdict ignores courses; the dashboard guide and the MCP reference
+  did not list `nudge_in_course`.
+
 ### Changed
 - Dependencies, lockfiles only: `cross-spawn` 7.1.2 (the test client's); docs site: `cross-spawn` 7.1.2,
   `http-proxy-middleware` 2.0.12, `webpack-dev-server` 5.2.7, `webpack-dev-middleware` 7.4.6, `ws`

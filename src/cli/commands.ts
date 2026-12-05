@@ -365,7 +365,8 @@ function cmdSettings(): void {
       [
         ["max_per_day", String(s.max_per_day)],
         ["min_gap_minutes", `${s.min_gap_minutes} (${gapLabel})`],
-        ["nudge_every", s.nudge_every === 0 ? "0 (off)" : String(s.nudge_every)],
+        ["nudge", s.nudge],
+        ["nudge_every", s.nudge_every === 0 ? "0 (every reply)" : String(s.nudge_every)],
         ["nudge_scope", s.nudge_scope],
         ["nudge_in_course", s.nudge_in_course],
         ["share_name", s.share_name ?? c.dim("(unset → git user.name)")],
@@ -424,6 +425,7 @@ function cmdSet(key: string, value: string): void {
   const validKeys = [
     "max_per_day",
     "min_gap_minutes",
+    "nudge",
     "nudge_every",
     "nudge_scope",
     "nudge_in_course",
@@ -431,6 +433,10 @@ function cmdSet(key: string, value: string): void {
   ];
   if (!validKeys.includes(key)) {
     log(c.red(`Unknown key '${key}'. Valid keys: ${validKeys.join(", ")}`));
+    process.exit(1);
+  }
+  if (key === "nudge" && value !== "on" && value !== "off") {
+    log(c.red(`Invalid nudge '${value}'. Use: on | off`));
     process.exit(1);
   }
   if (key === "nudge_scope" && value !== "session" && value !== "global") {
@@ -454,12 +460,24 @@ function cmdSet(key: string, value: string): void {
   if (key === "nudge_every") {
     const n = Number.parseInt(value, 10);
     if (!Number.isInteger(n) || n < 0) {
-      log(c.red(`Invalid nudge_every '${value}'. Use a non-negative integer (0 = off).`));
+      log(
+        c.red(
+          `Invalid nudge_every '${value}'. Use a non-negative integer (0 = a cue on every reply). ` +
+            "To turn lesson cues off: devcoach set nudge off",
+        ),
+      );
       process.exit(1);
     }
   }
   db.withConnection((conn) => db.setSetting(conn, key, value));
   log(c.green(`Set ${key} = ${value}`));
+  if (key === "nudge" && value === "off") {
+    note("Lesson cues are off: ask your agent for a lesson when you want one.");
+  }
+  // 0 reads as "off" to many people, and it is the opposite.
+  if (key === "nudge_every" && Number.parseInt(value, 10) === 0) {
+    note("0 is a cue on every reply. To turn lesson cues off: devcoach set nudge off");
+  }
 }
 
 function cmdKnowledgeAdd(topic: string, confidence: number, group: string | null): void {
@@ -1044,7 +1062,7 @@ function buildProgram(): Command {
   program
     .command("set")
     .description(
-      "Update a setting (max_per_day | min_gap_minutes | nudge_every | nudge_scope | " +
+      "Update a setting (max_per_day | min_gap_minutes | nudge | nudge_every | nudge_scope | " +
         "nudge_in_course | share_name)",
     )
     .argument("<key>", "Setting key")

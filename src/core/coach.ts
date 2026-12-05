@@ -293,6 +293,9 @@ function pacingAt(db: DatabaseSync, session: string, settings: Settings, n: numb
 const describePacing = (p: Pacing): string =>
   `${p.n}/${p.threshold}${p.retry ? " (retry window)" : ""}`;
 
+/** The note of a stop or a prompt while the user keeps lesson cues off (`nudge=off`). */
+const NUDGE_OFF_NOTE = "lesson cues are off — lessons only on request";
+
 /** The note of a stop or a prompt the user's own setting keeps quiet during a course. */
 const COURSE_PAUSE_NOTE = "course in progress — cues paused";
 
@@ -307,7 +310,8 @@ function cuesPausedByCourse(db: DatabaseSync, settings: Settings): boolean {
 
 /**
  * Decide whether this stop cues a lesson. Mutates pacing state: bumps the interaction
- * counter (plan-mode stops never count — planning is not coachable work) and, when it
+ * counter (plan-mode stops never count — planning is not coachable work; with `nudge=off`
+ * nothing counts and nothing cues) and, when it
  * cues, resets the counter and arms the shorter retry threshold (markCuePending) — with
  * `nudge_scope=session`, for this session alone: the others keep counting on their own.
  * Rate-limited stops keep accumulating so the cue fires at the first allowed stop.
@@ -322,6 +326,7 @@ export function evaluateCue(
   if (!isOnboardingComplete(db).knowledge_ready) return none("onboarding not complete");
 
   const settings = getSettings(db);
+  if (settings.nudge === "off") return none(NUDGE_OFF_NOTE);
   if (cuesPausedByCourse(db, settings)) return none(COURSE_PAUSE_NOTE);
   const session = sessionId ?? NO_SESSION;
   let pacing = "pacing disabled (nudge_every=0)";
@@ -356,6 +361,9 @@ export function explainCue(
       return { wouldCue: false, reasons: ["onboarding not complete — no knowledge topics yet"] };
     }
     const settings = getSettings(db);
+    if (settings.nudge === "off") {
+      return { wouldCue: false, reasons: [`${NUDGE_OFF_NOTE} (nudge=off)`] };
+    }
     if (cuesPausedByCourse(db, settings)) {
       return { wouldCue: false, reasons: [`${COURSE_PAUSE_NOTE} (nudge_in_course=pause)`] };
     }

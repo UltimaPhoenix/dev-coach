@@ -149,6 +149,7 @@ describe("db knowledge + groups + settings", () => {
       min_gap_minutes: 240,
       ui_theme: "system",
       ui_home: "auto",
+      nudge: "on",
       nudge_every: 10,
       nudge_scope: "session",
       nudge_in_course: "continue",
@@ -304,6 +305,33 @@ describe("db knowledge + groups + settings", () => {
     // …until the course is over
     db.updateCourseStatus(c, "weeks-long", "completed", "2026-09-20T10:00:00Z");
     expect(stops("work", 3).cue).toBe(true);
+  });
+
+  it("nudge=off: no stop counts, no prompt primes, and turning it back on resumes the count", () => {
+    c = pacedProfile(3);
+    expect(stops("work", 2).reason).toBe("paced (2/3)");
+
+    db.setSetting(c, "nudge", "off");
+    expect(stops("work", 5)).toMatchObject({
+      cue: false,
+      reason: "lesson cues are off — lessons only on request",
+    });
+    expect(db.peekNudge(c, "work", "session")).toBe(2); // nothing counted while off
+    const off = coach.explainCue(c, "work");
+    expect(off.wouldCue).toBe(false);
+    expect(off.reasons).toEqual(["lesson cues are off — lessons only on request (nudge=off)"]);
+    expect(coach.primeCue(c, "work")).toBe(false);
+    expect(db.isSessionAsked(c, "work")).toBe(false);
+
+    // off wins over "a cue on every reply"
+    db.setSetting(c, "nudge_every", "0");
+    expect(stops("work", 1).cue).toBe(false);
+    db.setSetting(c, "nudge_every", "3");
+
+    // a lesson the user asked for is still saved, and it is not a reason to cue
+    db.setSetting(c, "nudge", "on");
+    expect(coach.explainCue(c, "work").wouldCue).toBe(true);
+    expect(stops("work", 1).cue).toBe(true);
   });
 
   it("primeCue marks the session it asks, and only when the next stop would cue", () => {

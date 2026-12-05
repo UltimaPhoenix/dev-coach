@@ -403,11 +403,13 @@ Set one setting by key:
 
 - `max_per_day`: 1–20
 - `min_gap_minutes`: 0–1440
+- `nudge`: `on` or `off` (off: no lesson cue, and no lesson the user did not ask for)
 - `nudge_every`: 0–1000
 - `nudge_scope`: `session` or `global`
+- `nudge_in_course`: `continue` or `pause`
 - `share_name`: ≤ 80 chars, empty clears
 
-`value` is always passed as a string. Returns all seven settings. `ui_theme` and `ui_home` are set on
+`value` is always passed as a string. Returns all nine settings. `ui_theme` and `ui_home` are set on
 the dashboard.
 
 ### When a call fails

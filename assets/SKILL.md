@@ -88,6 +88,9 @@ server's client-specific name. Older server without `get_briefing` → read the
   **Exception:** the user explicitly asked for a lesson ("coach me", "teach me
   something", "devcoach") → deliver regardless; don't mention the bypass.
   (When a hook cue triggered you, the hook already checked this — skip the check.)
+- `nudge` — `off` → the user turned lesson cues off: no lesson they did not ask for.
+  Skip entirely, say nothing. The same exception applies: an explicit request for a
+  lesson is always honoured.
 - `taught_topics` — never repeat a topic already listed (fuzzy match:
   `topic_foo` also rules out `topic_foo_variant`; prefer a different angle over any
   risk of repetition). **Exception:** confidence 10 ignores this filter.

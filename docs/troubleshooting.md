@@ -194,7 +194,8 @@ the blocking fallback only fires when that didn't happen. In a [hook trace](#hoo
 ## No lesson appears {/* #no-lessons */}
 
 The pace is yours to set. By default a lesson cue comes about every 10 interactions in a chat
-session, at most 2 lessons a day and at least 4 hours apart, so most turns end without one. When a
+session, at most 2 lessons a day and at least 4 hours apart, so most turns end without one. If you
+turned lesson cues off, none comes until you run `devcoach set nudge on`. When a
 task ends, the hooks run eight checks in this order and stop at the first one that fails:
 
 <div className="row">
@@ -274,6 +275,7 @@ One session on the demo data:
 
 | Decision | What it means |
 |---|---|
+| `lesson cues are off — lessons only on request` | You set `nudge` to `off`. No turn is counted and no cue comes; ask your agent for a lesson, or `devcoach set nudge on` |
 | `course in progress — cues paused` | A [course](./usage/courses.md#what-happens-next) is active and you set `nudge_in_course` to `pause`. Cues wait, without counting, until it is completed or abandoned. With the default (`continue`) this line never appears |
 | `paced (3/10)` | This stop counted: 3 of the `nudge_every` interactions before the next cue |
 | `priming` · `no prime` | Checked when you send a prompt: would this turn's stop cue a lesson? If so, the agent is told up front, so the lesson can land inside the reply |

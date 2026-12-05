@@ -44,6 +44,7 @@ They live in the `settings` table of the database and travel in every backup.
 |---|---|---|
 | `max_per_day` | The most lessons in any 24 hours.<br/>Allowed: 1 to 20. | default 2 |
 | `min_gap_minutes` | The least time between two lessons, in minutes. `0` means no gap.<br/>Allowed: 0 to 1440. | default 240 (4 h) |
+| `nudge` | The switch of the lesson cues. `on`: the hooks ask for a lesson when one is due. `off`: no cue, and no lesson you did not ask for; *teach me something* still gets you one.<br/>Allowed: `on`, `off`. | default on |
 | `nudge_every` | How many interactions (replies of your agent) come between two lesson cues. `0` means a cue on every reply, within the two limits above.<br/>Allowed: 0 to 1000. | default 10 |
 | `nudge_scope` | Count interactions per chat session, or all your sessions together.<br/>Allowed: `session`, `global`. | default session |
 | `nudge_in_course` | What lesson cues do while a [course](../usage/courses.md) is in progress. `continue`: they keep coming, a course silences nothing. `pause`: they wait, without counting, until the course is completed or abandoned.<br/>Allowed: `continue`, `pause`. | default continue |
@@ -76,12 +77,12 @@ it: <code style={{ whiteSpace: "nowrap" }}>{"--port <n>"}</code> picks another p
 
 :::warning[Three things to know before you change a setting]
 
-- **`0` is not "off".** `devcoach settings` shows `nudge_every` 0 as `0 (off)`, and an error message
-  of `devcoach set` says `0 = off`. Both are wrong: 0 cues a lesson on every reply. For fewer lessons,
-  raise `nudge_every` or lower `max_per_day`. The quietest setting is 1000 for `nudge_every` with 1
-  for `max_per_day`.
+- **To turn lesson cues off, use `nudge`, not a number.** `devcoach set nudge off` stops every cue;
+  `devcoach set nudge on` brings them back, with your `nudge_every` untouched. `nudge_every` 0 is
+  the opposite: a cue on every reply.
+  For fewer lessons while they stay on, raise `nudge_every` or lower `max_per_day`.
 - **`devcoach set` does not check ranges.** It checks only that `nudge_every` starts with a whole
-  number of 0 or more (`1.5` and `12abc` pass), that `nudge_scope` is `session` or `global`, that
+  number of 0 or more (`1.5` and `12abc` pass), that `nudge` is `on` or `off`, that `nudge_scope` is `session` or `global`, that
   `nudge_in_course` is `continue` or `pause`, and that `share_name` is at most 80 characters. Anything else is stored as typed, and a value outside its
   range, or a word, can stop lessons or remove a limit. Your agent's tool and the dashboard do check.
 - **The dashboard's gap is a list of presets.** With another value set elsewhere (say 100 minutes), the
@@ -105,6 +106,7 @@ counted: you ask for a lesson. Short sessions may end with no lesson at all; tha
 | **in plan mode** (Claude Code and Codex CLI) | Planning is not coachable work. |
 | **the one your agent writes because devcoach asked for it** | It is the turn that answers devcoach's own cue. |
 | **any reply before onboarding** | The hook offers onboarding instead. |
+| **any reply while `nudge` is `off`** | You turned lesson cues off. The count stays where it was and resumes when you turn them on. |
 | **any reply while a course is in progress, if `nudge_in_course` is `pause`** | You asked for no cue until the course is over. Counting resumes when you complete or abandon it. By default a course changes nothing. |
 | **any reply while this devcoach can only read the database** | It cannot save anything ([two versions](data.md#two-versions)). |
 
@@ -116,7 +118,9 @@ least `min_gap_minutes` since your last one. A reply that reaches the threshold 
 still counts, so the cue comes with the first reply the limit allows. With `nudge_every` at 0 there is
 no counter: every reply that counts gets a cue, within the rate limit.
 
-**A cue, a lesson and a skip each restart every counter**, in every session. What comes next:
+**A cue, and the lesson or the skip that answers it, restart the counter of the session that was
+asked**, and of no other. With `nudge_scope` set to `global` there is one count, and they restart it.
+What comes next:
 
 <RefTable>
 
@@ -129,8 +133,9 @@ no counter: every reply that counts gets a cue, within the rate limit.
 
 </RefTable>
 
-**A lesson you ask for** ("teach me something") comes even when the rate limit says no: the devcoach
-skill tells your agent to go ahead. It then counts like any other lesson. How a cue turns into a lesson
+**A lesson you ask for** ("teach me something") comes even when the rate limit says no, and with
+`nudge` set to `off`: the devcoach skill tells your agent to go ahead. It then counts like any other
+lesson toward the rate limit, and it restarts no counter. How a cue turns into a lesson
 card is on [How it works](../how-it-works.md).
 
 #### Where to see the current state
@@ -143,8 +148,8 @@ card is on [How it works](../how-it-works.md).
       Its last two blocks; the three before them (your Node, and how Claude Code and Claude Desktop
       start devcoach) are cut here. <em>Database &amp; pacing</em> shows your settings, how many replies
       have been counted and the rate limit. <em>Verdict</em> says whether the next reply would get a
-      cue, and why. The verdict does not look at courses yet: while a course is in progress, no cue
-      comes, whatever it says.
+      cue, and why. It also says when cues are off (<code>nudge=off</code>) or waiting for a course
+      (<code>nudge_in_course=pause</code>).
     </>
   }
 />
@@ -172,7 +177,11 @@ devcoach set nudge_every 0
 devcoach set max_per_day 20
 devcoach set min_gap_minutes 0
 
+# None on their own: lessons only when you ask
+devcoach set nudge off
+
 # Back to the defaults
+devcoach set nudge on
 devcoach set max_per_day 2
 devcoach set min_gap_minutes 240
 devcoach set nudge_every 10

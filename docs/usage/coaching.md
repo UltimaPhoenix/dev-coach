@@ -234,8 +234,17 @@ Or ask your agent (*set my max lessons per day to 3*), or use the Settings page 
 [Configuration](../reference/configuration.md#rate-limits).
 
 **Fewer still, or none?** The fewest the settings allow is `nudge_every` 1000 with `max_per_day` 1.
-`nudge_every` 0 is not *off*: it cues on every reply. To stop lessons (your data stays in
-`~/.devcoach`):
+To get lessons only when you ask for one, turn the cues off:
+
+```bash
+# No lesson on its own; "teach me something" still works
+devcoach set nudge off
+# Back to lessons when one is due
+devcoach set nudge on
+```
+
+The same switch is *Lesson cues* on the dashboard's Settings page. `nudge_every` 0 is the opposite
+of off: a cue on every reply. To stop devcoach altogether (your data stays in `~/.devcoach`):
 
 ```bash
 # Plugin: pause (enable resumes)

@@ -153,6 +153,7 @@ They combine: `devcoach lessons --period week --level senior --starred`.
 | `settings` | Your pacing and sharing settings. |
 | `set max_per_day <n>` | 1 to 20; default 2. |
 | `set min_gap_minutes <n>` | 0 to 1440; default 240. |
+| `set nudge <on\|off>` | `on` (default) or `off`: no lesson cue at all, lessons only when you ask. |
 | `set nudge_every <n>` | 0 to 1000; default 10. 0 cues a lesson on every reply, within the two limits above. |
 | `set nudge_scope <scope>` | `session` (default) or `global`. |
 | `set share_name <name>` | Up to 80 characters. `""` clears it, and your git `user.name` is used again. |
@@ -160,10 +161,11 @@ They combine: `devcoach lessons --period week --level senior --starred`.
 </RefTable>
 
 :::warning[`devcoach set` does not check these ranges]
-It checks only that `nudge_scope` is `session` or `global`, that `nudge_every` starts with a whole
-number of 0 or more, and the length of `share_name`. Anything else is stored as you type it, and a
+It checks only that `nudge` is `on` or `off`, that `nudge_scope` is `session` or `global`, that
+`nudge_in_course` is `continue` or `pause`, that `nudge_every` starts with a whole number of 0 or
+more, and the length of `share_name`. Anything else is stored as you type it, and a
 value out of range, or a word, can stop lessons or remove a limit. Your agent and the dashboard check the ranges.
-`devcoach settings` shows a `nudge_every` of 0 as `0 (off)`: it is not off. What each setting does:
+A `nudge_every` of 0 is a cue on every reply; to turn cues off, `devcoach set nudge off`. What each setting does:
 [Configuration](../reference/configuration.md#settings).
 :::
 

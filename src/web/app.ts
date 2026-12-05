@@ -282,7 +282,11 @@ export function createApp(opts: AppOptions = {}): Hono {
         allGroups: profile.groups.map((g) => g.name),
         stats,
         rateLimit,
-        pacing: { maxPerDay: settings.max_per_day, minGapMinutes: settings.min_gap_minutes },
+        pacing: {
+          maxPerDay: settings.max_per_day,
+          minGapMinutes: settings.min_gap_minutes,
+          cuesOff: settings.nudge === "off",
+        },
         doctor,
         uiTheme: settings.ui_theme,
       }),
@@ -492,6 +496,7 @@ export function createApp(opts: AppOptions = {}): Hono {
         pacing: {
           maxPerDay: data.settings.max_per_day,
           minGapMinutes: data.settings.min_gap_minutes,
+          cuesOff: data.settings.nudge === "off",
         },
         doctor,
       }),
@@ -769,6 +774,7 @@ export function createApp(opts: AppOptions = {}): Hono {
     if (!["system", "dark", "light"].includes(theme)) theme = "system";
     let home = textField(body, "ui_home", "auto");
     if (!["auto", "lessons", "knowledge"].includes(home)) home = "auto";
+    const nudge = textField(body, "nudge") === "off" ? "off" : "on";
     const nudgeEvery = Math.max(0, Number.parseInt(textField(body, "nudge_every", "10"), 10) || 0);
     let nudgeScope = textField(body, "nudge_scope", "session");
     if (nudgeScope !== "session" && nudgeScope !== "global") nudgeScope = "session";
@@ -778,6 +784,7 @@ export function createApp(opts: AppOptions = {}): Hono {
       db.setSetting(conn, "min_gap_minutes", String(Number.isNaN(minGap) ? 240 : minGap));
       db.setSetting(conn, "ui_theme", theme);
       db.setSetting(conn, "ui_home", home);
+      db.setSetting(conn, "nudge", nudge);
       db.setSetting(conn, "nudge_every", String(nudgeEvery));
       db.setSetting(conn, "nudge_scope", nudgeScope);
       db.setSetting(conn, "nudge_in_course", nudgeInCourse);

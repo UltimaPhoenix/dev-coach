@@ -200,6 +200,8 @@ export function layout(o: {
 export interface Pacing {
   maxPerDay: number;
   minGapMinutes: number;
+  /** `nudge=off`: no lesson comes on its own. */
+  cuesOff: boolean;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -257,7 +259,11 @@ function firstRunBlock(doctor: DoctorHint): Html {
 function lessonsEmpty(d: { setUp: boolean; pacing: Pacing; doctor: DoctorHint }): Html {
   return html`<section id="lessons-empty" aria-labelledby="lessons-empty-title" class="max-w-xl mx-auto mt-8 sm:mt-12 text-sm">
   <h1 id="lessons-empty-title" class="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">No lessons yet</h1>
-  <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Lessons come after real work in your agent, ${pacingPhrase(d.pacing, "lesson")}. Change the pacing in <a href="/settings" class="underline underline-offset-2 hover:text-gray-900 dark:hover:text-gray-100">Settings</a>.</p>
+  <p class="text-gray-700 dark:text-gray-300 leading-relaxed">${
+    d.pacing.cuesOff
+      ? html`Lesson cues are off, so no lesson comes on its own: ask your agent for one (<em>teach me something</em>). Turn them back on in <a href="/settings" class="underline underline-offset-2 hover:text-gray-900 dark:hover:text-gray-100">Settings</a>.`
+      : html`Lessons come after real work in your agent, ${pacingPhrase(d.pacing, "lesson")}. Change the pacing in <a href="/settings" class="underline underline-offset-2 hover:text-gray-900 dark:hover:text-gray-100">Settings</a>.`
+  }</p>
   ${
     d.setUp
       ? ""
@@ -1583,11 +1589,19 @@ ${
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Minimum gap between lessons.</p>
         </div>
       </div>
+      <div>
+        <label for="nudge" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Lesson cues</label>
+        <select id="nudge" name="nudge" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
+          <option value="on" ${d.settings.nudge === "on" ? "selected" : ""}>On: a lesson when one is due</option>
+          <option value="off" ${d.settings.nudge === "off" ? "selected" : ""}>Off: lessons only when you ask for one</option>
+        </select>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Off stops every lesson you did not ask for. <em>Teach me something</em> still works.</p>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label for="nudge-every" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Interactions between lessons</label>
           <input id="nudge-every" type="number" name="nudge_every" min="0" max="1000" value="${d.settings.nudge_every}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
-          <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Cue at most once every N (0 = every turn).</p>
+          <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Cue at most once every N (0 = every turn, not off).</p>
         </div>
         <div>
           <label for="nudge-scope" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Count interactions</label>

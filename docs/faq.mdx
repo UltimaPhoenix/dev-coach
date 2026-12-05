@@ -120,7 +120,7 @@ export const faq = [
       {
         id: "how-do-i-pause-or-uninstall-it",
         q: "How do I pause or uninstall it?",
-        a: "There is no pause switch. For fewer lessons, lower `max_per_day` or raise `nudge_every`. Setting `nudge_every` to `0` means every turn, not off. The Claude Code plugin can be disabled from `/plugin` and enabled again later. To remove devcoach, run `devcoach uninstall` before you remove the program. For the plugin, run `/plugin uninstall devcoach@ultimaphoenix` instead. Your data in `~/.devcoach/` stays. Adding `--data` to `devcoach uninstall` deletes it, and the command asks first. So run `devcoach backup` before that if you may want your data back.",
+        a: "Turn lesson cues off with `devcoach set nudge off`, or with *Lesson cues* on the dashboard's Settings page: no lesson comes on its own, asking for one still works, and `devcoach set nudge on` brings them back. For fewer lessons instead, lower `max_per_day` or raise `nudge_every`. The Claude Code plugin can be disabled from `/plugin` and enabled again later. To remove devcoach, run `devcoach uninstall` before you remove the program. For the plugin, run `/plugin uninstall devcoach@ultimaphoenix` instead. Your data in `~/.devcoach/` stays. Adding `--data` to `devcoach uninstall` deletes it, and the command asks first. So run `devcoach backup` before that if you may want your data back.",
         more: { label: "Choose your setup", to: "/install" },
       },
     ],
