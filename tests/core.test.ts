@@ -149,7 +149,6 @@ describe("db knowledge + groups + settings", () => {
       min_gap_minutes: 240,
       ui_theme: "system",
       ui_home: "auto",
-      nudge: "on",
       nudge_every: 10,
       nudge_scope: "session",
       nudge_in_course: "continue",
@@ -307,11 +306,11 @@ describe("db knowledge + groups + settings", () => {
     expect(stops("work", 3).cue).toBe(true);
   });
 
-  it("nudge=off: no stop counts, no prompt primes, and turning it back on resumes the count", () => {
+  it("nudge_every 0 is off: no stop counts, no prompt primes, and a number resumes the count", () => {
     c = pacedProfile(3);
     expect(stops("work", 2).reason).toBe("paced (2/3)");
 
-    db.setSetting(c, "nudge", "off");
+    db.setSetting(c, "nudge_every", "0");
     expect(stops("work", 5)).toMatchObject({
       cue: false,
       reason: "lesson cues are off — lessons only on request",
@@ -319,17 +318,12 @@ describe("db knowledge + groups + settings", () => {
     expect(db.peekNudge(c, "work", "session")).toBe(2); // nothing counted while off
     const off = coach.explainCue(c, "work");
     expect(off.wouldCue).toBe(false);
-    expect(off.reasons).toEqual(["lesson cues are off — lessons only on request (nudge=off)"]);
+    expect(off.reasons).toEqual(["lesson cues are off — lessons only on request (nudge_every=0)"]);
     expect(coach.primeCue(c, "work")).toBe(false);
     expect(db.isSessionAsked(c, "work")).toBe(false);
 
-    // off wins over "a cue on every reply"
-    db.setSetting(c, "nudge_every", "0");
-    expect(stops("work", 1).cue).toBe(false);
+    // back on: the count resumes where it stopped
     db.setSetting(c, "nudge_every", "3");
-
-    // a lesson the user asked for is still saved, and it is not a reason to cue
-    db.setSetting(c, "nudge", "on");
     expect(coach.explainCue(c, "work").wouldCue).toBe(true);
     expect(stops("work", 1).cue).toBe(true);
   });
@@ -407,10 +401,10 @@ describe("db knowledge + groups + settings", () => {
     db.setSetting(c, "max_per_day", "99");
     expect(coach.evaluateCue(c, "s1", opts).cue).toBe(true); // first allowed stop cues
 
-    // nudge_every=0 → every eligible stop cues
-    db.setSetting(c, "nudge_every", "0");
+    // nudge_every=1 → every eligible stop cues
+    db.setSetting(c, "nudge_every", "1");
     expect(coach.evaluateCue(c, "s1", opts).cue).toBe(true);
-    expect(coach.evaluateCue(c, "s1", opts).reason).toContain("pacing disabled");
+    expect(coach.evaluateCue(c, "s1", opts).reason).toBe("cue (1/1)");
   });
 
   it("explainCue: read-only dry run of the next stop", () => {
@@ -650,6 +644,31 @@ describe("lesson sharing — storage & pacing", () => {
     expect(db.getLessonById(c, "fresh")?.feedback).toBe("dont_know");
   });
 
+  it("v8 turns a stored nudge_every 0 into 1 — once: a 0 set afterwards is the user's off", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "dc-db-")), "v7.db");
+    const old = db.getInitializedConnection(path);
+    // a v7 file where 0 still meant "a cue on every reply"
+    db.setSetting(old, "nudge_every", "0");
+    old.exec("DELETE FROM schema_migrations WHERE name = 'v8-nudge-every-zero-is-one'");
+    old.exec("PRAGMA user_version = 7");
+    old.close();
+    c = db.getInitializedConnection(path);
+    expect(db.getSettings(c).nudge_every).toBe(1); // same behaviour as before: every reply
+    // now 0 is off, and it stays 0 across reopenings and a stamp an older build lowered
+    db.setSetting(c, "nudge_every", "0");
+    c.exec("PRAGMA user_version = 7");
+    c.close();
+    c = db.getInitializedConnection(path);
+    expect(db.getSettings(c).nudge_every).toBe(0);
+    // any other value is left alone
+    db.setSetting(c, "nudge_every", "25");
+    c.exec("DELETE FROM schema_migrations WHERE name = 'v8-nudge-every-zero-is-one'");
+    c.exec("PRAGMA user_version = 7");
+    c.close();
+    c = db.getInitializedConnection(path);
+    expect(db.getSettings(c).nudge_every).toBe(25);
+  });
+
   it("a stamp downgraded by an older build never repeats the v4 rewrite (ledger)", () => {
     const path = join(mkdtempSync(join(tmpdir(), "dc-db-")), "downgraded.db");
     const fresh = db.getInitializedConnection(path);
@@ -661,8 +680,9 @@ describe("lesson sharing — storage & pacing", () => {
     expect((c.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(
       db.SCHEMA_VERSION,
     );
-    expect(c.prepare("SELECT name FROM schema_migrations").all()).toEqual([
+    expect(c.prepare("SELECT name FROM schema_migrations ORDER BY name").all()).toEqual([
       { name: "v4-feedback-understood" },
+      { name: "v8-nudge-every-zero-is-one" },
     ]);
     // a pre-ledger v5 file (courses table, no ledger, stamp 3) is recognised the same way
     c.exec("DELETE FROM schema_migrations; PRAGMA user_version = 3");

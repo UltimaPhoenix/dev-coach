@@ -293,7 +293,7 @@ function pacingAt(db: DatabaseSync, session: string, settings: Settings, n: numb
 const describePacing = (p: Pacing): string =>
   `${p.n}/${p.threshold}${p.retry ? " (retry window)" : ""}`;
 
-/** The note of a stop or a prompt while the user keeps lesson cues off (`nudge=off`). */
+/** The note of a stop or a prompt while the user keeps lesson cues off (`nudge_every` 0). */
 const NUDGE_OFF_NOTE = "lesson cues are off — lessons only on request";
 
 /** The note of a stop or a prompt the user's own setting keeps quiet during a course. */
@@ -310,8 +310,8 @@ function cuesPausedByCourse(db: DatabaseSync, settings: Settings): boolean {
 
 /**
  * Decide whether this stop cues a lesson. Mutates pacing state: bumps the interaction
- * counter (plan-mode stops never count — planning is not coachable work; with `nudge=off`
- * nothing counts and nothing cues) and, when it
+ * counter (plan-mode stops never count — planning is not coachable work; with `nudge_every` 0
+ * the cues are off: nothing counts and nothing cues) and, when it
  * cues, resets the counter and arms the shorter retry threshold (markCuePending) — with
  * `nudge_scope=session`, for this session alone: the others keep counting on their own.
  * Rate-limited stops keep accumulating so the cue fires at the first allowed stop.
@@ -326,15 +326,12 @@ export function evaluateCue(
   if (!isOnboardingComplete(db).knowledge_ready) return none("onboarding not complete");
 
   const settings = getSettings(db);
-  if (settings.nudge === "off") return none(NUDGE_OFF_NOTE);
+  if (settings.nudge_every === 0) return none(NUDGE_OFF_NOTE);
   if (cuesPausedByCourse(db, settings)) return none(COURSE_PAUSE_NOTE);
   const session = sessionId ?? NO_SESSION;
-  let pacing = "pacing disabled (nudge_every=0)";
-  if (settings.nudge_every > 0) {
-    const at = pacingAt(db, session, settings, bumpNudge(db, session, settings.nudge_scope));
-    pacing = describePacing(at);
-    if (at.n < at.threshold) return none(`paced (${pacing})`);
-  }
+  const at = pacingAt(db, session, settings, bumpNudge(db, session, settings.nudge_scope));
+  const pacing = describePacing(at);
+  if (at.n < at.threshold) return none(`paced (${pacing})`);
   const rate = checkRateLimit(db);
   if (!rate.allowed) return none(`rate limited: ${rate.reason ?? "denied"}`);
 
@@ -361,24 +358,20 @@ export function explainCue(
       return { wouldCue: false, reasons: ["onboarding not complete — no knowledge topics yet"] };
     }
     const settings = getSettings(db);
-    if (settings.nudge === "off") {
-      return { wouldCue: false, reasons: [`${NUDGE_OFF_NOTE} (nudge=off)`] };
+    if (settings.nudge_every === 0) {
+      return { wouldCue: false, reasons: [`${NUDGE_OFF_NOTE} (nudge_every=0)`] };
     }
     if (cuesPausedByCourse(db, settings)) {
       return { wouldCue: false, reasons: [`${COURSE_PAUSE_NOTE} (nudge_in_course=pause)`] };
     }
-    if (settings.nudge_every > 0) {
-      const session = sessionId ?? NO_SESSION;
-      const next = peekNudge(db, session, settings.nudge_scope) + 1;
-      const at = pacingAt(db, session, settings, next);
-      if (at.n < at.threshold) {
-        wouldCue = false;
-        reasons.push(`pacing: next stop would be ${describePacing(at)}`);
-      } else {
-        reasons.push(`pacing: next stop reaches the threshold (${at.n}/${at.threshold})`);
-      }
+    const session = sessionId ?? NO_SESSION;
+    const next = peekNudge(db, session, settings.nudge_scope) + 1;
+    const at = pacingAt(db, session, settings, next);
+    if (at.n < at.threshold) {
+      wouldCue = false;
+      reasons.push(`pacing: next stop would be ${describePacing(at)}`);
     } else {
-      reasons.push("pacing disabled (nudge_every=0) — every eligible stop cues");
+      reasons.push(`pacing: next stop reaches the threshold (${at.n}/${at.threshold})`);
     }
     const rate = checkRateLimit(db);
     if (rate.allowed) {

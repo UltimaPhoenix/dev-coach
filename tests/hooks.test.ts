@@ -46,7 +46,7 @@ function capture(fn: () => void): { out: string; code: number | null } {
 const seedProfile = (): void =>
   db.withConnection((c) => {
     db.upsertKnowledge(c, "typescript", 5);
-    db.setSetting(c, "nudge_every", "0");
+    db.setSetting(c, "nudge_every", "1"); // every eligible stop cues
     db.setSetting(c, "min_gap_minutes", "0");
     db.setSetting(c, "max_per_day", "99");
   });
@@ -126,12 +126,12 @@ describe("hooks in-process (runHook dispatcher + payload-injected entrypoints)",
     });
   });
 
-  it("nudge=off silences both hooks; on brings the cue back", () => {
+  it("nudge_every 0 silences both hooks; a number brings the cue back", () => {
     seedProfile();
-    db.withConnection((c) => db.setSetting(c, "nudge", "off"));
+    db.withConnection((c) => db.setSetting(c, "nudge_every", "0"));
     expect(capture(() => cmdPromptHook(payload()))).toEqual({ out: "", code: 0 });
     expect(capture(() => cmdStopHook(payload()))).toEqual({ out: "", code: 0 });
-    db.withConnection((c) => db.setSetting(c, "nudge", "on"));
+    db.withConnection((c) => db.setSetting(c, "nudge_every", "1"));
     expect(capture(() => cmdPromptHook(payload())).out).toContain("additionalContext");
     expect(JSON.parse(capture(() => cmdStopHook(payload())).out).decision).toBe("block");
   });
@@ -148,7 +148,7 @@ describe("hooks in-process (runHook dispatcher + payload-injected entrypoints)",
   });
 
   it("gemini hooks emit Gemini's wire shapes (deny decision, BeforeAgent prime, no Skill tool)", () => {
-    // Profile seeded by the previous test; nudge_every=0 → every eligible stop cues.
+    // Profile seeded by the previous test; nudge_every=1 → every eligible stop cues.
     const cue = capture(() => cmdStopHook(payload(), "gemini"));
     const parsed = JSON.parse(cue.out);
     expect(parsed.decision).toBe("deny");

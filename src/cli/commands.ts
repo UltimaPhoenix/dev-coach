@@ -365,8 +365,7 @@ function cmdSettings(): void {
       [
         ["max_per_day", String(s.max_per_day)],
         ["min_gap_minutes", `${s.min_gap_minutes} (${gapLabel})`],
-        ["nudge", s.nudge],
-        ["nudge_every", s.nudge_every === 0 ? "0 (every reply)" : String(s.nudge_every)],
+        ["nudge_every", s.nudge_every === 0 ? "0 (off)" : String(s.nudge_every)],
         ["nudge_scope", s.nudge_scope],
         ["nudge_in_course", s.nudge_in_course],
         ["share_name", s.share_name ?? c.dim("(unset → git user.name)")],
@@ -421,11 +420,40 @@ function cmdStats(): void {
   readOnlyNotice(compat);
 }
 
+/** `set nudge on|off`: the two words for `nudge_every` — off is 0, on restores the default pace. */
+function cmdSetNudge(value: string): void {
+  if (value !== "on" && value !== "off") {
+    log(c.red(`Invalid nudge '${value}'. Use: on | off`));
+    process.exit(1);
+  }
+  const every = db.withConnection((conn) => {
+    const current = db.getSettings(conn).nudge_every;
+    const turnedOn = current === 0 ? Number(db.DEFAULT_SETTINGS.nudge_every) : current;
+    const next = value === "off" ? 0 : turnedOn;
+    if (next !== current) db.setSetting(conn, "nudge_every", String(next));
+    return next;
+  });
+  log(c.green(`Set nudge_every = ${every}`));
+  noteCues(every);
+}
+
+/** What a `nudge_every` means for the person who just set it. */
+function noteCues(every: number): void {
+  if (every === 0) {
+    console.error(c.dim("Lesson cues are off: ask your agent for a lesson when you want one."));
+  } else if (every === 1) {
+    console.error(c.dim("A lesson cue on every reply, within the daily limit and the gap."));
+  }
+}
+
 function cmdSet(key: string, value: string): void {
+  if (key === "nudge") {
+    cmdSetNudge(value);
+    return;
+  }
   const validKeys = [
     "max_per_day",
     "min_gap_minutes",
-    "nudge",
     "nudge_every",
     "nudge_scope",
     "nudge_in_course",
@@ -433,10 +461,6 @@ function cmdSet(key: string, value: string): void {
   ];
   if (!validKeys.includes(key)) {
     log(c.red(`Unknown key '${key}'. Valid keys: ${validKeys.join(", ")}`));
-    process.exit(1);
-  }
-  if (key === "nudge" && value !== "on" && value !== "off") {
-    log(c.red(`Invalid nudge '${value}'. Use: on | off`));
     process.exit(1);
   }
   if (key === "nudge_scope" && value !== "session" && value !== "global") {
@@ -460,24 +484,16 @@ function cmdSet(key: string, value: string): void {
   if (key === "nudge_every") {
     const n = Number.parseInt(value, 10);
     if (!Number.isInteger(n) || n < 0) {
-      log(
-        c.red(
-          `Invalid nudge_every '${value}'. Use a non-negative integer (0 = a cue on every reply). ` +
-            "To turn lesson cues off: devcoach set nudge off",
-        ),
-      );
+      log(c.red(`Invalid nudge_every '${value}'. Use a non-negative integer (0 = off).`));
       process.exit(1);
     }
+    db.withConnection((conn) => db.setSetting(conn, key, String(n)));
+    log(c.green(`Set nudge_every = ${n}`));
+    noteCues(n);
+    return;
   }
   db.withConnection((conn) => db.setSetting(conn, key, value));
   log(c.green(`Set ${key} = ${value}`));
-  if (key === "nudge" && value === "off") {
-    note("Lesson cues are off: ask your agent for a lesson when you want one.");
-  }
-  // 0 reads as "off" to many people, and it is the opposite.
-  if (key === "nudge_every" && Number.parseInt(value, 10) === 0) {
-    note("0 is a cue on every reply. To turn lesson cues off: devcoach set nudge off");
-  }
 }
 
 function cmdKnowledgeAdd(topic: string, confidence: number, group: string | null): void {
@@ -1062,8 +1078,8 @@ function buildProgram(): Command {
   program
     .command("set")
     .description(
-      "Update a setting (max_per_day | min_gap_minutes | nudge | nudge_every | nudge_scope | " +
-        "nudge_in_course | share_name)",
+      "Update a setting (max_per_day | min_gap_minutes | nudge_every | nudge_scope | " +
+        "nudge_in_course | share_name); `set nudge off` and `set nudge on` switch the lesson cues",
     )
     .argument("<key>", "Setting key")
     .argument("<value>", "New value")

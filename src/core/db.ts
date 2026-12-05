@@ -93,7 +93,6 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   min_gap_minutes: "240",
   ui_theme: "system",
   ui_home: "auto",
-  nudge: "on",
   nudge_every: "10",
   nudge_scope: "session",
   nudge_in_course: "continue",
@@ -141,9 +140,9 @@ export function getConnection(dbPath: string = DB_PATH, readOnly = false): Datab
  * the newer build re-ran a one-shot data migration on top). Reads keep working; every write
  * fails with `SchemaTooNewError`, which names both versions.
  */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 /** The oldest release able to WRITE a database at SCHEMA_VERSION — bump with the schema. */
-export const SCHEMA_MIN_APP_VERSION = "2.9.0";
+export const SCHEMA_MIN_APP_VERSION = "2.10.0";
 const SCHEMA_APP_VERSION_KEY = "schema_app_version";
 const SCHEMA_MIN_APP_VERSION_KEY = "schema_min_app_version";
 
@@ -420,6 +419,7 @@ export function initSchema(db: DatabaseSync, fromVersion = 0): void {
 }
 
 const MIGRATION_V4_FEEDBACK = "v4-feedback-understood";
+const MIGRATION_NUDGE_ZERO = "v8-nudge-every-zero-is-one";
 
 function hasMigration(db: DatabaseSync, name: string): boolean {
   return db.prepare("SELECT 1 FROM schema_migrations WHERE name = ?").get(name) !== undefined;
@@ -458,6 +458,14 @@ function migrate(db: DatabaseSync, fromVersion: number, upgradedBefore: boolean)
       db.exec("UPDATE lessons SET feedback = 'understood' WHERE feedback = 'dont_know'");
     }
     recordMigration(db, MIGRATION_V4_FEEDBACK);
+  }
+  // v8 — `nudge_every` 0 used to mean "a cue on every reply", exactly like 1, and now means
+  // off. Whoever had 0 keeps what they had: one rewrite to 1, by ledger (a 0 stored after it is
+  // the user turning cues off). The schema number moves with it so that a build from before —
+  // which would read the new 0 as "every reply" — opens the file read-only instead.
+  if (!hasMigration(db, MIGRATION_NUDGE_ZERO)) {
+    db.exec("UPDATE settings SET value = '1' WHERE key = 'nudge_every' AND TRIM(value) = '0'");
+    recordMigration(db, MIGRATION_NUDGE_ZERO);
   }
 }
 
@@ -858,7 +866,6 @@ export function getSettings(db: DatabaseSync): Settings {
     min_gap_minutes: gap,
     ui_theme: theme,
     ui_home: home,
-    nudge: data.nudge === "off" ? "off" : "on",
     nudge_every: Number.isFinite(nudgeEvery) && nudgeEvery >= 0 ? nudgeEvery : 10,
     nudge_scope: nudgeScope,
     nudge_in_course: data.nudge_in_course === "pause" ? "pause" : "continue",
@@ -1284,7 +1291,6 @@ function restoreSettingsSection(db: DatabaseSync, unzipped: Unzipped, result: Re
   if (s.ui_home === "auto" || s.ui_home === "lessons" || s.ui_home === "knowledge") {
     setSetting(db, "ui_home", s.ui_home);
   }
-  if (s.nudge === "on" || s.nudge === "off") setSetting(db, "nudge", s.nudge);
   if ("nudge_every" in s) setSetting(db, "nudge_every", String(s.nudge_every));
   if (s.nudge_scope === "session" || s.nudge_scope === "global") {
     setSetting(db, "nudge_scope", s.nudge_scope);

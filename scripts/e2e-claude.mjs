@@ -306,7 +306,7 @@ const TECH_PROMPT =
 
 function seedProfile(sb, { notebook = true } = {}) {
   sb.cli("knowledge-add", "typescript", "--confidence", "4");
-  sb.cli("set", "nudge_every", "0"); // every eligible stop cues
+  sb.cli("set", "nudge_every", "1"); // every eligible stop cues
   sb.cli("set", "min_gap_minutes", "240");
   sb.cli("set", "max_per_day", "99");
   if (notebook) {

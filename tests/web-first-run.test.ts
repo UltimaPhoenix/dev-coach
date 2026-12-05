@@ -162,12 +162,12 @@ describe("first run: set up, no lesson yet", () => {
   });
 
   it("with lesson cues off, /lessons does not promise lessons that will not come", async () => {
-    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge: "off" });
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge_every: "0" });
     const empty = element(await page("/lessons"), "lessons-empty", "section");
     expect(empty).toContain("Lesson cues are off, so no lesson comes on its own");
     expect(empty).toContain("<em>teach me something</em>");
     expect(empty).not.toContain("Lessons come after real work");
-    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge: "on" });
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge_every: "10" });
     expect(element(await page("/lessons"), "lessons-empty", "section")).toContain(
       "Lessons come after real work in your agent",
     );
