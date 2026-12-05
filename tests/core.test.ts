@@ -152,6 +152,7 @@ describe("db knowledge + groups + settings", () => {
       nudge_every: 10,
       nudge_scope: "session",
       nudge_in_course: "continue",
+      lesson_format: "quote-color",
       share_name: null,
     });
     db.setSetting(c, "max_per_day", "5");

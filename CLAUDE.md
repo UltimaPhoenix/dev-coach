@@ -205,12 +205,28 @@ and draws it itself — `borderStyle="quote"` in the teal `accentFor(theme)` pic
 `#5eead4` / `#0f766e`, the terminal's cyan on the ANSI themes), the label in the same teal, the
 body through `Markdown`, upright. It changes the drawing only: the stored message stays the
 quote, the reply's own text goes through `next`. It calls `$.ui.resolve` and `$.config.list`
-and nothing else (a test holds that). Verified in real sessions (2.1.337, light and dark, 100
+and nothing else, and listens to devcoach's own two tools (a test holds that). Verified in real sessions (2.1.337, light and dark, 100
 and 64 columns): the streaming preview is NOT painted (the card turns teal when the reply is
 complete), `disableAllHooks` turns the module off too, a card shown inside a code fence is left
 alone. `card.ts` has no engine import so `tests/card-paint.test.ts` loads it as it is, and
 checks it against `formatLessonForDisplay`. Biome lints the mirror (`assets/` is ignored), so
 keep the source in its style.
+
+**Lesson formats** (`assets/formats/<name>.md`, the `lesson_format` setting, `LESSON_FORMATS`
+in `core/models.ts`): `quote-color` (default), `boxed`, `quote`, `bands`. The files are the
+source of how a card is written; `SKILL.md` only points at them and `get_briefing` hands the
+active one over as `lesson_format: { name, instructions }` (`lessonFormatPayload`), so the model
+needs no extra read. Two layers, never to be confused: what the model WRITES (`writtenAs`:
+`quote-color` and `boxed` are written exactly as `quote`; `bands` is the other text) and what
+devcoach PAINTS (`paintFor` in `assets/hooks/card.ts`: rail, box, none). The painter learns the
+format from devcoach's own tool results — `log_lesson` answers `lesson_format: <name>`,
+`get_briefing` the object — through a `tool.call` hook on those two tools under both server
+names; a `tool.call` hook receives an MCP tool's structured result as JSON TEXT (verified,
+2.1.337), hence `formatIn` parses. Until a result arrives (a resumed session, a shared lesson
+shown) the card gets the default rail. `devcoach share` and the hook's no-skill fallback always
+write the quote. Adding a format = a file in `assets/formats/`, a name in `LESSON_FORMATS`, a
+line in `writtenAs`/`paintFor`, the dashboard option, the setup hint
+(`tests/lesson-formats.test.ts` holds files and names together).
 
 **The launcher** (`assets/launcher/launch.mjs`, the single source for the plugin and the Gemini
 extension; `tests/launcher.test.ts` runs it as real child processes against a fake `npm`): installs

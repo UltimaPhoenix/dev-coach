@@ -10,6 +10,12 @@ import * as db from "../core/db";
 import { detectStack, mergeStacks } from "../core/detect";
 import { detectGitContext, detectGitUserName } from "../core/git";
 import {
+  DEFAULT_LESSON_FORMAT,
+  LESSON_FORMATS,
+  type LessonFormat,
+  LessonFormatSchema,
+} from "../core/models";
+import {
   buildSharePayload,
   encodeShareCode,
   renderShareLink,
@@ -368,6 +374,7 @@ function cmdSettings(): void {
         ["nudge_every", s.nudge_every === 0 ? "0 (off)" : String(s.nudge_every)],
         ["nudge_scope", s.nudge_scope],
         ["nudge_in_course", s.nudge_in_course],
+        ["lesson_format", s.lesson_format],
         ["share_name", s.share_name ?? c.dim("(unset → git user.name)")],
       ],
     ),
@@ -457,6 +464,7 @@ function cmdSet(key: string, value: string): void {
     "nudge_every",
     "nudge_scope",
     "nudge_in_course",
+    "lesson_format",
     "share_name",
   ];
   if (!validKeys.includes(key)) {
@@ -469,6 +477,10 @@ function cmdSet(key: string, value: string): void {
   }
   if (key === "nudge_in_course" && value !== "continue" && value !== "pause") {
     log(c.red(`Invalid nudge_in_course '${value}'. Use: continue | pause`));
+    process.exit(1);
+  }
+  if (key === "lesson_format" && !LessonFormatSchema.safeParse(value).success) {
+    log(c.red(`Invalid lesson_format '${value}'. Use: ${LESSON_FORMATS.join(" | ")}`));
     process.exit(1);
   }
   if (key === "share_name") {
@@ -749,6 +761,13 @@ async function cmdSetup(): Promise<void> {
       log(c.red(`Must be ${lo}–${hi}.`));
     }
   };
+  const askLessonFormat = async (): Promise<LessonFormat> => {
+    for (;;) {
+      const parsed = LessonFormatSchema.safeParse(await ask("Format", DEFAULT_LESSON_FORMAT));
+      if (parsed.success) return parsed.data;
+      log(c.red(`Use: ${LESSON_FORMATS.join(" | ")}`));
+    }
+  };
 
   try {
     log(rule(c.bold("devcoach setup")));
@@ -852,6 +871,13 @@ async function cmdSetup(): Promise<void> {
     const maxPerDay = await askInt("Max lessons per day", 2, 1, 20);
     const minGap = await askInt("Min gap between lessons (minutes)", 240, 0, 1440);
 
+    log(`\n${c.bold("Step 5")} — Lesson card`);
+    log(c.dim("  quote-color  a quote, in devcoach's teal where your client can paint it"));
+    log(c.dim("  boxed        a quote, in a closed teal frame where your client can paint it"));
+    log(c.dim("  quote        the plain quote"));
+    log(c.dim("  bands        two dash bands, the card of earlier versions"));
+    const lessonFormat = await askLessonFormat();
+
     const profile = db.withConnection((conn) => {
       conn.exec(
         "DELETE FROM knowledge; DELETE FROM knowledge_groups; DELETE FROM knowledge_group_names;",
@@ -861,6 +887,7 @@ async function cmdSetup(): Promise<void> {
         for (const t of ts) db.assignTopicToGroup(conn, t, g);
       db.setSetting(conn, "max_per_day", String(maxPerDay));
       db.setSetting(conn, "min_gap_minutes", String(minGap));
+      db.setSetting(conn, "lesson_format", lessonFormat);
       return coach.getProfile(conn);
     });
 
@@ -1079,7 +1106,7 @@ function buildProgram(): Command {
     .command("set")
     .description(
       "Update a setting: max_per_day | min_gap_minutes | nudge_every | nudge_scope | " +
-        "nudge_in_course | share_name. Lesson cues: nudge off | nudge on",
+        "nudge_in_course | lesson_format | share_name. Lesson cues: nudge off | nudge on",
     )
     .argument("<key>", "Setting key")
     .argument("<value>", "New value")

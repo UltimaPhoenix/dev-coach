@@ -156,6 +156,24 @@ then Claude Code also shows *🎓 devcoach: checking whether a lesson is due…*
 hook error occurred*: that is devcoach asking for the lesson, and it is harmless
 ([Troubleshooting](../troubleshooting.md)).
 
+### Choosing how the card looks
+
+The card has four formats. Pick one with `devcoach set lesson_format <name>`, on the dashboard's
+Settings page, in `devcoach setup`, or by asking your agent (*use the boxed lesson format*).
+
+| Format | What you see |
+| --- | --- |
+| `quote-color` (default) | One quote from the `🎓 devcoach` label to the tip, with the rail and the label in devcoach's teal and the text upright. |
+| `boxed` | The same lesson inside a closed teal frame. |
+| `quote` | The plain quote: a grey rail, and in Claude Code the text in italics. |
+| `bands` | Two bold dash bands around the lesson, the card of earlier versions. |
+
+Teal and the frame are painted by devcoach, not written by the model, so they show where
+devcoach can draw: Claude Code with the devcoach plugin. In Gemini CLI, Codex CLI, the Claude
+Desktop chat, or with devcoach installed without the plugin, `quote-color` and `boxed` are the
+plain quote. In Claude Code the card takes its colour when the reply is complete; while it is
+being written it shows as the plain quote. A new format applies from the next lesson.
+
 ## The feedback loop
 
 Answer on the line under the card. A bare `y`, `u` or `n` is enough:

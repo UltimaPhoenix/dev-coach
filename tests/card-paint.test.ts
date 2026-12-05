@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { accentFor, splitCard, TEAL } from "../assets/hooks/card";
+import { accentFor, formatIn, paintFor, splitCard, TEAL } from "../assets/hooks/card";
 import { formatLessonForDisplay } from "../src/core/prompts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -79,6 +79,31 @@ describe("the accent per Claude Code theme", () => {
   });
 });
 
+describe("the format the painter follows", () => {
+  it("reads it from a saved lesson and from a briefing, as JSON text or as data", () => {
+    // What a tool.call hook receives for an MCP tool in Claude Code 2.1.337: JSON text.
+    expect(formatIn('{"id":"t","lesson_format":"boxed","reply_check":"…"}')).toBe("boxed");
+    expect(formatIn('{"lesson_format":{"name":"bands","instructions":"…"}}')).toBe("bands");
+    expect(formatIn({ structuredContent: { lesson_format: "quote" } })).toBe("quote");
+    expect(formatIn({ lesson_format: { name: "quote-color" } })).toBe("quote-color");
+  });
+
+  it("answers null for a result that names none, so the last known format stays", () => {
+    for (const nothing of [undefined, null, "", "not json", "{}", { lesson_format: 3 }, 42]) {
+      expect(formatIn(nothing)).toBeNull();
+    }
+  });
+
+  it("paints a rail by default, a frame for boxed, nothing for quote and bands", () => {
+    expect(paintFor(null)).toBe("rail");
+    expect(paintFor("quote-color")).toBe("rail");
+    expect(paintFor("a-format-of-a-later-version")).toBe("rail");
+    expect(paintFor("boxed")).toBe("box");
+    expect(paintFor("quote")).toBe("none");
+    expect(paintFor("bands")).toBe("none");
+  });
+});
+
 describe("the painting code ships inside the skill folder", () => {
   const read = (...p: string[]) => readFileSync(join(root, ...p), "utf8");
 
@@ -101,5 +126,9 @@ describe("the painting code ships inside the skill folder", () => {
       ...read("assets", "hooks", "register.tsx").matchAll(/\$\.([a-z]+\.[a-zA-Z]+)\(/g),
     ].map((m) => m[1]);
     expect([...new Set(calls)].sort()).toEqual(["config.list", "ui.resolve"]);
+    // …and it listens to devcoach's own two tools only.
+    expect(read("assets", "hooks", "register.tsx")).toContain(
+      'on("tool.call", { tool: FORMAT_TOOLS }',
+    );
   });
 });

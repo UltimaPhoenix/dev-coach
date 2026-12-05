@@ -106,6 +106,19 @@ describe("db edge cases", () => {
     expect(db.getSettings(restored).nudge_in_course).toBe("pause");
   });
 
+  it("lesson_format: absent or unknown reads as quote-color, and a backup carries it", () => {
+    const c = db.getInitializedConnection(":memory:");
+    c.exec("DELETE FROM settings WHERE key = 'lesson_format'"); // a database from before it
+    expect(db.getSettings(c).lesson_format).toBe("quote-color");
+    db.setSetting(c, "lesson_format", "sparkles");
+    expect(db.getSettings(c).lesson_format).toBe("quote-color");
+    db.setSetting(c, "lesson_format", "bands");
+    const zip = db.createBackupZip(c);
+    const restored = db.getInitializedConnection(":memory:");
+    db.restoreBackupZip(restored, zip);
+    expect(db.getSettings(restored).lesson_format).toBe("bands");
+  });
+
   it("restoreBackupZip restores grouped and ungrouped topics", () => {
     const zip = zipSync({
       "knowledge.json": strToU8(

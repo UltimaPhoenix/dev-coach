@@ -1613,6 +1613,16 @@ ${
         <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">A course can last weeks; by default it does not silence the coach.</p>
       </div>
       <div>
+        <label for="lesson-format" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Lesson card in the chat</label>
+        <select id="lesson-format" name="lesson_format" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
+          <option value="quote-color" ${d.settings.lesson_format === "quote-color" ? "selected" : ""}>Quote in devcoach's teal</option>
+          <option value="boxed" ${d.settings.lesson_format === "boxed" ? "selected" : ""}>Quote in a teal frame</option>
+          <option value="quote" ${d.settings.lesson_format === "quote" ? "selected" : ""}>Plain quote</option>
+          <option value="bands" ${d.settings.lesson_format === "bands" ? "selected" : ""}>Dash bands (earlier versions)</option>
+        </select>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Teal and the frame show where devcoach can paint (Claude Code with the devcoach plugin). Everywhere else the card is the plain quote.</p>
+      </div>
+      <div>
         <label for="share-name" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Your name (for sharing)</label>
         <input id="share-name" type="text" name="share_name" maxlength="80" value="${d.settings.share_name ?? ""}" placeholder="git user.name when empty" autocomplete="off" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
         <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Proposed as the sender when you share a lesson. Empty → your git name.</p>

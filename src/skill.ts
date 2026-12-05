@@ -20,6 +20,34 @@ export const readSkill = (): string => {
   return readFileSync(join(base, "SKILL.md"), "utf8");
 };
 
+/**
+ * One lesson-format file of the skill (assets/formats/<name>.md): the instructions a model
+ * follows to write the card. The files are the source; the briefing hands the active one over.
+ */
+export function readLessonFormat(name: string): string {
+  const base = findAssets();
+  if (base === null || !/^[a-z-]+$/.test(name)) return "";
+  try {
+    return readFileSync(join(base, "formats", `${name}.md`), "utf8");
+  } catch {
+    return "";
+  }
+}
+
+/** Every lesson-format file, for the copies of the skill folder (`devcoach install`). */
+export function readSkillFormats(): SkillReference[] {
+  const base = findAssets();
+  if (base === null) return [];
+  try {
+    return readdirSync(join(base, "formats"))
+      .filter((f) => f.endsWith(".md"))
+      .sort()
+      .map((f) => ({ name: f, content: readFileSync(join(base, "formats", f), "utf8") }));
+  } catch {
+    return [];
+  }
+}
+
 export interface SkillReference {
   name: string;
   content: string;

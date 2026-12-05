@@ -14,6 +14,15 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   else (Gemini CLI, Codex CLI, the Claude Desktop chat, devcoach installed without the plugin,
   a session with `disableAllHooks`) the card stays the quote. Needs a Claude Code with mods
   (2.1.287 or later; checked on 2.1.337).
+- **Choose the lesson card's format: `lesson_format`.** `quote-color` (the default: the quote
+  in devcoach's teal), `boxed` (the same lesson in a closed teal frame), `quote` (the plain
+  quote, never painted) or `bands` (the two dash bands of earlier versions). Set it with
+  `devcoach set lesson_format <name>`, on the dashboard's Settings page, in `devcoach setup`, or
+  ask your agent. A new format applies from the next lesson.
+- **The formats are files of the skill.** `formats/<name>.md` in the skill folder holds how each
+  card is written; `SKILL.md` points at them and the briefing hands the active one to the
+  agent (`lesson_format`: its name and its instructions), so a format changes in one file.
+  `devcoach install` and the plugin carry the folder.
 
 ### Changed
 - **The lesson card is one quote.** A rail runs down the whole lesson — the `🎓 devcoach` label

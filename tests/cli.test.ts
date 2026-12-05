@@ -415,6 +415,18 @@ describe("cli", () => {
     expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("continue");
   });
 
+  it("set accepts/validates lesson_format, and settings lists it", async () => {
+    expect((await run(["settings"])).out).toMatch(/lesson_format\s*│\s*quote-color/);
+    expect((await run(["set", "lesson_format", "boxed"])).out).toContain(
+      "Set lesson_format = boxed",
+    );
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("boxed");
+    const bogus = await run(["set", "lesson_format", "sparkles"]);
+    expect(bogus.out).toContain("Use: quote-color | boxed | quote | bands");
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("boxed");
+    await run(["set", "lesson_format", "quote-color"]);
+  });
+
   it("parseHookPayload: extracts stop_hook_active and permission_mode", () => {
     expect(parseHookPayload(JSON.stringify({ stop_hook_active: true })).stop_hook_active).toBe(
       true,

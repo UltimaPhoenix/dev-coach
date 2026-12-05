@@ -406,6 +406,7 @@ Set one setting by key:
 - `nudge_every`: 0–1000 (1: a cue on every reply; 0: lesson cues off, no lesson the user did not ask for)
 - `nudge_scope`: `session` or `global`
 - `nudge_in_course`: `continue` or `pause`
+- `lesson_format`: `quote-color`, `boxed`, `quote` or `bands`
 - `share_name`: ≤ 80 chars, empty clears
 
 `value` is always passed as a string. Returns all eight settings. `ui_theme` and `ui_home` are set on

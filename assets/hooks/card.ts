@@ -64,3 +64,40 @@ export function accentFor(theme: string): string {
   if (theme.startsWith("dark")) return TEAL.dark;
   return TEAL.either;
 }
+
+/** What devcoach draws around the card: a teal rail, a closed teal frame, or nothing. */
+export type Paint = "rail" | "box" | "none";
+
+/**
+ * The paint of a lesson format (the `lesson_format` setting). `quote` and `bands` are the
+ * user asking for no paint; a name this code does not know gets the default, the rail.
+ */
+export function paintFor(format: string | null): Paint {
+  if (format === "boxed") return "box";
+  if (format === "quote" || format === "bands") return "none";
+  return "rail";
+}
+
+/** A tool result as a hook receives it: Claude Code hands an MCP tool's structured result as JSON text. */
+function asData(result: unknown): unknown {
+  if (typeof result !== "string") return result;
+  try {
+    return JSON.parse(result);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The lesson format a devcoach tool result names, or null: `log_lesson` answers with the name,
+ * `get_briefing` with `{ name, instructions }`. Takes the JSON text, an MCP result or its
+ * structured content.
+ */
+export function formatIn(result: unknown): string | null {
+  const outer = (asData(result) ?? {}) as { structuredContent?: unknown };
+  const data = (outer.structuredContent ?? outer) as { lesson_format?: unknown };
+  const value = data.lesson_format;
+  if (typeof value === "string") return value;
+  const name = (value as { name?: unknown } | null | undefined)?.name;
+  return typeof name === "string" ? name : null;
+}

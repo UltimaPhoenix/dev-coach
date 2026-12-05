@@ -94,6 +94,19 @@ describe("web app", () => {
     expect(db.withConnection((c) => db.getSettings(c).nudge_in_course)).toBe("continue");
   });
 
+  it("settings offers the lesson card's format; teal is the default", async () => {
+    const before = await (await get("/settings")).text();
+    expect(before).toContain('<option value="quote-color" selected>');
+    for (const name of ["boxed", "quote", "bands"])
+      expect(before).toContain(`<option value="${name}" >`);
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_format: "boxed" });
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("boxed");
+    expect(await (await get("/settings")).text()).toContain('<option value="boxed" selected>');
+    // a form without the field, or with a name nobody offers, falls back to the default
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_format: "bogus" });
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("quote-color");
+  });
+
   it("GET /knowledge renders profile and reflects added topic", async () => {
     const added = await post("/knowledge", { topic: "rust", confidence: "7", group: "Languages" });
     expect(added.status).toBe(303);

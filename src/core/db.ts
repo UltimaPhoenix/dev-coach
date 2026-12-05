@@ -27,6 +27,7 @@ import {
   type Lesson,
   type NudgeScope,
   parseLesson,
+  parseLessonFormat,
   type Settings,
   type UiHome,
   type UiTheme,
@@ -96,6 +97,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   nudge_every: "10",
   nudge_scope: "session",
   nudge_in_course: "continue",
+  lesson_format: "quote-color",
   share_name: "",
 };
 
@@ -869,6 +871,7 @@ export function getSettings(db: DatabaseSync): Settings {
     nudge_every: Number.isFinite(nudgeEvery) && nudgeEvery >= 0 ? nudgeEvery : 10,
     nudge_scope: nudgeScope,
     nudge_in_course: data.nudge_in_course === "pause" ? "pause" : "continue",
+    lesson_format: parseLessonFormat(data.lesson_format),
     share_name: data.share_name?.trim() || null,
   };
 }
@@ -1298,6 +1301,7 @@ function restoreSettingsSection(db: DatabaseSync, unzipped: Unzipped, result: Re
   if (s.nudge_in_course === "continue" || s.nudge_in_course === "pause") {
     setSetting(db, "nudge_in_course", s.nudge_in_course);
   }
+  if ("lesson_format" in s) setSetting(db, "lesson_format", parseLessonFormat(s.lesson_format));
   if (typeof s.share_name === "string") {
     setSetting(db, "share_name", normalizeShareName(s.share_name));
   }

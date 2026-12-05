@@ -146,29 +146,16 @@ raise the bar** — a mediocre lesson wastes the rate limit.
 
 ## Lesson format
 
-Append the lesson at the bottom of the response as a card: ONE markdown blockquote,
-so a rail runs down the whole lesson and sets it apart from your reply. **Every line
-of the card starts with `>`** — blank lines (a bare `>`) and the lines of a code
-block included; a line without it breaks the rail in two.
+Append the lesson at the bottom of the response as a card. How the card is written is the
+user's choice, the `lesson_format` setting, and the briefing hands it to you:
+`lesson_format.name` and `lesson_format.instructions`. **Follow those instructions exactly.**
+They are the text of `formats/<name>.md` in this skill's directory: read that file yourself
+only when the briefing carries no instructions (an older server), and use
+`formats/quote-color.md` when it names no format at all. Never mix two formats, and never
+change format because another one would look better.
 
-````
-> `🎓 devcoach` · [topic] · [junior|mid|senior]
->
-> **[Lesson title]**
->
-> [Body: 3–6 paragraphs. Concise, practical, a code example if useful.
-> Explain the WHY. Connect it to the task just completed.]
->
-> ```ts
-> // a code block lives inside the quote too: every line behind "> "
-> ```
->
-> 💡 **Senior tip:** [One sentence a senior would say to a junior on this topic]
-````
-
-The header is the label `` `🎓 devcoach` `` (in backticks), the topic id and the level,
-lowercase. Bold, inline code, links, lists and fenced code all work inside the quote.
-Tone: direct, like a senior colleague in a code review — never academic, never verbose.
+Whatever the format, the tone is direct, like a senior colleague in a code review — never
+academic, never verbose.
 
 ## Logging and feedback
 
@@ -176,13 +163,14 @@ Tone: direct, like a senior colleague in a code review — never academic, never
 slug of the title), `title`, `topic_id` (the single most characterizing word —
 `sqlite`, `docker`; max 3 words like `ci_cd`), `categories`, `level`, `summary` in
 their own fields; `body` = ONLY the prose + the 💡 tip as CLEAN markdown — not the card:
-no `>` markers, no `🎓 devcoach` header, no title line. Git metadata is auto-detected
-server-side — omit it. **When it returns, write the card as the final message of the
-turn**: the quoted header, the title, the same prose you passed as `body`, the tip, every
-line behind `>`. That final message is the only place the user ever sees the lesson.
+none of the format's chrome (no `>` markers, no `🎓 devcoach` header, no bands), no title
+line. Git metadata is auto-detected server-side — omit it. **When it returns, write the card
+as the final message of the turn**, in the lesson format: its header, the title, the same
+prose you passed as `body`, the tip. That final message is the only place the user ever sees
+the lesson.
 
 `log_lesson` never asks the user anything — it only saves. Feedback is collected as
-text under the card: after one blank line, OUTSIDE the quote, append the prompt "Did
+text under the card: OUTSIDE the card, where the format says, append the prompt "Did
 that land? ✅ knew it (y) · 💡 understood (u) · ❌ couldn't follow (n)" — it is the only
 line allowed after the card, and it may never appear without the card right above it.
 Read the user's next message loosely: `y` / `yes` / "knew it" / ✅ → `know` ·

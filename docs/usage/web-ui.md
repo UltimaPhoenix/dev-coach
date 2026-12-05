@@ -332,6 +332,7 @@ follows your OS as it changes. The page has three panels.
 | Interactions between lessons (0 turns lesson cues off) | `nudge_every` |
 | Count interactions | `nudge_scope` |
 | While a course is in progress | `nudge_in_course` |
+| Lesson card in the chat | `lesson_format` |
 | Your name (for sharing) | `share_name` |
 | UI theme | `ui_theme` |
 | Home page | `ui_home` |

@@ -403,6 +403,55 @@ describe("mcp server", () => {
     expect(db.withConnection((c) => db.getLessonById(c, "quoted-card"))?.body).toBe(clean);
   });
 
+  it("the briefing hands over the lesson format, and a saved lesson names it for the painter", async () => {
+    const { client } = await connect();
+    const briefing: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    // The default: a quote, painted where the client can. Its instructions are quote.md's.
+    expect(briefing.structuredContent.lesson_format.name).toBe("quote-color");
+    expect(briefing.structuredContent.lesson_format.instructions).toContain(
+      "> `🎓 devcoach` · [topic] · [junior|mid|senior]",
+    );
+    const boxed: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_format", value: "boxed" },
+    });
+    expect(boxed.structuredContent.lesson_format).toBe("boxed");
+    const refused: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_format", value: "sparkles" },
+    });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain("quote-color, boxed, quote, bands");
+    const saved: any = await client.callTool({
+      name: "log_lesson",
+      arguments: {
+        id: "t-format",
+        topic_id: "python",
+        categories: ["python"],
+        title: "Format",
+        level: "mid",
+        summary: "s",
+        body: "Body.",
+      },
+    });
+    expect(saved.structuredContent.lesson_format).toBe("boxed");
+    // bands is the one format written differently: the briefing carries its own file.
+    await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_format", value: "bands" },
+    });
+    const banded: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(banded.structuredContent.lesson_format.name).toBe("bands");
+    expect(banded.structuredContent.lesson_format.instructions).toContain(
+      "### ──────── 🎓 devcoach ────────",
+    );
+    await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "t-format" } });
+    await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_format", value: "quote-color" },
+    });
+  });
+
   it("log_lesson never elicits, even when the client declares the capability", async () => {
     // Regression: in the card-last flow log_lesson runs BEFORE the card is visible,
     // so an inline "Did that land?" dialog asked about an unseen lesson (observed

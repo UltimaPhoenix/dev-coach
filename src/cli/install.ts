@@ -12,7 +12,7 @@ import { createInterface } from "node:readline/promises";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { classifyPath, describeRuntime, describeWhere } from "../core/runtime";
-import { readSkill, readSkillReferences } from "../skill";
+import { readSkill, readSkillFormats, readSkillReferences } from "../skill";
 import { VERSION } from "../version";
 import {
   checkServerCommand,
@@ -399,7 +399,8 @@ function skillStatusAt(dir: string): SkillStatus {
   return "outdated";
 }
 
-function installSkillTo(dir: string, force: boolean): string {
+/** Exported for the tests: writes the skill folder (SKILL.md, references/, formats/) into `dir`. */
+export function installSkillTo(dir: string, force: boolean): string {
   if (!force && skillStatusAt(dir) === "current") {
     return `${c.yellow("Already installed")} in ${dir} (current version)`;
   }
@@ -410,6 +411,12 @@ function installSkillTo(dir: string, force: boolean): string {
     const refDir = join(dir, "references");
     mkdirSync(refDir, { recursive: true });
     for (const ref of refs) writeFileSync(join(refDir, ref.name), ref.content);
+  }
+  const formats = readSkillFormats();
+  if (formats.length) {
+    const formatDir = join(dir, "formats");
+    mkdirSync(formatDir, { recursive: true });
+    for (const format of formats) writeFileSync(join(formatDir, format.name), format.content);
   }
   writeFileSync(join(dir, ".devcoach-version"), `${VERSION}\n`);
   return `${c.green("✓")} Installed into ${dir}`;
