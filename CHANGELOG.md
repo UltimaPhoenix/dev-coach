@@ -6,6 +6,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Changed
+- Dependencies, lockfiles only: `cross-spawn` 7.1.2 (the test client's); docs site: `cross-spawn` 7.1.2,
+  `http-proxy-middleware` 2.0.12, `webpack-dev-server` 5.2.7, `webpack-dev-middleware` 7.4.6, `ws`
+  7.5.14 and 8.23.1, `terser` 5.51.4.
+
 ## [2.9.0] — 2026-12-05
 
 ### Fixed
