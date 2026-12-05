@@ -6,6 +6,15 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **In Claude Desktop the lesson comes as devcoach's own card.** The chat shows the card under
+  the lesson's tool call, in your lesson format: a teal rail (`quote-color`), a closed teal
+  frame (`boxed`), a plain rail (`quote`) or the dash bands (`bands`), following the app's light
+  or dark theme. It is an MCP App: `log_lesson` names a page (`ui://devcoach/lesson-card.html`)
+  that the client frames; the page is one self-contained file and loads nothing from the
+  network. Where the card is displayed the agent no longer writes it, so the lesson is not
+  shown twice. Clients that do not draw MCP Apps are unchanged.
+
 ## [2.11.0] — 2026-12-05
 
 ### Added

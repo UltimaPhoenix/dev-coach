@@ -408,8 +408,8 @@ written by the model, so they need a client the plugin can draw in. Check, in th
 
 | Check | What to do |
 |---|---|
-| The client | Only Claude Code paints. Gemini CLI, Codex CLI and the Claude Desktop chat show the plain quote. |
-| The plugin | devcoach must be installed as the Claude Code plugin. Installed with `devcoach install` (Homebrew, npm, Scoop) it works, and the card is the plain quote. |
+| The client | Claude Code paints the card, and the Claude Desktop chat displays devcoach's own card under the lesson's tool call. Gemini CLI and Codex CLI show the plain quote. |
+| The plugin (Claude Code) | devcoach must be installed as the Claude Code plugin. Installed with `devcoach install` (Homebrew, npm, Scoop) it works, and the card is the plain quote. |
 | The format | `devcoach settings` must say `lesson_format` is `quote-color` or `boxed`. `quote` and `bands` are never painted. |
 | `disableAllHooks` | With `"disableAllHooks": true` in Claude Code's settings the plugin cannot draw either. |
 | Claude Code's version | Painting needs a recent Claude Code (2.1.287 or later). |

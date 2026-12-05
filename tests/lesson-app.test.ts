@@ -1,0 +1,181 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { getUiCapability, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import { describe, expect, it } from "vitest";
+import { buildLessonApp } from "../scripts/build-lesson-app.mjs";
+import { cardFormat, cardHtml, escapeHtml, lessonOf } from "../scripts/lesson-app/card.mjs";
+import { APP_MIME_TYPE, createServer, drawsApps, LESSON_CARD_URI } from "../src/mcp/server";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const UI = { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [APP_MIME_TYPE] } } };
+
+async function connect(capabilities: Record<string, unknown> = {}) {
+  const [ct, st] = InMemoryTransport.createLinkedPair();
+  const server = createServer();
+  await server.connect(st);
+  const client = new Client({ name: "t", version: "1.0.0" }, { capabilities });
+  await client.connect(ct);
+  return client;
+}
+
+const lessonArgs = (id: string) => ({
+  id,
+  topic_id: "redis",
+  categories: ["redis"],
+  title: "Cache stampede",
+  level: "senior",
+  summary: "A hot key expires for everyone at once.",
+  body: "A hot key expires for everyone at once.\n\n💡 **Senior tip:** add jitter.",
+});
+
+describe("the lesson card's markup (scripts/lesson-app/card.mjs)", () => {
+  const lesson = {
+    title: "A <b>title</b>",
+    topic: "redis",
+    level: "senior",
+    body: "x",
+    format: "boxed",
+  };
+
+  it("escapes every value it places, and takes the body as already sanitised HTML", () => {
+    expect(escapeHtml(`<img src=x onerror="a('b')">&`)).toBe(
+      "&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;",
+    );
+    const html = cardHtml({ ...lesson, topic: "<i>t</i>" }, "<p>safe <code>body</code></p>");
+    expect(html).toContain('<h1 class="title">A &lt;b&gt;title&lt;/b&gt;</h1>');
+    expect(html).toContain(" · &lt;i&gt;t&lt;/i&gt; · senior");
+    expect(html).toContain('<div class="body"><p>safe <code>body</code></p></div>');
+  });
+
+  it("draws the format's own shape: a class per format, bands instead of a header", () => {
+    expect(cardHtml(lesson, "")).toContain('<article class="card boxed">');
+    expect(cardHtml({ ...lesson, format: "quote-color" }, "")).toContain(
+      'class="label">🎓 devcoach',
+    );
+    const bands = cardHtml({ ...lesson, format: "bands" }, "");
+    expect(bands).toContain('<p class="band">🎓 devcoach</p>');
+    expect(bands).toContain('<p class="band">redis · senior</p>');
+    expect(bands).not.toContain('class="head"');
+  });
+
+  it("reads a lesson from the tool's arguments and from its result; nothing else is a lesson", () => {
+    expect(lessonOf({ ...lessonArgs("a"), lesson_format: "boxed" })).toMatchObject({
+      title: "Cache stampede",
+      topic: "redis",
+      level: "senior",
+      format: "boxed",
+    });
+    expect(lessonOf(lessonArgs("a"))?.format).toBe("quote-color"); // the arguments name no format
+    expect(lessonOf({ title: "T", summary: "Only a summary.", body: "  " })?.body).toBe(
+      "Only a summary.",
+    );
+    for (const nothing of [
+      null,
+      undefined,
+      "text",
+      {},
+      { title: "T" },
+      { body: "b" },
+      { title: " ", body: "b" },
+    ]) {
+      expect(lessonOf(nothing)).toBeNull();
+    }
+    expect(cardFormat("sparkles")).toBe("quote-color");
+    expect(cardFormat("bands")).toBe("bands");
+  });
+});
+
+describe("the page (assets/static/lesson-card-app.html)", () => {
+  const tracked = readFileSync(join(root, "assets", "static", "lesson-card-app.html"), "utf8");
+
+  it("is what the build produces (run `npm run app:build`)", async () => {
+    expect(await buildLessonApp()).toBe(tracked);
+  });
+
+  it("is one self-contained file that speaks the view's side of MCP Apps", () => {
+    expect(tracked.length).toBeLessThan(150_000);
+    expect(tracked).not.toMatch(/<script[^>]+src=/);
+    expect(tracked).not.toMatch(/<link[^>]+href=/);
+    for (const method of [
+      "ui/initialize",
+      "ui/notifications/initialized",
+      "ui/notifications/tool-input",
+      "ui/notifications/tool-result",
+      "ui/notifications/host-context-changed",
+      "ui/notifications/size-changed",
+      "ui/resource-teardown",
+    ]) {
+      expect(tracked, method).toContain(method);
+    }
+    expect(tracked).toContain("DOMPurify"); // the lesson's markdown is sanitised before it is inserted
+  });
+});
+
+describe("the constants are the MCP Apps SDK's", () => {
+  it("names the same MIME type and reads the capability as the SDK does", () => {
+    expect(APP_MIME_TYPE).toBe(RESOURCE_MIME_TYPE);
+    expect(LESSON_CARD_URI.startsWith("ui://")).toBe(true);
+    const cases = [
+      UI,
+      {},
+      undefined,
+      { extensions: {} },
+      { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html"] } } },
+      { extensions: { "io.modelcontextprotocol/ui": {} } },
+    ];
+    for (const capabilities of cases) {
+      const official =
+        getUiCapability(capabilities as never)?.mimeTypes?.includes(RESOURCE_MIME_TYPE) ?? false;
+      expect(drawsApps(capabilities), JSON.stringify(capabilities)).toBe(official);
+    }
+  });
+});
+
+describe("log_lesson as an MCP App", () => {
+  it("names its page, and the page is served as an app resource", async () => {
+    const client = await connect(UI);
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === "log_lesson") as {
+      _meta?: { ui?: { resourceUri?: string } };
+    };
+    expect(tool._meta?.ui?.resourceUri).toBe(LESSON_CARD_URI);
+    const read: any = await client.readResource({ uri: LESSON_CARD_URI });
+    expect(read.contents[0].mimeType).toBe(APP_MIME_TYPE);
+    expect(read.contents[0].text).toContain('<main id="lesson" hidden>');
+    expect(read.contents[0]._meta.ui.prefersBorder).toBe(false);
+  });
+
+  it("where the client draws the card, the model is told to write none", async () => {
+    const client = await connect(UI);
+    const briefing: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    const format = briefing.structuredContent.lesson_format;
+    expect(format.shown_by).toBe("devcoach");
+    expect(format.name).toBe("quote-color");
+    expect(format.instructions).toContain("Do NOT write the card.");
+    const saved: any = await client.callTool({
+      name: "log_lesson",
+      arguments: lessonArgs("app-shown"),
+    });
+    expect(saved.structuredContent.card_shown).toBe(true);
+    expect(saved.structuredContent.reply_check).toContain("Do NOT write the card");
+    expect(saved.structuredContent.reply_check).toContain("Did that land?");
+    expect(saved.structuredContent.lesson_format).toBe("quote-color");
+    await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "app-shown" } });
+  });
+
+  it("any other client keeps the card it writes itself", async () => {
+    const client = await connect();
+    const briefing: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(briefing.structuredContent.lesson_format.shown_by).toBeUndefined();
+    expect(briefing.structuredContent.lesson_format.instructions).toContain("> `🎓 devcoach`");
+    const saved: any = await client.callTool({
+      name: "log_lesson",
+      arguments: lessonArgs("app-text"),
+    });
+    expect(saved.structuredContent.card_shown).toBeUndefined();
+    expect(saved.structuredContent.reply_check).toContain("write the card now");
+    await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "app-text" } });
+  });
+});

@@ -1,5 +1,5 @@
 ---
-description: The 25 tools, 11 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
+description: The 25 tools, 12 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
 ---
 
 import { Card, Cards } from "@site/src/components/Cards";
@@ -17,7 +17,7 @@ devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach
   <Card title="25 tools" label="Actions" to="#tools-25">
     Lessons, feedback and the knowledge map, onboarding, sharing, courses and the dashboard.
   </Card>
-  <Card title="11 resources" label="Read-only data" to="#resources-11">
+  <Card title="12 resources" label="Read-only data" to="#resources-12">
     From the pre-lesson briefing to a single lesson. JSON, except the notebook (markdown).
   </Card>
   <Card title="1 prompt" label="Instructions" to="#prompt">
@@ -422,7 +422,25 @@ the dashboard.
 - An id that does not exist is not an error for `star_lesson`, `delete_lesson`, `submit_feedback`,
   `remove_topic` and `remove_group`: they return `false`.
 
-## Resources (11)
+## The lesson card as an MCP App {/* #the-lesson-card-as-an-mcp-app */}
+
+In a chat client that draws [MCP Apps](https://github.com/modelcontextprotocol/ext-apps)
+(Claude Desktop is one), devcoach displays the lesson card itself, under the `log_lesson` call:
+
+- `log_lesson` names a page in its `_meta.ui.resourceUri`: `ui://devcoach/lesson-card.html`.
+- The client reads that resource (`text/html;profile=mcp-app`), frames it and hands it the tool's
+  arguments and result. The page draws the card in the user's lesson format: a teal rail, a teal
+  frame, a plain rail or the dash bands. It is one self-contained file: it loads nothing from the
+  network and calls no tool.
+- Because the card is already on screen, the model must not write it. A client that declared the
+  capability at `initialize` gets `lesson_format.shown_by: "devcoach"` in `get_briefing`, with the
+  instructions for that case, and `card_shown: true` from `log_lesson`. The model writes only the
+  feedback line.
+
+A client that does not draw MCP Apps ignores the page, and nothing changes for it: the model
+writes the card, and in Claude Code the plugin paints it.
+
+## Resources (12)
 
 :::note[Why the skill reads state through tools]
 
@@ -446,6 +464,7 @@ Every resource is JSON except `notebook`, which is markdown.
 | `devcoach://taught-topics` | Every `topic_id` that has a lesson, shared lessons included |
 | `devcoach://lessons/recent` | Up to 10 lessons from the last 7 days, newest first, shaped like [`get_lessons`](#data-models) |
 | `devcoach://lessons/{lesson_id}` | One lesson by id (a URI template) |
+| `ui://devcoach/lesson-card.html` | The page a chat client frames to display the lesson card (an [MCP App](#the-lesson-card-as-an-mcp-app)); not coaching data |
 | `devcoach://context` | `git`: the project, repository, branch, commit, folder and platform of the server's working directory. `usage_defaults`: your most used project, repository, branch and platform, which `log_lesson` falls back to |
 
 </RefTable>

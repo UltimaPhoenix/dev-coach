@@ -32,6 +32,8 @@ The three hard rules, before anything else:
    lesson card as the FINAL message of your turn — plain reply text, after all tool
    calls. The `body` passed to `log_lesson` is INVISIBLE to the user: saving is not
    showing. The turn is complete only when the card is the last visible text.
+   One exception: where the briefing's `lesson_format.shown_by` is `devcoach`, the client
+   displays the card itself and you write none — read `references/card-display.md`.
 2. **The card is written exactly once, and nothing follows it.** No "lesson logged",
    no summary, no extra commentary — the card (plus the feedback line beneath it)
    ends the reply. Never print the card before `log_lesson` and again after.
@@ -148,7 +150,8 @@ raise the bar** — a mediocre lesson wastes the rate limit.
 
 Append the lesson at the bottom of the response as a card. How the card is written is the
 user's choice, the `lesson_format` setting, and the briefing hands it to you:
-`lesson_format.name` and `lesson_format.instructions`. **Follow those instructions exactly.**
+`lesson_format.name` and `lesson_format.instructions`. **Follow those instructions exactly**,
+also when they say that devcoach displays the card and you must not write it.
 They are the text of `formats/<name>.md` in this skill's directory: read that file yourself
 only when the briefing carries no instructions (an older server), and use
 `formats/quote-color.md` when it names no format at all. Never mix two formats, and never

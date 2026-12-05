@@ -25,7 +25,7 @@ The facts to look up. For how to do something, see [Use devcoach](../usage/index
     computer.
   </Card>
   <Card label="For your agent" title="MCP server" to="/reference/mcp-server">
-    The 25 tools, 11 resources and the prompt devcoach gives your agent.
+    The 25 tools, 12 resources and the prompt devcoach gives your agent.
   </Card>
   <Card label="Cost and terms" title="License" to="/reference/license">
     Free for everyone, at home or at work, under AGPL-3.0.
@@ -41,6 +41,6 @@ The facts to look up. For how to do something, see [Use devcoach](../usage/index
 | Does my data leave my computer? | Only when you share a lesson or publish a course. What your agent reads from devcoach is part of its conversation with its model, as with anything in a session. No account, no telemetry, no update check. | [Privacy & security](./privacy.md) |
 | How do I back up? | `devcoach backup`, or **Download backup** on the dashboard's Settings page. The zip is not encrypted. | [Back up and restore](./data.md#backup-strategy) |
 | Can I use it at work? | Yes. It is free for everyone, and using it never puts your own code under the AGPL. | [License](./license.md) |
-| What can my agent call? | 25 tools, 11 resources and 1 prompt. | [MCP server](./mcp-server.md) |
+| What can my agent call? | 25 tools, 12 resources and 1 prompt. | [MCP server](./mcp-server.md) |
 
 How the pieces work together around one task is in [How it works](../how-it-works.md).
