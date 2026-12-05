@@ -337,6 +337,9 @@ follows your OS as it changes. The page has three panels.
 | UI theme | `ui_theme` |
 | Home page | `ui_home` |
 
+Under *Lesson card in the chat* a sample lesson shows how the card looks in the format you pick; it
+changes as you choose, before you save.
+
 What each one does, its range and its default:
 [Configuration](../reference/configuration.md#settings).
 

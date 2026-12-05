@@ -139,7 +139,7 @@ One entry per tool, in the order of the tables above.
 
 #### `log_lesson` <Tag>write</Tag> {/* #log_lesson */}
 
-Save a delivered lesson — a **pure save** that never elicits feedback. The body is stored without the chat card: quote markers, the `🎓 devcoach` header, the title line and the feedback line come off. Auto-fills git context, stamps the timestamp server-side, resets the pacing counters, and returns the saved lesson plus a `reply_check` self-check reminding the model that tool arguments are invisible to the user and the card must be written as the final text of the turn.
+Save a delivered lesson — a **pure save** that never elicits feedback. The body is stored without the chat card: quote markers, the `🎓 devcoach` header, the title line and the feedback line come off. Auto-fills git context, stamps the timestamp server-side, resets the pacing counters, and returns the saved lesson, the `lesson_format` in use (the devcoach plugin reads it to paint the card in Claude Code) and a `reply_check` self-check reminding the model that tool arguments are invisible to the user and the card must be written as the final text of the turn.
 
 Its arguments are under [Data models](#data-models).
 
@@ -205,6 +205,7 @@ Everything the skill reads before a lesson, in one call:
 - `onboarding`: `knowledge_ready`, `notebook_ready`, `needs_onboarding`
 - `rate_limit`: `allowed`, `total_lessons`, and `reason` when a lesson is not allowed now
 - `taught_topics`, `profile`, `compat`
+- `lesson_format`: the `name` of the user's [lesson format](../usage/coaching.md#choosing-how-the-card-looks) and its `instructions`, the text of that format's file in the skill, which the model follows to write the card
 - the `notebook` text
 - `notebook_path`, the file the model edits directly
 

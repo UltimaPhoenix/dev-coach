@@ -149,6 +149,10 @@ quote, from the `🎓 devcoach` label to the tip.
 
 Did that land? ✅ knew it (y) · 💡 understood (u) · ❌ couldn't follow (n)
 
+In Claude Code with the devcoach plugin the card comes in devcoach's own colour: the rail and the
+`🎓 devcoach` label in teal, the text upright. In every other client it is the quote as that client
+draws quotes. You can change the look: see [Choosing how the card looks](#choosing-how-the-card-looks).
+
 The quote is only how the lesson looks in the chat. What devcoach saves, and what the dashboard,
 `devcoach lessons` and a shared lesson show, is the lesson itself: the label, the title line and the
 feedback line are never part of it.
