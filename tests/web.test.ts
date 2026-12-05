@@ -107,6 +107,22 @@ describe("web app", () => {
     expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("quote-color");
   });
 
+  it("settings previews a lesson in every format and shows the selected one", async () => {
+    const page = await (await get("/settings")).text();
+    expect(page).toContain(`x-data="{ format: 'quote-color' }"`);
+    expect(page).toContain('x-model="format"');
+    for (const name of ["quote-color", "boxed", "quote", "bands"]) {
+      expect(page).toContain(`data-format-preview="${name}"`);
+      expect(page).toContain(`x-show="format === '${name}'"`);
+    }
+    // only the selected format is visible before Alpine runs
+    expect(page).toMatch(/x-show="format === 'quote-color'"\s+data-format-preview/);
+    expect(page).toMatch(/x-show="format === 'boxed'" style="display:none"/);
+    expect(page).toContain("Cache stampede: when every server hits the DB at once");
+    expect(page).toContain("──────── 🎓 devcoach ────────");
+    expect(page).toContain("Never painted.");
+  });
+
   it("GET /knowledge renders profile and reflects added topic", async () => {
     const added = await post("/knowledge", { topic: "rust", confidence: "7", group: "Languages" });
     expect(added.status).toBe(303);

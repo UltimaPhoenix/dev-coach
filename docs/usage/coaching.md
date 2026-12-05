@@ -158,8 +158,14 @@ hook error occurred*: that is devcoach asking for the lesson, and it is harmless
 
 ### Choosing how the card looks
 
-The card has four formats. Pick one with `devcoach set lesson_format <name>`, on the dashboard's
-Settings page, in `devcoach setup`, or by asking your agent (*use the boxed lesson format*).
+The card has four formats, and you can see each one before you choose:
+
+- **In the terminal**, `devcoach set lesson_format` opens a picker: move with ↑/↓ and the lesson
+  below is redrawn in the highlighted format; Enter saves, Esc leaves it as it was.
+  `devcoach set lesson_format boxed` sets one directly and prints the same preview.
+- **On the dashboard**, Settings has *Lesson card in the chat*: the preview under the list changes
+  as you pick.
+- `devcoach setup` asks for it too, and so can your agent (*use the boxed lesson format*).
 
 | Format | What you see |
 | --- | --- |

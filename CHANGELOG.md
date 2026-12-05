@@ -19,6 +19,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   quote, never painted) or `bands` (the two dash bands of earlier versions). Set it with
   `devcoach set lesson_format <name>`, on the dashboard's Settings page, in `devcoach setup`, or
   ask your agent. A new format applies from the next lesson.
+- **See a format before you choose it.** `devcoach set lesson_format` with no value opens a
+  picker in the terminal: ↑/↓ move through the four formats and a sample lesson below is
+  redrawn in the highlighted one, Enter saves, Esc cancels. Setting a format directly prints
+  the same preview. On the dashboard, the preview under *Lesson card in the chat* changes as
+  you pick.
 - **The formats are files of the skill.** `formats/<name>.md` in the skill folder holds how each
   card is written; `SKILL.md` points at them and the briefing hands the active one to the
   agent (`lesson_format`: its name and its instructions), so a format changes in one file.

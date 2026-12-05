@@ -225,8 +225,14 @@ names; a `tool.call` hook receives an MCP tool's structured result as JSON TEXT 
 2.1.337), hence `formatIn` parses. Until a result arrives (a resumed session, a shared lesson
 shown) the card gets the default rail. `devcoach share` and the hook's no-skill fallback always
 write the quote. Adding a format = a file in `assets/formats/`, a name in `LESSON_FORMATS`, a
-line in `writtenAs`/`paintFor`, the dashboard option, the setup hint
+line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
 (`tests/lesson-formats.test.ts` holds files and names together).
+**Previews** (`core/card-preview.ts`): ONE description of how a sample lesson looks per format
+(frame, painted, italic, lines, a note), drawn twice — `cli/format-picker.ts` (ANSI:
+`renderCardPreview`, and `pickLessonFormat`, the raw-mode picker behind `devcoach set
+lesson_format` with no value; a missing value anywhere else stays a usage error, exit 2) and
+`lessonFormatPreview` in `web/views.ts` (all four rendered, Alpine `x-show` on the select's
+`x-model`). It mirrors what Claude Code shows; it never writes a card.
 
 **The launcher** (`assets/launcher/launch.mjs`, the single source for the plugin and the Gemini
 extension; `tests/launcher.test.ts` runs it as real child processes against a fake `npm`): installs

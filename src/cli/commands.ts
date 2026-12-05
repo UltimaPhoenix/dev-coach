@@ -14,6 +14,7 @@ import {
   LESSON_FORMATS,
   type LessonFormat,
   LessonFormatSchema,
+  parseLessonFormat,
 } from "../core/models";
 import {
   buildSharePayload,
@@ -28,6 +29,7 @@ import {
 import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
 import { stripControlCharsDeep } from "../core/text";
 import { VERSION } from "../version";
+import { pickLessonFormat, renderCardPreview } from "./format-picker";
 import { cmdDoctor, cmdInstall, cmdUninstall, skillHint } from "./install";
 import { openInBrowser } from "./open";
 import {
@@ -36,6 +38,7 @@ import {
   colorize,
   confidenceBar,
   confidenceColor,
+  readingWidth,
   renderTable,
   rule,
   sanitizeForTerminal,
@@ -451,6 +454,40 @@ function noteCues(every: number): void {
   } else if (every === 1) {
     console.error(c.dim("A lesson cue on every reply, within the daily limit and the gap."));
   }
+}
+
+/** The card of a lesson format, as the chat would show it: printed after a choice. */
+function logLessonFormatPreview(format: LessonFormat): void {
+  log("");
+  for (const line of renderCardPreview(format, Math.min(readingWidth(), 76))) log(line);
+}
+
+/**
+ * `devcoach set <key> [value]`. Without a value, `lesson_format` opens the picker (a list of the
+ * formats and a preview of the highlighted one); any other key needs its value.
+ */
+async function cmdSetOrPick(key: string, value: string | undefined): Promise<void> {
+  if (value !== undefined) {
+    cmdSet(key, value);
+    if (key === "lesson_format") logLessonFormatPreview(parseLessonFormat(value));
+    return;
+  }
+  if (key !== "lesson_format" || !process.stdin.isTTY) {
+    const usage =
+      key === "lesson_format"
+        ? `lesson_format needs a value here: ${LESSON_FORMATS.join(" | ")}`
+        : `Missing value. Use: devcoach set ${key} <value>`;
+    log(c.red(usage));
+    process.exit(2); // a usage error, as a missing argument is
+  }
+  const current = db.withConnection((conn) => db.getSettings(conn).lesson_format);
+  const choice = await pickLessonFormat(current, { input: process.stdin, output: process.stdout });
+  if (choice === null) {
+    log(c.dim(`Unchanged: lesson_format = ${current}`));
+    return;
+  }
+  db.withConnection((conn) => db.setSetting(conn, "lesson_format", choice));
+  log(c.green(`Set lesson_format = ${choice}`));
 }
 
 /** The settings whose value is one word of a fixed list, with the words `devcoach set` takes. */
@@ -877,6 +914,8 @@ async function cmdSetup(): Promise<void> {
     log(c.dim("  quote        the plain quote"));
     log(c.dim("  bands        two dash bands, the card of earlier versions"));
     const lessonFormat = await askLessonFormat();
+    logLessonFormatPreview(lessonFormat);
+    log(c.dim("\n  Change it later, with a preview of each: devcoach set lesson_format"));
 
     const profile = db.withConnection((conn) => {
       conn.exec(
@@ -1109,8 +1148,8 @@ function buildProgram(): Command {
         "nudge_in_course | lesson_format | share_name. Lesson cues: nudge off | nudge on",
     )
     .argument("<key>", "Setting key")
-    .argument("<value>", "New value")
-    .action((key: string, value: string) => cmdSet(key, value));
+    .argument("[value]", "New value (lesson_format without one opens a picker with previews)")
+    .action((key: string, value: string | undefined) => cmdSetOrPick(key, value));
 
   program
     .command("knowledge-add")

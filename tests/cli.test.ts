@@ -427,6 +427,23 @@ describe("cli", () => {
     await run(["set", "lesson_format", "quote-color"]);
   });
 
+  it("set lesson_format previews the card; with no value and no terminal it names the formats", async () => {
+    const boxed = await run(["set", "lesson_format", "boxed"]);
+    expect(boxed.out).toMatch(/╭─+╮/);
+    expect(boxed.out).toContain("🎓 devcoach · redis · senior");
+    expect(boxed.out).toContain("Painted by devcoach in Claude Code");
+    const bands = await run(["set", "lesson_format", "bands"]);
+    expect(bands.out).toContain("──────── 🎓 devcoach ────────");
+    const bare = await run(["set", "lesson_format"]);
+    expect(bare.out).toContain(
+      "lesson_format needs a value here: quote-color | boxed | quote | bands",
+    );
+    expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("bands");
+    const other = await run(["set", "max_per_day"]);
+    expect(other.out).toContain("Missing value. Use: devcoach set max_per_day <value>");
+    await run(["set", "lesson_format", "quote-color"]);
+  });
+
   it("parseHookPayload: extracts stop_hook_active and permission_mode", () => {
     expect(parseHookPayload(JSON.stringify({ stop_hook_active: true })).stop_hook_active).toBe(
       true,

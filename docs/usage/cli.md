@@ -161,7 +161,8 @@ They combine: `devcoach lessons --period week --level senior --starred`.
 </RefTable>
 
 :::warning[`devcoach set` does not check these ranges]
-It checks only that `nudge_scope` is `session` or `global`, that `nudge_in_course` is `continue` or
+`devcoach set lesson_format` with no value opens a picker with a preview of each format (in a
+terminal; a script must pass the value). It checks only that `nudge_scope` is `session` or `global`, that `nudge_in_course` is `continue` or
 `pause`, that `lesson_format` is `quote-color`, `boxed`, `quote` or `bands`, that `nudge_every` starts with a whole number of 0 or more, and the length of `share_name`. Anything else is stored as you type it, and a
 value out of range, or a word, can stop lessons or remove a limit. Your agent and the dashboard check the ranges.
 A `nudge_every` of 0 turns lesson cues off. What each setting does:

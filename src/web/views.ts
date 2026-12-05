@@ -3,7 +3,15 @@
 // Tailwind (static/vendor/tailwind.js) and vendored Alpine/HTMX/Flatpickr/marked render them identically.
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
-import type { CourseWithSteps, KnowledgeEntry, Lesson, Settings } from "../core/models";
+import { type CardPreview, cardPreview, type PreviewLine } from "../core/card-preview";
+import {
+  type CourseWithSteps,
+  type KnowledgeEntry,
+  LESSON_FORMATS,
+  type Lesson,
+  type LessonFormat,
+  type Settings,
+} from "../core/models";
 import type { DoctorHint } from "../core/runtime";
 import type { SharedLesson } from "../core/share";
 
@@ -59,6 +67,55 @@ function dangerDialog(show: string, close: string, heading: Html, body: Html, fo
       <div class="mt-5 flex justify-end gap-2">${footer}</div>
     </div>
   </div>`;
+}
+
+// ── Lesson format preview (Settings) ─────────────────────────────────────────
+// The sample lesson as the chat would show it in one format. Every format is rendered; Alpine
+// shows the one the select names. Tokens only (accent = devcoach's teal), like the rest.
+
+const PREVIEW_ACCENT_EDGE = "border-accent-600 dark:border-accent-400";
+const PREVIEW_PLAIN_EDGE = "border-gray-400 dark:border-gray-600";
+
+function previewFrameClass(preview: CardPreview): string {
+  const edge = preview.isPainted ? PREVIEW_ACCENT_EDGE : PREVIEW_PLAIN_EDGE;
+  const italic = preview.isItalic ? " italic" : "";
+  if (preview.frame === "box") return `border rounded px-3 py-2 ${edge}${italic}`;
+  if (preview.frame === "rail") return `border-l-2 pl-3 ${edge}${italic}`;
+  return italic.trim();
+}
+
+function previewLine(
+  line: PreviewLine,
+  preview: CardPreview,
+): HtmlEscapedString | Promise<HtmlEscapedString> {
+  const label = preview.isPainted
+    ? "font-bold text-accent-700 dark:text-accent-300"
+    : "text-gray-500 dark:text-gray-400";
+  switch (line.kind) {
+    case "blank":
+      return html`<div class="h-3"></div>`;
+    case "header":
+      return html`<div><span class="${label}">${line.label}</span> <span class="text-gray-500 dark:text-gray-400">${line.meta}</span></div>`;
+    case "band":
+      return html`<div class="font-bold whitespace-nowrap">${line.text}</div>`;
+    case "title":
+      return html`<div><span class="font-bold">${line.text}</span>${line.meta}</div>`;
+    case "tip":
+      return html`<div>💡 <span class="${preview.frame === "none" ? "italic" : "font-bold"}">${line.label}</span> ${line.text}</div>`;
+    default:
+      return html`<div>${line.text}</div>`;
+  }
+}
+
+function lessonFormatPreview(format: LessonFormat, current: LessonFormat) {
+  const preview = cardPreview(format);
+  const hidden = format === current ? "" : 'style="display:none"';
+  return html`<div x-show="format === '${format}'" ${raw(hidden)} data-format-preview="${format}">
+          <div class="rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-3 font-mono text-xs leading-relaxed text-gray-800 dark:text-gray-200 overflow-x-auto">
+            <div class="${previewFrameClass(preview)}">${preview.lines.map((line) => previewLine(line, preview))}</div>
+          </div>
+          <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">${preview.note}</p>
+        </div>`;
 }
 
 // ── Layout (base.html) ───────────────────────────────────────────────────────
@@ -1612,15 +1669,16 @@ ${
         </select>
         <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">A course can last weeks; by default it does not silence the coach.</p>
       </div>
-      <div>
+      <div x-data="{ format: '${d.settings.lesson_format}' }">
         <label for="lesson-format" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Lesson card in the chat</label>
-        <select id="lesson-format" name="lesson_format" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
+        <select id="lesson-format" name="lesson_format" x-model="format" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
           <option value="quote-color" ${d.settings.lesson_format === "quote-color" ? "selected" : ""}>Quote in devcoach's teal</option>
           <option value="boxed" ${d.settings.lesson_format === "boxed" ? "selected" : ""}>Quote in a teal frame</option>
           <option value="quote" ${d.settings.lesson_format === "quote" ? "selected" : ""}>Plain quote</option>
           <option value="bands" ${d.settings.lesson_format === "bands" ? "selected" : ""}>Dash bands (earlier versions)</option>
         </select>
-        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Teal and the frame show where devcoach can paint (Claude Code with the devcoach plugin). Everywhere else the card is the plain quote.</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-3 mb-1">How a lesson looks in the chat with this format:</p>
+        ${LESSON_FORMATS.map((format) => lessonFormatPreview(format, d.settings.lesson_format))}
       </div>
       <div>
         <label for="share-name" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Your name (for sharing)</label>
