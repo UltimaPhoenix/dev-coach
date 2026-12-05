@@ -85,6 +85,11 @@ jobs:
         run: |
           npx -y @anthropic-ai/claude-code@latest plugin validate plugin --strict
           npx -y @anthropic-ai/claude-code@latest plugin validate .claude-plugin/marketplace.json --strict
+      # One session can be watched from the terminal and from the desktop app at once: the tree
+      # the card's hook returns must be accepted on every surface (Claude Code's own test kit).
+      - name: Test the lesson card's drawing on every surface
+        if: matrix.node == '24'
+        run: npm run test:mod
       # Hand the lcov report to the sonar job so it doesn't re-install + re-test.
       - uses: actions/upload-artifact@v7
         if: matrix.node == '24'

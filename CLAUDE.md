@@ -260,6 +260,14 @@ UI extension at initialize (`drawsApps(getClientCapabilities())`), `get_briefing
 writes only the feedback line (SKILL.md's hard rule 1 names the exception). Everywhere else
 nothing changes. The page draws all four formats; it calls no tool (feedback buttons would be
 the next slice). Not yet verified in the real Claude Desktop.
+**Terminal and app together** (the maintainer's own use: one Claude Code session watched from
+the desktop app too): Claude Code declares only `elicitation` and `roots` at initialize
+(probed, 2.1.337), so in its sessions the model always writes the card and the page is never
+assumed; the plugin's hook then draws for each attached surface. `npm run test:mod`
+(`scripts/test-mod.mjs` stages `assets/hooks` + `tests/mod/card.test.tsx` and runs `claude
+plugin test`; CI runs it with the published Claude Code) holds the returned tree valid on
+`terminal`, `desktop`, `vscode` and `mobile`, and the format read from `log_lesson`'s JSON-text
+result. The kit judges the tree, not the paint: how the app draws it was not seen.
 
 **The launcher** (`assets/launcher/launch.mjs`, the single source for the plugin and the Gemini
 extension; `tests/launcher.test.ts` runs it as real child processes against a fake `npm`): installs

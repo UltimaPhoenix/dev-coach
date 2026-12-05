@@ -57,7 +57,8 @@
     "plugin:zip": "node scripts/sync-plugin.mjs && node scripts/build-plugin-zip.mjs",
     "gemini:zip": "node scripts/sync-plugin.mjs && node scripts/build-gemini-extension.mjs",
     "prepack": "npm run build",
-    "app:build": "node scripts/build-lesson-app.mjs"
+    "app:build": "node scripts/build-lesson-app.mjs",
+    "test:mod": "node scripts/test-mod.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
