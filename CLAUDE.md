@@ -292,6 +292,17 @@ logs only method names since 2026-07, so not even the version was visible on goo
   → location → Node version → devcoach version). Doctor's *Claude Desktop* section resolves a bare
   name on the PATH Desktop printed in its own log (`readHostLog`) and shows its last error.
   `tests/fixtures/claude-desktop-mcp-devcoach.log` is that real log (user name replaced).
+- **Twice in Claude Desktop** (a real log, 2026-12-06): the `.mcpb` extension AND the
+  `mcpServers.devcoach` entry of `claude_desktop_config.json`. For each configured server Desktop
+  asks whether an installed extension has that NAME; it finds one, takes the entry for the
+  extension, runs it on its built-in Node (a UtilityProcess) and fails with `Node.js server
+  requires a resolvable entry point`, then `Couldn't start for Cowork and Code sessions`.
+  devcoach cannot write into that log: Desktop fails before starting it, and under the built-in
+  Node our stderr startup line does not reach `mcp-server-devcoach.log` at all. So the words live
+  where devcoach does speak: `core/claude-desktop.ts` (`devcoachDesktopExtension`: a folder under
+  `Claude Extensions` whose manifest names devcoach; `doubleRegistrationAdvice`), doctor's
+  *Claude Desktop* section (extension recognised; both → three red lines with the fix) and
+  `install`, which skips Desktop while the extension is installed.
 
 ---
 

@@ -62,9 +62,11 @@ this computer shares your profile and lessons (`~/.devcoach/`). Other agents:
 
 :::warning[Pick one]
 
-With both, Claude Desktop has devcoach twice. Ran `devcoach install` already (Homebrew, npm, the
-Windows installer)? Claude Desktop has devcoach: skip the extension, or [remove that
-entry](#remove) first.
+With both, Claude Desktop has devcoach twice and starts neither: its log says *Node.js server
+requires a resolvable entry point*. Ran `devcoach install` already (Homebrew, npm, the Windows
+installer)? Claude Desktop has devcoach: skip the extension, or [remove that entry](#remove)
+first. `devcoach install` skips Claude Desktop when it finds the extension, and `devcoach doctor`
+names a double registration ([Troubleshooting](../troubleshooting.md#desktop-twice)).
 
 :::
 

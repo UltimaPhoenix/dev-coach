@@ -27,6 +27,7 @@ with [`devcoach doctor`](#doctor).
 | `plugin:devcoach:devcoach` failed to connect | [Can't start](#mcp-server-not-connecting) |
 | `🎓 devcoach is not running: …` | [Can't start](#mcp-server-not-connecting) |
 | `Failed to spawn process: No such file or directory` in Claude Desktop's log | [Can't start](#mcp-server-not-connecting) |
+| `Node.js server requires a resolvable entry point` or `Couldn't start for Cowork and Code sessions` in Claude Desktop's log | [Twice in Claude Desktop](#desktop-twice) |
 | `Stop hook error occurred` next to a lesson | [Harmless](#stop-hook-error) |
 | `Failed with non-blocking status code:` on every turn, with `…/bin/devcoach: not found` | [After uninstall](#uninstalling) |
 | `The coaching database was upgraded by devcoach …` and `Reads work; writes need devcoach ≥ …` | [Newer database](#database-newer) |
@@ -176,6 +177,27 @@ Claude Desktop step by step, with its log: [When devcoach does not start](./inst
 
 </TabItem>
 </Tabs>
+
+## devcoach is in Claude Desktop twice {/* #desktop-twice */}
+
+Claude Desktop's log for devcoach says *Node.js server requires a resolvable entry point (command
+'node' with a script in args, or a .js/.mjs/.cjs command)*, often followed by *Couldn't start for
+Cowork and Code sessions*, and devcoach's tools are missing in the app.
+
+It happens when devcoach is registered there in both ways at once: as the **extension** (the
+`.mcpb`) and as the **entry** `devcoach` that `devcoach install` writes to
+`claude_desktop_config.json`. Claude Desktop finds an extension with the entry's name, treats
+the entry as that extension and runs it on its built-in Node, where the entry's command is not a
+script.
+
+`devcoach doctor` says so under *Claude Desktop*. Keep one of the two:
+
+```bash
+devcoach uninstall --claude-desktop   # drops the entry, keeps the extension
+```
+
+or remove the extension in Claude Desktop's settings and keep the entry. Then restart Claude
+Desktop. `devcoach install` does not add the entry while the extension is installed.
 
 ## "Stop hook error occurred" next to a lesson {/* #stop-hook-error */}
 

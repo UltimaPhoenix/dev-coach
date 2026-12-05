@@ -5,6 +5,7 @@ import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { parseHookPayload, runCli } from "../src/cli/commands";
 import { displayWidth } from "../src/cli/term";
+import { claudeDesktopConfigPath, claudeDesktopDir } from "../src/core/claude-desktop";
 import * as courses from "../src/core/courses";
 import * as db from "../src/core/db";
 import { parseLesson } from "../src/core/models";
@@ -304,6 +305,56 @@ describe("cli", () => {
       }
     },
   );
+
+  it("Claude Desktop: beside the extension, install adds no second registration and doctor names a double one", async () => {
+    const extension = join(
+      claudeDesktopDir(),
+      "Claude Extensions",
+      "local.mcpb.ultimaphoenix.devcoach",
+    );
+    const config = claudeDesktopConfigPath();
+    mkdirSync(extension, { recursive: true });
+    writeFileSync(
+      join(extension, "manifest.json"),
+      JSON.stringify({ name: "devcoach", version: "9.9.9" }),
+    );
+    // another extension, and a folder with no manifest, are not devcoach
+    mkdirSync(join(claudeDesktopDir(), "Claude Extensions", "local.mcpb.someone.else"), {
+      recursive: true,
+    });
+    try {
+      rmSync(config, { force: true });
+      const installed = await run(["install", "--claude-desktop"]);
+      expect(installed.out).toContain(
+        "Skipped — the devcoach extension is installed in Claude Desktop",
+      );
+      expect(existsSync(config)).toBe(false);
+      const fine = await run(["doctor"]);
+      expect(fine.out).toContain("installed as an extension (devcoach 9.9.9)");
+      expect(fine.out).not.toContain("Claude Desktop twice");
+
+      // The double registration: a config entry under the same name.
+      writeFileSync(
+        config,
+        JSON.stringify({
+          mcpServers: { devcoach: { command: "/opt/homebrew/bin/devcoach", args: ["mcp"] } },
+        }),
+      );
+      const doubled = await run(["doctor"]);
+      expect(doubled.out).toContain("devcoach is in Claude Desktop twice");
+      expect(doubled.out).toContain("requires a resolvable entry point");
+      expect(doubled.out).toContain("devcoach uninstall --claude-desktop");
+      expect((await run(["install", "--claude-desktop"])).out).toContain(
+        "devcoach is in Claude Desktop twice",
+      );
+
+      await run(["uninstall", "--claude-desktop"]);
+      expect((await run(["doctor"])).out).not.toContain("Claude Desktop twice");
+    } finally {
+      rmSync(join(claudeDesktopDir(), "Claude Extensions"), { recursive: true, force: true });
+      rmSync(config, { force: true });
+    }
+  });
 
   it.skipIf(process.platform === "win32")(
     "install writes Claude Desktop an absolute command — npx when devcoach only lives in npx's cache",
