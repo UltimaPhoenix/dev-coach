@@ -1078,8 +1078,8 @@ function buildProgram(): Command {
   program
     .command("set")
     .description(
-      "Update a setting (max_per_day | min_gap_minutes | nudge_every | nudge_scope | " +
-        "nudge_in_course | share_name); `set nudge off` and `set nudge on` switch the lesson cues",
+      "Update a setting: max_per_day | min_gap_minutes | nudge_every | nudge_scope | " +
+        "nudge_in_course | share_name. Lesson cues: nudge off | nudge on",
     )
     .argument("<key>", "Setting key")
     .argument("<value>", "New value")

@@ -6,6 +6,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [2.10.0] — 2026-12-05
+
 ### Added
 - **Lesson cues can be turned off.** Set `nudge_every` to 0: `devcoach set nudge off` is the short
   form, *Interactions between lessons* on the dashboard's Settings page takes a 0, and your agent
