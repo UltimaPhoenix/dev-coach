@@ -9,6 +9,11 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { homedir, platform } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline/promises";
+import {
+  claudeDesktopConfigPath,
+  devcoachDesktopExtension,
+  doubleRegistrationAdvice,
+} from "../core/claude-desktop";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { classifyPath, describeRuntime, describeWhere } from "../core/runtime";
@@ -58,24 +63,6 @@ interface HooksFile {
   [k: string]: unknown;
 }
 
-function claudeDesktopConfigPath(): string {
-  const sys = platform();
-  if (sys === "darwin") {
-    return join(
-      homedir(),
-      "Library",
-      "Application Support",
-      "Claude",
-      "claude_desktop_config.json",
-    );
-  }
-  if (sys === "win32") {
-    const appdata = process.env.APPDATA ?? join(homedir(), "AppData", "Roaming");
-    return join(appdata, "Claude", "claude_desktop_config.json");
-  }
-  const xdg = process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
-  return join(xdg, "Claude", "claude_desktop_config.json");
-}
 const CLAUDE_CODE_SETTINGS = join(homedir(), ".claude", "settings.json");
 const CLAUDE_CODE_SKILL_DIR = join(homedir(), ".claude", "skills", "devcoach");
 const GEMINI_DIR = join(homedir(), ".gemini");
@@ -513,8 +500,20 @@ export function cmdInstall(o: InstallOpts): void {
 
   if (doDesktop) {
     log(c.bold("Claude Desktop"));
-    log(`  MCP server…  ${installTo(claudeDesktopConfigPath(), m, o.force)}`);
-    needsRestart = true;
+    const extension = devcoachDesktopExtension();
+    if (extension) {
+      // A config entry beside the extension, under the same name, stops Desktop from starting either.
+      log(
+        `  MCP server…  ${c.yellow("Skipped")} — the devcoach extension is installed in Claude Desktop`,
+      );
+      if (hasDesktopConfigEntry()) {
+        for (const line of doubleRegistrationAdvice(claudeDesktopConfigPath()))
+          log(`  ${c.red("✗")} ${line}`);
+      }
+    } else {
+      log(`  MCP server…  ${installTo(claudeDesktopConfigPath(), m, o.force)}`);
+      needsRestart = true;
+    }
     log();
   }
 
@@ -628,6 +627,12 @@ function report(r: Reporter, findings: Finding[]): void {
   for (const f of findings) r[f.level](f.text);
 }
 
+/** True when claude_desktop_config.json registers a server named devcoach. */
+function hasDesktopConfigEntry(): boolean {
+  const read = readJsonFile<McpConfig>(claudeDesktopConfigPath());
+  return read.ok && asServerEntry(read.data.mcpServers?.devcoach) !== null;
+}
+
 /**
  * Claude Desktop starts devcoach from claude_desktop_config.json with its OWN PATH — which it
  * prints in its log at every start. When the log shows it, the command is resolved on exactly
@@ -642,6 +647,14 @@ function doctorClaudeDesktop(r: Reporter): void {
     return;
   }
   const entry = asServerEntry(read.data.mcpServers?.devcoach);
+  const extension = devcoachDesktopExtension();
+  if (extension) {
+    r.ok(`installed as an extension${extension.version ? ` (devcoach ${extension.version})` : ""}`);
+    // The one way to break it: a config entry under the same name beside the extension.
+    if (entry) for (const line of doubleRegistrationAdvice(configPath)) r.bad(line);
+    if (existsSync(claudeDesktopLogPath())) log(`    log: ${claudeDesktopLogPath()}`);
+    return;
+  }
   if (!entry) {
     // Not an error: most setups use devcoach from Claude Code only.
     log(c.dim(`    not registered — add it with ${c.bold("devcoach install --claude-desktop")}`));
@@ -848,7 +861,7 @@ export function cmdDoctor(): void {
       );
   }
 
-  if (existsSync(claudeDesktopConfigPath())) doctorClaudeDesktop(r);
+  if (existsSync(claudeDesktopConfigPath()) || devcoachDesktopExtension()) doctorClaudeDesktop(r);
 
   // The beta targets appear only when their config dir exists — a Claude-only setup
   // keeps the exact pre-0.10 doctor output.

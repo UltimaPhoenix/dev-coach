@@ -6,6 +6,14 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Fixed
+- **devcoach registered twice in Claude Desktop is named, and no longer created.** With both the
+  extension (the `.mcpb`) and the entry that `devcoach install` writes, Claude Desktop starts
+  neither and logs *Node.js server requires a resolvable entry point*. `devcoach doctor` now says
+  that devcoach is there twice and how to keep one (`devcoach uninstall --claude-desktop`, or
+  remove the extension), and it recognises the extension instead of suggesting `devcoach
+  install`. `devcoach install` skips Claude Desktop while the extension is installed.
+
 ## [2.11.0] — 2026-12-05
 
 ### Added
