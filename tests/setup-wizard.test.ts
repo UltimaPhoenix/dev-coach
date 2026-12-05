@@ -59,6 +59,16 @@ describe("setup wizard", () => {
     expect(db.withConnection((c) => db.getSettings(c)).max_per_day).toBe(3);
   });
 
+  it("asks the lesson card's format: Enter keeps teal, an unknown name is asked again", async () => {
+    const manual = ["", "m", "python 7", "", "n", "3", "120"];
+    await runSetup([...manual]);
+    expect(db.withConnection((c) => db.getSettings(c)).lesson_format).toBe("quote-color");
+    const out = await runSetup([...manual, "sparkles", "bands"]);
+    expect(out).toContain("Use: quote-color | boxed | quote | bands");
+    expect(db.withConnection((c) => db.getSettings(c)).lesson_format).toBe("bands");
+    db.withConnection((c) => db.setSetting(c, "lesson_format", "quote-color"));
+  });
+
   it("import mode restores from a backup zip", async () => {
     const zip = db.withConnection((c) => {
       db.upsertKnowledge(c, "go", 6);

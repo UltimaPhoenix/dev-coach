@@ -58,7 +58,7 @@ dev-coach/
 │   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult
 │   │   ├── db.ts           # node:sqlite schema + migrations + query helpers + DEFAULT_PROFILE
 │   │   ├── coach.ts        # rate limit, cue engine (evaluateCue/explainCue), profile, stats
-│   │   ├── git.ts  detect.ts  prompts.ts   # prompts.ts renders the lesson card (formatLessonForDisplay)
+│   │   ├── git.ts  detect.ts  prompts.ts   # prompts.ts: the lesson card (formatLessonForDisplay) + stripCardChrome
 │   │   ├── share.ts  share-fetch.ts   # lesson sharing: payload, code/link/.devcoach.md codecs, parseSharedInput; URL fetch
 │   │   ├── claude-history.ts   # cross-project stack scan of ~/.claude (projects map, manifests, activity, memories)
 │   │   ├── courses.ts      # courses: directory + document validation over the db.ts rows (see Courses below)
@@ -118,6 +118,13 @@ writer (one transaction, idempotent) for MCP, CLI and the dashboard. Schema v4 r
 Every tool registers a `title` + read-only/destructive annotations, a tight Zod `inputSchema` with
 `.describe()` on each param, `outputSchema`/`structuredContent` for model-shaped returns
 (`Lesson`/`Profile`/`Settings`), and returns `{ isError: true, … }` with a recovery hint on failure.
+**The card** is ONE markdown blockquote — `` > `🎓 devcoach` · topic · level ``, the bold title,
+the body, the `💡 **Senior tip:**`, every line behind `>` (blank and code lines too) — so a rail
+runs along the whole lesson in Claude Code and in the GFM chats; the feedback line sits under
+it, outside the quote (`formatLessonForDisplay` = the same shape for shares). `log_lesson`
+stores `stripCardChrome(body, title)`: the quote markers, the header, the title line, the
+feedback line and the `###` dash bands of the pre-2.8 card come off, so the database, the
+dashboard and every share hold the lesson only (a body that quotes a passage on purpose keeps it).
 `log_lesson` is a **pure save** — it never elicits — and resets the pacing counters. Inline
 elicitation was removed: in the card-last flow the tool runs before the card is visible, so the
 "Did that land?" dialog asked about an unseen lesson (observed live in Claude Code, which DOES
@@ -188,6 +195,44 @@ user-invocable slash commands, **not** auto-injected — so coaching is driven b
 - `onboard-hook` / `lesson-ready` remain as the legacy two-entry layout; `devcoach install`
   repairs/normalizes hook entries without `--force` and skips them when the devcoach plugin is
   enabled (double registration would double-count).
+
+**The paint** (`assets/hooks/`, mirrored into `plugin/skills/devcoach/hooks/` by `plugin:sync`):
+Claude Code draws any quote with a grey rail and italics, and no markdown a model writes can
+carry a colour. `register.tsx` is a Claude Code *mod* (a hooks module, named under `modules` in
+`plugin/hooks/hooks.json` beside the classic hooks): its `ui.render` hook on `AssistantMessage`
+finds the quoted card (`card.ts` `splitCard`: the `🎓 devcoach` header outside any code fence),
+and draws it itself — `borderStyle="quote"` in the teal `accentFor(theme)` picks (the site's
+`#5eead4` / `#0f766e`, the terminal's cyan on the ANSI themes), the label in the same teal, the
+body through `Markdown`, upright. It changes the drawing only: the stored message stays the
+quote, the reply's own text goes through `next`. It calls `$.ui.resolve` and `$.config.list`
+and nothing else, and listens to devcoach's own two tools (a test holds that). Verified in real sessions (2.1.337, light and dark, 100
+and 64 columns): the streaming preview is NOT painted (the card turns teal when the reply is
+complete), `disableAllHooks` turns the module off too, a card shown inside a code fence is left
+alone. `card.ts` has no engine import so `tests/card-paint.test.ts` loads it as it is, and
+checks it against `formatLessonForDisplay`. Biome lints the mirror (`assets/` is ignored), so
+keep the source in its style.
+
+**Lesson formats** (`assets/formats/<name>.md`, the `lesson_format` setting, `LESSON_FORMATS`
+in `core/models.ts`): `quote-color` (default), `boxed`, `quote`, `bands`. The files are the
+source of how a card is written; `SKILL.md` only points at them and `get_briefing` hands the
+active one over as `lesson_format: { name, instructions }` (`lessonFormatPayload`), so the model
+needs no extra read. Two layers, never to be confused: what the model WRITES (`writtenAs`:
+`quote-color` and `boxed` are written exactly as `quote`; `bands` is the other text) and what
+devcoach PAINTS (`paintFor` in `assets/hooks/card.ts`: rail, box, none). The painter learns the
+format from devcoach's own tool results — `log_lesson` answers `lesson_format: <name>`,
+`get_briefing` the object — through a `tool.call` hook on those two tools under both server
+names; a `tool.call` hook receives an MCP tool's structured result as JSON TEXT (verified,
+2.1.337), hence `formatIn` parses. Until a result arrives (a resumed session, a shared lesson
+shown) the card gets the default rail. `devcoach share` and the hook's no-skill fallback always
+write the quote. Adding a format = a file in `assets/formats/`, a name in `LESSON_FORMATS`, a
+line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
+(`tests/lesson-formats.test.ts` holds files and names together).
+**Previews** (`core/card-preview.ts`): ONE description of how a sample lesson looks per format
+(frame, painted, italic, lines, a note), drawn twice — `cli/format-picker.ts` (ANSI:
+`renderCardPreview`, and `pickLessonFormat`, the raw-mode picker behind `devcoach set
+lesson_format` with no value; a missing value anywhere else stays a usage error, exit 2) and
+`lessonFormatPreview` in `web/views.ts` (all four rendered, Alpine `x-show` on the select's
+`x-model`). It mirrors what Claude Code shows; it never writes a card.
 
 **The launcher** (`assets/launcher/launch.mjs`, the single source for the plugin and the Gemini
 extension; `tests/launcher.test.ts` runs it as real child processes against a fake `npm`): installs

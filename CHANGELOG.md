@@ -6,6 +6,38 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **The lesson card comes in devcoach's teal in Claude Code.** With the devcoach plugin, the
+  card's rail and its `🎓 devcoach` label are drawn in the brand teal and the lesson reads
+  upright instead of in italics; code keeps its colours. While the reply is still being written
+  the card shows as a plain quote, and takes its colour when the reply is complete. Everywhere
+  else (Gemini CLI, Codex CLI, the Claude Desktop chat, devcoach installed without the plugin,
+  a session with `disableAllHooks`) the card stays the quote. Needs a Claude Code with mods
+  (2.1.287 or later; checked on 2.1.337).
+- **Choose the lesson card's format: `lesson_format`.** `quote-color` (the default: the quote
+  in devcoach's teal), `boxed` (the same lesson in a closed teal frame), `quote` (the plain
+  quote, never painted) or `bands` (the two dash bands of earlier versions). Set it with
+  `devcoach set lesson_format <name>`, on the dashboard's Settings page, in `devcoach setup`, or
+  ask your agent. A new format applies from the next lesson.
+- **See a format before you choose it.** `devcoach set lesson_format` with no value opens a
+  picker in the terminal: ↑/↓ move through the four formats and a sample lesson below is
+  redrawn in the highlighted one, Enter saves, Esc cancels. Setting a format directly prints
+  the same preview. On the dashboard, the preview under *Lesson card in the chat* changes as
+  you pick.
+- **The formats are files of the skill.** `formats/<name>.md` in the skill folder holds how each
+  card is written; `SKILL.md` points at them and the briefing hands the active one to the
+  agent (`lesson_format`: its name and its instructions), so a format changes in one file.
+  `devcoach install` and the plugin carry the folder.
+
+### Changed
+- **The lesson card is one quote.** A rail runs down the whole lesson — the `🎓 devcoach` label
+  with the topic and the level, the title, the text, the tip — so it stands apart from the
+  agent's reply in Claude Code (where the lesson reads in italics) and in Claude Desktop. Code
+  blocks, colours, lists and links work inside it. The feedback line stays under the card. The
+  `###` dash bands are gone. What is saved is the lesson alone: if a model hands the whole card to
+  `log_lesson`, the quote markers, the header, the title and the feedback line are removed before
+  it is stored, so the dashboard and shared lessons never show them.
+
 ## [2.10.0] — 2026-12-05
 
 ### Added

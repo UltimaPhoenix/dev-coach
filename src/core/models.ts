@@ -127,6 +127,25 @@ export type NudgeScope = z.infer<typeof NudgeScopeSchema>;
 export const NudgeInCourseSchema = z.enum(["continue", "pause"]);
 export type NudgeInCourse = z.infer<typeof NudgeInCourseSchema>;
 
+// How the lesson card is written in the chat. The names are the files of the skill's
+// `formats/` directory. `quote-color` and `boxed` are written exactly as `quote`: what differs
+// is how devcoach paints them where it can draw (Claude Code with the plugin).
+export const LESSON_FORMATS = ["quote-color", "boxed", "quote", "bands"] as const;
+export const LessonFormatSchema = z.enum(LESSON_FORMATS);
+export type LessonFormat = z.infer<typeof LessonFormatSchema>;
+export const DEFAULT_LESSON_FORMAT: LessonFormat = "quote-color";
+
+/** A stored value read back: anything that is not a known format is the default. */
+export function parseLessonFormat(raw: unknown): LessonFormat {
+  const parsed = LessonFormatSchema.safeParse(raw);
+  return parsed.success ? parsed.data : DEFAULT_LESSON_FORMAT;
+}
+
+/** The format file that holds the writing instructions: the painted formats are a quote. */
+export function writtenAs(format: LessonFormat): "quote" | "bands" {
+  return format === "bands" ? "bands" : "quote";
+}
+
 export const SettingsSchema = z.object({
   max_per_day: z.number().int().default(2),
   min_gap_minutes: z.number().int().default(240),
@@ -141,6 +160,8 @@ export const SettingsSchema = z.object({
   // Lesson cues while a course is active: `continue` (a course can last weeks — it must not
   // silence the coach), or `pause` until the course is completed or abandoned.
   nudge_in_course: NudgeInCourseSchema.default("continue"),
+  // The lesson card's format in the chat (see LESSON_FORMATS).
+  lesson_format: LessonFormatSchema.default(DEFAULT_LESSON_FORMAT),
   // Sender name proposed when sharing a lesson (null = not set → git user.name, then anonymous).
   share_name: z.string().nullable().default(null),
 });
