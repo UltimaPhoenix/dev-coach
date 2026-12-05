@@ -453,6 +453,13 @@ function noteCues(every: number): void {
   }
 }
 
+/** The settings whose value is one word of a fixed list, with the words `devcoach set` takes. */
+const WORD_SETTINGS: Record<string, readonly string[]> = {
+  nudge_scope: ["session", "global"],
+  nudge_in_course: ["continue", "pause"],
+  lesson_format: LESSON_FORMATS,
+};
+
 function cmdSet(key: string, value: string): void {
   if (key === "nudge") {
     cmdSetNudge(value);
@@ -471,16 +478,9 @@ function cmdSet(key: string, value: string): void {
     log(c.red(`Unknown key '${key}'. Valid keys: ${validKeys.join(", ")}`));
     process.exit(1);
   }
-  if (key === "nudge_scope" && value !== "session" && value !== "global") {
-    log(c.red(`Invalid nudge_scope '${value}'. Use: session | global`));
-    process.exit(1);
-  }
-  if (key === "nudge_in_course" && value !== "continue" && value !== "pause") {
-    log(c.red(`Invalid nudge_in_course '${value}'. Use: continue | pause`));
-    process.exit(1);
-  }
-  if (key === "lesson_format" && !LessonFormatSchema.safeParse(value).success) {
-    log(c.red(`Invalid lesson_format '${value}'. Use: ${LESSON_FORMATS.join(" | ")}`));
+  const words = WORD_SETTINGS[key];
+  if (words && !words.includes(value)) {
+    log(c.red(`Invalid ${key} '${value}'. Use: ${words.join(" | ")}`));
     process.exit(1);
   }
   if (key === "share_name") {

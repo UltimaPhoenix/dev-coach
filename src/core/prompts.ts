@@ -43,8 +43,14 @@ export function formatLessonForDisplay(lesson: LessonCard): string {
 const QUOTED = /^ {0,3}> ?/;
 const QUOTED_HEADER = /^ {0,3}>\s*`?🎓 devcoach/;
 const HEADER = /^\s*`?🎓 devcoach/;
-// The bands of the card before 2.8 (`### ──────── 🎓 devcoach ────────`), in case a model copies one.
-const BAND = /^\s*#{0,6}\s*─{3,}.*─{3,}\s*$/;
+/** A band of the `bands` card: `### ──────── 🎓 devcoach ────────`, with or without the `###`. */
+function isBand(line: string): boolean {
+  const text = line
+    .trim()
+    .replace(/^#{1,6}/, "")
+    .trim();
+  return text.length >= 6 && text.startsWith("───") && text.endsWith("───");
+}
 const FEEDBACK = /^\s*Did that land\?/;
 
 /**
@@ -63,14 +69,20 @@ export function stripCardChrome(body: string, title?: string): string {
     lines = lines.map((l) => l.replace(QUOTED, ""));
   }
   const wanted = title?.trim().toLowerCase();
+  // The title line: `**Title**`, alone or followed by `· Category · Level` (the bands card).
   const isTitle = (l: string) => {
-    const m = /^\s*\*\*(.+?)\*\*(\s*·.*)?\s*$/.exec(l);
-    return Boolean(m?.[1] && wanted && m[1].trim().toLowerCase() === wanted);
+    const text = l.trim();
+    const close = text.indexOf("**", 2);
+    if (!wanted || !text.startsWith("**") || close < 0) return false;
+    const tail = text.slice(close + 2).trim();
+    return (
+      (tail === "" || tail.startsWith("·")) && text.slice(2, close).trim().toLowerCase() === wanted
+    );
   };
   const first = () => lines[0] ?? "";
   const last = () => lines.at(-1) ?? "";
-  const isChromeAtStart = (l: string) => HEADER.test(l) || BAND.test(l) || isTitle(l);
-  const isChromeAtEnd = (l: string) => FEEDBACK.test(l) || BAND.test(l);
+  const isChromeAtStart = (l: string) => HEADER.test(l) || isBand(l) || isTitle(l);
+  const isChromeAtEnd = (l: string) => FEEDBACK.test(l) || isBand(l);
   while (lines.length && (!first().trim() || isChromeAtStart(first()))) lines.shift();
   while (lines.length && (!last().trim() || isChromeAtEnd(last()))) lines.pop();
   const clean = lines.join("\n").trim();

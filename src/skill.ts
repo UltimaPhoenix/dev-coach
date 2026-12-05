@@ -36,16 +36,7 @@ export function readLessonFormat(name: string): string {
 
 /** Every lesson-format file, for the copies of the skill folder (`devcoach install`). */
 export function readSkillFormats(): SkillReference[] {
-  const base = findAssets();
-  if (base === null) return [];
-  try {
-    return readdirSync(join(base, "formats"))
-      .filter((f) => f.endsWith(".md"))
-      .sort()
-      .map((f) => ({ name: f, content: readFileSync(join(base, "formats", f), "utf8") }));
-  } catch {
-    return [];
-  }
+  return readMarkdownFolder("formats");
 }
 
 export interface SkillReference {
@@ -59,13 +50,18 @@ export interface SkillReference {
  * without a skill directory (Claude Desktop).
  */
 export function readSkillReferences(): SkillReference[] {
+  return readMarkdownFolder("references");
+}
+
+/** The markdown files of one folder of the skill, by name; none when the folder is missing. */
+function readMarkdownFolder(folder: string): SkillReference[] {
   const base = findAssets();
   if (base === null) return [];
   try {
-    return readdirSync(join(base, "references"))
+    return readdirSync(join(base, folder))
       .filter((f) => f.endsWith(".md"))
-      .sort()
-      .map((f) => ({ name: f, content: readFileSync(join(base, "references", f), "utf8") }));
+      .sort((a, b) => a.localeCompare(b))
+      .map((f) => ({ name: f, content: readFileSync(join(base, folder, f), "utf8") }));
   } catch {
     return [];
   }

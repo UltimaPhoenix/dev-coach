@@ -29,7 +29,6 @@ import {
   NudgeInCourseSchema,
   NudgeScopeSchema,
   parseLesson,
-  parseLessonFormat,
   RepositoryPlatformSchema,
   UiHomeSchema,
   UiThemeSchema,
