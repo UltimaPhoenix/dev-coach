@@ -143,7 +143,7 @@ describe("hooks via real child processes (piped stdin)", () => {
 
   it("gemini/codex payloads flow through the per-client subcommands end-to-end", () => {
     const home = freshHome();
-    seedProfile(home, 0); // nudge_every=0 → every eligible stop cues
+    seedProfile(home, 1); // nudge_every=1 → every eligible stop cues
     const gemini = JSON.parse(
       hook("gemini-stop-hook", home, {
         session_id: "g1",

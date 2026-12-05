@@ -239,12 +239,12 @@ To get lessons only when you ask for one, turn the cues off:
 ```bash
 # No lesson on its own; "teach me something" still works
 devcoach set nudge off
-# Back to lessons when one is due
+# Back to the default pace
 devcoach set nudge on
 ```
 
-The same switch is *Lesson cues* on the dashboard's Settings page. `nudge_every` 0 is the opposite
-of off: a cue on every reply. To stop devcoach altogether (your data stays in `~/.devcoach`):
+`nudge off` sets `nudge_every` to 0; on the dashboard's Settings page, put 0 in *Interactions
+between lessons*. To stop devcoach altogether (your data stays in `~/.devcoach`):
 
 ```bash
 # Plugin: pause (enable resumes)

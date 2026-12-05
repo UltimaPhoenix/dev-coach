@@ -132,8 +132,8 @@ next cue is due. In Claude Code and Codex CLI, plan-mode replies don't count.
 
 A hook's signal to your agent that a lesson is due. Your agent answers with a lesson or, with
 nothing worth teaching, declines. Lesson cues keep coming while a course is in progress, unless you
-set `nudge_in_course` to `pause`. Set `nudge` to `off` and no cue comes at all: you get a lesson when
-you ask for one.
+set `nudge_in_course` to `pause`. Set `nudge_every` to 0 (`devcoach set nudge off`) and no cue comes at
+all: you get a lesson when you ask for one.
 [One coached turn →](./how-it-works.md#coaching-loop)
 
 ## Courses {/* #courses */}

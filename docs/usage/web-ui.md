@@ -323,14 +323,13 @@ Address: `/settings`
 you see now. It switches the theme in this browser only, until you save a theme here. *System*
 follows your OS as it changes. The page has three panels.
 
-**Coaching** holds the nine settings, applied with *Save settings*:
+**Coaching** holds the eight settings, applied with *Save settings*:
 
 | On the form | Setting |
 |---|---|
 | Max lessons per day | `max_per_day` |
 | Minimum gap between lessons | `min_gap_minutes` |
-| Lesson cues | `nudge` |
-| Interactions between lessons | `nudge_every` |
+| Interactions between lessons (0 turns lesson cues off) | `nudge_every` |
 | Count interactions | `nudge_scope` |
 | While a course is in progress | `nudge_in_course` |
 | Your name (for sharing) | `share_name` |

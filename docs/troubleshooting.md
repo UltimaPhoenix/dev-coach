@@ -275,7 +275,7 @@ One session on the demo data:
 
 | Decision | What it means |
 |---|---|
-| `lesson cues are off — lessons only on request` | You set `nudge` to `off`. No turn is counted and no cue comes; ask your agent for a lesson, or `devcoach set nudge on` |
+| `lesson cues are off — lessons only on request` | `nudge_every` is 0 (`devcoach set nudge off`). No turn is counted and no cue comes; ask your agent for a lesson, or `devcoach set nudge on` |
 | `course in progress — cues paused` | A [course](./usage/courses.md#what-happens-next) is active and you set `nudge_in_course` to `pause`. Cues wait, without counting, until it is completed or abandoned. With the default (`continue`) this line never appears |
 | `paced (3/10)` | This stop counted: 3 of the `nudge_every` interactions before the next cue |
 | `priming` · `no prime` | Checked when you send a prompt: would this turn's stop cue a lesson? If so, the agent is told up front, so the lesson can land inside the reply |

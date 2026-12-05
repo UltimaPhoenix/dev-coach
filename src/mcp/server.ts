@@ -24,7 +24,6 @@ import {
   type Lesson,
   LevelSchema,
   NudgeInCourseSchema,
-  NudgeSchema,
   NudgeScopeSchema,
   parseLesson,
   RepositoryPlatformSchema,
@@ -119,7 +118,6 @@ const settingsOutput = z.object({
   min_gap_minutes: z.number().int(),
   ui_theme: UiThemeSchema,
   ui_home: UiHomeSchema,
-  nudge: NudgeSchema,
   nudge_every: z.number().int(),
   nudge_scope: NudgeScopeSchema,
   nudge_in_course: NudgeInCourseSchema,
@@ -227,8 +225,8 @@ function briefingPayload(): Payload {
           needs_onboarding: !(knowledgeReady && notebookReady),
         },
         rate_limit: rateLimit,
-        // "off": the user turned lesson cues off — no lesson unless they ask for one.
-        nudge: db.getSettings(c).nudge,
+        // "off" (`nudge_every` 0): the user turned lesson cues off — no lesson unless they ask.
+        nudge: db.getSettings(c).nudge_every === 0 ? "off" : "on",
         taught_topics: coach.listTaughtTopics(c),
         profile: coach.getProfile(c),
         // Non-null when this devcoach is older than the file: reads work, writes will fail.
@@ -761,9 +759,8 @@ export function createServer(): McpServer {
       title: "Update Settings",
       description:
         "Update a coaching setting. max_per_day: integer 1-20. min_gap_minutes: integer 0-1440 " +
-        "(0 = no cooldown). nudge: 'on' (the hooks cue lessons — the default) | 'off' (no cue, " +
-        "and no lesson the user did not ask for). nudge_every: integer 0-1000 interactions between lesson cues " +
-        "(0 = cue every turn). nudge_scope: 'session' | 'global'. nudge_in_course: 'continue' " +
+        "(0 = no cooldown). nudge_every: integer 0-1000 interactions between lesson cues " +
+        "(1 = a cue on every turn; 0 = off: no cue, and no lesson the user did not ask for). nudge_scope: 'session' | 'global'. nudge_in_course: 'continue' " +
         "(lesson cues keep coming while a course is in progress — the default) | 'pause' (they " +
         "wait until it is completed or abandoned). share_name: the sender name proposed when " +
         "sharing a lesson (max 80 chars, empty clears). Returns the full updated Settings.",
@@ -772,7 +769,6 @@ export function createServer(): McpServer {
           .enum([
             "max_per_day",
             "min_gap_minutes",
-            "nudge",
             "nudge_every",
             "nudge_scope",
             "nudge_in_course",
@@ -782,7 +778,7 @@ export function createServer(): McpServer {
         value: z
           .string()
           .describe(
-            "New value (integer string; 'on'|'off' for nudge; 'session'|'global' for nudge_scope; 'continue'|'pause' " +
+            "New value (integer string; 'session'|'global' for nudge_scope; 'continue'|'pause' " +
               "for nudge_in_course; free text for share_name)",
           ),
       }),
@@ -807,12 +803,6 @@ export function createServer(): McpServer {
           return errResult(`share_name must be at most ${db.SHARE_NAME_MAX} characters`);
         }
         return save(db.normalizeShareName(args.value));
-      }
-      if (args.key === "nudge") {
-        if (args.value !== "on" && args.value !== "off") {
-          return errResult("nudge must be 'on' or 'off'");
-        }
-        return save(args.value);
       }
       if (args.key === "nudge_scope") {
         if (args.value !== "session" && args.value !== "global") {
