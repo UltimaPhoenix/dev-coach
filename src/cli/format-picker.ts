@@ -89,7 +89,9 @@ export function renderCardPreview(
       edge(`╰${"─".repeat(span + 2)}╯`),
     ];
   } else if (preview.frame === "rail") {
-    out = rows.map(([, styled]) => `${edge("▎")} ${styled}`.trimEnd());
+    // The painted rail is the heavy line the plugin draws; a plain quote keeps Claude Code's glyph.
+    const rail = edge(preview.isPainted ? "┃" : "▎");
+    out = rows.map(([, styled]) => `${rail} ${styled}`.trimEnd());
   } else {
     out = rows.map(([, styled]) => styled);
   }

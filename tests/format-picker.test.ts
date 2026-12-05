@@ -50,8 +50,10 @@ describe("the preview in the terminal", () => {
 
   it("draws a rail for the quotes, a closed frame for boxed, nothing around the bands", () => {
     const rail = plain("quote-color");
-    expect(rail[0]).toBe("▎ 🎓 devcoach · redis · senior");
-    expect(rail.filter((line) => line.startsWith("▎")).length).toBeGreaterThan(8);
+    expect(rail[0]).toBe("┃ 🎓 devcoach · redis · senior"); // the heavy line the plugin paints
+    expect(rail.filter((line) => line.startsWith("┃")).length).toBeGreaterThan(8);
+    // a plain quote keeps the glyph Claude Code itself draws
+    expect(plain("quote")[0]).toBe("▎ 🎓 devcoach · redis · senior");
     const box = plain("boxed");
     expect(box[0]).toMatch(/^╭─+╮$/);
     expect(box.find((line) => line.startsWith("╰"))).toMatch(/^╰─+╯$/);
@@ -59,7 +61,7 @@ describe("the preview in the terminal", () => {
     expect(new Set(frame.map(displayWidth)).size).toBe(1); // every row closes at the same column
     const bands = plain("bands");
     expect(bands[0]).toBe("──────── 🎓 devcoach ────────");
-    expect(bands.some((line) => line.startsWith("▎"))).toBe(false);
+    expect(bands.some((line) => /^[▎┃]/.test(line))).toBe(false);
   });
 
   it("keeps to the width it is given and ends with the note", () => {
@@ -121,7 +123,7 @@ describe("the picker (devcoach set lesson_format)", () => {
   it("moves with the arrows, redraws the preview and returns the choice on Enter", async () => {
     const { input, output, written, screen } = fakeTerminal();
     const picked = pickLessonFormat("quote-color", { input, output });
-    expect(screen()).toContain("▎ 🎓 devcoach"); // the current format is previewed first
+    expect(screen()).toContain("┃ 🎓 devcoach"); // the current format is previewed first
     input.emit("data", "\u001b[B"); // → boxed
     const redraw = written.at(-1) ?? "";
     expect(redraw.startsWith("\u001b[")).toBe(true); // redrawn in place: cursor up, then clear

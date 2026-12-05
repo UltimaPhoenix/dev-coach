@@ -201,10 +201,17 @@ Claude Code draws any quote with a grey rail and italics, and no markdown a mode
 carry a colour. `register.tsx` is a Claude Code *mod* (a hooks module, named under `modules` in
 `plugin/hooks/hooks.json` beside the classic hooks): its `ui.render` hook on `AssistantMessage`
 finds the quoted card (`card.ts` `splitCard`: the `🎓 devcoach` header outside any code fence),
-and draws it itself — `borderStyle="quote"` in the teal `accentFor(theme)` picks (the site's
+and draws it itself — a rail of heavy line characters (`┃`) in the teal `accentFor(theme)` picks (the site's
 `#5eead4` / `#0f766e`, the terminal's cyan on the ANSI themes), the label in the same teal, the
 body through `Markdown`, upright. It changes the drawing only: the stored message stays the
-quote, the reply's own text goes through `next`. It calls `$.ui.resolve` and `$.config.list`
+quote, the reply's own text goes through `next`. **The rail is `┃`, not the quote border's
+`▎`** (maintainer's pick, 2026-12-05, after seeing the first real card): Apple Terminal leaves a
+gap between rows for block glyphs, so `▎` read as dashes there; `┃` closes most of the gap and
+is about as thick, `│` was too thin, a filled cell too thick. No per-side border exists, so in
+the terminal the rail is a `<Text>` of `┃` repeated 400 times, placed `position="absolute"` in
+a row Box with `overflow="hidden"` that cuts it at the lesson's height; other surfaces keep
+`borderStyle="quote"` (a Box background does NOT paint cells — tried). The CLI preview draws
+the same `┃` for the painted formats and keeps `▎` for the plain `quote`, as Claude Code does. It calls `$.ui.resolve` and `$.config.list`
 and nothing else, and listens to devcoach's own two tools (a test holds that). Verified in real sessions (2.1.337, light and dark, 100
 and 64 columns): the streaming preview is NOT painted (the card turns teal when the reply is
 complete), `disableAllHooks` turns the module off too, a card shown inside a code fence is left
