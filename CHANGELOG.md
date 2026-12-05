@@ -6,6 +6,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [2.11.0] — 2026-12-05
+
 ### Added
 - **The lesson card comes in devcoach's teal in Claude Code.** With the devcoach plugin, the
   card's rail and its `🎓 devcoach` label are drawn in the brand teal and the lesson reads
