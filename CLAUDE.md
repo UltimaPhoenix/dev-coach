@@ -270,7 +270,11 @@ from the stamp OR the presence of `courses` (a v5+ build was here) — a stamp a
 downgraded never repeats them. An already-shipped build without the guard (≤ 2.4.0) is not
 protected; the ledger protects the data from it.
 `DEFAULT_SETTINGS`: `max_per_day=2`, `min_gap_minutes=240`, `ui_theme=system`, `ui_home=auto` (`/` → `/lessons` once a lesson exists, else `/knowledge`), `share_name=""`,
-`nudge_every=10` (interactions between lesson cues; 0 = every turn), `nudge_scope=session` (count
+`nudge=on` (the switch of the lesson cues; `off` = no hook ever cues and the briefing's `nudge`
+field tells the agent not to volunteer a lesson — only explicit requests are served; a separate key
+rather than a value of `nudge_every` so that an older build still running reads nothing it could
+mistake for "every turn"), `nudge_every=10` (interactions between lesson cues; 0 = every turn, never
+"off"), `nudge_scope=session` (count
 per chat session, or `global`) — the quiet session-scoped pacing is an explicit product decision;
 never raise cue frequency by default. `nudge_in_course=continue` (lesson cues during an active
 course; `pause` = wait until it is over).
@@ -397,7 +401,7 @@ short links (secret Gist) and ephemeral one-use links.
 ## Cue engine (`core/coach.ts`)
 
 `evaluateCue(db, sessionId, {planMode})` — the Stop hook's decision, mutating: plan-mode gate
-(plan turns never count nor cue) → onboarding gate → course pause (only with
+(plan turns never count nor cue) → onboarding gate → `nudge=off` (not counted) → course pause (only with
 `nudge_in_course=pause`, not counted) → bump counter (`stop_hook_active` stops never
 reach it) → threshold (`isRetryArmed ? min(NUDGE_RETRY_AFTER=3, nudge_every) : nudge_every`) →
 rate limit (denied stops keep accumulating) → cue: `markCuePending(session, scope)` (reset + arm

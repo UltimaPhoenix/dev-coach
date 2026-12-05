@@ -123,6 +123,10 @@ export type UiHome = z.infer<typeof UiHomeSchema>;
 export const NudgeScopeSchema = z.enum(["session", "global"]);
 export type NudgeScope = z.infer<typeof NudgeScopeSchema>;
 
+// Whether the hooks cue lessons at all: `off` leaves devcoach to explicit requests only.
+export const NudgeSchema = z.enum(["on", "off"]);
+export type Nudge = z.infer<typeof NudgeSchema>;
+
 // What lesson cues do while a course is in progress: keep coming, or wait until it is over.
 export const NudgeInCourseSchema = z.enum(["continue", "pause"]);
 export type NudgeInCourse = z.infer<typeof NudgeInCourseSchema>;
@@ -132,6 +136,9 @@ export const SettingsSchema = z.object({
   min_gap_minutes: z.number().int().default(240),
   ui_theme: UiThemeSchema.default("system"),
   ui_home: UiHomeSchema.default("auto"),
+  // The switch of the lesson cues. `off`: no hook ever asks for a lesson, and the briefing tells
+  // the agent not to volunteer one — lessons come only when the user asks ("teach me something").
+  nudge: NudgeSchema.default("on"),
   // How many eligible interactions between lesson cues (0 = cue every turn).
   nudge_every: z.number().int().min(0).default(10),
   // Count interactions per chat session, or globally across sessions.

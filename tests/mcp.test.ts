@@ -327,6 +327,26 @@ describe("mcp server", () => {
       arguments: { key: "nudge_in_course", value: "continue" },
     });
 
+    // nudge: the switch of the lesson cues. The briefing carries it, so an agent that is about to
+    // volunteer a lesson learns the user turned them off.
+    expect(ok.structuredContent.nudge).toBe("on");
+    const off: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge", value: "off" },
+    });
+    expect(off.structuredContent.nudge).toBe("off");
+    const briefingOff: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(JSON.parse(text(briefingOff)).nudge).toBe("off");
+    const bad4: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "nudge", value: "0" },
+    });
+    expect(bad4.isError).toBe(true);
+    expect(text(bad4)).toContain("'on' or 'off'");
+    await client.callTool({ name: "update_settings", arguments: { key: "nudge", value: "on" } });
+    const briefingOn: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(JSON.parse(text(briefingOn)).nudge).toBe("on");
+
     const ui: any = await client.callTool({ name: "open_ui", arguments: { port: 80 } });
     expect(text(ui)).toContain("out of valid range");
 

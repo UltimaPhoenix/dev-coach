@@ -65,6 +65,18 @@ describe("web app", () => {
     expect(settings).toContain('name="ui_home" value="auto" checked');
   });
 
+  it("settings has the switch of the lesson cues; it is on unless turned off", async () => {
+    const before = await (await get("/settings")).text();
+    expect(before).toContain('<select id="nudge" name="nudge"');
+    expect(before).toContain('<option value="on" selected>');
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge: "off" });
+    expect(db.withConnection((c) => db.getSettings(c).nudge)).toBe("off");
+    expect(await (await get("/settings")).text()).toContain('<option value="off" selected>');
+    // a form without the field, or with a value nobody offers, leaves the cues on
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", nudge: "bogus" });
+    expect(db.withConnection((c) => db.getSettings(c).nudge)).toBe("on");
+  });
+
   it("settings offers what lesson cues do during a course; cues continue unless asked", async () => {
     const before = await (await get("/settings")).text();
     expect(before).toContain('<option value="continue" selected>');

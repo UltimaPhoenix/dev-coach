@@ -126,6 +126,16 @@ describe("hooks in-process (runHook dispatcher + payload-injected entrypoints)",
     });
   });
 
+  it("nudge=off silences both hooks; on brings the cue back", () => {
+    seedProfile();
+    db.withConnection((c) => db.setSetting(c, "nudge", "off"));
+    expect(capture(() => cmdPromptHook(payload()))).toEqual({ out: "", code: 0 });
+    expect(capture(() => cmdStopHook(payload()))).toEqual({ out: "", code: 0 });
+    db.withConnection((c) => db.setSetting(c, "nudge", "on"));
+    expect(capture(() => cmdPromptHook(payload())).out).toContain("additionalContext");
+    expect(JSON.parse(capture(() => cmdStopHook(payload())).out).decision).toBe("block");
+  });
+
   it("the cue delegates to the skill instead of duplicating its rules", () => {
     // The cue once repeated the skill's rules and the copy drifted ("output NOTHING
     // else" with no recovery clause) — models obeyed the drifted copy and the card

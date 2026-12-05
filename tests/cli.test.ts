@@ -367,6 +367,36 @@ describe("cli", () => {
     expect((await run(["settings"])).out).toContain("nudge_scope");
   });
 
+  it("set nudge on/off is the switch of the lesson cues; nudge_every 0 is not labelled off", async () => {
+    expect((await run(["settings"])).out).toMatch(/nudge\s*│\s*on/);
+    const off = await run(["set", "nudge", "off"]);
+    expect(off.out).toContain("Set nudge = off");
+    expect(db.withConnection((c) => db.getSettings(c).nudge)).toBe("off");
+    expect((await run(["settings"])).out).toMatch(/nudge\s*│\s*off/);
+    const bogus = await run(["set", "nudge", "0"]);
+    expect(bogus.code).toBe(1);
+    expect(bogus.out).toContain("on | off");
+    expect((await run(["set", "nudge", "on"])).out).toContain("Set nudge = on");
+    expect(db.withConnection((c) => db.getSettings(c).nudge)).toBe("on");
+
+    // 0 never meant off: it is a cue on every reply, and the CLI now says so
+    const before = db.withConnection((c) => db.getSettings(c).nudge_every);
+    const zero = await run(["set", "nudge_every", "0"]);
+    expect(zero.out).toContain("0 is a cue on every reply");
+    expect(zero.out).toContain("devcoach set nudge off");
+    expect((await run(["set", "nudge_every", "5"])).out).not.toContain("every reply");
+    await run(["set", "nudge_every", "0"]);
+    const table = (await run(["settings"])).out;
+    expect(table).toMatch(/nudge_every\s*│\s*0 \(every reply\)/);
+    expect(table).not.toContain("(off)");
+    const invalid = await run(["set", "nudge_every", "never"]);
+    expect(invalid.code).toBe(1);
+    expect(invalid.out).toContain("0 = a cue on every reply");
+    expect(invalid.out).toContain("devcoach set nudge off");
+    expect(invalid.out).not.toContain("0 = off");
+    await run(["set", "nudge_every", String(before)]);
+  });
+
   it("set accepts/validates nudge_in_course, and settings lists it", async () => {
     expect((await run(["settings"])).out).toMatch(/nudge_in_course\s*│\s*continue/);
     expect((await run(["set", "nudge_in_course", "pause"])).out).toContain(
