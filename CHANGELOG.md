@@ -6,6 +6,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [2.9.0] — 2026-12-05
+
 ### Fixed
 - **A lesson or a skipped cue in one chat no longer restarts every other chat's count.** With the
   default `nudge_scope=session`, each chat is meant to count its own replies — but every cue,
@@ -25,6 +27,9 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 - **Database schema v7** (`nudge_state.asked`). A devcoach older than this release that shares the
   same `~/.devcoach` (another channel, a Homebrew CLI not yet upgraded) opens it read-only until
   it is updated, and says so.
+- Dependencies: hono 4.13.23, @hono/node-server 2.1.11; tooling: Biome 2.6.9, Vitest 5.1.2,
+  @types/node 26.6.11; docs site: marked 18.3.0, @types/react 19.3.3, `launch-editor` 2.14.2
+  (lockfile only).
 
 ## [2.8.0] — 2026-11-23
 
