@@ -21,6 +21,7 @@ import {
   linkSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -120,6 +121,18 @@ function placeNode(target) {
   } catch {
     copyFileSync(process.execPath, target);
     chmodSync(target, 0o755);
+  }
+  placeNodeLibrary(target);
+}
+
+/** A Node built against a shared libnode (Homebrew's) loads it from `../lib`: link it there too. */
+function placeNodeLibrary(target) {
+  const from = join(dirname(process.execPath), "..", "lib");
+  if (!existsSync(from)) return;
+  const to = join(dirname(target), "..", "lib");
+  for (const name of readdirSync(from).filter((n) => n.startsWith("libnode."))) {
+    mkdirSync(to, { recursive: true });
+    symlinkSync(join(from, name), join(to, name));
   }
 }
 
