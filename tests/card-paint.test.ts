@@ -130,5 +130,10 @@ describe("the painting code ships inside the skill folder", () => {
     expect(read("assets", "hooks", "register.tsx")).toContain(
       'on("tool.call", { tool: FORMAT_TOOLS }',
     );
+    // the terminal rail is the heavy line, cut at the lesson's height; other surfaces keep a border
+    const module = read("assets", "hooks", "register.tsx");
+    expect(module).toContain('const RAIL = "┃\\n".repeat(400);');
+    expect(module).toContain('e.surface === "terminal"');
+    expect(module).toContain('overflow="hidden"');
   });
 });
