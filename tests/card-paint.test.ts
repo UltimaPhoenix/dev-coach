@@ -1,0 +1,105 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { accentFor, splitCard, TEAL } from "../assets/hooks/card";
+import { formatLessonForDisplay } from "../src/core/prompts";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const FEEDBACK = "Did that land? ✅ knew it (y) · 💡 understood (u) · ❌ couldn't follow (n)";
+const lesson = {
+  title: "Cache stampede",
+  categories: ["redis"],
+  level: "senior" as const,
+  topic_id: "redis",
+  summary: "One line.",
+  body: "A hot key expires for everyone at once.\n\n```ts\nawait redis.set(key, json, { EX: ttl });\n```\n\n💡 **Senior tip:** add jitter.",
+};
+
+describe("the card a reply carries (assets/hooks/card.ts)", () => {
+  it("finds the card devcoach itself renders, with the reply before it and the feedback after", () => {
+    const card = splitCard(`Done.\n\n${formatLessonForDisplay(lesson)}\n\n${FEEDBACK}`);
+    expect(card).toEqual({
+      before: "Done.",
+      meta: "· redis · senior",
+      body: `**Cache stampede**\n\n${lesson.body}`,
+      after: FEEDBACK,
+    });
+  });
+
+  it("takes a reply that is the card alone, and a header a model wrote without backticks", () => {
+    const card = splitCard("> 🎓 devcoach · sqlite · mid\n>\n> **Title**\n>\n> Text.");
+    expect(card).toEqual({
+      before: "",
+      meta: "· sqlite · mid",
+      body: "**Title**\n\nText.",
+      after: "",
+    });
+  });
+
+  it("reads CRLF text and stops the card at the first line that is not quoted", () => {
+    const card = splitCard(
+      "> `🎓 devcoach` · git · junior\r\n> Text.\r\nNot quoted.\r\n> A later quote.",
+    );
+    expect(card?.body).toBe("Text.");
+    expect(card?.after).toBe("Not quoted.\n> A later quote.");
+  });
+
+  it("leaves alone a reply with no card, a header with nothing under it, and the label in running text", () => {
+    expect(splitCard("Just a reply.\n\n> a quote of its own")).toBeNull();
+    expect(splitCard("> `🎓 devcoach` · git · junior")).toBeNull();
+    expect(splitCard("The card starts with `🎓 devcoach` in backticks.")).toBeNull();
+  });
+
+  it("does not take a card shown inside a code fence for a card", () => {
+    const shown = `What \`devcoach share\` prints:\n\n\`\`\`text\n${formatLessonForDisplay(lesson)}\n\`\`\`\n`;
+    expect(splitCard(shown)).toBeNull();
+    const tildes = `~~~\n> \`🎓 devcoach\` · git · junior\n> Text.\n~~~`;
+    expect(splitCard(tildes)).toBeNull();
+    // A fence that closed before the card does not hide it.
+    expect(splitCard("```sh\nls\n```\n\n> `🎓 devcoach` · git · junior\n> Text.")?.body).toBe(
+      "Text.",
+    );
+  });
+});
+
+describe("the accent per Claude Code theme", () => {
+  it("is the site's teal for dark and light, the terminal's cyan for the ANSI themes", () => {
+    expect(accentFor("dark")).toBe(TEAL.dark);
+    expect(accentFor("dark-daltonized")).toBe(TEAL.dark);
+    expect(accentFor("light")).toBe(TEAL.light);
+    expect(accentFor("light-daltonized")).toBe(TEAL.light);
+    expect(accentFor("dark-ansi")).toBe("cyan");
+    expect(accentFor("light-ansi")).toBe("cyan");
+  });
+
+  it("falls back to the teal that reads on both backgrounds for a theme it does not know", () => {
+    expect(accentFor("")).toBe(TEAL.either);
+    expect(accentFor("auto")).toBe(TEAL.either);
+  });
+});
+
+describe("the painting code ships inside the skill folder", () => {
+  const read = (...p: string[]) => readFileSync(join(root, ...p), "utf8");
+
+  it("the plugin's copy is identical to assets/hooks (run `npm run plugin:sync`)", () => {
+    for (const file of ["card.ts", "register.tsx"]) {
+      expect(read("plugin", "skills", "devcoach", "hooks", file)).toBe(
+        read("assets", "hooks", file),
+      );
+    }
+  });
+
+  it("the plugin's hooks.json names the module beside the classic hooks, by a path inside the plugin", () => {
+    const hooks = JSON.parse(read("plugin", "hooks", "hooks.json"));
+    expect(hooks.modules).toEqual(["../skills/devcoach/hooks/register.tsx"]);
+    expect(Object.keys(hooks.hooks)).toEqual(["Stop", "UserPromptSubmit"]);
+  });
+
+  it("the module only draws: it asks the engine for elements and for the theme, nothing else", () => {
+    const calls = [
+      ...read("assets", "hooks", "register.tsx").matchAll(/\$\.([a-z]+\.[a-zA-Z]+)\(/g),
+    ].map((m) => m[1]);
+    expect([...new Set(calls)].sort()).toEqual(["config.list", "ui.resolve"]);
+  });
+});

@@ -31,6 +31,9 @@ mkdirSync(skillDir, { recursive: true });
 cpSync(join(root, "assets", "SKILL.md"), join(skillDir, "SKILL.md"));
 rmSync(join(skillDir, "references"), { recursive: true, force: true });
 cpSync(join(root, "assets", "references"), join(skillDir, "references"), { recursive: true });
+// The code that paints the card (assets/hooks): the plugin's hooks.json names it from here.
+rmSync(join(skillDir, "hooks"), { recursive: true, force: true });
+cpSync(join(root, "assets", "hooks"), join(skillDir, "hooks"), { recursive: true });
 
 // 3. Pin the published devcoach version the plugin installs at runtime (scripts/launch.mjs) to this
 //    release — same in-place regex approach, so a version bump re-triggers the launcher's npm install.

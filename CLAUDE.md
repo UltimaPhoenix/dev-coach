@@ -196,6 +196,22 @@ user-invocable slash commands, **not** auto-injected — so coaching is driven b
   repairs/normalizes hook entries without `--force` and skips them when the devcoach plugin is
   enabled (double registration would double-count).
 
+**The paint** (`assets/hooks/`, mirrored into `plugin/skills/devcoach/hooks/` by `plugin:sync`):
+Claude Code draws any quote with a grey rail and italics, and no markdown a model writes can
+carry a colour. `register.tsx` is a Claude Code *mod* (a hooks module, named under `modules` in
+`plugin/hooks/hooks.json` beside the classic hooks): its `ui.render` hook on `AssistantMessage`
+finds the quoted card (`card.ts` `splitCard`: the `🎓 devcoach` header outside any code fence),
+and draws it itself — `borderStyle="quote"` in the teal `accentFor(theme)` picks (the site's
+`#5eead4` / `#0f766e`, the terminal's cyan on the ANSI themes), the label in the same teal, the
+body through `Markdown`, upright. It changes the drawing only: the stored message stays the
+quote, the reply's own text goes through `next`. It calls `$.ui.resolve` and `$.config.list`
+and nothing else (a test holds that). Verified in real sessions (2.1.337, light and dark, 100
+and 64 columns): the streaming preview is NOT painted (the card turns teal when the reply is
+complete), `disableAllHooks` turns the module off too, a card shown inside a code fence is left
+alone. `card.ts` has no engine import so `tests/card-paint.test.ts` loads it as it is, and
+checks it against `formatLessonForDisplay`. Biome lints the mirror (`assets/` is ignored), so
+keep the source in its style.
+
 **The launcher** (`assets/launcher/launch.mjs`, the single source for the plugin and the Gemini
 extension; `tests/launcher.test.ts` runs it as real child processes against a fake `npm`): installs
 the pinned devcoach once into `<data>/runtime/<version>/` — npm runs in `<version>.tmp-<pid>/` and

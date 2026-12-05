@@ -6,6 +6,15 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **The lesson card comes in devcoach's teal in Claude Code.** With the devcoach plugin, the
+  card's rail and its `🎓 devcoach` label are drawn in the brand teal and the lesson reads
+  upright instead of in italics; code keeps its colours. While the reply is still being written
+  the card shows as a plain quote, and takes its colour when the reply is complete. Everywhere
+  else (Gemini CLI, Codex CLI, the Claude Desktop chat, devcoach installed without the plugin,
+  a session with `disableAllHooks`) the card stays the quote. Needs a Claude Code with mods
+  (2.1.287 or later; checked on 2.1.337).
+
 ### Changed
 - **The lesson card is one quote.** A rail runs down the whole lesson — the `🎓 devcoach` label
   with the topic and the level, the title, the text, the tip — so it stands apart from the
