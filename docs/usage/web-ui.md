@@ -313,7 +313,7 @@ Address: `/settings`
 
 <Peek show={0.37} label="Show the coaching notebook">
   <ThemedShot
-    alt="Settings: the Coaching form and the Backup & Restore panel, then the coaching notebook"
+    alt="Settings: the four groups of the form and Save settings, then Backup & Restore and the coaching notebook"
     light={require("../screenshots/settings-light.png").default}
     dark={require("../screenshots/settings-dark.png").default}
   />
@@ -321,25 +321,27 @@ Address: `/settings`
 
 ⚙️ **Settings**, at the top right of every page, opens it. The theme button beside it shows the theme
 you see now. It switches the theme in this browser only, until you save a theme here. *System*
-follows your OS as it changes. The page has three panels.
+follows your OS as it changes. The page has the settings form, then Backup & Restore, then the
+coaching notebook.
 
-**Coaching** holds the ten settings, applied with *Save settings*:
+The form holds the ten settings in four groups. One *Save settings*, under them, applies all four:
 
-| On the form | Setting |
-|---|---|
-| Max lessons per day | `max_per_day` |
-| Minimum gap between lessons | `min_gap_minutes` |
-| Interactions between lessons (0 turns lesson cues off) | `nudge_every` |
-| Count interactions | `nudge_scope` |
-| While a course is in progress | `nudge_in_course` |
-| Lesson card in the chat | `lesson_format` |
-| Language of lessons and courses | `language` |
-| Your name (for sharing) | `share_name` |
-| UI theme | `ui_theme` |
-| Home page | `ui_home` |
+| Group | On the form | Setting |
+|---|---|---|
+| Pacing | Max lessons per day | `max_per_day` |
+| Pacing | Minimum gap between lessons | `min_gap_minutes` |
+| Pacing | Interactions between lessons (0 turns lesson cues off) | `nudge_every` |
+| Pacing | Count interactions | `nudge_scope` |
+| Pacing | While a course is in progress | `nudge_in_course` |
+| Lesson card | Lesson card in the chat | `lesson_format` |
+| Lesson card | Language of lessons and courses | `language` |
+| Dashboard | UI theme | `ui_theme` |
+| Dashboard | Home page | `ui_home` |
+| Sharing | Your name (for sharing) | `share_name` |
 
-Under *Lesson card in the chat* a sample lesson shows how the card looks in the format you pick; it
-changes as you choose, before you save.
+In *Lesson card* a sample lesson shows how the card looks in the format you pick, and the line under
+it names the language lessons are written in. Both change as you choose, before you save; the sample
+itself stays in English.
 
 *Language of lessons and courses* is a list of languages by name. *Auto*, the default, follows
 the language you write in. A language that is not in the list can be set with `devcoach set language`,
