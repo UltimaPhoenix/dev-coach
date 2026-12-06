@@ -10,8 +10,9 @@ hide_table_of_contents: true
 
 import { ReleaseNotes } from "@site/src/components/ReleaseNotes";
 
-A short list of what changed in the latest releases. The complete
-[changelog](https://github.com/UltimaPhoenix/dev-coach/blob/main/CHANGELOG.md), with documentation
-and security changes, is in the repository.
+A short list of what changed in the latest releases.
 
 <ReleaseNotes />
+
+Want all the details, the patch releases and the security fixes? They are in the
+[changelog](https://github.com/UltimaPhoenix/dev-coach/blob/main/CHANGELOG.md).

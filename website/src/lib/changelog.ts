@@ -5,7 +5,8 @@
 //
 // The news page (docs/news.md) lists the latest releases from the same parse: each one's version,
 // date and the bold titles of its changes, so a release needs no edit there either. It leaves out
-// the "Documentation" and "Security" groups: the changelog has them in full.
+// patch releases (x.y.1 and up are fixes) and the "Documentation" and "Security" groups: the
+// changelog has all of them in full.
 //
 // Pure functions: the site config parses the file once (Node.js) and hands the result to the pages
 // as plugin data; the plain-text export (llmsFull.ts) uses the same result.
@@ -35,7 +36,10 @@ export interface Changelog {
   added: Record<string, Release>;
   /** The changes under "Unreleased", as the news page lists them (no `UNLISTED_GROUPS`). */
   upcoming: Change[];
-  /** The dated releases, newest first, as the news page lists them (no `UNLISTED_GROUPS`). */
+  /**
+   * The dated minor and major releases, newest first, as the news page lists them: no patch
+   * release, no `UNLISTED_GROUPS`.
+   */
   releases: ReleaseNotes[];
 }
 
@@ -47,6 +51,11 @@ export const NEWS_RELEASES = 6;
  * almost every release); security fixes are read in the changelog, with their explanation.
  */
 export const UNLISTED_GROUPS: readonly string[] = ["Documentation", "Security"];
+
+/** A patch release (2.7.1): fixes only, so the news page does not list it. */
+export function isPatchRelease(version: string): boolean {
+  return !version.endsWith(".0");
+}
 
 /** When a changelog entry shipped: in a release, or not yet. */
 export type Shipped = { status: "shipped"; version: string; date: string } | { status: "next" };
@@ -81,7 +90,9 @@ export function parseChangelog(markdown: string): Changelog {
       const date = section[2].match(DATE)?.[0];
       // A numbered section with no date (an old "[x] — unreleased") names no release.
       release = section[1] === "Unreleased" ? "unreleased" : date ? { version: section[1], date, changes: [] } : null;
-      if (release && release !== "unreleased") changelog.releases.push(release);
+      if (release && release !== "unreleased" && !isPatchRelease(release.version)) {
+        changelog.releases.push(release);
+      }
       group = "";
       continue;
     }

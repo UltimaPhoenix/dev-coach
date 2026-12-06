@@ -656,7 +656,9 @@ release run is dispatched:
    (`npm test --prefix website` fails if a stop's entry is gone). Docs-only changes (the docs site,
    the README, the guides, nothing in the product) go under `### Documentation`: the site's *What's
    new* page (`docs/news.md`) lists every other group's bold titles but neither that group nor
-   `### Security`, so the heading is how it tells them apart.
+   `### Security`, so the heading is how it tells them apart. It does not list patch releases
+   either (`isPatchRelease`: x.y.1 and up are fixes); a line at its foot sends the reader to the
+   changelog for all of it.
 2. **The roadmap (`docs/vision.md`)**: read it once. Keep the timeline to about six stops: when one
    ships and the row gets crowded, drop the oldest. For the release after this one, add a stop
    that names its headline changelog entry as soon as that entry exists under `## [Unreleased]`;

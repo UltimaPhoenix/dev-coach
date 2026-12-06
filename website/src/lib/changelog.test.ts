@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { NEWS_RELEASES, UNLISTED_GROUPS, entryKey, formatDate, forPages, parseChangelog, titleParts, whenShipped } from "./changelog.ts";
+import { NEWS_RELEASES, UNLISTED_GROUPS, entryKey, formatDate, forPages, isPatchRelease, parseChangelog, titleParts, whenShipped } from "./changelog.ts";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -190,4 +190,17 @@ test("the real changelog gives the news page dated releases, each with its versi
       assert.ok(!UNLISTED_GROUPS.includes(change.group), `${release.version} lists ${change.group}: ${change.title}`);
     }
   }
+});
+
+test("the news page lists minor and major releases only; a patch release still dates the roadmap", () => {
+  const changelog = parseChangelog(
+    "## [3.0.0] — 2027-01-10\n\n### Added\n- **All CLI.** x\n\n" +
+      "## [2.11.2] — 2026-12-20\n\n### Added\n- **A late addition.** x\n\n### Fixed\n- **A fix.** x\n\n" +
+      "## [2.11.0] — 2026-12-05\n\n### Added\n- **Teal.** x\n",
+  );
+  assert.deepEqual(changelog.releases.map((release) => release.version), ["3.0.0", "2.11.0"]);
+  assert.deepEqual(whenShipped(changelog, "A late addition"), { status: "shipped", version: "2.11.2", date: "2026-12-20" });
+  assert.equal(isPatchRelease("2.7.1"), true);
+  assert.equal(isPatchRelease("2.10.0"), false);
+  assert.equal(isPatchRelease("3.0.0"), false);
 });
