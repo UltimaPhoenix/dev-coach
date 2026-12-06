@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { NEWS_RELEASES, entryKey, formatDate, forPages, parseChangelog, titleParts, whenShipped } from "./changelog.ts";
+import { NEWS_RELEASES, UNLISTED_GROUPS, entryKey, formatDate, forPages, parseChangelog, titleParts, whenShipped } from "./changelog.ts";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -141,6 +141,39 @@ test("a title is split on its backticks, and a backtick left open stays text", (
   ]);
 });
 
+test("documentation and security changes are not listed, and still count for the roadmap", () => {
+  const changelog = parseChangelog(`## [Unreleased]
+
+### Documentation
+- **A new guide.** x
+
+## [2.9.0] — 2026-12-05
+
+### Added
+- **A feature.** x
+
+### Security
+- **A hole closed.** x
+
+### Documentation
+- **The docs home moved.** x
+- Docs: a typo.
+
+## [2.8.0] — 2026-11-30
+
+### Documentation
+- **Only docs.** x
+`);
+  assert.deepEqual(changelog.upcoming, []);
+  assert.deepEqual(whenShipped(changelog, "A new guide"), { status: "next" });
+  assert.deepEqual(changelog.releases, [
+    { version: "2.9.0", date: "2026-12-05", changes: [{ group: "Added", title: "A feature" }] },
+    // Nothing left to list: the page says so and sends the reader to the changelog.
+    { version: "2.8.0", date: "2026-11-30", changes: [] },
+  ]);
+  assert.deepEqual([...UNLISTED_GROUPS].sort(), ["Documentation", "Security"]);
+});
+
 test("a date is written out without the browser's locale", () => {
   assert.equal(formatDate("2026-12-05"), "5 Dec 2026");
   assert.equal(formatDate("2026-08-27"), "27 Aug 2026");
@@ -152,6 +185,9 @@ test("the real changelog gives the news page dated releases, each with its versi
   for (const release of releases) {
     assert.match(release.version, /^\d+\.\d+\.\d+$/);
     assert.match(release.date, /^\d{4}-\d{2}-\d{2}$/);
-    for (const change of release.changes) assert.ok(change.title && change.group, `${release.version}: ${JSON.stringify(change)}`);
+    for (const change of release.changes) {
+      assert.ok(change.title && change.group, `${release.version}: ${JSON.stringify(change)}`);
+      assert.ok(!UNLISTED_GROUPS.includes(change.group), `${release.version} lists ${change.group}: ${change.title}`);
+    }
   }
 });

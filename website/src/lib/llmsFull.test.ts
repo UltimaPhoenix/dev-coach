@@ -100,7 +100,9 @@ test("a stop that names its changelog entry reads next until the release, then i
 test("the news page's list comes from the changelog: the next release first, then each release", () => {
   const page = "The latest releases.\n\n<ReleaseNotes />";
   const text = (changelog: string) => mdxToMarkdown(page, "news.md", SITE, parseChangelog(changelog));
-  const released = "## [2.8.0] — 2026-11-30\n\n### Added\n- **Windows, in one line.** x\n\n## [2.7.1] — 2026-10-08\n\n### Fixed\n- a plain bullet\n";
+  const released =
+    "## [2.8.0] — 2026-11-30\n\n### Added\n- **Windows, in one line.** x\n\n### Security\n- **A hole closed.** x\n\n" +
+    "### Documentation\n- **The docs home moved.** x\n\n## [2.7.1] — 2026-10-08\n\n### Fixed\n- a plain bullet\n";
   assert.equal(
     text(`## [Unreleased]\n\n### Fixed\n- **\`devcoach doctor\` names it.** x\n\n${released}`),
     "The latest releases.\n\n**Next release** · not released yet\n\n- Fixed: `devcoach doctor` names it\n\n" +

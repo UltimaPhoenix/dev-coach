@@ -57,7 +57,7 @@ The methods in the order the docs list them; the Claude Code plugin is the recom
 ## Optional
 
 - [Vision & roadmap](https://ultimaphoenix.github.io/dev-coach/vision): free, local, open source and not for sale; what has shipped and what is being explored next.
-- [What's new](https://ultimaphoenix.github.io/dev-coach/news): the latest releases, with their dates and the title of each change; the changelog has the details.
+- [What's new](https://ultimaphoenix.github.io/dev-coach/news): a short list of what changed in the latest releases, with their dates; the changelog in the repository has the details, documentation and security changes included.
 - [The whole documentation in one file](https://ultimaphoenix.github.io/dev-coach/llms-full.txt): every page above as Markdown, in this order.
 - [Source code on GitHub](https://github.com/UltimaPhoenix/dev-coach): source, issues and releases.
 - [devcoach on npm](https://www.npmjs.com/package/devcoach): the `devcoach` package.

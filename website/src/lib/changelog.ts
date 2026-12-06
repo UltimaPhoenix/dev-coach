@@ -4,7 +4,8 @@
 // version at release time it carries that version and its date. Nothing in the docs changes.
 //
 // The news page (docs/news.md) lists the latest releases from the same parse: each one's version,
-// date and the bold titles of its changes, so a release needs no edit there either.
+// date and the bold titles of its changes, so a release needs no edit there either. It leaves out
+// the "Documentation" and "Security" groups: the changelog has them in full.
 //
 // Pure functions: the site config parses the file once (Node.js) and hands the result to the pages
 // as plugin data; the plain-text export (llmsFull.ts) uses the same result.
@@ -32,14 +33,20 @@ export interface Changelog {
   unreleased: string[];
   /** Released entries under "Added", normalised, with the release they shipped in. */
   added: Record<string, Release>;
-  /** The changes under "Unreleased", as the news page lists them. */
+  /** The changes under "Unreleased", as the news page lists them (no `UNLISTED_GROUPS`). */
   upcoming: Change[];
-  /** The dated releases, newest first, as the news page lists them. */
+  /** The dated releases, newest first, as the news page lists them (no `UNLISTED_GROUPS`). */
   releases: ReleaseNotes[];
 }
 
 /** How many releases the news page lists; the changelog has the rest. */
 export const NEWS_RELEASES = 6;
+
+/**
+ * Groups the news page does not list. Docs-only changes go under "Documentation" (they come with
+ * almost every release); security fixes are read in the changelog, with their explanation.
+ */
+export const UNLISTED_GROUPS: readonly string[] = ["Documentation", "Security"];
 
 /** When a changelog entry shipped: in a release, or not yet. */
 export type Shipped = { status: "shipped"; version: string; date: string } | { status: "next" };
@@ -90,12 +97,13 @@ export function parseChangelog(markdown: string): Changelog {
     if (!title || !release) continue;
     const key = entryKey(title);
     const change = { group, title: changeTitle(title) };
+    const listed = !UNLISTED_GROUPS.includes(group);
     if (release === "unreleased") {
       changelog.unreleased.push(key);
-      changelog.upcoming.push(change);
+      if (listed) changelog.upcoming.push(change);
       continue;
     }
-    release.changes.push(change);
+    if (listed) release.changes.push(change);
     if (group === "Added" && !(key in changelog.added)) {
       changelog.added[key] = { version: release.version, date: release.date };
     }

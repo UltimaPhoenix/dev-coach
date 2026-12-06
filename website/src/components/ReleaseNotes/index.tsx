@@ -1,6 +1,7 @@
 // The news page's list (docs/news.md): the latest releases from CHANGELOG.md, each with its version,
 // its date and the bold titles of its changes, newest first; above them, on the site built from
-// `develop`, the changes not released yet. Titles only: the changelog has the details. Nothing here
+// `develop`, the changes not released yet. Titles only, and no documentation or security group
+// (UNLISTED_GROUPS): the changelog has the details and the rest. Nothing here
 // is written by hand, so cutting a release is the only edit the page needs (src/lib/changelog.ts).
 //
 //   <ReleaseNotes />
