@@ -186,13 +186,14 @@ Desktop chat, or with devcoach installed without the plugin, `quote-color` and `
 plain quote. In Claude Code the card takes its colour when the reply is complete; while it is
 being written it shows as the plain quote. A new format applies from the next lesson.
 
-### Choosing the language of lessons
+### Choosing the language of lessons and courses
 
-A lesson comes in the language you write to your agent in. For every lesson in one language,
-whatever you write in, set `lesson_language` to a language tag: `devcoach set lesson_language it`
-for Italian, or `en`, `pt-BR`… On the dashboard it is *Language of lessons* in Settings, and your
-agent can set it too (*write my lessons in Italian*). `auto` goes back to the default. Code and the
-card's labels stay as they are, and the lesson in your log is the one you read, in its language.
+A lesson or a course comes in the language you write to your agent in. For every lesson and course
+in one language, whatever you write in, set `lesson_language` to a language tag:
+`devcoach set lesson_language it` for Italian, or `en`, `pt-BR`… On the dashboard it is *Language
+of lessons and courses* in Settings, and your agent can set it too (*write my lessons in Italian*).
+`auto` goes back to the default. Code and the card's labels stay as they are, and the lesson in your
+log is the one you read, in its language. A course keeps the language it was written in.
 
 ## The feedback loop
 

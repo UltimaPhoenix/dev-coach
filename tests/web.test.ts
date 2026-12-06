@@ -110,9 +110,10 @@ describe("web app", () => {
   it("settings lists the languages of lessons by full name, Auto first; a value that is not a language is reported", async () => {
     const before = await (await get("/settings")).text();
     expect(before).toContain('<select id="lesson-language" name="lesson_language"');
-    expect(before).toMatch(
-      /<option value="auto" selected\s*>Auto \(default\): the language you write in</,
-    );
+    // one setting for lessons and courses, and the page says so
+    expect(before).toMatch(/<label for="lesson-language"[^>]*>Language of lessons and courses</);
+    expect(before).toContain("Any other choice puts every lesson and course in that language.");
+    expect(before).toMatch(/<option value="auto" selected\s*>Auto \(default\)<\/option>/);
     // the full name only: the tag is the option's value and is never shown
     expect(before).toMatch(/<option value="it"\s*>Italian<\/option>/);
     expect(before).toMatch(/<option value="pt-BR"\s*>Portuguese \(Brazil\)<\/option>/);

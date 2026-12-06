@@ -245,10 +245,11 @@ line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
 (`tests/lesson-formats.test.ts` holds files and names together).
 **Lesson language** (the `lesson_language` setting): `get_briefing` carries `lesson_language:
 null` for `auto` (the model writes in the user's language), else `{ tag, name, instructions }`
-(`lessonLanguagePayload`: the whole lesson in that language, saved and shown alike; code, identifiers
-and the card's labels untouched) — the rule travels in the data, like `next_step`, because the cue
-path does not always load the skill. `log_lesson`'s `reply_check` names the language too.
-Imported/shared lessons and courses keep their own language; the hooks say nothing about it.
+(`lessonLanguagePayload`: the whole lesson in that language, saved and shown alike, and a course
+too; code, identifiers and the card's labels untouched) — the rule travels in the data, like
+`next_step`, because the cue path does not always load the skill. `log_lesson`'s `reply_check`
+names the language too. Imported/shared lessons keep their own language, an existing course the
+one it was written in; the hooks say nothing about it.
 **Previews** (`core/card-preview.ts`): ONE description of how a sample lesson looks per format
 (frame, painted, italic, lines, a note), drawn twice — `cli/format-picker.ts` (ANSI:
 `renderCardPreview`, and `pickLessonFormat`, the raw-mode picker behind `devcoach set
@@ -384,6 +385,8 @@ the user's language) or a BCP 47 tag stored canonical (`it`, `pt-BR`): `normaliz
 `Intl.DisplayNames` with `fallback: "none"`: a tag it cannot name is no language). A typed invalid
 value is an error on every surface (CLI exit 1, MCP `isError`, dashboard notice); a stored one reads
 back as `auto` (`parseLessonLanguage`, also on restore). No schema bump: settings are key/value rows.
+One setting governs lessons AND courses (the key keeps its name; the dashboard says "Language of
+lessons and courses"): a new course is written in it, an existing one keeps its own.
 `DEFAULT_PROFILE` (`core/db.ts`) seeds 24 topics only via `complete_onboarding` (an empty knowledge
 table reliably means onboarding hasn't run).
 
@@ -399,6 +402,10 @@ file, no symlink, ≤ 2 MB), `addStep` refuses an anchor the document does not c
 `courses.json` + `courses/<id>/index.html`; restore whitelists entry names and never overwrites.
 Tools: `create_course` (returns `course_dir`, `document_path`, `seed_context`, a `reply_check` that
 has the model write the file), `add_course_step`, `update_course_progress`, `get_courses`.
+**Language**: a course is written in `lesson_language`; `references/course.md` has the model read it
+from `get_briefing` before the first question (title and goal are `create_course` arguments), and
+`create_course` returns it (`lesson_language`, the briefing's shape) and names it in its
+`reply_check` (`courseReplyCheck`); a course keeps the language it was written in.
 Dashboard: `/courses`, `/courses/:id` (steps + `<iframe sandbox="allow-scripts allow-forms">`),
 `/courses/:id/index.html` served under `Content-Security-Policy: sandbox …; default-src 'none';
 script-src 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'; frame-ancestors

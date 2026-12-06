@@ -1407,7 +1407,7 @@ const GAP_OPTIONS: [number, string][] = [
 ];
 
 /**
- * The languages *Language of lessons* offers, by tag. The page shows each by its full name and
+ * The languages *Language of lessons and courses* offers, by tag. The page shows each by its full name and
  * never the tag; any other language can be set with `devcoach set lesson_language <tag>`.
  */
 const LESSON_LANGUAGE_CHOICES = [
@@ -1455,7 +1455,7 @@ const LESSON_LANGUAGE_CHOICES = [
 let languageLabels: Intl.DisplayNames | undefined;
 
 /**
- * The options of *Language of lessons*, sorted by name: the offered languages, plus the stored
+ * The options of *Language of lessons and courses*, sorted by name: the offered languages, plus the stored
  * one when it is not among them (set from the CLI or by the agent), so saving the form keeps it.
  */
 function lessonLanguageOptions(current: string): Array<{ tag: string; label: string }> {
@@ -1699,7 +1699,7 @@ ${
 ${
   d.invalidLanguage
     ? html`<div role="alert" class="mb-4 px-4 py-2 rounded-lg border text-sm bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300">
-  That is not a language tag devcoach knows, so the language of lessons was not changed; the other settings were saved. Use a tag such as it, en or pt-BR, or auto.
+  That is not a language tag devcoach knows, so the language of lessons and courses was not changed; the other settings were saved. Use a tag such as it, en or pt-BR, or auto.
 </div>`
     : ""
 }
@@ -1756,15 +1756,15 @@ ${
         ${LESSON_FORMATS.map((format) => lessonFormatPreview(format, d.settings.lesson_format))}
       </div>
       <div>
-        <label for="lesson-language" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Language of lessons</label>
+        <label for="lesson-language" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Language of lessons and courses</label>
         <select id="lesson-language" name="lesson_language" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
-          <option value="auto" ${d.settings.lesson_language === "auto" ? "selected" : ""}>Auto (default): the language you write in</option>
+          <option value="auto" ${d.settings.lesson_language === "auto" ? "selected" : ""}>Auto (default)</option>
           ${lessonLanguageOptions(d.settings.lesson_language).map(
             (language) =>
               html`<option value="${language.tag}" ${language.tag === d.settings.lesson_language ? "selected" : ""}>${language.label}</option>`,
           )}
         </select>
-        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Auto follows the language you write in. Any other choice puts every lesson in that language.</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Auto follows the language you write in. Any other choice puts every lesson and course in that language.</p>
       </div>
       <div>
         <label for="share-name" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Your name (for sharing)</label>

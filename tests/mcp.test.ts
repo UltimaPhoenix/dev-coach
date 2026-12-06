@@ -518,6 +518,9 @@ describe("mcp server", () => {
     const instructions = lessonLanguagePayload("it")?.instructions ?? "";
     expect(instructions).toContain("Italian (it), whatever language the conversation is in");
     expect(instructions).toContain("in what you save with log_lesson and in the card alike");
+    // …and a course, which the same setting governs
+    expect(instructions).toContain("A course is in Italian too: its title and goal, its document");
+    expect(instructions).toContain("the questions you ask while exploring prerequisites");
     expect(instructions).toContain("`🎓 devcoach`");
     expect(instructions).toContain("Code, identifiers");
   });
@@ -1045,6 +1048,9 @@ describe("mcp courses", () => {
     expect(sc.document_path.endsWith("/courses/from-powers-to-logarithms/index.html")).toBe(true);
     expect(sc.seed_context.task_context).toBe("computing dB");
     expect(sc.reply_check).toContain("add_course_step");
+    // auto (the default): no language forced, and the reply_check names none
+    expect(sc.lesson_language).toBeNull();
+    expect(sc.reply_check).not.toContain("lesson_language");
     expect(existsSync(sc.course_dir)).toBe(true);
 
     // a step needs the document, and the anchor inside it
@@ -1103,5 +1109,37 @@ describe("mcp courses", () => {
     expect(active.structuredContent.courses).toHaveLength(0);
     await client.close();
     await server.close();
+  });
+
+  it("a course is written in the language of lessons: create_course carries it and names it", async () => {
+    const { client, server } = await connect();
+    await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_language", value: "it" },
+    });
+    try {
+      const created: any = await client.callTool({
+        name: "create_course",
+        arguments: { title: "Dalle potenze ai logaritmi", topic_id: "math" },
+      });
+      expect(created.isError).toBeFalsy();
+      const sc = created.structuredContent;
+      expect(sc.lesson_language).toEqual(lessonLanguagePayload("it"));
+      expect(sc.reply_check).toContain(
+        "Write it in Italian (it), the user's lesson_language — step titles, text, checks, " +
+          '<html lang="it"> — and teach it in Italian in chat',
+      );
+      await client.callTool({
+        name: "update_course_progress",
+        arguments: { course_id: sc.id, status: "abandoned" },
+      });
+    } finally {
+      await client.callTool({
+        name: "update_settings",
+        arguments: { key: "lesson_language", value: "auto" },
+      });
+      await client.close();
+      await server.close();
+    }
   });
 });

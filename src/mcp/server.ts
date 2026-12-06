@@ -122,14 +122,17 @@ function lessonFormatPayload(name: LessonFormat): { name: string; instructions: 
   return { name, instructions: readLessonFormat(writtenAs(name)) };
 }
 
+/** `lesson_language` as the model gets it: null when `auto`, else the language and its rule. */
+const lessonLanguageOutput = z
+  .object({ tag: z.string(), name: z.string(), instructions: z.string() })
+  .nullable();
+
 /**
- * The language the user wants lessons in, with what to do about it; null when `auto` (the model
- * writes in the language the user writes in). The rule travels in the briefing because the cue
- * path does not always load the skill.
+ * The language the user wants lessons and courses in, with what to do about it; null when `auto`
+ * (the model writes in the language the user writes in). The rule travels in the data (the
+ * briefing, create_course's result) because the cue path does not always load the skill.
  */
-export function lessonLanguagePayload(
-  setting: string,
-): (LessonLanguage & { instructions: string }) | null {
+export function lessonLanguagePayload(setting: string): z.infer<typeof lessonLanguageOutput> {
   const language = lessonLanguageOf(setting);
   if (!language) return null;
   const named = `${language.name} (${language.tag})`;
@@ -138,8 +141,10 @@ export function lessonLanguagePayload(
     instructions:
       `Write every lesson in ${named}, whatever language the conversation is in: the title, ` +
       "the summary and the body (its tip too), in what you save with log_lesson and in the " +
-      "card alike. Code, identifiers and the card's fixed labels (`🎓 devcoach`, " +
-      "`💡 Senior tip:`, the feedback line) stay as they are.",
+      `card alike. A course is in ${language.name} too: its title and goal, its document ` +
+      "(step titles, text, checks), the questions you ask while exploring prerequisites, and " +
+      "what you teach from it in chat. Code, identifiers and the card's fixed labels " +
+      "(`🎓 devcoach`, `💡 Senior tip:`, the feedback line) stay as they are.",
   };
 }
 
@@ -831,9 +836,9 @@ export function createServer(): McpServer {
         "written in the chat — 'quote-color' (the default: a quote, painted in devcoach's teal " +
         "where the client can), 'boxed' (a quote, painted as a closed teal frame where the " +
         "client can), 'quote' (the plain quote) or 'bands' (two dash bands, the card of " +
-        "earlier versions). lesson_language: the language lessons are written in — a BCP 47 " +
-        "language tag such as 'it', 'en' or 'pt-BR', or 'auto' (the default: none is forced and " +
-        "lessons follow the user's language). share_name: the sender name proposed when " +
+        "earlier versions). lesson_language: the language lessons and courses are written in — " +
+        "a BCP 47 language tag such as 'it', 'en' or 'pt-BR', or 'auto' (the default: none is " +
+        "forced and they follow the user's language). share_name: the sender name proposed when " +
         "sharing a lesson (max 80 chars, empty clears). Returns the full updated Settings.",
       inputSchema: z.object({
         key: z
@@ -902,7 +907,7 @@ export function createServer(): McpServer {
           return errResult(
             `lesson_language '${args.value}' is not a language tag devcoach knows; nothing was ` +
               "changed. Use a BCP 47 tag such as it, en, de or pt-BR, or auto to let lessons " +
-              "follow the user's language.",
+              "and courses follow the user's language.",
           );
         }
         return save(language);
@@ -1280,10 +1285,17 @@ export function createServer(): McpServer {
     completed_at: z.string().nullable(),
     steps: z.array(courseStepOutput),
   });
-  const COURSE_REPLY_CHECK =
+  /** What create_course asks of the model next; it names the course's language when one is set. */
+  const courseReplyCheck = (language: LessonLanguage | null): string =>
     "Write ONE self-contained HTML document at document_path (inline CSS + JS, no external URLs, " +
     'no fetch, no <form>, no alert/confirm/prompt) with one <section id="step-N"> per step, using ' +
-    'your file tools — never paste HTML into the chat. Code goes in <pre><code class="language-…"> ' +
+    "your file tools — never paste HTML into the chat. " +
+    (language
+      ? `Write it in ${language.name} (${language.tag}), the user's lesson_language — step ` +
+        `titles, text, checks, <html lang="${language.tag}"> — and teach it in ${language.name} ` +
+        "in chat; code and identifiers stay as they are. "
+      : "") +
+    'Code goes in <pre><code class="language-…"> ' +
     'and the document carries ONE <script data-devcoach="highlighter"></script> placeholder: ' +
     "devcoach fills it with the highlighter when you register steps (never write one yourself, " +
     "never re-read the whole file afterwards). Then register every section with " +
@@ -1323,6 +1335,8 @@ export function createServer(): McpServer {
             branch: z.string().nullable(),
           })
           .nullable(),
+        // The language the course is written in (the lesson_language setting): null = the user's.
+        lesson_language: lessonLanguageOutput,
         reply_check: z.string(),
       }),
       annotations: {
@@ -1348,8 +1362,9 @@ export function createServer(): McpServer {
             lesson_id: args.lesson_id ?? null,
             prerequisites: args.prerequisites,
           });
-          return { course, seed };
+          return { course, seed, language: db.getSettings(c).lesson_language };
         });
+        const language = lessonLanguagePayload(created.language);
         return structured({
           ...created.course,
           course_dir: courses.courseDir(created.course.id),
@@ -1362,7 +1377,8 @@ export function createServer(): McpServer {
                 branch: created.seed.branch,
               }
             : null,
-          reply_check: COURSE_REPLY_CHECK,
+          lesson_language: language,
+          reply_check: courseReplyCheck(language),
         });
       } catch (err) {
         return errResult(`create_course failed: ${err}`);
