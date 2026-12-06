@@ -64,7 +64,7 @@ irm https://ultimaphoenix.github.io/dev-coach/next/install.ps1 | iex
 </OnNext>
 
 **Using the [Claude Code plugin](./claude-code-plugin.md)?** The line ends with `devcoach install`,
-which next to the plugin adds a second devcoach server and a second copy of the skill. Skip it: run
+which next to the plugin adds a second devcoach server. Skip it: run
 this first, in the same PowerShell window, then the line.
 
 ```powershell

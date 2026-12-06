@@ -1,16 +1,29 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { parseHookPayload, runCli } from "../src/cli/commands";
+import { inspectSkillCopy, writeSkillCopy } from "../src/cli/skill-copy";
 import { displayWidth } from "../src/cli/term";
 import { claudeDesktopConfigPath, claudeDesktopDir } from "../src/core/claude-desktop";
 import * as courses from "../src/core/courses";
 import * as db from "../src/core/db";
 import { parseLesson } from "../src/core/models";
+import { displayPath } from "../src/core/runtime";
 import { buildSharePayload, encodeShareCode } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
+import { readSkill, readSkillFiles } from "../src/skill";
 import { VERSION } from "../src/version";
 
 vi.mock("../src/core/share-fetch", async (importOriginal) => {
@@ -763,20 +776,25 @@ describe("cli", () => {
     process.env.PATH = fakeBin("claude", "#!/bin/sh\nexit 0\n");
     try {
       // Fresh install → SKILL.md + version stamp written.
+      rmSync(skillDir, { recursive: true, force: true });
       const r = await run(["install", "--claude-code", "--force"]);
-      expect(r.out).toContain("Skill…");
+      expect(r.out).toContain(`Skill…       ✓ Installed into ${displayPath(skillDir)}`);
       expect(existsSync(join(skillDir, "SKILL.md"))).toBe(true);
       expect(readFileSync(join(skillDir, ".devcoach-version"), "utf8").trim()).toBe(VERSION);
-      // Current → no hint, and a re-run without --force leaves it alone.
+      // Current → no hint, and a re-run leaves it alone.
       expect((await run([])).out).not.toContain("out of date");
-      expect((await run(["install", "--claude-code"])).out).toContain("Already installed");
-      // Stale stamp (post-upgrade) → welcome + stats hint to re-run install…
-      writeFileSync(join(skillDir, ".devcoach-version"), "0.0.1\n");
+      expect((await run(["install", "--claude-code"])).out).toContain(
+        `Up to date in ${displayPath(skillDir)}`,
+      );
+      // Other content (post-upgrade) → welcome + stats hint to re-run install…
+      writeFileSync(join(skillDir, "SKILL.md"), "an older skill\n");
       expect((await run([])).out).toContain("out of date");
       expect((await run(["stats"])).out).toContain("out of date");
-      // …and install refreshes it without --force (the skill file is devcoach-owned).
-      expect((await run(["install", "--claude-code"])).out).toContain(`Installed into ${skillDir}`);
-      expect(readFileSync(join(skillDir, ".devcoach-version"), "utf8").trim()).toBe(VERSION);
+      // …and install refreshes it without --force (the skill folder is devcoach-owned).
+      expect((await run(["install", "--claude-code"])).out).toContain(
+        `Updated ${displayPath(skillDir)}`,
+      );
+      expect(readFileSync(join(skillDir, "SKILL.md"), "utf8")).toBe(readSkill());
       // Missing + Stop hooks present → hinted; missing + no hooks (Desktop-only) → silent.
       rmSync(join(process.env.HOME as string, ".claude", "skills"), {
         recursive: true,
@@ -1387,6 +1405,320 @@ describe("cli prints someone else's text inert", () => {
   });
 });
 
+// The skill copies devcoach writes (~/.claude/skills/devcoach, ~/.agents/skills/devcoach): their
+// state by content, the refresh that leaves exactly the shipped files, links left alone, and the
+// second skill beside the plugin. Questions on a terminal: tests/setup-wizard.test.ts.
+describe("skill copies", () => {
+  const home = () => process.env.HOME as string;
+  const skills = () => join(home(), ".claude", "skills");
+  const claudeSkill = () => join(skills(), "devcoach");
+  const agentsSkill = () => join(home(), ".agents", "skills", "devcoach");
+  const freshCopy = (dir: string): string => {
+    rmSync(dir, { recursive: true, force: true });
+    writeSkillCopy(dir);
+    return dir;
+  };
+  // No terminal, and no client CLI on the PATH: the scripted install every test here runs.
+  async function scripted(args: string[]): Promise<{ out: string; code: number | null }> {
+    const savedPath = process.env.PATH;
+    const savedTty = process.stdin.isTTY;
+    process.env.PATH = mkdtempSync(join(tmpdir(), "dc-nobin-"));
+    process.stdin.isTTY = false;
+    try {
+      return await run(args);
+    } finally {
+      process.env.PATH = savedPath;
+      process.stdin.isTTY = savedTty;
+    }
+  }
+
+  it("tells a copy's state by its content; the stamp is only shown", () => {
+    const dir = freshCopy(join(mkdtempSync(join(tmpdir(), "dc-skill-")), "devcoach"));
+    expect(inspectSkillCopy(dir)).toEqual({ state: "current", stamp: VERSION });
+    // a stale stamp over identical content is current…
+    writeFileSync(join(dir, ".devcoach-version"), "0.0.1\n");
+    expect(inspectSkillCopy(dir)).toEqual({ state: "current", stamp: "0.0.1" });
+    rmSync(join(dir, ".devcoach-version"));
+    expect(inspectSkillCopy(dir)).toEqual({ state: "current", stamp: null });
+    // what Finder or Explorer drops into an opened folder does not make it out of date
+    writeFileSync(join(dir, ".DS_Store"), "x");
+    writeFileSync(join(dir, "references", "Thumbs.db"), "x");
+    expect(inspectSkillCopy(dir)).toEqual({ state: "current", stamp: null });
+    // …and this version's stamp over other content is outdated
+    writeFileSync(join(dir, ".devcoach-version"), `${VERSION}\n`);
+    writeFileSync(join(dir, "SKILL.md"), "edited\n");
+    rmSync(join(dir, "formats", "boxed.md"));
+    writeFileSync(join(dir, "references", "old.md"), "no longer shipped\n");
+    mkdirSync(join(dir, "notes"));
+    writeFileSync(join(dir, "notes", "mine.txt"), "x");
+    expect(inspectSkillCopy(dir)).toEqual({
+      state: "outdated",
+      stamp: VERSION,
+      changed: ["SKILL.md"],
+      absent: ["formats/boxed.md"],
+      stale: ["notes/mine.txt", "references/old.md"],
+    });
+    expect(inspectSkillCopy(join(dir, "elsewhere"))).toEqual({ state: "missing" });
+    // the shipped set is the whole folder: SKILL.md, references/, formats/
+    expect(readSkillFiles().map((f) => f.path)).toContain("SKILL.md");
+    expect(
+      readSkillFiles().every((f) => /^(SKILL\.md|(references|formats)\/[^/]+\.md)$/.test(f.path)),
+    ).toBe(true);
+  });
+
+  it("a refresh leaves exactly the shipped files and moves nothing outside the folder", async () => {
+    cleanClaudeSettings();
+    const dir = freshCopy(claudeSkill());
+    const neighbour = join(skills(), "my-skill", "SKILL.md");
+    mkdirSync(dirname(neighbour), { recursive: true });
+    writeFileSync(neighbour, "mine\n");
+    writeFileSync(join(dir, "references", "old.md"), "stale\n");
+    mkdirSync(join(dir, "empty"));
+    // what an interrupted run left beside the copy (no process has that pid)
+    for (const name of [".devcoach.tmp-999999999", ".devcoach.old-999999999"])
+      mkdirSync(join(skills(), name, "references"), { recursive: true });
+    try {
+      const r = await scripted(["install", "--claude-code"]);
+      expect(r.out).toContain(`Out of date in ${displayPath(dir)} (written by ${VERSION})`);
+      expect(r.out).toContain("1 no longer shipped: references/old.md");
+      expect(r.out).toContain(`✓ Updated ${displayPath(dir)}`);
+      expect(inspectSkillCopy(dir).state).toBe("current");
+      expect(existsSync(join(dir, "references", "old.md"))).toBe(false);
+      expect(existsSync(join(dir, "empty"))).toBe(false);
+      expect(readFileSync(neighbour, "utf8")).toBe("mine\n");
+      expect(readdirSync(skills()).sort()).toEqual(["devcoach", "my-skill"]);
+    } finally {
+      rmSync(dirname(neighbour), { recursive: true, force: true });
+    }
+  });
+
+  it("no terminal: an outdated copy is updated without asking; the summary caps the names", async () => {
+    cleanClaudeSettings();
+    const dir = freshCopy(claudeSkill());
+    writeFileSync(join(dir, "SKILL.md"), "edited\n");
+    rmSync(join(dir, "formats", "bands.md"));
+    for (let i = 1; i <= 7; i++) writeFileSync(join(dir, `stale-${i}.md`), "x");
+    const r = await scripted(["install", "--claude-code"]);
+    expect(r.out).toContain("1 changed: SKILL.md");
+    expect(r.out).toContain("1 missing: formats/bands.md");
+    expect(r.out).toContain("7 no longer shipped: stale-1.md, stale-2.md, stale-3.md and 4 more");
+    expect(r.out).not.toContain("Update it?");
+    expect(inspectSkillCopy(dir).state).toBe("current");
+    // a stale stamp over identical content: up to date, nothing written
+    writeFileSync(join(dir, ".devcoach-version"), "0.0.1\n");
+    expect((await scripted(["install", "--claude-code"])).out).toContain(
+      `Up to date in ${displayPath(dir)}`,
+    );
+    expect(readFileSync(join(dir, ".devcoach-version"), "utf8")).toBe("0.0.1\n");
+    // …and doctor shows the stamp as information
+    expect((await run(["doctor"])).out).toContain(
+      `✓ ${displayPath(dir)}: up to date (written by 0.0.1)`,
+    );
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a write that fails says why and keeps the copy that was there",
+    async () => {
+      cleanClaudeSettings();
+      const dir = freshCopy(claudeSkill());
+      writeFileSync(join(dir, "SKILL.md"), "older\n");
+      chmodSync(skills(), 0o555);
+      try {
+        const r = await scripted(["install", "--claude-code"]);
+        expect(r.out).toContain(`✗ Could not write ${displayPath(dir)}:`);
+        expect(readFileSync(join(dir, "SKILL.md"), "utf8")).toBe("older\n");
+      } finally {
+        chmodSync(skills(), 0o755);
+      }
+      expect(() => writeSkillCopy(dir)).not.toThrow();
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "a symbolic link is someone's on purpose: reported, never written into; uninstall removes the link only",
+    async () => {
+      cleanClaudeSettings();
+      const target = freshCopy(join(mkdtempSync(join(tmpdir(), "dc-checkout-")), "devcoach"));
+      writeFileSync(join(target, "SKILL.md"), "my working copy\n");
+      const dir = claudeSkill();
+      rmSync(dir, { recursive: true, force: true });
+      symlinkSync(target, dir);
+      expect(inspectSkillCopy(dir)).toEqual({ state: "unmanaged", link: dir, target });
+      const installed = await scripted(["install", "--claude-code", "--force"]);
+      expect(installed.out).toContain(
+        `Skipped — ${displayPath(dir)}: a link to ${target}, left as it is`,
+      );
+      expect(readFileSync(join(target, "SKILL.md"), "utf8")).toBe("my working copy\n");
+      expect((await run(["doctor"])).out).toContain(
+        `${displayPath(dir)}: a link to ${target} — not managed by devcoach, left as it is`,
+      );
+      expect((await run([])).out).not.toContain("skill is out of date");
+      const removed = await scripted(["uninstall", "--claude-code"]);
+      expect(removed.out).toContain(
+        `Removed ${displayPath(dir)} (a link: what it points to is left as it is)`,
+      );
+      expect(existsSync(dir)).toBe(false);
+      expect(readFileSync(join(target, "SKILL.md"), "utf8")).toBe("my working copy\n");
+
+      // only its SKILL.md linked: the same, and uninstall removes the folder, not the file
+      mkdirSync(dir, { recursive: true });
+      symlinkSync(join(target, "SKILL.md"), join(dir, "SKILL.md"));
+      expect(inspectSkillCopy(dir)).toMatchObject({
+        state: "unmanaged",
+        link: join(dir, "SKILL.md"),
+      });
+      expect((await scripted(["install", "--claude-code"])).out).toContain(
+        `Skipped — ${displayPath(dir)}: its SKILL.md is a link to ${join(target, "SKILL.md")}, left as it is`,
+      );
+      expect((await scripted(["uninstall", "--claude-code"])).out).toContain(
+        `Removed ${displayPath(dir)}`,
+      );
+      expect(existsSync(dir)).toBe(false);
+      expect(readFileSync(join(target, "SKILL.md"), "utf8")).toBe("my working copy\n");
+    },
+  );
+
+  it("beside the plugin: install writes no second skill, leaves one already there without a terminal; doctor names both", async () => {
+    const settings = cleanClaudeSettings();
+    writeFileSync(settings, JSON.stringify({ enabledPlugins: { "devcoach@ultimaphoenix": true } }));
+    const dir = claudeSkill();
+    rmSync(dir, { recursive: true, force: true });
+    // where Claude Code installed the plugin: its version is read there
+    const plugins = join(home(), ".claude", "plugins");
+    const installPath = join(plugins, "cache", "ultimaphoenix", "devcoach", "9.9.9");
+    mkdirSync(join(installPath, ".claude-plugin"), { recursive: true });
+    writeFileSync(
+      join(installPath, ".claude-plugin", "plugin.json"),
+      JSON.stringify({ name: "devcoach", version: "9.9.9" }),
+    );
+    const record = { scope: "user", installPath, version: "9.9.9" };
+    writeFileSync(
+      join(plugins, "installed_plugins.json"),
+      JSON.stringify({ version: 2, plugins: { "devcoach@ultimaphoenix": [record] } }),
+    );
+    try {
+      const none = await scripted(["install", "--claude-code"]);
+      expect(none.out).toContain("Skill…       Skipped — bundled with the devcoach plugin");
+      expect(none.out).not.toContain("second devcoach skill");
+      expect(existsSync(dir)).toBe(false);
+      const fine = (await run(["doctor"])).out;
+      expect(fine).toContain(
+        "devcoach:devcoach — the plugin's skill (devcoach@ultimaphoenix 9.9.9), updated with the plugin",
+      );
+      expect(fine).not.toContain("two devcoach skills");
+      expect((await run([])).out).not.toContain("two devcoach skills");
+
+      // what an older install wrote beside the plugin
+      writeSkillCopy(dir);
+      writeFileSync(join(dir, ".devcoach-version"), "2.10.0\n");
+      expect((await run(["doctor"])).out).toContain(
+        `→ two devcoach skills in Claude Code: devcoach from ${displayPath(dir)} (written by 2.10.0) ` +
+          "and devcoach:devcoach from the plugin — run devcoach install --claude-code to remove the copy",
+      );
+      expect((await run([])).out).toContain("Claude Code loads two devcoach skills");
+      const left = await scripted(["install", "--claude-code"]);
+      expect(left.out).toContain(`${displayPath(dir)} is a second devcoach skill`);
+      expect(left.out).toContain("Left in place (no terminal to ask)");
+      expect(existsSync(join(dir, "SKILL.md"))).toBe(true);
+
+      // an older installed_plugins.json shape (one record, no array), no manifest in the folder
+      rmSync(join(installPath, ".claude-plugin"), { recursive: true });
+      writeFileSync(
+        join(plugins, "installed_plugins.json"),
+        JSON.stringify({ plugins: { "devcoach@ultimaphoenix": { ...record, version: "9.9.7" } } }),
+      );
+      expect((await run(["doctor"])).out).toContain("(devcoach@ultimaphoenix 9.9.7)");
+      rmSync(join(plugins, "installed_plugins.json"));
+      expect((await run(["doctor"])).out).toContain("the plugin's skill (devcoach@ultimaphoenix)");
+    } finally {
+      rmSync(plugins, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
+      writeFileSync(settings, "{}");
+    }
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "beside the plugin, a linked skill folder is named as the second skill and left alone",
+    async () => {
+      const settings = cleanClaudeSettings();
+      writeFileSync(
+        settings,
+        JSON.stringify({ enabledPlugins: { "devcoach@ultimaphoenix": true } }),
+      );
+      const target = freshCopy(join(mkdtempSync(join(tmpdir(), "dc-checkout-")), "devcoach"));
+      const dir = claudeSkill();
+      rmSync(dir, { recursive: true, force: true });
+      symlinkSync(target, dir);
+      try {
+        expect((await run(["doctor"])).out).toContain(
+          `two devcoach skills in Claude Code: devcoach from ${displayPath(dir)} and ` +
+            `devcoach:devcoach from the plugin — a link to ${target}: remove the link`,
+        );
+        const left = await scripted(["install", "--claude-code"]);
+        expect(left.out).toContain(`a link to ${target}, left as it is: remove the link yourself`);
+        expect(existsSync(join(dir, "SKILL.md"))).toBe(true);
+        expect((await run([])).out).not.toContain("two devcoach skills");
+      } finally {
+        rmSync(dir, { force: true });
+        writeFileSync(settings, "{}");
+      }
+    },
+  );
+
+  it("the shared ~/.agents copy is reported once, with the command of the client that is wired", async () => {
+    cleanClaudeSettings();
+    for (const d of [".gemini", ".codex", ".agents"])
+      rmSync(join(home(), d), { recursive: true, force: true });
+    const shown = displayPath(agentsSkill());
+    try {
+      await scripted(["install", "--codex"]);
+      const fine = (await run(["doctor"])).out;
+      expect(fine).toContain(`✓ ${shown}: up to date (written by ${VERSION})`);
+      expect(fine.split(`${shown}:`)).toHaveLength(2);
+      writeFileSync(join(agentsSkill(), "SKILL.md"), "older\n");
+      expect((await run(["doctor"])).out).toContain(
+        `→ ${shown}: out of date (written by ${VERSION}) — run devcoach install --codex`,
+      );
+      expect((await run([])).out).toContain(
+        "The devcoach Gemini/Codex skill is out of date — run devcoach install --codex",
+      );
+      rmSync(agentsSkill(), { recursive: true });
+      expect((await run(["doctor"])).out).toContain(
+        `→ ${shown}: not installed — run devcoach install --codex`,
+      );
+
+      // Gemini wired through its settings: its own command
+      await scripted(["install", "--gemini"]);
+      writeFileSync(join(agentsSkill(), "SKILL.md"), "older\n");
+      expect((await run(["doctor"])).out).toContain("— run devcoach install --gemini");
+
+      // the Gemini extension's skill: information, with the extension's version
+      const ext = join(home(), ".gemini", "extensions", "devcoach");
+      mkdirSync(ext, { recursive: true });
+      writeFileSync(
+        join(ext, "gemini-extension.json"),
+        JSON.stringify({ name: "devcoach", version: "9.9.8" }),
+      );
+      const withExt = (await run(["doctor"])).out;
+      expect(withExt).toContain(
+        "devcoach — the Gemini extension's skill (9.9.8), updated with the extension",
+      );
+      expect(withExt).toContain("— run devcoach install --codex");
+
+      // nothing wired, nothing installed: one quiet line
+      for (const d of [".gemini", ".codex", ".agents"])
+        rmSync(join(home(), d), { recursive: true, force: true });
+      rmSync(claudeSkill(), { recursive: true, force: true });
+      expect((await run(["doctor"])).out).toContain(
+        "none installed — devcoach install adds one with the hooks",
+      );
+    } finally {
+      for (const d of [".gemini", ".codex", ".agents"])
+        rmSync(join(home(), d), { recursive: true, force: true });
+    }
+  });
+});
+
 describe("cli uninstall", () => {
   const home = () => process.env.HOME as string;
 
@@ -1410,7 +1742,7 @@ describe("cli uninstall", () => {
       const r = await run(["uninstall", "--claude-code"]);
       expect(r.out).toContain("Removed from");
       expect(r.out).toContain("Hooks removed from");
-      expect(r.out).toContain("Removed " + skillDir);
+      expect(r.out).toContain(`Removed ${displayPath(skillDir)}`);
       expect(r.out).toContain("still in"); // data kept by default
       const after = JSON.parse(readFileSync(settings, "utf8"));
       expect(after.theme).toBe("dark");
@@ -1463,7 +1795,7 @@ describe("cli uninstall", () => {
       expect(existsSync(join(shared, "SKILL.md"))).toBe(true);
       const all = await run(["uninstall", "--all"]);
       expect(all.out).toContain("Manual step"); // no codex CLI → TOML left to the user
-      expect(all.out).toContain("Removed " + shared);
+      expect(all.out).toContain(`Removed ${displayPath(shared)}`);
       expect(existsSync(shared)).toBe(false);
       const codexHooks = JSON.parse(readFileSync(join(home(), ".codex", "hooks.json"), "utf8"));
       expect(codexHooks.hooks).toBeUndefined();

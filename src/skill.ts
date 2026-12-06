@@ -53,6 +53,24 @@ export function readSkillReferences(): SkillReference[] {
   return readMarkdownFolder("references");
 }
 
+/** One file of the skill folder, by its path inside the folder (`/`-separated). */
+export interface SkillFile {
+  path: string;
+  content: string;
+}
+
+/**
+ * Every file a copy of the skill folder holds (`devcoach install`): SKILL.md, references/ and
+ * formats/. This list is the whole folder: a file a copy holds beyond it is no longer shipped.
+ */
+export function readSkillFiles(): SkillFile[] {
+  return [
+    { path: "SKILL.md", content: readSkill() },
+    ...readSkillReferences().map((r) => ({ path: `references/${r.name}`, content: r.content })),
+    ...readSkillFormats().map((f) => ({ path: `formats/${f.name}`, content: f.content })),
+  ];
+}
+
 /** The markdown files of one folder of the skill, by name; none when the folder is missing. */
 function readMarkdownFolder(folder: string): SkillReference[] {
   const base = findAssets();

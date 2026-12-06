@@ -70,8 +70,10 @@ a new session.
 
 :::warning[Don't also run `devcoach install`]
 
-With the plugin enabled, `devcoach install` skips the hooks but registers a second devcoach server
-and a second copy of the skill. Ran it already? This removes those two and leaves the plugin alone:
+With the plugin enabled, `devcoach install` skips the hooks and the skill but registers a second
+devcoach server. A copy of the skill an earlier install left in `~/.claude/skills/devcoach` is a
+second skill: install offers to remove it, and `devcoach doctor` flags it. Ran it already? This
+removes the server and the copy, and leaves the plugin alone:
 
 ```bash
 npx -y devcoach uninstall --claude-code
