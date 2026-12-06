@@ -6,6 +6,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [2.11.1] — 2026-12-06
+
 ### Fixed
 - **devcoach registered twice in Claude Desktop is named, and no longer created.** With both the
   extension (the `.mcpb`) and the entry that `devcoach install` writes, Claude Desktop starts
@@ -13,6 +15,15 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   that devcoach is there twice and how to keep one (`devcoach uninstall --claude-desktop`, or
   remove the extension), and it recognises the extension instead of suggesting `devcoach
   install`. `devcoach install` skips Claude Desktop while the extension is installed.
+
+### Documentation
+- **The docs have a What's new page.** The latest minor and major releases, each with its date
+  and the title of every change, read from this changelog at build time. It leaves out patch
+  releases and the Documentation and Security groups, and sends the reader here for those.
+- **The roadmap caught up.** A stop for the lesson card formats, cues you can turn off in
+  *Unobtrusive by default*, and a third idea under *Exploring*: a setup that is CLI only or MCP
+  only.
+- The Codex and Gemini install pages no longer say that lesson cues stop during a course.
 
 ## [2.11.0] — 2026-12-05
 
