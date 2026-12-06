@@ -97,6 +97,19 @@ test("a stop that names its changelog entry reads next until the release, then i
   );
 });
 
+test("the news page's list comes from the changelog: the next release first, then each release", () => {
+  const page = "The latest releases.\n\n<ReleaseNotes />";
+  const text = (changelog: string) => mdxToMarkdown(page, "news.md", SITE, parseChangelog(changelog));
+  const released = "## [2.8.0] — 2026-11-30\n\n### Added\n- **Windows, in one line.** x\n\n## [2.7.1] — 2026-10-08\n\n### Fixed\n- a plain bullet\n";
+  assert.equal(
+    text(`## [Unreleased]\n\n### Fixed\n- **\`devcoach doctor\` names it.** x\n\n${released}`),
+    "The latest releases.\n\n**Next release** · not released yet\n\n- Fixed: `devcoach doctor` names it\n\n" +
+      "**2.8.0** · 2026-11-30\n\n- Added: Windows, in one line\n\n" +
+      "**2.7.1** · 2026-10-08\n\n- Small fixes and updates only, listed in the changelog.",
+  );
+  assert.doesNotMatch(text(`## [Unreleased]\n\n${released}`), /Next release/);
+});
+
 test("code is copied as it is, tags and all, and a list item keeps its code block", () => {
   const out = md(
     "Use `--date-from <YYYY-MM-DD>` here.\n\n```tsx\n<Card title=\"x\" />\nimport a from \"b\";\n```\n\n1. Run:\n\n   ```bash\n   devcoach doctor\n   ```",

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { entryKey, parseChangelog, whenShipped } from "./changelog.ts";
+import { NEWS_RELEASES, entryKey, formatDate, forPages, parseChangelog, titleParts, whenShipped } from "./changelog.ts";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -79,4 +79,79 @@ test("every changelog entry a docs page points at exists in CHANGELOG.md", () =>
     }
   }
   assert.ok(pointers.length > 0, "the roadmap points at least at one changelog entry");
+});
+
+test("the news page gets each dated release, newest first, with the bold titles of its changes", () => {
+  const changelog = parseChangelog(BEFORE);
+  assert.deepEqual(changelog.upcoming, [
+    { group: "Added", title: "Windows, in one line" },
+    { group: "Added", title: "Scoop" },
+    { group: "Fixed", title: "A fix nobody points at" },
+  ]);
+  assert.deepEqual(changelog.releases, [
+    {
+      version: "2.7.0",
+      date: "2026-10-06",
+      changes: [
+        { group: "Added", title: "`/devcoach:setup`" },
+        { group: "Changed", title: "Something changed" },
+      ],
+    },
+    // A range of releases is dated by its first; a release with no bold title lists nothing.
+    { version: "1.0.0", date: "2026-08-27", changes: [] },
+  ]);
+});
+
+test("once the release is cut, its changes move from the next release to that version", () => {
+  const changelog = parseChangelog(AFTER);
+  assert.deepEqual(changelog.upcoming, []);
+  assert.deepEqual(changelog.releases[0], {
+    version: "2.8.0",
+    date: "2026-11-30",
+    changes: [
+      { group: "Added", title: "Windows, in one line" },
+      { group: "Added", title: "Scoop" },
+      { group: "Fixed", title: "A fix nobody points at" },
+    ],
+  });
+});
+
+test("the pages get the latest releases only, and every entry still dates the roadmap", () => {
+  const many = Array.from({ length: NEWS_RELEASES + 3 }, (_, i) => `## [2.${20 - i}.0] — 2026-12-0${(i % 9) + 1}\n\n### Added\n- **Thing ${i}.** x\n`).join("\n");
+  const pages = forPages(parseChangelog(many));
+  assert.equal(pages.releases.length, NEWS_RELEASES);
+  assert.equal(pages.releases[0].version, "2.20.0");
+  assert.deepEqual(whenShipped(pages, `Thing ${NEWS_RELEASES + 2}`), { status: "shipped", version: "2.12.0", date: "2026-12-09" });
+});
+
+test("a title is split on its backticks, and a backtick left open stays text", () => {
+  assert.deepEqual(titleParts("Choose the format: `lesson_format`"), [
+    { text: "Choose the format: ", code: false },
+    { text: "lesson_format", code: true },
+  ]);
+  assert.deepEqual(titleParts("`nudge_every` 0 now means off"), [
+    { text: "nudge_every", code: true },
+    { text: " 0 now means off", code: false },
+  ]);
+  assert.deepEqual(titleParts("a `b` c `d"), [
+    { text: "a ", code: false },
+    { text: "b", code: true },
+    { text: " c ", code: false },
+    { text: "`d", code: false },
+  ]);
+});
+
+test("a date is written out without the browser's locale", () => {
+  assert.equal(formatDate("2026-12-05"), "5 Dec 2026");
+  assert.equal(formatDate("2026-08-27"), "27 Aug 2026");
+});
+
+test("the real changelog gives the news page dated releases, each with its version", () => {
+  const { releases } = forPages(parseChangelog(readFileSync(join(repo, "CHANGELOG.md"), "utf8")));
+  assert.equal(releases.length, NEWS_RELEASES);
+  for (const release of releases) {
+    assert.match(release.version, /^\d+\.\d+\.\d+$/);
+    assert.match(release.date, /^\d{4}-\d{2}-\d{2}$/);
+    for (const change of release.changes) assert.ok(change.title && change.group, `${release.version}: ${JSON.stringify(change)}`);
+  }
 });

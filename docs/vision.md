@@ -1,7 +1,7 @@
 ---
 title: Vision & roadmap
 sidebar_label: Vision & roadmap
-description: "Free, local, open source and not for sale. Shipped: lesson sharing and courses. Exploring: a learning path across topics, and a course offered when a topic keeps coming back."
+description: "Free, local, open source and not for sale. Shipped: lesson sharing, courses and a lesson card in the format you choose. Exploring: a learning path across topics, and a course offered when a topic keeps coming back."
 keywords: [devcoach roadmap, open source AI coaching, learning paths, developer knowledge map]
 ---
 
@@ -29,7 +29,8 @@ Using devcoach costs nothing, at home or at work, and always will.
 </Card>
 <Card title="Unobtrusive by default">
 
-One short lesson when one is due, at a pace you set. Nothing to open or maintain.
+One short lesson when one is due, at a pace you set, or only when you ask for one. Nothing to open
+or maintain.
 
 </Card>
 </Cards>
@@ -52,18 +53,22 @@ covered; if that is ever your case, open an issue and it will be considered case
 ## Roadmap
 
 What has shipped, what comes next, and the ideas we're exploring. The ideas are not a commitment.
+Each release, change by change, is on [What's new](./news.md).
 
 <Timeline
   label="devcoach releases with their dates, then what comes next"
   caption={<>Release dates from the <a href="https://github.com/UltimaPhoenix/dev-coach/blob/main/CHANGELOG.md">changelog</a>.</>}
 >
-<Stop version="1.0" date="2026-08-27" title="First stable release" to="/install">Claude Code plugin; Gemini CLI and Codex CLI (beta).</Stop>
 <Stop version="2.1.0" date="2026-09-14" title="Lesson sharing" to="/usage/sharing">A lesson travels as text, a link or a file.</Stop>
 <Stop version="2.5.0" date="2026-09-28" title="Courses" to="/usage/courses">Step by step, from a lesson you couldn't follow.</Stop>
 <Stop version="2.7.0" date="2026-10-06" title="Guided setup" to="/install/claude-code-plugin">`/devcoach:setup`; `doctor` checks Claude Desktop.</Stop>
 <Stop entry="Windows, in one line" title="Windows" to="/install/windows">A one-line installer, and Scoop (beta).</Stop>
+<Stop entry="The lesson card comes in devcoach's teal" title="Lesson card formats" to="/usage/coaching#choosing-how-the-card-looks">A quote in devcoach's teal; four formats to choose from.</Stop>
 <Stop when="exploring" status="exploring" title="Ideas" to="#exploring">A learning path; a course when a topic keeps coming back.</Stop>
 </Timeline>
+
+**In progress:** in the Claude Desktop chat, the lesson card drawn by devcoach itself, in the format
+you chose, instead of the plain quote the model writes. It is still being checked in the app.
 
 ### Exploring
 

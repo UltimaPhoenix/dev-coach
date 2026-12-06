@@ -162,7 +162,7 @@ After your first task devcoach offers to set up your profile and asks how: **Aut
 :::
 
 The pace is yours to set: by default about one cue every 10 interactions in a chat session, at most
-2 lessons a day, at least 4 hours apart, and none while a course is in progress
+2 lessons a day, at least 4 hours apart, and never one that interrupts a course
 ([Coaching in your agent](../usage/coaching.md)). Gemini sends its hooks no plan-mode flag, so every
 turn counts, planning included.
 

@@ -159,7 +159,7 @@ this screen again.
 :::
 
 The pace is yours to set: by default about one cue every 10 interactions in a chat session, at most
-2 lessons a day, at least 4 hours apart, and none while a course is in progress
+2 lessons a day, at least 4 hours apart, and never one that interrupts a course
 ([Coaching in your agent](../usage/coaching.md)). Codex tells its hooks when you are in plan mode,
 and plan-mode turns do not count.
 
