@@ -1406,19 +1406,70 @@ const GAP_OPTIONS: [number, string][] = [
   [1440, "24 hours"],
 ];
 
-/** The suggestions under *Language of lessons*; any other language tag can be typed. */
-const COMMON_LESSON_LANGUAGES = [
+/**
+ * The languages *Language of lessons* offers, by tag. The page shows each by its full name and
+ * never the tag; any other language can be set with `devcoach set lesson_language <tag>`.
+ */
+const LESSON_LANGUAGE_CHOICES = [
+  "ar",
+  "bn",
+  "bg",
+  "ca",
+  "zh-Hans",
+  "zh-Hant",
+  "hr",
+  "cs",
+  "da",
+  "nl",
   "en",
-  "es",
+  "fi",
   "fr",
   "de",
+  "el",
+  "he",
+  "hi",
+  "hu",
+  "id",
   "it",
-  "pt-BR",
-  "ru",
   "ja",
   "ko",
-  "zh-Hans",
-];
+  "no",
+  "fa",
+  "pl",
+  "pt",
+  "pt-BR",
+  "ro",
+  "ru",
+  "sr",
+  "sk",
+  "es",
+  "sv",
+  "th",
+  "tr",
+  "uk",
+  "vi",
+]; // prettier-ignore
+
+// Names as a list wants them: "Portuguese (Brazil)" sits beside "Portuguese", where the
+// dialect name the model is told ("Brazilian Portuguese") would be filed under B.
+let languageLabels: Intl.DisplayNames | undefined;
+
+/**
+ * The options of *Language of lessons*, sorted by name: the offered languages, plus the stored
+ * one when it is not among them (set from the CLI or by the agent), so saving the form keeps it.
+ */
+function lessonLanguageOptions(current: string): Array<{ tag: string; label: string }> {
+  languageLabels ??= new Intl.DisplayNames(["en"], {
+    type: "language",
+    languageDisplay: "standard",
+    fallback: "none",
+  });
+  const names = languageLabels;
+  const stored = lessonLanguageOf(current)?.tag;
+  return [...new Set([...LESSON_LANGUAGE_CHOICES, ...(stored ? [stored] : [])])]
+    .map((tag) => ({ tag, label: names.of(tag) ?? tag }))
+    .sort((a, b) => a.label.localeCompare(b.label, "en"));
+}
 
 // ── Courses (GET /courses, GET /courses/:id) ────────────────────────────────
 
@@ -1706,12 +1757,14 @@ ${
       </div>
       <div>
         <label for="lesson-language" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Language of lessons</label>
-        <input id="lesson-language" type="text" name="lesson_language" list="lesson-languages" maxlength="35" value="${d.settings.lesson_language}" placeholder="auto" autocomplete="off" spellcheck="false" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
-        <datalist id="lesson-languages">
-          <option value="auto">The language you write in</option>
-          ${COMMON_LESSON_LANGUAGES.map((tag) => html`<option value="${tag}">${lessonLanguageOf(tag)?.name ?? tag}</option>`)}
-        </datalist>
-        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Empty or auto: the language you write in. Otherwise a language tag, such as it, en or pt-BR.</p>
+        <select id="lesson-language" name="lesson_language" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
+          <option value="auto" ${d.settings.lesson_language === "auto" ? "selected" : ""}>Auto (default): the language you write in</option>
+          ${lessonLanguageOptions(d.settings.lesson_language).map(
+            (language) =>
+              html`<option value="${language.tag}" ${language.tag === d.settings.lesson_language ? "selected" : ""}>${language.label}</option>`,
+          )}
+        </select>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Auto follows the language you write in. Any other choice puts every lesson in that language.</p>
       </div>
       <div>
         <label for="share-name" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Your name (for sharing)</label>

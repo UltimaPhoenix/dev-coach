@@ -107,14 +107,25 @@ describe("web app", () => {
     expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("quote-color");
   });
 
-  it("settings takes the language of lessons as a tag; one that is not a language is reported", async () => {
+  it("settings lists the languages of lessons by full name, Auto first; a value that is not a language is reported", async () => {
     const before = await (await get("/settings")).text();
-    expect(before).toContain('name="lesson_language" list="lesson-languages"');
-    expect(before).toContain('value="auto"');
-    expect(before).toContain('<option value="pt-BR">Brazilian Portuguese</option>');
-    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_language: "IT" });
+    expect(before).toContain('<select id="lesson-language" name="lesson_language"');
+    expect(before).toMatch(
+      /<option value="auto" selected\s*>Auto \(default\): the language you write in</,
+    );
+    // the full name only: the tag is the option's value and is never shown
+    expect(before).toMatch(/<option value="it"\s*>Italian<\/option>/);
+    expect(before).toMatch(/<option value="pt-BR"\s*>Portuguese \(Brazil\)<\/option>/);
+    expect(before).not.toMatch(
+      /<option value="[^"]+"[^>]*>\s*[a-z]{2,3}(-[A-Za-z]+)?\s*<\/option>/,
+    );
+    // sorted by name: "Portuguese (Brazil)" sits right after "Portuguese"
+    expect(before).toMatch(/>Portuguese<\/option>\s*<option value="pt-BR"/);
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_language: "it" });
     expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("it");
-    expect(await (await get("/settings")).text()).toMatch(/name="lesson_language"[^>]*value="it"/);
+    const saved = await (await get("/settings")).text();
+    expect(saved).toMatch(/<option value="it" selected\s*>Italian<\/option>/);
+    expect(saved).not.toMatch(/<option value="auto" selected/);
     // not a language: the rest of the form is saved, the language stays, and the page says so
     const refused = await post("/settings", {
       max_per_day: "3",
@@ -128,7 +139,16 @@ describe("web app", () => {
       "That is not a language tag devcoach knows",
     );
     expect(before).not.toContain("That is not a language tag");
-    // empty is auto
+    // a language set elsewhere that the list does not offer is shown, selected, so a save keeps it
+    db.withConnection((c) => db.setSetting(c, "lesson_language", "gsw"));
+    expect(await (await get("/settings")).text()).toMatch(
+      /<option value="gsw" selected\s*>Swiss German<\/option>/,
+    );
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_language: "gsw" });
+    expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("gsw");
+    // Auto goes back to the default (an empty value does too)
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_language: "auto" });
+    expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("auto");
     await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_language: "" });
     expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("auto");
   });
