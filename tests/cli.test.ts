@@ -478,24 +478,22 @@ describe("cli", () => {
     await run(["set", "lesson_format", "quote-color"]);
   });
 
-  it("set accepts/validates lesson_language, stores it canonical, and settings names it", async () => {
-    expect((await run(["settings"])).out).toMatch(/lesson_language\s*│\s*auto/);
-    expect((await run(["set", "lesson_language", "pt_br"])).out).toContain(
-      "Set lesson_language = pt-BR (Brazilian Portuguese)",
+  it("set accepts/validates language, stores it canonical, and settings names it", async () => {
+    expect((await run(["settings"])).out).toMatch(/│ language\s*│\s*auto/);
+    expect((await run(["set", "language", "pt_br"])).out).toContain(
+      "Set language = pt-BR (Brazilian Portuguese)",
     );
-    expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("pt-BR");
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("pt-BR");
     expect((await run(["settings"])).out).toMatch(
-      /lesson_language\s*│\s*pt-BR \(Brazilian Portuguese\)/,
+      /│ language\s*│\s*pt-BR \(Brazilian Portuguese\)/,
     );
-    const bogus = await run(["set", "lesson_language", "italiano"]);
+    const bogus = await run(["set", "language", "italiano"]);
     expect(bogus.code).toBe(1);
-    expect(bogus.out).toContain("Invalid lesson_language 'italiano'");
+    expect(bogus.out).toContain("Invalid language 'italiano'");
     expect(bogus.out).toContain("it, en, de, pt-BR, zh-Hant");
-    expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("pt-BR");
-    expect((await run(["set", "lesson_language", "AUTO"])).out).toContain(
-      "Set lesson_language = auto",
-    );
-    expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("auto");
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("pt-BR");
+    expect((await run(["set", "language", "AUTO"])).out).toContain("Set language = auto");
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("auto");
   });
 
   it("set lesson_format previews the card; with no value and no terminal it names the formats", async () => {

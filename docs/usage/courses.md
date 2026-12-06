@@ -150,7 +150,7 @@ on the HTMX redirect lesson"*.
 
 **In your language.** The questions, the document and the teaching come in the language you
 write in, or in the one you chose for [lessons and courses](./coaching.md#choosing-the-language-of-lessons-and-courses)
-(`lesson_language`). A course keeps the language it was written in.
+(`language`). A course keeps the language it was written in.
 
 **Code in the lesson's own language.** JavaScript examples are editable and really run in the
 page. A Java, Rust, Go, Python or Swift course keeps its snippets read-only and makes you predict

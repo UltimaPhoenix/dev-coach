@@ -21,16 +21,16 @@ import {
   CourseStepStatusSchema,
   confidenceInputSchema,
   FeedbackSchema,
+  type Language,
   LESSON_FORMATS,
   type Lesson,
   type LessonFormat,
   LessonFormatSchema,
-  type LessonLanguage,
   LevelSchema,
-  lessonLanguageOf,
+  languageOf,
   NudgeInCourseSchema,
   NudgeScopeSchema,
-  normalizeLessonLanguage,
+  normalizeLanguage,
   parseLesson,
   RepositoryPlatformSchema,
   UiHomeSchema,
@@ -102,7 +102,7 @@ const logLessonOutput = lessonOutput.extend({
  * writes the lesson twice (the tool's arguments, then the reply) and nothing else ties the two —
  * a real session saved three English paragraphs and showed an Italian card with a tip.
  */
-function cardReplyCheck(language: LessonLanguage | null): string {
+function cardReplyCheck(language: Language | null): string {
   const inLanguage = language ? `, ${language.name} (${language.tag})` : "";
   return (
     "Saved — but saving does NOT display anything. The user sees ONLY plain text you " +
@@ -122,8 +122,8 @@ function lessonFormatPayload(name: LessonFormat): { name: string; instructions: 
   return { name, instructions: readLessonFormat(writtenAs(name)) };
 }
 
-/** `lesson_language` as the model gets it: null when `auto`, else the language and its rule. */
-const lessonLanguageOutput = z
+/** `language` as the model gets it: null when `auto`, else the language and its rule. */
+const languageOutput = z
   .object({ tag: z.string(), name: z.string(), instructions: z.string() })
   .nullable();
 
@@ -132,8 +132,8 @@ const lessonLanguageOutput = z
  * (the model writes in the language the user writes in). The rule travels in the data (the
  * briefing, create_course's result) because the cue path does not always load the skill.
  */
-export function lessonLanguagePayload(setting: string): z.infer<typeof lessonLanguageOutput> {
-  const language = lessonLanguageOf(setting);
+export function languagePayload(setting: string): z.infer<typeof languageOutput> {
+  const language = languageOf(setting);
   if (!language) return null;
   const named = `${language.name} (${language.tag})`;
   return {
@@ -175,7 +175,7 @@ const settingsOutput = z.object({
   nudge_scope: NudgeScopeSchema,
   nudge_in_course: NudgeInCourseSchema,
   lesson_format: LessonFormatSchema,
-  lesson_language: z.string(),
+  language: z.string(),
   share_name: z.string().nullable(),
 });
 
@@ -285,8 +285,8 @@ function briefingPayload(): Payload {
         nudge: settings.nudge_every === 0 ? "off" : "on",
         // How the card is written: the user's setting and the instructions of its format file.
         lesson_format: lessonFormatPayload(settings.lesson_format),
-        // The language lessons are written in: null = the user's language (`auto`).
-        lesson_language: lessonLanguagePayload(settings.lesson_language),
+        // The language of lessons and courses: null = the user's language (`auto`).
+        language: languagePayload(settings.language),
         taught_topics: coach.listTaughtTopics(c),
         profile: coach.getProfile(c),
         // Non-null when this devcoach is older than the file: reads work, writes will fail.
@@ -466,7 +466,7 @@ export function createServer(): McpServer {
           db.resetNudge(c, current.nudge_scope);
           return current;
         });
-        const replyCheck = cardReplyCheck(lessonLanguageOf(settings.lesson_language));
+        const replyCheck = cardReplyCheck(languageOf(settings.language));
 
         // Deliberately NO elicitation here: the card-last flow means log_lesson runs
         // BEFORE the card is visible, so an inline "Did that land?" dialog asked about
@@ -836,7 +836,7 @@ export function createServer(): McpServer {
         "written in the chat — 'quote-color' (the default: a quote, painted in devcoach's teal " +
         "where the client can), 'boxed' (a quote, painted as a closed teal frame where the " +
         "client can), 'quote' (the plain quote) or 'bands' (two dash bands, the card of " +
-        "earlier versions). lesson_language: the language lessons and courses are written in — " +
+        "earlier versions). language: the language lessons and courses are written in — " +
         "a BCP 47 language tag such as 'it', 'en' or 'pt-BR', or 'auto' (the default: none is " +
         "forced and they follow the user's language). share_name: the sender name proposed when " +
         "sharing a lesson (max 80 chars, empty clears). Returns the full updated Settings.",
@@ -849,7 +849,7 @@ export function createServer(): McpServer {
             "nudge_scope",
             "nudge_in_course",
             "lesson_format",
-            "lesson_language",
+            "language",
             "share_name",
           ])
           .describe("Setting key"),
@@ -858,7 +858,7 @@ export function createServer(): McpServer {
           .describe(
             "New value (integer string; 'session'|'global' for nudge_scope; 'continue'|'pause' " +
               "for nudge_in_course; a format name for lesson_format; a language tag or 'auto' " +
-              "for lesson_language; free text for share_name)",
+              "for language; free text for share_name)",
           ),
       }),
       outputSchema: settingsOutput,
@@ -901,11 +901,11 @@ export function createServer(): McpServer {
         }
         return save(args.value);
       }
-      if (args.key === "lesson_language") {
-        const language = normalizeLessonLanguage(args.value);
+      if (args.key === "language") {
+        const language = normalizeLanguage(args.value);
         if (language === null) {
           return errResult(
-            `lesson_language '${args.value}' is not a language tag devcoach knows; nothing was ` +
+            `'${args.value}' is not a language tag devcoach knows, so the language setting was not ` +
               "changed. Use a BCP 47 tag such as it, en, de or pt-BR, or auto to let lessons " +
               "and courses follow the user's language.",
           );
@@ -1286,14 +1286,14 @@ export function createServer(): McpServer {
     steps: z.array(courseStepOutput),
   });
   /** What create_course asks of the model next; it names the course's language when one is set. */
-  const courseReplyCheck = (language: LessonLanguage | null): string =>
+  const courseReplyCheck = (language: Language | null): string =>
     "Write ONE self-contained HTML document at document_path (inline CSS + JS, no external URLs, " +
     'no fetch, no <form>, no alert/confirm/prompt) with one <section id="step-N"> per step, using ' +
     "your file tools — never paste HTML into the chat. " +
     (language
-      ? `Write it in ${language.name} (${language.tag}), the user's lesson_language — step ` +
-        `titles, text, checks, <html lang="${language.tag}"> — and teach it in ${language.name} ` +
-        "in chat; code and identifiers stay as they are. "
+      ? `Write it in ${language.name} (${language.tag}), the language the user set for lessons ` +
+        `and courses — step titles, text, checks, <html lang="${language.tag}"> — and teach it ` +
+        `in ${language.name} in chat; code and identifiers stay as they are. `
       : "") +
     'Code goes in <pre><code class="language-…"> ' +
     'and the document carries ONE <script data-devcoach="highlighter"></script> placeholder: ' +
@@ -1335,8 +1335,8 @@ export function createServer(): McpServer {
             branch: z.string().nullable(),
           })
           .nullable(),
-        // The language the course is written in (the lesson_language setting): null = the user's.
-        lesson_language: lessonLanguageOutput,
+        // The language the course is written in (the language setting): null = the user's.
+        language: languageOutput,
         reply_check: z.string(),
       }),
       annotations: {
@@ -1362,9 +1362,9 @@ export function createServer(): McpServer {
             lesson_id: args.lesson_id ?? null,
             prerequisites: args.prerequisites,
           });
-          return { course, seed, language: db.getSettings(c).lesson_language };
+          return { course, seed, language: db.getSettings(c).language };
         });
-        const language = lessonLanguagePayload(created.language);
+        const language = languagePayload(created.language);
         return structured({
           ...created.course,
           course_dir: courses.courseDir(created.course.id),
@@ -1377,7 +1377,7 @@ export function createServer(): McpServer {
                 branch: created.seed.branch,
               }
             : null,
-          lesson_language: language,
+          language,
           reply_check: courseReplyCheck(language),
         });
       } catch (err) {

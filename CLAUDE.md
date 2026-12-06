@@ -55,7 +55,7 @@ dev-coach/
 │   ├── bin.ts              # #!/usr/bin/env node → runCli(); Node < 24 → one sentence and exit (hooks: silent exit 0)
 │   ├── version.ts  skill.ts
 │   ├── core/               # pure logic, no I/O coupling to mcp/cli/web
-│   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult; lesson_format/lesson_language checks
+│   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult; lesson_format/language checks
 │   │   ├── db.ts           # node:sqlite schema + migrations + query helpers + DEFAULT_PROFILE
 │   │   ├── coach.ts        # rate limit, cue engine (evaluateCue/explainCue), profile, stats
 │   │   ├── git.ts  detect.ts  prompts.ts   # prompts.ts: the lesson card (formatLessonForDisplay) + stripCardChrome
@@ -242,9 +242,9 @@ shown) the card gets the default rail. `devcoach share` and the hook's no-skill 
 write the quote. Adding a format = a file in `assets/formats/`, a name in `LESSON_FORMATS`, a
 line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
 (`tests/lesson-formats.test.ts` holds files and names together).
-**Lesson language** (the `lesson_language` setting): `get_briefing` carries `lesson_language:
+**Language of lessons and courses** (the `language` setting): `get_briefing` carries `language:
 null` for `auto` (the model writes in the user's language), else `{ tag, name, instructions }`
-(`lessonLanguagePayload`: the whole lesson in that language, saved and shown alike, and a course
+(`languagePayload`: the whole lesson in that language, saved and shown alike, and a course
 too; code, identifiers and the card's labels untouched) — the rule travels in the data, like
 `next_step`, because the cue path does not always load the skill. `log_lesson`'s `reply_check`
 names the language too. Imported/shared lessons keep their own language, an existing course the
@@ -356,14 +356,15 @@ requests are served. `devcoach set nudge off|on` are CLI words for it, not a set
 reads 0 as "every turn" read-only), `nudge_scope=session` (count
 per chat session, or `global`) — the quiet session-scoped pacing is an explicit product decision;
 never raise cue frequency by default. `nudge_in_course=continue` (lesson cues during an active
-course; `pause` = wait until it is over). `lesson_language=auto` (nothing forced, the agent writes in
-the user's language) or a BCP 47 tag stored canonical (`it`, `pt-BR`): `normalizeLessonLanguage` in
+course; `pause` = wait until it is over). `language=auto` (nothing forced, the agent writes in
+the user's language) or a BCP 47 tag stored canonical (`it`, `pt-BR`): `normalizeLanguage` in
 `core/models.ts` is the one check, Node built-ins only (`Intl.getCanonicalLocales` +
 `Intl.DisplayNames` with `fallback: "none"`: a tag it cannot name is no language). A typed invalid
 value is an error on every surface (CLI exit 1, MCP `isError`, dashboard notice); a stored one reads
-back as `auto` (`parseLessonLanguage`, also on restore). No schema bump: settings are key/value rows.
-One setting governs lessons AND courses (the key keeps its name; the dashboard says "Language of
-lessons and courses"): a new course is written in it, an existing one keeps its own.
+back as `auto` (`parseLanguage`, also on restore). No schema bump: settings are key/value rows.
+One setting governs lessons AND courses (the dashboard says "Language of lessons and courses"): a
+new course is written in it, an existing one keeps its own. It is a human language, never the
+programming language of a lesson's code or a course's snippets.
 `DEFAULT_PROFILE` (`core/db.ts`) seeds 24 topics only via `complete_onboarding` (an empty knowledge
 table reliably means onboarding hasn't run).
 
@@ -379,9 +380,9 @@ file, no symlink, ≤ 2 MB), `addStep` refuses an anchor the document does not c
 `courses.json` + `courses/<id>/index.html`; restore whitelists entry names and never overwrites.
 Tools: `create_course` (returns `course_dir`, `document_path`, `seed_context`, a `reply_check` that
 has the model write the file), `add_course_step`, `update_course_progress`, `get_courses`.
-**Language**: a course is written in `lesson_language`; `references/course.md` has the model read it
-from `get_briefing` before the first question (title and goal are `create_course` arguments), and
-`create_course` returns it (`lesson_language`, the briefing's shape) and names it in its
+**Language**: a course is written in the `language` setting; `references/course.md` has the model
+read it from `get_briefing` before the first question (title and goal are `create_course`
+arguments), and `create_course` returns it (`language`, the briefing's shape) and names it in its
 `reply_check` (`courseReplyCheck`); a course keeps the language it was written in.
 Dashboard: `/courses`, `/courses/:id` (steps + `<iframe sandbox="allow-scripts allow-forms">`),
 `/courses/:id/index.html` served under `Content-Security-Policy: sandbox …; default-src 'none';

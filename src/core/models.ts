@@ -146,12 +146,13 @@ export function writtenAs(format: LessonFormat): "quote" | "bands" {
   return format === "bands" ? "bands" : "quote";
 }
 
-// The language lessons are written in: `auto` (nothing is forced, the agent chooses) or a BCP 47
-// language tag, stored in canonical form (`it`, `en`, `pt-BR`).
-export const AUTO_LESSON_LANGUAGE = "auto";
+// The `language` setting, the one language of lessons and courses: `auto` (nothing is forced, the
+// agent chooses) or a BCP 47 language tag, stored in canonical form (`it`, `en`, `pt-BR`). A human
+// language: never the programming language of a lesson's code.
+export const AUTO_LANGUAGE = "auto";
 
-/** A language lessons are written in: its canonical tag and its English name. */
-export interface LessonLanguage {
+/** A language lessons and courses are written in: its canonical tag and its English name. */
+export interface Language {
   tag: string;
   name: string;
 }
@@ -165,7 +166,7 @@ let languageNames: Intl.DisplayNames | undefined; // built on first use: the hoo
  * tag (`auto` is one, so it never collides with a language), and `Intl.DisplayNames` without a
  * fallback names no language it does not know (`xx`, `italiano`).
  */
-export function lessonLanguageOf(value: string): LessonLanguage | null {
+export function languageOf(value: string): Language | null {
   try {
     const tag = Intl.getCanonicalLocales(value.trim().replaceAll("_", "-"))[0];
     languageNames ??= new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
@@ -177,19 +178,19 @@ export function lessonLanguageOf(value: string): LessonLanguage | null {
 }
 
 /**
- * A `lesson_language` someone typed, as it is stored: empty or `auto` (any case) → `auto`, a
+ * A `language` someone typed, as it is stored: empty or `auto` (any case) → `auto`, a
  * language → its canonical tag, anything else → null — an error for whoever typed it, never a
  * silent fallback.
  */
-export function normalizeLessonLanguage(raw: string): string | null {
+export function normalizeLanguage(raw: string): string | null {
   const value = raw.trim();
-  if (value === "" || value.toLowerCase() === AUTO_LESSON_LANGUAGE) return AUTO_LESSON_LANGUAGE;
-  return lessonLanguageOf(value)?.tag ?? null;
+  if (value === "" || value.toLowerCase() === AUTO_LANGUAGE) return AUTO_LANGUAGE;
+  return languageOf(value)?.tag ?? null;
 }
 
 /** A stored value read back (a hand-edited database, a restored backup): invalid is `auto`. */
-export function parseLessonLanguage(raw: unknown): string {
-  return (typeof raw === "string" && normalizeLessonLanguage(raw)) || AUTO_LESSON_LANGUAGE;
+export function parseLanguage(raw: unknown): string {
+  return (typeof raw === "string" && normalizeLanguage(raw)) || AUTO_LANGUAGE;
 }
 
 export const SettingsSchema = z.object({
@@ -208,8 +209,8 @@ export const SettingsSchema = z.object({
   nudge_in_course: NudgeInCourseSchema.default("continue"),
   // The lesson card's format in the chat (see LESSON_FORMATS).
   lesson_format: LessonFormatSchema.default(DEFAULT_LESSON_FORMAT),
-  // The language lessons are written in: `auto` or a canonical BCP 47 tag (see LessonLanguage).
-  lesson_language: z.string().default(AUTO_LESSON_LANGUAGE),
+  // The language lessons and courses are written in: `auto` or a canonical BCP 47 tag (see Language).
+  language: z.string().default(AUTO_LANGUAGE),
   // Sender name proposed when sharing a lesson (null = not set → git user.name, then anonymous).
   share_name: z.string().nullable().default(null),
 });

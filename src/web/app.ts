@@ -15,7 +15,7 @@ import { hasCode, hasHighlighter, highlighterBlock } from "../core/highlighter";
 import {
   type KnowledgeEntry,
   type Lesson,
-  normalizeLessonLanguage,
+  normalizeLanguage,
   parseLessonFormat,
   type UiHome,
 } from "../core/models";
@@ -786,7 +786,7 @@ export function createApp(opts: AppOptions = {}): Hono {
     const nudgeInCourse = textField(body, "nudge_in_course") === "pause" ? "pause" : "continue";
     const lessonFormat = parseLessonFormat(textField(body, "lesson_format"));
     // A language is typed: one nobody knows is reported, never saved as `auto` in its place.
-    const lessonLanguage = normalizeLessonLanguage(textField(body, "lesson_language"));
+    const language = normalizeLanguage(textField(body, "language"));
     db.withConnection((conn) => {
       db.setSetting(conn, "max_per_day", String(maxPerDay));
       db.setSetting(conn, "min_gap_minutes", String(Number.isNaN(minGap) ? 240 : minGap));
@@ -796,10 +796,10 @@ export function createApp(opts: AppOptions = {}): Hono {
       db.setSetting(conn, "nudge_scope", nudgeScope);
       db.setSetting(conn, "nudge_in_course", nudgeInCourse);
       db.setSetting(conn, "lesson_format", lessonFormat);
-      if (lessonLanguage !== null) db.setSetting(conn, "lesson_language", lessonLanguage);
+      if (language !== null) db.setSetting(conn, "language", language);
       db.setSetting(conn, "share_name", db.normalizeShareName(textField(body, "share_name")));
     });
-    return c.redirect(lessonLanguage === null ? "/settings?invalid_language=1" : "/settings", 303);
+    return c.redirect(language === null ? "/settings?invalid_language=1" : "/settings", 303);
   });
 
   app.get("/settings", (c) => {
