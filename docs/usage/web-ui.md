@@ -341,8 +341,9 @@ follows your OS as it changes. The page has three panels.
 Under *Lesson card in the chat* a sample lesson shows how the card looks in the format you pick; it
 changes as you choose, before you save.
 
-*Language of lessons* takes `auto` (or nothing) or a language tag, and suggests ten common ones. A
-value that is not a language is not saved: the page says so, and the other settings are saved.
+*Language of lessons* is a list of languages by name. *Auto*, the default, follows the language
+you write in. A language that is not in the list can be set with `devcoach set lesson_language`,
+and the list then shows it.
 
 What each one does, its range and its default:
 [Configuration](../reference/configuration.md#settings).

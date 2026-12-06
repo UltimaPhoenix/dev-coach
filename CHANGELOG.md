@@ -11,8 +11,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   the language you write to your agent in. A language tag (`it`, `en`, `pt-BR`, …) puts every
   lesson in that language whatever the conversation is in: the title, the text and the tip, in
   the chat and in your log; code and the card's labels stay as they are. Set it with
-  `devcoach set lesson_language <tag|auto>`, under *Language of lessons* on the dashboard's
-  Settings page, or ask your agent. A tag that is not a language is refused, and
+  `devcoach set lesson_language <tag|auto>`, from the list of languages under *Language of
+  lessons* on the dashboard's Settings page, or ask your agent. A tag that is not a language is refused, and
   `devcoach settings` shows the language's name.
 - **`devcoach doctor` checks every copy of the devcoach skill.** A new *Skills* section compares
   each copy that `devcoach install` writes (`~/.claude/skills/devcoach`, and
