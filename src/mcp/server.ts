@@ -47,6 +47,7 @@ import {
   sharedLessonFilename,
 } from "../core/share";
 import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
+import { isDateBound, localClock } from "../core/time";
 import { readLessonFormat, readSkill, readSkillReferences } from "../skill";
 import { VERSION } from "../version";
 
@@ -175,6 +176,12 @@ const IMPORT_REPLY_CHECK =
   "works as usual; it does not count against the daily limit). If topic_tracked is false, offer " +
   "to track the topic with add_topic — only on confirmation.";
 
+/** A `get_lessons` date bound: a local date or an ISO 8601 date-time, as core/time reads them. */
+const dateBound = z
+  .string()
+  .refine(isDateBound, "Use YYYY-MM-DD or an ISO 8601 date-time such as 2026-12-06T14:30")
+  .nullish();
+
 const deepScanOutput = z.object({
   window_months: z.number().int(),
   cutoff: z.string(),
@@ -249,7 +256,8 @@ function briefingPayload(): Payload {
         compat: db.compatOf(c),
       };
     });
-    return { ...data, notebook, notebook_path: db.LEARNING_STATE_PATH };
+    // The model has no clock: `time` is what it dates the notebook with and calls "today".
+    return { ...data, notebook, notebook_path: db.LEARNING_STATE_PATH, time: localClock() };
   } catch (err) {
     return { error: String(err) };
   }
@@ -305,6 +313,7 @@ function onboardingPayload(): Payload {
       default_topics: db.DEFAULT_PROFILE,
       context_ready: git.branch !== null,
       notebook_path: db.LEARNING_STATE_PATH,
+      time: localClock(),
       next_step: onboardingNextStep(
         knowledgeReady,
         notebookReady,
@@ -482,7 +491,12 @@ export function createServer(): McpServer {
         "Query the coaching lesson history. All filters combine. period defaults to all; " +
         "date_from/date_to override period; limit caps results newest-first (0 = all).",
       inputSchema: z.object({
-        period: z.enum(["today", "week", "month", "year", "all"]).nullish().describe("Time window"),
+        period: z
+          .enum(["today", "week", "month", "year", "all"])
+          .nullish()
+          .describe(
+            "Time window: today = since local midnight; week/month/year = last 7/30/365 days",
+          ),
         category: z.string().nullish().describe("Filter by a category tag, e.g. 'python'"),
         level: z.enum(["junior", "mid", "senior"]).nullish().describe("Filter by difficulty level"),
         project: z.string().nullish().describe("Fuzzy match on git project"),
@@ -509,11 +523,13 @@ export function createServer(): McpServer {
           .string()
           .nullish()
           .describe("Full-text search over title, topic_id, summary, body and the sender's name"),
-        date_from: z.string().nullish().describe("ISO date/datetime lower bound"),
-        date_to: z
-          .string()
-          .nullish()
-          .describe("ISO date/datetime upper bound (date-only = end-of-day)"),
+        date_from: dateBound.describe(
+          "Lower bound: a local date (YYYY-MM-DD, from its local midnight) or an ISO date-time " +
+            "(local time unless it ends in Z or an offset)",
+        ),
+        date_to: dateBound.describe(
+          "Upper bound, same forms (a date includes its whole local day)",
+        ),
         limit: z.number().int().default(10).describe("Max lessons, newest first. Pass 0 for all."),
       }),
       annotations: {
@@ -1052,8 +1068,9 @@ export function createServer(): McpServer {
       title: "Lesson Briefing",
       description:
         "Everything needed before delivering a lesson, in ONE call: onboarding status, rate limit, " +
-        "taught topics, knowledge profile, the coaching notebook text and its notebook_path. Same " +
-        "data as the devcoach://briefing resource — call the tool, it needs no server name.",
+        "taught topics, knowledge profile, the coaching notebook text and its notebook_path, and " +
+        "the user's local time. Same data as the devcoach://briefing resource — call the tool, it " +
+        "needs no server name.",
       inputSchema: z.object({}),
       annotations: readOnly("Lesson Briefing"),
     },
@@ -1066,8 +1083,9 @@ export function createServer(): McpServer {
       title: "Onboarding Status & Detected Stack",
       description:
         "Onboarding status (knowledge_ready, notebook_ready, needs_onboarding), the stack detected " +
-        "across the full Claude Code history with per-project provenance, the default topics and " +
-        "the notebook_path. Same data as the devcoach://onboarding resource.",
+        "across the full Claude Code history with per-project provenance, the default topics, " +
+        "the notebook_path and the user's local time. Same data as the devcoach://onboarding " +
+        "resource.",
       inputSchema: z.object({}),
       annotations: readOnly("Onboarding Status & Detected Stack"),
     },

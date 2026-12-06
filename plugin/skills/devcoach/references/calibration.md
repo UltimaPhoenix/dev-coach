@@ -43,7 +43,8 @@ file in one go:
 - **Open hypotheses** — add single-occurrence new topics not yet in the profile;
   remove hypotheses confirmed (topic added) or disproved (not seen in 20+ subsequent lessons).
 
-Always update `_Last updated` to the current ISO timestamp.
+Always update `_Last updated` to the briefing's `time.now`, the user's local time (you have
+no clock of your own).
 Never delete prior entries — integrate new observations alongside existing ones.
 
 Notebook observations can **raise or lower** the effective teaching angle

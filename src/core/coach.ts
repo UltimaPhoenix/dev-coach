@@ -24,7 +24,13 @@ import {
   upsertKnowledge,
   withTransaction,
 } from "./db";
-import type { Lesson, Profile, RateLimitResult, Settings } from "./models";
+import {
+  formatIsoZ,
+  type Lesson,
+  type Profile,
+  type RateLimitResult,
+  type Settings,
+} from "./models";
 import {
   isSameSharedLesson,
   parseSharedInput,
@@ -35,13 +41,17 @@ import {
 } from "./share";
 import { stripControlCharsDeep } from "./text";
 
+/** The instant `hours` before `now`, in the stored timestamp shape: a rolling window's start. */
+function hoursAgo(now: Date, hours: number): string {
+  return formatIsoZ(new Date(now.getTime() - hours * 3_600_000));
+}
+
 export function checkRateLimit(db: DatabaseSync): RateLimitResult {
   try {
     const settings = getSettings(db);
     const now = new Date();
 
-    const since24h = new Date(now.getTime() - 24 * 3_600_000).toISOString();
-    const count = countLessonsSince(db, since24h);
+    const count = countLessonsSince(db, hoursAgo(now, 24));
     if (count >= settings.max_per_day) {
       return {
         allowed: false,
@@ -138,14 +148,16 @@ export function recordFeedback(
   });
 }
 
+/**
+ * The counts are rolling windows, like the rate limit they sit next to (`max_per_day` counts the
+ * last 24 hours): named for what they count, never "today" or "this week".
+ */
 export function getStats(db: DatabaseSync): Record<string, unknown> {
   try {
     const now = new Date();
     const total = countFilteredLessons(db);
-    const todayCutoff = new Date(now.getTime() - 24 * 3_600_000).toISOString();
-    const weekCutoff = new Date(now.getTime() - 7 * 86_400_000).toISOString();
-    const lessonsToday = countLessonsSince(db, todayCutoff);
-    const lessonsWeek = countLessonsSince(db, weekCutoff);
+    const last24h = countLessonsSince(db, hoursAgo(now, 24));
+    const last7Days = countLessonsSince(db, hoursAgo(now, 7 * 24));
     const knowledge = getAllKnowledge(db);
     const sortedK = Object.entries(knowledge).sort((a, b) => a[1] - b[1]);
     const weakest = sortedK.slice(0, 5).map(([topic, confidence]) => ({ topic, confidence }));
@@ -155,8 +167,8 @@ export function getStats(db: DatabaseSync): Record<string, unknown> {
       .map(([topic, confidence]) => ({ topic, confidence }));
     return {
       total_lessons: total,
-      lessons_today: lessonsToday,
-      lessons_this_week: lessonsWeek,
+      lessons_last_24h: last24h,
+      lessons_last_7_days: last7Days,
       imported_lessons: countFilteredLessons(db, { imported: true }),
       weakest_topics: weakest,
       strongest_topics: strongest,

@@ -315,7 +315,7 @@ CREATE INDEX IF NOT EXISTS idx_lessons_topic_id ON lessons (topic_id);
   lesson's markdown; `feedback` is `know`, `understood`, `dont_know` or NULL; `repository_platform`
   is `github`, `gitlab`, `bitbucket` or `local`; `imported` = 1 marks a lesson shared with you, and
   `shared_by` holds its sender's name (NULL when anonymous). `timestamp` is ISO 8601 in UTC, stamped
-  by devcoach when a lesson is saved.
+  by devcoach when a lesson is saved, and shown in your timezone.
 - `courses` (schema version 5, devcoach 2.5.0): `prerequisites` is a JSON array of `{concept, known}`
   from the questions before a course.
 - `course_steps`: `kind` is `concept`, `example`, `practice` or `check`; `anchor` is the id of the
