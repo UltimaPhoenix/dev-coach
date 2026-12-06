@@ -10,6 +10,7 @@ import {
   LESSON_FORMATS,
   type Lesson,
   type LessonFormat,
+  lessonLanguageOf,
   type Settings,
 } from "../core/models";
 import type { DoctorHint } from "../core/runtime";
@@ -1405,6 +1406,20 @@ const GAP_OPTIONS: [number, string][] = [
   [1440, "24 hours"],
 ];
 
+/** The suggestions under *Language of lessons*; any other language tag can be typed. */
+const COMMON_LESSON_LANGUAGES = [
+  "en",
+  "es",
+  "fr",
+  "de",
+  "it",
+  "pt-BR",
+  "ru",
+  "ja",
+  "ko",
+  "zh-Hans",
+];
+
 // ── Courses (GET /courses, GET /courses/:id) ────────────────────────────────
 
 const COURSE_STATUS_BADGE: Record<string, string> = {
@@ -1603,6 +1618,8 @@ export interface SettingsData {
     groups: number;
     notebook: number;
   } | null;
+  /** The language typed on the form was not one: the other settings were saved, it was not. */
+  invalidLanguage?: boolean;
 }
 
 export function settingsPage(d: SettingsData): Html {
@@ -1625,6 +1642,13 @@ ${
   f
     ? html`<div class="mb-4 px-4 py-2 rounded-lg border text-sm ${f.invalid ? "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300" : "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700 text-green-700 dark:text-green-300"}">
   ${f.imported} lesson${f.imported !== 1 ? "s" : ""} imported.${f.skipped ? ` ${f.skipped} skipped (already in DB).` : ""}${f.invalid ? ` ${f.invalid} rejected (failed validation).` : ""}${f.groups ? ` ${f.groups} group${f.groups !== 1 ? "s" : ""} added.` : ""}${f.notebook ? " Notebook restored." : ""}
+</div>`
+    : ""
+}
+${
+  d.invalidLanguage
+    ? html`<div role="alert" class="mb-4 px-4 py-2 rounded-lg border text-sm bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300">
+  That is not a language tag devcoach knows, so the language of lessons was not changed; the other settings were saved. Use a tag such as it, en or pt-BR, or auto.
 </div>`
     : ""
 }
@@ -1679,6 +1703,15 @@ ${
         </select>
         <p class="text-xs text-gray-500 dark:text-gray-400 mt-3 mb-1">How a lesson looks in the chat with this format:</p>
         ${LESSON_FORMATS.map((format) => lessonFormatPreview(format, d.settings.lesson_format))}
+      </div>
+      <div>
+        <label for="lesson-language" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Language of lessons</label>
+        <input id="lesson-language" type="text" name="lesson_language" list="lesson-languages" maxlength="35" value="${d.settings.lesson_language}" placeholder="auto" autocomplete="off" spellcheck="false" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
+        <datalist id="lesson-languages">
+          <option value="auto">The language you write in</option>
+          ${COMMON_LESSON_LANGUAGES.map((tag) => html`<option value="${tag}">${lessonLanguageOf(tag)?.name ?? tag}</option>`)}
+        </datalist>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Empty or auto: the language you write in. Otherwise a language tag, such as it, en or pt-BR.</p>
       </div>
       <div>
         <label for="share-name" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Your name (for sharing)</label>

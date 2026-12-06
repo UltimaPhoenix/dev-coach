@@ -15,7 +15,7 @@ The facts to look up. For how to do something, see [Use devcoach](../usage/index
 
 <Cards columns={3}>
   <Card label="Settings and pacing" title="Configuration" to="/reference/configuration">
-    The seven settings and their defaults, how pacing works and environment variables.
+    The ten settings and their defaults, how pacing works and environment variables.
   </Card>
   <Card label="On your computer" title="Your data" to="/reference/data">
     Where your data lives, backup, reset and the database.

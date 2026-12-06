@@ -12,7 +12,13 @@ import * as courses from "../core/courses";
 import * as db from "../core/db";
 import { detectGitUserName } from "../core/git";
 import { hasCode, hasHighlighter, highlighterBlock } from "../core/highlighter";
-import { type KnowledgeEntry, type Lesson, parseLessonFormat, type UiHome } from "../core/models";
+import {
+  type KnowledgeEntry,
+  type Lesson,
+  normalizeLessonLanguage,
+  parseLessonFormat,
+  type UiHome,
+} from "../core/models";
 import { type Channel, describeRuntime, doctorHint } from "../core/runtime";
 import {
   buildSharePayload,
@@ -779,6 +785,8 @@ export function createApp(opts: AppOptions = {}): Hono {
     if (nudgeScope !== "session" && nudgeScope !== "global") nudgeScope = "session";
     const nudgeInCourse = textField(body, "nudge_in_course") === "pause" ? "pause" : "continue";
     const lessonFormat = parseLessonFormat(textField(body, "lesson_format"));
+    // A language is typed: one nobody knows is reported, never saved as `auto` in its place.
+    const lessonLanguage = normalizeLessonLanguage(textField(body, "lesson_language"));
     db.withConnection((conn) => {
       db.setSetting(conn, "max_per_day", String(maxPerDay));
       db.setSetting(conn, "min_gap_minutes", String(Number.isNaN(minGap) ? 240 : minGap));
@@ -788,9 +796,10 @@ export function createApp(opts: AppOptions = {}): Hono {
       db.setSetting(conn, "nudge_scope", nudgeScope);
       db.setSetting(conn, "nudge_in_course", nudgeInCourse);
       db.setSetting(conn, "lesson_format", lessonFormat);
+      if (lessonLanguage !== null) db.setSetting(conn, "lesson_language", lessonLanguage);
       db.setSetting(conn, "share_name", db.normalizeShareName(textField(body, "share_name")));
     });
-    return c.redirect("/settings", 303);
+    return c.redirect(lessonLanguage === null ? "/settings?invalid_language=1" : "/settings", 303);
   });
 
   app.get("/settings", (c) => {
@@ -816,6 +825,7 @@ export function createApp(opts: AppOptions = {}): Hono {
         notebookPath: db.LEARNING_STATE_PATH,
         uiTheme: settings.ui_theme,
         flash,
+        invalidLanguage: q.invalid_language !== undefined,
       }),
     );
   });
