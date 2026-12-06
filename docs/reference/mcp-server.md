@@ -206,7 +206,7 @@ Everything the skill reads before a lesson, in one call:
 - `rate_limit`: `allowed`, `total_lessons`, and `reason` when a lesson is not allowed now
 - `taught_topics`, `profile`, `compat`
 - `lesson_format`: the `name` of the user's [lesson format](../usage/coaching.md#choosing-how-the-card-looks) and its `instructions`, the text of that format's file in the skill, which the model follows to write the card
-- `lesson_language`: `null` when the [language of lessons](../usage/coaching.md#choosing-the-language-of-lessons) is `auto`; otherwise its `tag`, its English `name` and the `instructions` the model follows: the whole lesson in that language, in what it saves and in the card
+- `lesson_language`: `null` when the [language of lessons and courses](../usage/coaching.md#choosing-the-language-of-lessons-and-courses) is `auto`; otherwise its `tag`, its English `name` and the `instructions` the model follows: the whole lesson in that language, in what it saves and in the card, and a course too
 - the `notebook` text
 - `notebook_path`, the file the model edits directly
 
@@ -363,7 +363,8 @@ on a clash); an unknown `lesson_id` fails. Returns:
 - the course and `course_dir`
 - `document_path`: where the model writes the single HTML document itself
 - `seed_context`: the seed lesson's task, project, repository and branch
-- a `reply_check`
+- `lesson_language`: as in [`get_briefing`](#get_briefing), the language the course is written in
+- a `reply_check`, which names that language when one is set
 
 #### `add_course_step` <Tag>write</Tag> {/* #add_course_step */}
 

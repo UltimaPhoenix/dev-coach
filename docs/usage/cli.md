@@ -156,7 +156,7 @@ They combine: `devcoach lessons --period week --level senior --starred`.
 | `set nudge <on\|off>` | Words for `nudge_every`: `off` sets it to 0, `on` sets it back to 10 when it was 0. |
 | `set nudge_every <n>` | 0 to 1000; default 10. 1 cues a lesson on every reply, within the two limits above. 0 turns lesson cues off: lessons only when you ask. |
 | `set nudge_scope <scope>` | `session` (default) or `global`. |
-| `set lesson_language <tag>` | A language tag such as `it`, `en` or `pt-BR`: every lesson in that language. `auto` (default): the language you write in. |
+| `set lesson_language <tag>` | A language tag such as `it`, `en` or `pt-BR`: every lesson and course in that language. `auto` (default): the language you write in. |
 | `set share_name <name>` | Up to 80 characters. `""` clears it, and your git `user.name` is used again. |
 
 </RefTable>

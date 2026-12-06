@@ -7,12 +7,14 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 ## [Unreleased]
 
 ### Added
-- **Choose the language of lessons: `lesson_language`.** `auto`, the default, keeps lessons in
-  the language you write to your agent in. A language tag (`it`, `en`, `pt-BR`, …) puts every
-  lesson in that language whatever the conversation is in: the title, the text and the tip, in
-  the chat and in your log; code and the card's labels stay as they are. Set it with
+- **Choose the language of lessons and courses: `lesson_language`.** `auto`, the default, keeps
+  lessons and courses in the language you write to your agent in. A language tag (`it`, `en`,
+  `pt-BR`, …) puts every lesson in that language whatever the conversation is in: the title, the
+  text and the tip, in the chat and in your log; code and the card's labels stay as they are. A
+  new course follows it too: its questions, its title and goal, its document and its teaching in
+  the chat; a course keeps the language it was written in. Set it with
   `devcoach set lesson_language <tag|auto>`, from the list of languages under *Language of
-  lessons* on the dashboard's Settings page, or ask your agent. A tag that is not a language is refused, and
+  lessons and courses* on the dashboard's Settings page, or ask your agent. A tag that is not a language is refused, and
   `devcoach settings` shows the language's name.
 
 ### Fixed
