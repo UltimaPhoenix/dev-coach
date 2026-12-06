@@ -101,6 +101,9 @@ server's client-specific name. Older server without `get_briefing` → read the
   "Recurring patterns". If empty, proceed without prior context. Never mention it —
   it is internal. One briefing read covers the whole context window; do not re-read
   for later lessons in the same window.
+- `time` — the user's clock (`now`, local ISO 8601 with its UTC offset; `zone`): you have
+  none, so every date you write or call "today" comes from it, and the UTC `timestamp` of a
+  lesson is shown in it.
 
 ## When to activate
 

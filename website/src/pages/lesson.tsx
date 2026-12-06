@@ -34,6 +34,14 @@ function render(md: string): string {
   return DOMPurify.sanitize(marked.parse(md, { async: false, breaks: true, gfm: true }) as string);
 }
 
+/** The visitor's calendar date of a UTC instant (`2026-12-06`): the day it was in their timezone. */
+function localDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /** A TCP port as typed: digits only, 1 to 65535. */
 function parsePort(value: string): number | null {
   if (!/^\d{1,5}$/.test(value.trim())) return null;
@@ -237,7 +245,7 @@ export default function LessonPage(): ReactNode {
                     </span>
                   ))}
                   <span>
-                    🤝 shared by <strong>{lesson.shared_by ?? "anonymous"}</strong> · {lesson.shared_at.slice(0, 10)}
+                    🤝 shared by <strong>{lesson.shared_by ?? "anonymous"}</strong> · {localDate(lesson.shared_at)}
                   </span>
                 </div>
                 <div className={styles.tldr}>
