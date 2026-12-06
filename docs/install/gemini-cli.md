@@ -112,7 +112,7 @@ the extension's. To switch routes, [remove](#remove) the first one before you ad
   caption="Right after the install, on a computer with Gemini CLI and no Claude Code."
 />
 
-Read the **Gemini CLI wiring** section: four ✓, for the two hooks, the skill and the server.
+Look for four ✓: the two hooks, the skill and the server.
 `devcoach doctor` always checks Claude Code first. If you don't use Claude Code, ignore its lines,
 the red ✗ included. Through npx, each hook adds a `hook runs via npx` line: the cost described in
 [Install](#install).

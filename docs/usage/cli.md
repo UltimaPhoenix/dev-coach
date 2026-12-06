@@ -36,7 +36,7 @@ one command's options and `devcoach --version` prints the version.
 | You installed devcoach with | Type |
 |---|---|
 | Homebrew, the installer or Scoop on [Windows (beta)](../install/windows.md), or `npm i -g devcoach` | `devcoach <command>` |
-| the Claude Code plugin | `npx -y devcoach <command>`, with Node.js 24 or newer: the plugin coaches without the CLI and puts nothing on your PATH. npx runs the newest release: when a release changes the database format, the plugin can only read your data until you [update it](../install/claude-code-plugin.md#updating), so keep the plugin up to date or run its version (`npx -y devcoach@<version> <command>`). Skip `install` and `uninstall` here: `install` would register a second devcoach server and a second copy of the devcoach skill, and `/plugin uninstall devcoach@ultimaphoenix` removes the plugin's own parts. |
+| the Claude Code plugin | `npx -y devcoach <command>`, with Node.js 24 or newer: the plugin coaches without the CLI and puts nothing on your PATH. npx runs the newest release: when a release changes the database format, the plugin can only read your data until you [update it](../install/claude-code-plugin.md#updating), so keep the plugin up to date or run its version (`npx -y devcoach@<version> <command>`). Skip `install` and `uninstall` here: `install` would register a second devcoach server, and `/plugin uninstall devcoach@ultimaphoenix` removes the plugin's own parts. |
 | nothing yet | `npx -y devcoach <command>`, with Node.js 24 or newer. |
 
 </RefTable>
@@ -223,9 +223,9 @@ These commands exist only in the CLI. Everything above is also in the [web dashb
 
 | Command | What it does |
 |---|---|
-| `install` `--claude-code` `--claude-desktop` `--gemini` `--codex` `--force` `--skip-hook` | Connect devcoach to your agents: the MCP server (user scope: all your projects), the hooks and the devcoach skill. With no flag: Claude Code and Claude Desktop. The agent flags pick agents and combine; Gemini CLI and Codex CLI are beta. Running it again repairs older hook entries; `--force` rewrites an existing entry; `--skip-hook` leaves out the hooks. |
+| `install` `--claude-code` `--claude-desktop` `--gemini` `--codex` `--force` `--skip-hook` | Connect devcoach to your agents: the MCP server (user scope: all your projects), the hooks and the devcoach skill. With no flag: Claude Code and Claude Desktop. The agent flags pick agents and combine; Gemini CLI and Codex CLI are beta. Running it again repairs older hook entries, and compares each copy of the devcoach skill with this version: when one differs it lists what (changed, missing, no longer shipped) and asks to update it, Enter for yes; without a terminal, or with `--force`, it updates without asking. An update leaves exactly this version's files; a skill folder that is a symbolic link is left alone. Next to the devcoach plugin it writes no copy and offers to remove one already there. `--force` rewrites an existing entry; `--skip-hook` leaves out the hooks. |
 | `uninstall` `--all` `--data` `--yes` | Undo `install`: the MCP server, devcoach's hook entries and the devcoach skill go, your own hooks stay. It takes the same agent flags, or `--all` for every agent. Your data stays unless you add `--data`, which asks first unless you add `--yes`. Run it before `brew uninstall` or `npm uninstall -g`. |
-| `doctor` | Check the wiring and the pacing, and say why the next reply would or would not bring a lesson. |
+| `doctor` | Check the wiring, every copy of the devcoach skill (up to date, or what differs) and the pacing, and say why the next reply would or would not bring a lesson. It changes nothing. |
 | `setup` | The onboarding in your terminal, in four steps: a backup to restore, your topics (detected or typed), groups, and the two limits. A backup at step 1 is restored and ends the wizard; otherwise the wizard replaces your knowledge map and groups. |
 | `ui` `--port <n>` `-o, --open` `--stop` | Start the [web dashboard](./web-ui.md#launch) on `127.0.0.1:7860`, open it in your browser, or stop the one running on that port. |
 | `mcp` | Start the MCP server (stdio). Your agent runs it from its MCP config. |

@@ -63,7 +63,7 @@ a terminal: [plugin page](./install/claude-code-plugin.md#troubleshooting)).
 <Terminal
   command="devcoach doctor"
   output={cli.doctorNotInstalled}
-  caption="The same install before devcoach install and before the first task. The ✗ line and the skill's → line name the command that fixes them; no database yet is normal before the first task."
+  caption="The same install before devcoach install and before the first task. The ✗ line names the command that fixes it; no skill and no database yet are normal at this point."
 />
 
 </TabItem>
@@ -97,9 +97,10 @@ a terminal: [plugin page](./install/claude-code-plugin.md#troubleshooting)).
 | Section | What it checks |
 |---|---|
 | **Environment** | The Node version and its manager (`via nvm`, `via homebrew`), and which devcoach install is running (`npm-global`, `homebrew`, `claude-plugin`…) with its path |
-| **Claude Code wiring** | The hook entries in `~/.claude/settings.json` (or the plugin's hooks), the devcoach skill, the MCP registration in `~/.claude.json`, and the command it starts: found, on which Node, which devcoach version |
+| **Claude Code wiring** | The hook entries in `~/.claude/settings.json` (or the plugin's hooks), the MCP registration in `~/.claude.json`, and the command it starts: found, on which Node, which devcoach version |
 | **Claude Desktop** | When it is installed: the command Claude Desktop starts, checked the same way ([more](#mcp-server-not-connecting)) |
-| **Gemini CLI wiring**, **Codex CLI wiring** | When present: the hook entries in `~/.gemini/settings.json` and `~/.codex/hooks.json`, the skill, the MCP entry |
+| **Gemini CLI wiring**, **Codex CLI wiring** | When present: the hook entries in `~/.gemini/settings.json` and `~/.codex/hooks.json`, the MCP entry |
+| **Skills** | Each copy of the devcoach skill that `install` writes (`~/.claude/skills/devcoach`, `~/.agents/skills/devcoach`), compared file by file with this version: up to date, or what differs and the command that updates it. A copy next to the Claude Code plugin is flagged as a second skill. The plugin's and the Gemini extension's own skills are listed for information: they update with the plugin and the extension |
 | **Database & pacing** | The database and its schema, onboarding, your settings, the pacing counters, a pending cue, the rate limit |
 | **Verdict** | Why the next stop would or wouldn't cue a lesson |
 

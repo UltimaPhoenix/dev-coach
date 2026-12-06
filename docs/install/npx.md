@@ -170,8 +170,10 @@ devcoach install
 </TabItem>
 </Tabs>
 
-The devcoach skill is a copy: `install` refreshes it in place (no `--force` needed), and the hooks too
-if a release changes them. `devcoach stats` and `devcoach doctor` say when the copy is out of date.
+The devcoach skill is a copy: `install` compares it with the new version file by file, says what
+differs and offers to update it (Enter is yes; without a terminal it updates, no `--force` needed),
+and repairs the hooks too if a release changes them. An update leaves exactly the new version's files.
+`devcoach stats` and `devcoach doctor` say when the copy is out of date.
 
 **From npx to a global install**, run `npm install -g devcoach`, then `devcoach install --force`: without
 that flag your agents keep starting `npx -y devcoach mcp`, and only the hooks move.

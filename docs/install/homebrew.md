@@ -136,9 +136,10 @@ devcoach install
 ```
 
 The server entries and the hooks call `/opt/homebrew/bin/devcoach`, so their next start runs the new
-version. The devcoach skill is a copy that Homebrew knows nothing about: `devcoach install` refreshes it
-in place (no `--force` needed), and the hooks too if a release changes them. `devcoach stats` and
-`devcoach doctor` say when the copy is out of date.
+version. The devcoach skill is a copy that Homebrew knows nothing about: `devcoach install` compares it
+with the new version file by file, says what differs and offers to update it (Enter is yes; no
+`--force` needed), and repairs the hooks too if a release changes them. An update leaves exactly the
+new version's files. `devcoach stats` and `devcoach doctor` say when the copy is out of date.
 
 ## Remove
 
@@ -189,8 +190,8 @@ or newer, `npx -y devcoach uninstall` alone removes the leftover entries.)
 
 The [plugin](./claude-code-plugin.md) can bring the coaching to Claude Code while Homebrew brings only
 the `devcoach` command. Both read the same `~/.devcoach/`. Skip step 4 then: next to the plugin,
-`devcoach install` skips the hooks but registers a second devcoach server and a second copy of the
-skill ([more](./claude-code-plugin.md#the-cli-next-to-the-plugin)). Claude Desktop is then not
+`devcoach install` skips the hooks and the skill but registers a second devcoach server
+([more](./claude-code-plugin.md#the-cli-next-to-the-plugin)). Claude Desktop is then not
 connected either: `devcoach install --claude-desktop` afterwards.
 
 `brew upgrade devcoach` updates the command. Claude Code leaves auto-update off for the plugin's

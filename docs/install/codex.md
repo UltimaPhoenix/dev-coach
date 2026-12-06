@@ -116,7 +116,7 @@ needs.
   caption="After the install and the TOML table, on a computer with Codex CLI and no Claude Code. The → line about trust always shows: doctor cannot see whether you trusted the hooks."
 />
 
-Read the **Codex CLI wiring** section: four ✓, for the two hooks, the skill and the server.
+Look for four ✓: the two hooks, the skill and the server.
 `devcoach doctor` always checks Claude Code first. If you don't use Claude Code, ignore its lines,
 the red ✗ included. Through npx, each hook adds a `hook runs via npx` line: the cost described in
 [Install](#install).

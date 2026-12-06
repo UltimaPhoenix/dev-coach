@@ -16,8 +16,7 @@ import {
 } from "../core/claude-desktop";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
-import { classifyPath, describeRuntime, describeWhere } from "../core/runtime";
-import { readSkill, readSkillFormats, readSkillReferences } from "../skill";
+import { classifyPath, describeRuntime, describeWhere, displayPath } from "../core/runtime";
 import { VERSION } from "../version";
 import {
   checkServerCommand,
@@ -29,6 +28,7 @@ import {
   resolveCommand,
   type ServerCommand,
 } from "./mcp-command";
+import { inspectSkillCopy, removeSkillCopy, type SkillCopy, writeSkillCopy } from "./skill-copy";
 import { c, sanitizeLine } from "./term";
 
 const log = (s = ""): void => {
@@ -369,51 +369,138 @@ function installGeminiHook(): string {
 }
 
 // ── Skill ────────────────────────────────────────────────────────────────────
-// A skill dir (~/.claude/skills/devcoach, ~/.agents/skills/devcoach) is fully owned by
-// devcoach (content = bundled assets/SKILL.md), so an outdated copy is refreshed without
-// --force — that is the whole point of re-running `devcoach install` after an upgrade
-// (npm, Homebrew, …). The `.devcoach-version` stamp is per-dir.
+// A skill copy (~/.claude/skills/devcoach, ~/.agents/skills/devcoach) is devcoach's own
+// folder; `skill-copy.ts` tells its state by its content. `install` writes a missing copy,
+// proposes the refresh of an outdated one (asks on a terminal; without one, or with --force,
+// refreshes and says what changed) and never writes into a link. Beside an enabled devcoach
+// plugin the Claude Code copy is a second skill (`devcoach` next to the plugin's
+// `devcoach:devcoach`): install does not write it, and offers to remove one already there.
 
-type SkillStatus = "missing" | "outdated" | "current";
+/** Indent of the lines under a step (`  Skill…       ` + 2). */
+const UNDER = " ".repeat(17);
 
-function skillStatusAt(dir: string): SkillStatus {
-  if (!existsSync(join(dir, "SKILL.md"))) return "missing";
+type OutdatedCopy = Extract<SkillCopy, { state: "outdated" }>;
+type LinkedCopy = Extract<SkillCopy, { state: "unmanaged" }>;
+
+/** Install's memory across one run: a copy declined once is not asked about again. */
+interface SkillRun {
+  force: boolean;
+  declined: Set<string>;
+}
+
+/** " (written by 2.10.0)", or nothing when the copy has no stamp. */
+const writtenBy = (stamp: string | null): string =>
+  stamp ? ` (written by ${sanitizeLine(stamp)})` : "";
+
+/** What differs in an outdated copy: one line per kind, at most `cap` file names in all. */
+function differences(copy: OutdatedCopy, cap = 5): string[] {
+  const kinds: [string, string[]][] = [
+    ["changed", copy.changed],
+    ["missing", copy.absent],
+    ["no longer shipped", copy.stale],
+  ];
+  let budget = cap;
+  const lines: string[] = [];
+  for (const [label, files] of kinds) {
+    if (!files.length) continue;
+    const shown = files.slice(0, budget).map(sanitizeLine);
+    budget -= shown.length;
+    const more = files.length - shown.length;
+    const names = shown.length ? `: ${shown.join(", ")}${more ? ` and ${more} more` : ""}` : "";
+    lines.push(`${files.length} ${label}${names}`);
+  }
+  return lines;
+}
+
+/** "a link to /src/dev-coach/assets", or "its SKILL.md is a link to …" — after "<folder>: ". */
+function linkNote(dir: string, copy: LinkedCopy): string {
+  const what = copy.link === dir ? "a link" : "its SKILL.md is a link";
+  return `${what}${copy.target ? ` to ${sanitizeLine(copy.target)}` : ""}`;
+}
+
+/** A [Y/n] question on the terminal: Enter is yes. */
+async function askYes(question: string): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    if (readFileSync(join(dir, ".devcoach-version"), "utf8").trim() === VERSION) return "current";
-  } catch {
-    // no readable stamp → predates version stamping → outdated
+    return /^(y(es)?)?$/i.test((await rl.question(question)).trim());
+  } finally {
+    rl.close();
   }
-  return "outdated";
 }
 
-/** Exported for the tests: writes the skill folder (SKILL.md, references/, formats/) into `dir`. */
-export function installSkillTo(dir: string, force: boolean): string {
-  if (!force && skillStatusAt(dir) === "current") {
-    return `${c.yellow("Already installed")} in ${dir} (current version)`;
+/** Write the copy in `dir`; `done` on success, the reason on a failure (the old copy stays). */
+function writeCopy(dir: string, done: string): string {
+  try {
+    writeSkillCopy(dir);
+    return done;
+  } catch (err) {
+    return `${c.red("✗")} Could not write ${displayPath(dir)}: ${(err as Error).message}`;
   }
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "SKILL.md"), readSkill());
-  const refs = readSkillReferences();
-  if (refs.length) {
-    const refDir = join(dir, "references");
-    mkdirSync(refDir, { recursive: true });
-    for (const ref of refs) writeFileSync(join(refDir, ref.name), ref.content);
-  }
-  const formats = readSkillFormats();
-  if (formats.length) {
-    const formatDir = join(dir, "formats");
-    mkdirSync(formatDir, { recursive: true });
-    for (const format of formats) writeFileSync(join(formatDir, format.name), format.content);
-  }
-  writeFileSync(join(dir, ".devcoach-version"), `${VERSION}\n`);
-  return `${c.green("✓")} Installed into ${dir}`;
 }
 
-function installGeminiSkill(force: boolean): string {
+/** The `Skill…` step for the copy in `dir`. */
+async function installSkillCopy(dir: string, run: SkillRun): Promise<void> {
+  const shown = displayPath(dir);
+  const copy = inspectSkillCopy(dir);
+  const step = (s: string): void => log(`  Skill…       ${s}`);
+  if (copy.state === "current") return step(`${c.green("✓")} Up to date in ${shown}`);
+  if (copy.state === "missing")
+    return step(writeCopy(dir, `${c.green("✓")} Installed into ${shown}`));
+  if (copy.state === "unmanaged")
+    return step(`${c.yellow("Skipped")} — ${shown}: ${linkNote(dir, copy)}, left as it is`);
+  step(`${c.yellow("Out of date")} in ${shown}${writtenBy(copy.stamp)}`);
+  for (const line of differences(copy)) log(`${UNDER}${line}`);
+  const asked = !run.force && Boolean(process.stdin.isTTY);
+  if (run.declined.has(dir) || (asked && !(await askYes(`${UNDER}Update it? [Y/n] `)))) {
+    run.declined.add(dir);
+    log(`${UNDER}${c.yellow("Kept")} as it is — devcoach doctor will keep showing it out of date`);
+    return;
+  }
+  log(`${UNDER}${writeCopy(dir, `${c.green("✓")} Updated ${shown}`)}`);
+}
+
+/**
+ * The Claude Code `Skill…` step. With a devcoach plugin enabled the plugin brings the skill:
+ * a copy in ~/.claude/skills would be a second one, so it is offered for removal on a terminal.
+ */
+async function installClaudeCodeSkill(run: SkillRun): Promise<void> {
+  const settings = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
+  if (!settings.ok || !pluginHooksActive(settings.data))
+    return installSkillCopy(CLAUDE_CODE_SKILL_DIR, run);
+  log(`  Skill…       ${c.yellow("Skipped")} — bundled with the devcoach plugin`);
+  const copy = inspectSkillCopy(CLAUDE_CODE_SKILL_DIR);
+  if (copy.state === "missing") return;
+  const shown = displayPath(CLAUDE_CODE_SKILL_DIR);
+  log(
+    `${UNDER}${c.yellow("→")} ${shown} is a second devcoach skill: Claude Code loads both ` +
+      "devcoach and the plugin's devcoach:devcoach",
+  );
+  if (copy.state === "unmanaged") {
+    log(
+      `${UNDER}${linkNote(CLAUDE_CODE_SKILL_DIR, copy)}, left as it is: remove the link yourself`,
+    );
+    return;
+  }
+  if (!process.stdin.isTTY) {
+    log(
+      `${UNDER}Left in place (no terminal to ask) — run ${c.bold("devcoach install --claude-code")} ` +
+        "in a terminal to remove it",
+    );
+    return;
+  }
+  if (!(await askYes(`${UNDER}Remove the copy? [Y/n] `))) {
+    log(`${UNDER}${c.yellow("Kept")} — devcoach doctor will keep showing the two skills`);
+    return;
+  }
+  log(`${UNDER}${removeSkillDir(CLAUDE_CODE_SKILL_DIR)}`);
+}
+
+async function installGeminiSkill(run: SkillRun): Promise<void> {
   if (geminiExtensionActive()) {
-    return `${c.yellow("Skipped")} — bundled with the devcoach Gemini extension`;
+    log(`  Skill…       ${c.yellow("Skipped")} — bundled with the devcoach Gemini extension`);
+    return;
   }
-  return installSkillTo(AGENTS_SKILL_DIR, force);
+  await installSkillCopy(AGENTS_SKILL_DIR, run);
 }
 
 /** True when a devcoach hook is wired for `event` in the JSON hooks file at `path`. */
@@ -425,35 +512,50 @@ function hasDevcoachHooks(path: string, event: string): boolean {
   );
 }
 
+/** True when Gemini CLI or Codex CLI has devcoach hooks in its own config: they read ~/.agents. */
+function agentsSkillWired(): boolean {
+  return (
+    hasDevcoachHooks(GEMINI_SETTINGS, "AfterAgent") || hasDevcoachHooks(CODEX_HOOKS_JSON, "Stop")
+  );
+}
+
+/** The command that refreshes ~/.agents/skills/devcoach, for the client that is wired. */
+function agentsSkillFix(): string {
+  if (hasDevcoachHooks(GEMINI_SETTINGS, "AfterAgent") && !geminiExtensionActive())
+    return "devcoach install --gemini";
+  if (hasDevcoachHooks(CODEX_HOOKS_JSON, "Stop") || geminiExtensionActive())
+    return "devcoach install --codex";
+  return "devcoach install --gemini (or --codex)";
+}
+
+/** True when a devcoach plugin is enabled in Claude Code's user settings. */
+function claudePluginEnabled(): boolean {
+  const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
+  return read.ok && pluginHooksActive(read.data);
+}
+
 /** One-line upgrade hint for the welcome screen and `stats` — empty string when nothing to say. */
 export function skillHint(): string {
-  const targets: { name: string; dir: string; cmd: string; hooked: () => boolean }[] = [
-    {
-      name: "Claude Code",
-      dir: CLAUDE_CODE_SKILL_DIR,
-      cmd: "devcoach install",
-      hooked: () => hasDevcoachHooks(CLAUDE_CODE_SETTINGS, "Stop"),
-    },
-    {
-      // Gemini and Codex read the same ~/.agents/skills copy — one hint covers both.
-      name: "Gemini/Codex",
-      dir: AGENTS_SKILL_DIR,
-      cmd: "devcoach install --gemini (or --codex)",
-      hooked: () =>
-        hasDevcoachHooks(GEMINI_SETTINGS, "AfterAgent") ||
-        hasDevcoachHooks(CODEX_HOOKS_JSON, "Stop"),
-    },
-  ];
-  for (const t of targets) {
-    const status = skillStatusAt(t.dir);
-    if (status === "outdated") {
-      return `${c.yellow("→")} The devcoach ${t.name} skill is out of date — run ${c.bold(t.cmd)} to refresh it.`;
-    }
-    // Only nudge users who already wired devcoach hooks for the target: others would
-    // see a false alarm.
-    if (status === "missing" && t.hooked()) {
-      return `${c.yellow("→")} The devcoach ${t.name} skill is not installed — run ${c.bold(t.cmd)} to add it.`;
-    }
+  const claude = inspectSkillCopy(CLAUDE_CODE_SKILL_DIR);
+  if ((claude.state === "current" || claude.state === "outdated") && claudePluginEnabled()) {
+    return `${c.yellow("→")} Claude Code loads two devcoach skills (the plugin's and ${displayPath(CLAUDE_CODE_SKILL_DIR)}) — run ${c.bold("devcoach install --claude-code")} to remove the copy.`;
+  }
+  return (
+    copyHint("Claude Code", claude, "devcoach install", () =>
+      hasDevcoachHooks(CLAUDE_CODE_SETTINGS, "Stop"),
+    ) ||
+    // Gemini and Codex read the same ~/.agents/skills copy — one hint covers both.
+    copyHint("Gemini/Codex", inspectSkillCopy(AGENTS_SKILL_DIR), agentsSkillFix(), agentsSkillWired)
+  );
+}
+
+function copyHint(name: string, copy: SkillCopy, cmd: string, hooked: () => boolean): string {
+  if (copy.state === "outdated") {
+    return `${c.yellow("→")} The devcoach ${name} skill is out of date — run ${c.bold(cmd)} to refresh it.`;
+  }
+  // Only nudge users who already wired devcoach hooks for the target: others would see a false alarm.
+  if (copy.state === "missing" && hooked()) {
+    return `${c.yellow("→")} The devcoach ${name} skill is not installed — run ${c.bold(cmd)} to add it.`;
   }
   return "";
 }
@@ -469,7 +571,7 @@ export interface InstallOpts {
   skipHook: boolean;
 }
 
-export function cmdInstall(o: InstallOpts): void {
+export async function cmdInstall(o: InstallOpts): Promise<void> {
   // Bare `devcoach install` keeps its original meaning: the Claude pair. The beta
   // targets (--gemini, --codex) are opt-in and can be combined with any other flag.
   const anyExplicit = o.claudeCode || o.claudeDesktop || o.gemini || o.codex;
@@ -477,6 +579,7 @@ export function cmdInstall(o: InstallOpts): void {
   const doDesktop = o.claudeDesktop || !anyExplicit;
   const method = detectInstallMethod();
   const m = { command: method.command, args: method.args };
+  const skills: SkillRun = { force: o.force, declined: new Set() };
   let needsRestart = false;
 
   log(c.bold("Setting up devcoach") + c.dim(`  (${m.command} ${m.args.join(" ")})`));
@@ -494,7 +597,7 @@ export function cmdInstall(o: InstallOpts): void {
     }
     log(`  MCP server…  ${msg}`);
     if (!o.skipHook) log(`  Hooks…       ${installHook(method)}`);
-    log(`  Skill…       ${installSkillTo(CLAUDE_CODE_SKILL_DIR, o.force)}`);
+    await installClaudeCodeSkill(skills);
     log();
   }
 
@@ -527,7 +630,7 @@ export function cmdInstall(o: InstallOpts): void {
     if (!msg) msg = installTo(GEMINI_SETTINGS, m, o.force);
     log(`  MCP server…  ${msg}`);
     if (!o.skipHook) log(`  Hooks…       ${installGeminiHook()}`);
-    log(`  Skill…       ${installGeminiSkill(o.force)}`);
+    await installGeminiSkill(skills);
     log();
   }
 
@@ -550,7 +653,7 @@ export function cmdInstall(o: InstallOpts): void {
     log(`  MCP server…  ${msg}`);
     if (!o.skipHook)
       log(`  Hooks…       ${upsertOwnedHooks(CODEX_HOOKS_JSON, desiredCodexHooks())}`);
-    log(`  Skill…       ${installSkillTo(AGENTS_SKILL_DIR, o.force)}`);
+    await installSkillCopy(AGENTS_SKILL_DIR, skills);
     log(
       `  ${c.yellow("→")} Codex asks once to trust new hooks — approve devcoach on the next run.`,
     );
@@ -717,12 +820,6 @@ function doctorGemini(r: Reporter): void {
       );
     checkHookCommands(r, ours, "devcoach install --gemini");
   }
-  const skill = skillStatusAt(AGENTS_SKILL_DIR);
-  if (extOn) r.ok("skill bundled with the devcoach Gemini extension");
-  else if (skill === "current") r.ok("skill installed (~/.agents/skills, current version)");
-  else if (skill === "outdated")
-    r.warn(`skill is out of date — run ${c.bold("devcoach install --gemini")}`);
-  else r.warn(`skill not installed — run ${c.bold("devcoach install --gemini")}`);
   if (read.data.mcpServers?.devcoach) r.ok("MCP server registered (settings.json)");
   else
     r.warn(
@@ -754,11 +851,6 @@ function doctorCodex(r: Reporter): void {
     checkHookCommands(r, ours, "devcoach install --codex");
     r.warn("Codex runs hooks only after you trust them once — check the prompt on the next run");
   }
-  const skill = skillStatusAt(AGENTS_SKILL_DIR);
-  if (skill === "current") r.ok("skill installed (~/.agents/skills, current version)");
-  else if (skill === "outdated")
-    r.warn(`skill is out of date — run ${c.bold("devcoach install --codex")}`);
-  else r.warn(`skill not installed — run ${c.bold("devcoach install --codex")}`);
   // MCP config is TOML — a text scan is enough for a read-only diagnosis.
   const toml = existsSync(CODEX_CONFIG_TOML) ? readFileSync(CODEX_CONFIG_TOML, "utf8") : "";
   if (/\[mcp_servers\.devcoach\]/.test(toml)) r.ok("MCP server registered (config.toml)");
@@ -767,6 +859,132 @@ function doctorCodex(r: Reporter): void {
       "MCP server not found in config.toml — it may be registered elsewhere " +
         `(check with ${c.bold("codex mcp list")})`,
     );
+}
+
+const CLAUDE_INSTALLED_PLUGINS = join(homedir(), ".claude", "plugins", "installed_plugins.json");
+
+interface PluginInstall {
+  scope?: unknown;
+  installPath?: unknown;
+  version?: unknown;
+}
+
+/**
+ * The version of an enabled Claude Code plugin, read from where Claude Code installed it: the
+ * `installPath` its installed_plugins.json records (user scope first), then that record. Only
+ * that folder is read — the older versions Claude Code keeps in its cache are not devcoach's.
+ */
+function installedPluginVersion(id: string): string | null {
+  const read = readJsonFile<{ plugins?: Record<string, unknown> }>(CLAUDE_INSTALLED_PLUGINS);
+  const record = read.ok ? read.data.plugins?.[id] : undefined;
+  const installs = (Array.isArray(record) ? record : [record]) as (PluginInstall | undefined)[];
+  const install = installs.find((i) => i?.scope === "user") ?? installs[0];
+  if (typeof install?.installPath !== "string") return null;
+  const manifest = readJsonFile<{ version?: unknown }>(
+    join(install.installPath, ".claude-plugin", "plugin.json"),
+  );
+  const version = (manifest.ok ? manifest.data.version : undefined) ?? install.version;
+  return typeof version === "string" ? sanitizeLine(version) : null;
+}
+
+function geminiExtensionVersion(): string | null {
+  const read = readJsonFile<{ version?: unknown }>(GEMINI_EXTENSION_MANIFEST);
+  return read.ok && typeof read.data.version === "string" ? sanitizeLine(read.data.version) : null;
+}
+
+/** One line of doctor's Skills section: a ✓, a →, or plain information; `details` go under it. */
+interface SkillLine {
+  mark: "ok" | "warn" | "info";
+  text: string;
+  details?: string[];
+}
+
+/** A copy devcoach manages; null when there is nothing to say (missing, its client not wired). */
+function copyLine(dir: string, copy: SkillCopy, fix: string, wired: boolean): SkillLine | null {
+  const shown = displayPath(dir);
+  switch (copy.state) {
+    case "missing":
+      return wired ? { mark: "warn", text: `${shown}: not installed — run ${c.bold(fix)}` } : null;
+    case "current":
+      return { mark: "ok", text: `${shown}: up to date${writtenBy(copy.stamp)}` };
+    case "unmanaged":
+      return {
+        mark: "info",
+        text: `${shown}: ${linkNote(dir, copy)} — not managed by devcoach, left as it is`,
+      };
+    case "outdated":
+      return {
+        mark: "warn",
+        text: `${shown}: out of date${writtenBy(copy.stamp)} — run ${c.bold(fix)}`,
+        details: differences(copy),
+      };
+  }
+}
+
+/** The Claude Code copy beside an enabled devcoach plugin: Claude Code loads both skills. */
+function secondSkillLine(copy: Exclude<SkillCopy, { state: "missing" }>): SkillLine {
+  const shown = displayPath(CLAUDE_CODE_SKILL_DIR);
+  const remedy =
+    copy.state === "unmanaged"
+      ? `${linkNote(CLAUDE_CODE_SKILL_DIR, copy)}: remove the link`
+      : `run ${c.bold("devcoach install --claude-code")} to remove the copy`;
+  return {
+    mark: "warn",
+    text:
+      `two devcoach skills in Claude Code: devcoach from ${shown}` +
+      `${copy.state === "unmanaged" ? "" : writtenBy(copy.stamp)} and devcoach:devcoach from the ` +
+      `plugin — ${remedy}`,
+  };
+}
+
+/**
+ * Every skill copy devcoach manages, told by its content, then the bundled skills devcoach can
+ * see but does not manage (the plugin's, the Gemini extension's). Read-only, like all of doctor.
+ */
+function doctorSkills(r: Reporter, plugins: string[]): void {
+  log(c.bold("\nSkills"));
+  const claude = inspectSkillCopy(CLAUDE_CODE_SKILL_DIR);
+  const lines: (SkillLine | null)[] = [
+    plugins.length && claude.state !== "missing"
+      ? secondSkillLine(claude)
+      : copyLine(
+          CLAUDE_CODE_SKILL_DIR,
+          claude,
+          "devcoach install",
+          hasDevcoachHooks(CLAUDE_CODE_SETTINGS, "Stop"),
+        ),
+    copyLine(
+      AGENTS_SKILL_DIR,
+      inspectSkillCopy(AGENTS_SKILL_DIR),
+      agentsSkillFix(),
+      agentsSkillWired(),
+    ),
+    ...plugins.map((plugin): SkillLine => {
+      const version = installedPluginVersion(plugin);
+      return {
+        mark: "info",
+        text: `devcoach:devcoach — the plugin's skill (${plugin}${version ? ` ${version}` : ""}), updated with the plugin`,
+      };
+    }),
+  ];
+  if (geminiExtensionActive()) {
+    const version = geminiExtensionVersion();
+    lines.push({
+      mark: "info",
+      text: `devcoach — the Gemini extension's skill${version ? ` (${version})` : ""}, updated with the extension`,
+    });
+  }
+  const said = lines.filter((line): line is SkillLine => line !== null);
+  if (!said.length)
+    said.push({
+      mark: "info",
+      text: c.dim("none installed — devcoach install adds one with the hooks"),
+    });
+  for (const { mark, text, details } of said) {
+    if (mark === "info") log(`    ${text}`);
+    else r[mark](text);
+    for (const detail of details ?? []) log(`      ${detail}`);
+  }
 }
 
 /**
@@ -842,13 +1060,6 @@ export function cmdDoctor(): void {
       checkHookCommands(r, ours, "devcoach install");
     }
 
-    const skill = skillStatusAt(CLAUDE_CODE_SKILL_DIR);
-    if (skill === "current") ok("Claude Code skill installed (current version)");
-    else if (pluginOn) ok("Claude Code skill bundled with the plugin");
-    else if (skill === "outdated")
-      warn(`Claude Code skill is out of date — run ${c.bold("devcoach install")}`);
-    else warn(`Claude Code skill not installed — run ${c.bold("devcoach install")}`);
-
     const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
     const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
     if (codeEntry) {
@@ -867,6 +1078,7 @@ export function cmdDoctor(): void {
   // keeps the exact pre-0.10 doctor output.
   if (existsSync(GEMINI_DIR)) doctorGemini(r);
   if (existsSync(CODEX_DIR)) doctorCodex(r);
+  doctorSkills(r, read.ok ? enabledDevcoachPlugins(read.data) : []);
 
   log(c.bold("\nDatabase & pacing"));
   if (!existsSync(db.DB_PATH)) {
@@ -979,11 +1191,12 @@ function removeOwnedHooks(path: string): string {
   return `${c.green("✓")} Hooks removed from ${path} (${cleared.join(" + ")})`;
 }
 
-/** Delete a devcoach-owned skill directory (only ever one devcoach writes itself). */
+/** Delete a skill copy devcoach writes, whole; a symbolic link goes itself, never its target. */
 function removeSkillDir(dir: string): string {
-  if (!existsSync(join(dir, "SKILL.md"))) return `${c.yellow("Not installed")} (${dir})`;
-  rmSync(dir, { recursive: true, force: true });
-  return `${c.green("✓")} Removed ${dir}`;
+  const removed = removeSkillCopy(dir);
+  if (!removed) return `${c.yellow("Not installed")} (${displayPath(dir)})`;
+  const note = removed === "link" ? " (a link: what it points to is left as it is)" : "";
+  return `${c.green("✓")} Removed ${displayPath(dir)}${note}`;
 }
 
 export interface UninstallOpts {

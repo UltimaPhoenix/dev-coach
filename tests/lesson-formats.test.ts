@@ -72,9 +72,9 @@ describe("lesson formats live in the skill folder (assets/formats)", () => {
 describe("devcoach install copies the formats with the skill", () => {
   it("writes formats/ next to SKILL.md", async () => {
     const home = mkdtempSync(join(tmpdir(), "devcoach-formats-"));
-    const { installSkillTo } = await import("../src/cli/install");
+    const { writeSkillCopy } = await import("../src/cli/skill-copy");
     const dir = join(home, "skills", "devcoach");
-    installSkillTo(dir, false);
+    writeSkillCopy(dir);
     expect(existsSync(join(dir, "SKILL.md"))).toBe(true);
     for (const name of LESSON_FORMATS) {
       expect(readFileSync(join(dir, "formats", `${name}.md`), "utf8")).toBe(

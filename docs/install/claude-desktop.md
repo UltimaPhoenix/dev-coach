@@ -135,7 +135,7 @@ devcoach install --claude-code
 ```
 
 Not with the [Claude Code plugin](./claude-code-plugin.md), the recommended way: next to it,
-`devcoach install` adds a second devcoach server and a second copy of the devcoach skill.
+`devcoach install` adds a second devcoach server.
 
 </details>
 

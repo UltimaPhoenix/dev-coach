@@ -73,8 +73,8 @@ devcoach wires automatic lessons only into Claude Code, Gemini CLI and Codex CLI
 and the other agents, say *set up devcoach* once, then ask for a lesson when you want one (*teach me
 something from what we just did*).
 
-With the plugin, don't run `devcoach install`: it would add a second devcoach server and skill next to
-the plugin's. After `brew upgrade`, `scoop update devcoach` or an npm update, run `devcoach install`
+With the plugin, don't run `devcoach install`: it would add a second devcoach server next to the
+plugin's. After `brew upgrade`, `scoop update devcoach` or an npm update, run `devcoach install`
 again to refresh the hooks and the skill (the Windows one-liner does it for you).
 
 ## What happens next
