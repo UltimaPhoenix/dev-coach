@@ -25,7 +25,7 @@ or an explanation stays free text. Without a question UI (Gemini CLI, Codex CLI)
 text form with the options in parentheses.
 
 **The course's language.** Before the first question, read `get_briefing` once (reuse it if
-this context already has it). `lesson_language` set → the whole course in that language, as its
+this context already has it). Its `language` set → the whole course in that language, as its
 `instructions` say: the questions, the `title` and `goal` of `create_course`, the document
 (`<html lang>` = its tag) and what you teach in chat. `null` → the language the user writes in.
 
@@ -263,7 +263,7 @@ choice, in these terms:
 
 For each step, in chat: 4–8 lines of the idea in your own words, the pointer *"Step N is on
 the dashboard → Courses"*, then the step's check question. Then wait. A course stays in the
-language it was written in: if `lesson_language` changed since, teach the remaining steps in
+language it was written in: if the `language` setting changed since, teach the remaining steps in
 the document's language.
 
 Classify the check before asking: a **pick** (the order of N lines, yes/no, which of 3–4

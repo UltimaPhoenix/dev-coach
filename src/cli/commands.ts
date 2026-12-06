@@ -14,8 +14,8 @@ import {
   LESSON_FORMATS,
   type LessonFormat,
   LessonFormatSchema,
-  lessonLanguageOf,
-  normalizeLessonLanguage,
+  languageOf,
+  normalizeLanguage,
   parseLessonFormat,
 } from "../core/models";
 import {
@@ -380,7 +380,7 @@ function cmdSettings(): void {
         ["nudge_scope", s.nudge_scope],
         ["nudge_in_course", s.nudge_in_course],
         ["lesson_format", s.lesson_format],
-        ["lesson_language", lessonLanguageLabel(s.lesson_language)],
+        ["language", languageLabel(s.language)],
         ["share_name", s.share_name ?? c.dim("(unset → git user.name)")],
       ],
     ),
@@ -460,8 +460,8 @@ function noteCues(every: number): void {
 }
 
 /** `auto`, or a language tag with its English name: `it (Italian)`. */
-function lessonLanguageLabel(setting: string): string {
-  const language = lessonLanguageOf(setting);
+function languageLabel(setting: string): string {
+  const language = languageOf(setting);
   return language ? `${language.tag} (${language.name})` : setting;
 }
 
@@ -518,7 +518,7 @@ function cmdSet(key: string, value: string): void {
     "nudge_scope",
     "nudge_in_course",
     "lesson_format",
-    "lesson_language",
+    "language",
     "share_name",
   ];
   if (!validKeys.includes(key)) {
@@ -540,8 +540,8 @@ function cmdSet(key: string, value: string): void {
     log(name ? c.green(`Set share_name = ${name}`) : c.green("Cleared share_name"));
     return;
   }
-  if (key === "lesson_language") {
-    cmdSetLessonLanguage(value);
+  if (key === "language") {
+    cmdSetLanguage(value);
     return;
   }
   if (key === "nudge_every") {
@@ -559,19 +559,19 @@ function cmdSet(key: string, value: string): void {
   log(c.green(`Set ${key} = ${value}`));
 }
 
-/** `set lesson_language <tag|auto>`: stored canonical (`IT` → `it`); a tag nobody speaks is refused. */
-function cmdSetLessonLanguage(value: string): void {
-  const language = normalizeLessonLanguage(value);
+/** `set language <tag|auto>`: stored canonical (`IT` → `it`); a tag nobody speaks is refused. */
+function cmdSetLanguage(value: string): void {
+  const language = normalizeLanguage(value);
   if (language === null) {
     log(
       c.red(
-        `Invalid lesson_language '${value}'. Use a language tag (it, en, de, pt-BR, zh-Hant) or auto.`,
+        `Invalid language '${value}'. Use a language tag (it, en, de, pt-BR, zh-Hant) or auto.`,
       ),
     );
     process.exit(1);
   }
-  db.withConnection((conn) => db.setSetting(conn, "lesson_language", language));
-  log(c.green(`Set lesson_language = ${lessonLanguageLabel(language)}`));
+  db.withConnection((conn) => db.setSetting(conn, "language", language));
+  log(c.green(`Set language = ${languageLabel(language)}`));
 }
 
 function cmdKnowledgeAdd(topic: string, confidence: number, group: string | null): void {
@@ -1174,7 +1174,7 @@ function buildProgram(): Command {
     .command("set")
     .description(
       "Update a setting: max_per_day | min_gap_minutes | nudge_every | nudge_scope | " +
-        "nudge_in_course | lesson_format | lesson_language | share_name. Lesson cues: nudge off | nudge on",
+        "nudge_in_course | lesson_format | language | share_name. Lesson cues: nudge off | nudge on",
     )
     .argument("<key>", "Setting key")
     .argument("[value]", "New value (lesson_format without one opens a picker with previews)")

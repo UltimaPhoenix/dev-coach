@@ -333,7 +333,7 @@ follows your OS as it changes. The page has three panels.
 | Count interactions | `nudge_scope` |
 | While a course is in progress | `nudge_in_course` |
 | Lesson card in the chat | `lesson_format` |
-| Language of lessons and courses | `lesson_language` |
+| Language of lessons and courses | `language` |
 | Your name (for sharing) | `share_name` |
 | UI theme | `ui_theme` |
 | Home page | `ui_home` |
@@ -342,7 +342,7 @@ Under *Lesson card in the chat* a sample lesson shows how the card looks in the 
 changes as you choose, before you save.
 
 *Language of lessons and courses* is a list of languages by name. *Auto*, the default, follows
-the language you write in. A language that is not in the list can be set with `devcoach set lesson_language`,
+the language you write in. A language that is not in the list can be set with `devcoach set language`,
 and the list then shows it.
 
 What each one does, its range and its default:

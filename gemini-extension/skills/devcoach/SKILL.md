@@ -154,7 +154,7 @@ only when the briefing carries no instructions (an older server), and use
 `formats/quote-color.md` when it names no format at all. Never mix two formats, and never
 change format because another one would look better.
 
-**Language:** the briefing's `lesson_language` set → write the lesson in that language, as its
+**Language:** the briefing's `language` set → write the lesson in that language, as its
 `instructions` say; `null` → in the language the user is writing in. Either way, what you save
 and what you show are the same words in the same language.
 

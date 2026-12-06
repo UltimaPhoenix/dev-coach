@@ -10,7 +10,7 @@ import {
   LESSON_FORMATS,
   type Lesson,
   type LessonFormat,
-  lessonLanguageOf,
+  languageOf,
   type Settings,
 } from "../core/models";
 import type { DoctorHint } from "../core/runtime";
@@ -1408,9 +1408,9 @@ const GAP_OPTIONS: [number, string][] = [
 
 /**
  * The languages *Language of lessons and courses* offers, by tag. The page shows each by its full name and
- * never the tag; any other language can be set with `devcoach set lesson_language <tag>`.
+ * never the tag; any other language can be set with `devcoach set language <tag>`.
  */
-const LESSON_LANGUAGE_CHOICES = [
+const LANGUAGE_SETTING_CHOICES = [
   "ar",
   "bn",
   "bg",
@@ -1458,15 +1458,15 @@ let languageLabels: Intl.DisplayNames | undefined;
  * The options of *Language of lessons and courses*, sorted by name: the offered languages, plus the stored
  * one when it is not among them (set from the CLI or by the agent), so saving the form keeps it.
  */
-function lessonLanguageOptions(current: string): Array<{ tag: string; label: string }> {
+function languageSettingOptions(current: string): Array<{ tag: string; label: string }> {
   languageLabels ??= new Intl.DisplayNames(["en"], {
     type: "language",
     languageDisplay: "standard",
     fallback: "none",
   });
   const names = languageLabels;
-  const stored = lessonLanguageOf(current)?.tag;
-  return [...new Set([...LESSON_LANGUAGE_CHOICES, ...(stored ? [stored] : [])])]
+  const stored = languageOf(current)?.tag;
+  return [...new Set([...LANGUAGE_SETTING_CHOICES, ...(stored ? [stored] : [])])]
     .map((tag) => ({ tag, label: names.of(tag) ?? tag }))
     .sort((a, b) => a.label.localeCompare(b.label, "en"));
 }
@@ -1756,12 +1756,12 @@ ${
         ${LESSON_FORMATS.map((format) => lessonFormatPreview(format, d.settings.lesson_format))}
       </div>
       <div>
-        <label for="lesson-language" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Language of lessons and courses</label>
-        <select id="lesson-language" name="lesson_language" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
-          <option value="auto" ${d.settings.lesson_language === "auto" ? "selected" : ""}>Auto (default)</option>
-          ${lessonLanguageOptions(d.settings.lesson_language).map(
+        <label for="language" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Language of lessons and courses</label>
+        <select id="language" name="language" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
+          <option value="auto" ${d.settings.language === "auto" ? "selected" : ""}>Auto (default)</option>
+          ${languageSettingOptions(d.settings.language).map(
             (language) =>
-              html`<option value="${language.tag}" ${language.tag === d.settings.lesson_language ? "selected" : ""}>${language.label}</option>`,
+              html`<option value="${language.tag}" ${language.tag === d.settings.language ? "selected" : ""}>${language.label}</option>`,
           )}
         </select>
         <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Auto follows the language you write in. Any other choice puts every lesson and course in that language.</p>

@@ -26,11 +26,11 @@ import {
   stripHighlighter,
 } from "../src/core/highlighter";
 import {
-  lessonLanguageOf,
-  normalizeLessonLanguage,
+  languageOf,
+  normalizeLanguage,
   normalizeTimestamp,
+  parseLanguage,
   parseLesson,
-  parseLessonLanguage,
 } from "../src/core/models";
 import { buildPromptForLevel, formatLessonForDisplay, stripCardChrome } from "../src/core/prompts";
 import { buildSharePayload, renderShareText, ShareInputError } from "../src/core/share";
@@ -73,36 +73,36 @@ describe("models", () => {
   });
 });
 
-describe("lesson_language: auto or a language tag, checked by the runtime", () => {
+describe("language: auto or a language tag, checked by the runtime", () => {
   it("a language comes back canonical, with its English name", () => {
-    expect(lessonLanguageOf("it")).toEqual({ tag: "it", name: "Italian" });
-    expect(lessonLanguageOf(" IT ")).toEqual({ tag: "it", name: "Italian" });
-    expect(lessonLanguageOf("pt_br")).toEqual({ tag: "pt-BR", name: "Brazilian Portuguese" });
-    expect(lessonLanguageOf("zh-Hant")?.tag).toBe("zh-Hant");
-    expect(lessonLanguageOf("ita")).toEqual({ tag: "it", name: "Italian" }); // ISO 639-2 → 639-1
+    expect(languageOf("it")).toEqual({ tag: "it", name: "Italian" });
+    expect(languageOf(" IT ")).toEqual({ tag: "it", name: "Italian" });
+    expect(languageOf("pt_br")).toEqual({ tag: "pt-BR", name: "Brazilian Portuguese" });
+    expect(languageOf("zh-Hant")?.tag).toBe("zh-Hant");
+    expect(languageOf("ita")).toEqual({ tag: "it", name: "Italian" }); // ISO 639-2 → 639-1
   });
 
   it("anything that is not a language has no name: auto, a word, a code nobody has", () => {
     for (const bad of ["auto", "", "italiano", "xx", "klingon", "a", "en-XX", "en-u-ca-gregory"]) {
-      expect(lessonLanguageOf(bad), bad).toBeNull();
+      expect(languageOf(bad), bad).toBeNull();
     }
   });
 
   it("a typed value: empty or auto in any case is auto, a tag is canonical, the rest is refused", () => {
-    expect(normalizeLessonLanguage("")).toBe("auto");
-    expect(normalizeLessonLanguage("  ")).toBe("auto");
-    expect(normalizeLessonLanguage("AUTO")).toBe("auto");
-    expect(normalizeLessonLanguage("IT")).toBe("it");
-    expect(normalizeLessonLanguage("pt-br")).toBe("pt-BR");
-    expect(normalizeLessonLanguage("italiano")).toBeNull();
-    expect(normalizeLessonLanguage("xx")).toBeNull();
+    expect(normalizeLanguage("")).toBe("auto");
+    expect(normalizeLanguage("  ")).toBe("auto");
+    expect(normalizeLanguage("AUTO")).toBe("auto");
+    expect(normalizeLanguage("IT")).toBe("it");
+    expect(normalizeLanguage("pt-br")).toBe("pt-BR");
+    expect(normalizeLanguage("italiano")).toBeNull();
+    expect(normalizeLanguage("xx")).toBeNull();
   });
 
   it("a stored value read back: invalid falls back to auto", () => {
-    expect(parseLessonLanguage("pt-BR")).toBe("pt-BR");
-    expect(parseLessonLanguage("klingon")).toBe("auto");
-    expect(parseLessonLanguage(undefined)).toBe("auto");
-    expect(parseLessonLanguage(42)).toBe("auto");
+    expect(parseLanguage("pt-BR")).toBe("pt-BR");
+    expect(parseLanguage("klingon")).toBe("auto");
+    expect(parseLanguage(undefined)).toBe("auto");
+    expect(parseLanguage(42)).toBe("auto");
   });
 });
 
@@ -192,7 +192,7 @@ describe("db knowledge + groups + settings", () => {
       nudge_scope: "session",
       nudge_in_course: "continue",
       lesson_format: "quote-color",
-      lesson_language: "auto",
+      language: "auto",
       share_name: null,
     });
     db.setSetting(c, "max_per_day", "5");
