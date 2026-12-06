@@ -2,20 +2,30 @@
    gets a relative label; when its cell is too narrow for the long form ("17 minutes ago") it
    switches to the compact one ("17m"), and it is re-evaluated after column drags and resizes. */
 (function () {
-  /* "yesterday" / "today" are only right at day granularity; for weeks the number is always
-     spelled out — "last week" for something 13 days old is a lie — and from two months on the
-     relative label stops being useful at all: the date is printed instead ("July 27" within the
-     current year, "July 27, 2025" for earlier years). */
+  /* Minutes are elapsed time; "today", "yesterday" and the day counts are calendar days in the
+     browser's timezone. For weeks the number is always spelled out — "last week" for something
+     13 days old is a lie — and from two months on the relative label stops being useful at all:
+     the date is printed instead ("July 27" within the current year, "July 27, 2025" for earlier
+     years). */
   var rtfAuto = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
   var rtfExact = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
   var COMPACT_BELOW = 120; // cell width (px) under which the compact form is used
+
+  /* Calendar days, not 24-hour blocks: a lesson at 23:00 read at 08:00 the next morning is
+     "yesterday". Both dates go through their local Y/M/D, so a DST day of 23 or 25 hours still
+     counts as one. */
+  function calendarDays(date, now) {
+    var from = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    var to = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((to - from) / 86400000);
+  }
 
   function parts(iso) {
     var date = new Date(iso);
     var now = new Date();
     var diffMs = now - date;
     var mins = Math.floor(diffMs / 60000);
-    var days = Math.floor(diffMs / 86400000);
+    var days = calendarDays(date, now);
     /* Calendar months between the two dates by label: a July lesson seen in September is two
        months away, whatever the day of month — old enough to print the date. */
     var months = (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth());

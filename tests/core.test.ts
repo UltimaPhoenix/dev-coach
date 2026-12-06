@@ -816,7 +816,7 @@ describe("lesson sharing — storage & pacing", () => {
     expect(db.getLastLessonTimestamp(c)).toBeNull();
     expect(coach.getStats(c)).toMatchObject({
       total_lessons: 1,
-      lessons_today: 0,
+      lessons_last_24h: 0,
       imported_lessons: 1,
     });
     // …but taught, and feedback calibrates the profile as for any lesson.

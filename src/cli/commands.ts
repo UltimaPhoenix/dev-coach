@@ -28,6 +28,7 @@ import {
 } from "../core/share";
 import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
 import { stripControlCharsDeep } from "../core/text";
+import { isDateBound, localDate, localDateTime } from "../core/time";
 import { VERSION } from "../version";
 import { pickLessonFormat, renderCardPreview } from "./format-picker";
 import { cmdDoctor, cmdInstall, cmdUninstall, skillHint } from "./install";
@@ -147,6 +148,15 @@ interface LessonsOpts {
 }
 
 function cmdLessons(o: LessonsOpts): void {
+  for (const [flag, value] of [
+    ["--date-from", o.dateFrom],
+    ["--date-to", o.dateTo],
+  ] as const) {
+    if (value != null && !isDateBound(value)) {
+      log(c.red(`Invalid ${flag} '${value}'. Use YYYY-MM-DD or YYYY-MM-DDTHH:MM (local time).`));
+      process.exit(1);
+    }
+  }
   let compat: db.SchemaCompat | null = null;
   const lessons = db.withConnection((conn) => {
     compat = db.compatOf(conn);
@@ -188,7 +198,7 @@ function cmdLessons(o: LessonsOpts): void {
   const rows = lessons.map(printable).map((l) => {
     const row = [
       l.starred ? c.yellow("★") : c.dim("·"),
-      l.timestamp.slice(0, 10),
+      localDate(l.timestamp),
       c.cyan(l.topic_id),
       l.title + feedbackIcon(l.feedback),
       levelColor(l.level),
@@ -217,7 +227,7 @@ function cmdLesson(id: string): void {
   const lesson = printable(stored);
   log(rule(c.bold(lesson.title)));
   log(`${c.dim("ID:")}         ${lesson.id}`);
-  log(`${c.dim("Date:")}        ${lesson.timestamp.slice(0, 19).replace("T", " ")}`);
+  log(`${c.dim("Date:")}        ${localDateTime(lesson.timestamp, { seconds: true })}`);
   log(`${c.dim("Topic:")}       ${lesson.topic_id}`);
   log(`${c.dim("Categories:")}  ${lesson.categories.join(", ")}`);
   log(`${c.dim("Level:")}       ${levelColor(lesson.level)}`);
@@ -293,7 +303,7 @@ function cmdCourses(): void {
       course.title,
       `${p.done}/${p.total}`,
       courseStatusLabel(course.status),
-      course.updated_at.slice(0, 10),
+      localDate(course.updated_at),
     ];
   });
   log(renderTable("Courses", columns, rows));
@@ -399,8 +409,8 @@ function cmdStats(): void {
       [{ header: "Metric" }, { header: "Value", justify: "right" }],
       [
         ["Total lessons", String(num("total_lessons"))],
-        ["Lessons today (24h)", `${num("lessons_today")} / ${settings.max_per_day}`],
-        ["Lessons this week", String(num("lessons_this_week"))],
+        ["Lessons in the last 24h", `${num("lessons_last_24h")} / ${settings.max_per_day}`],
+        ["Lessons in the last 7 days", String(num("lessons_last_7_days"))],
         ["Next lesson", rlLabel],
       ],
       false,
@@ -1047,8 +1057,8 @@ function buildProgram(): Command {
     .option("--from <name>", "Show only lessons shared by this person")
     .option("--feedback <feedback>", "know | understood | dont_know | none")
     .option("--level <level>", "junior | mid | senior")
-    .option("--date-from <date>", "Show lessons on or after this date (YYYY-MM-DD[THH:MM])")
-    .option("--date-to <date>", "Show lessons on or before this date (YYYY-MM-DD[THH:MM])")
+    .option("--date-from <date>", "Show lessons on or after this local date (YYYY-MM-DD[THH:MM])")
+    .option("--date-to <date>", "Show lessons on or before this local date (YYYY-MM-DD[THH:MM])")
     .option("--sort <column>", "timestamp | level | topic_id | title | feedback", "timestamp")
     .option("--order <order>", "asc | desc", "desc")
     .action((opts: LessonsCliOpts) =>

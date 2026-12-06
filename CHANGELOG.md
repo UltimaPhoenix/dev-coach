@@ -6,6 +6,33 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **Your agent knows your local time.** A model has no clock: `get_briefing` and
+  `get_onboarding` now carry `time`, your local time in ISO 8601 with its offset from UTC and
+  your timezone's name, so the date the agent writes in the coaching notebook and the day it
+  calls "today" are yours.
+
+### Fixed
+- **"Today" starts at your midnight.** `--period today`, the dashboard's *Today* and
+  `get_lessons` cut the day at midnight UTC: in Italy a lesson at 00:30 was not today's, in New
+  York yesterday evening's lessons were. Date ranges (`--date-from` / `--date-to`, the
+  dashboard's custom range, `get_lessons`' `date_from` / `date_to`) are your local days too, a
+  time without an offset is your local time, and a date that does not exist (`2026-02-30`) is
+  refused instead of matched as text.
+- **Dates and times are shown in your timezone.** The CLI's `lessons`, `lesson` and `courses`,
+  the dashboard's dates and the exact time when you point at one, and the import preview showed
+  UTC without saying so. They are local now, and a time carries its offset
+  (`2026-12-06 00:30 +01:00`). devcoach follows your system's timezone; `TZ` overrides it.
+- **"Yesterday" on the dashboard means yesterday.** The relative dates counted 24-hour blocks, so
+  a lesson at 23:00 read at 08:00 the next morning said *today*. They now count calendar days in
+  your browser's timezone; minutes stay minutes.
+- **The stats say which window they count.** The count next to the daily limit is the last 24
+  hours, as the limit counts it, and the next one the last 7 days, but they read *today* and *this
+  week*. The CLI and the dashboard now say *in the last 24h* and *in the last 7 days*, and
+  `devcoach://stats` calls them `lessons_last_24h` and `lessons_last_7_days` (were
+  `lessons_today` and `lessons_this_week`).
+- The share page on the docs site shows the day a lesson was shared on the reader's calendar.
+
 ## [2.11.1] — 2026-12-06
 
 ### Fixed
