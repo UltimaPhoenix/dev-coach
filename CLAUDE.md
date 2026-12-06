@@ -55,7 +55,7 @@ dev-coach/
 │   ├── bin.ts              # #!/usr/bin/env node → runCli(); Node < 24 → one sentence and exit (hooks: silent exit 0)
 │   ├── version.ts  skill.ts
 │   ├── core/               # pure logic, no I/O coupling to mcp/cli/web
-│   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult
+│   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult; lesson_format/lesson_language checks
 │   │   ├── db.ts           # node:sqlite schema + migrations + query helpers + DEFAULT_PROFILE
 │   │   ├── coach.ts        # rate limit, cue engine (evaluateCue/explainCue), profile, stats
 │   │   ├── git.ts  detect.ts  prompts.ts   # prompts.ts: the lesson card (formatLessonForDisplay) + stripCardChrome
@@ -119,12 +119,19 @@ Every tool registers a `title` + read-only/destructive annotations, a tight Zod 
 `.describe()` on each param, `outputSchema`/`structuredContent` for model-shaped returns
 (`Lesson`/`Profile`/`Settings`), and returns `{ isError: true, … }` with a recovery hint on failure.
 **The card** is ONE markdown blockquote — `` > `🎓 devcoach` · topic · level ``, the bold title,
-the body, the `💡 **Senior tip:**`, every line behind `>` (blank and code lines too) — so a rail
+the body (its `💡 **Senior tip:**` last, when it has one), every line behind `>` (blank and code lines too) — so a rail
 runs along the whole lesson in Claude Code and in the GFM chats; the feedback line sits under
 it, outside the quote (`formatLessonForDisplay` = the same shape for shares). `log_lesson`
 stores `stripCardChrome(body, title)`: the quote markers, the header, the title line, the
 feedback line and the `###` dash bands of the pre-2.8 card come off, so the database, the
 dashboard and every share hold the lesson only (a body that quotes a passage on purpose keeps it).
+**The saved lesson is the shown lesson**: `body` is the lesson exactly as the card shows it under
+the title — the prose and, when the lesson has one, its `💡` tip as the last line — and the card is
+its header, the title, then that body word for word, in the same language; a tip is in the card
+only if it is in the saved body. The tip is optional and the server checks nothing about it (it
+cannot see the reply): the rule lives in the wording of SKILL.md, the `body` `.describe()` and
+`cardReplyCheck`. They once named the tip apart from the body, and a real session saved English
+prose without a tip while the user read an Italian card with one.
 `log_lesson` is a **pure save** — it never elicits — and resets the pacing counters. Inline
 elicitation was removed: in the card-last flow the tool runs before the card is visible, so the
 "Did that land?" dialog asked about an unseen lesson (observed live in Claude Code, which DOES
@@ -161,7 +168,8 @@ entry) — a model once guessed `devcoach` under the plugin and the read failed.
 clients that browse them; never hardcode a server name in the skill.
 
 `devcoach://briefing` (**the pre-lesson read** — one call returns onboarding status, rate limit,
-taught topics, profile, and the notebook; SKILL.md prescribes this single read instead of five),
+taught topics, profile, the lesson format and language, and the notebook; SKILL.md prescribes this
+single read instead of five),
 `profile`, `notebook` (text/markdown — the coaching notebook),
 `settings`, `lessons/recent`, `stats`, `taught-topics`, `rate-limit`, `context`,
 `onboarding`, and the templated `lessons/{lesson_id}`. Each returns JSON (except `notebook`)
@@ -234,6 +242,12 @@ shown) the card gets the default rail. `devcoach share` and the hook's no-skill 
 write the quote. Adding a format = a file in `assets/formats/`, a name in `LESSON_FORMATS`, a
 line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
 (`tests/lesson-formats.test.ts` holds files and names together).
+**Lesson language** (the `lesson_language` setting): `get_briefing` carries `lesson_language:
+null` for `auto` (the model writes in the user's language), else `{ tag, name, instructions }`
+(`lessonLanguagePayload`: the whole lesson in that language, saved and shown alike; code, identifiers
+and the card's labels untouched) — the rule travels in the data, like `next_step`, because the cue
+path does not always load the skill. `log_lesson`'s `reply_check` names the language too.
+Imported/shared lessons and courses keep their own language; the hooks say nothing about it.
 **Previews** (`core/card-preview.ts`): ONE description of how a sample lesson looks per format
 (frame, painted, italic, lines, a note), drawn twice — `cli/format-picker.ts` (ANSI:
 `renderCardPreview`, and `pickLessonFormat`, the raw-mode picker behind `devcoach set
@@ -341,7 +355,12 @@ requests are served. `devcoach set nudge off|on` are CLI words for it, not a set
 reads 0 as "every turn" read-only), `nudge_scope=session` (count
 per chat session, or `global`) — the quiet session-scoped pacing is an explicit product decision;
 never raise cue frequency by default. `nudge_in_course=continue` (lesson cues during an active
-course; `pause` = wait until it is over).
+course; `pause` = wait until it is over). `lesson_language=auto` (nothing forced, the agent writes in
+the user's language) or a BCP 47 tag stored canonical (`it`, `pt-BR`): `normalizeLessonLanguage` in
+`core/models.ts` is the one check, Node built-ins only (`Intl.getCanonicalLocales` +
+`Intl.DisplayNames` with `fallback: "none"`: a tag it cannot name is no language). A typed invalid
+value is an error on every surface (CLI exit 1, MCP `isError`, dashboard notice); a stored one reads
+back as `auto` (`parseLessonLanguage`, also on restore). No schema bump: settings are key/value rows.
 `DEFAULT_PROFILE` (`core/db.ts`) seeds 24 topics only via `complete_onboarding` (an empty knowledge
 table reliably means onboarding hasn't run).
 

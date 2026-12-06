@@ -323,7 +323,7 @@ Address: `/settings`
 you see now. It switches the theme in this browser only, until you save a theme here. *System*
 follows your OS as it changes. The page has three panels.
 
-**Coaching** holds the eight settings, applied with *Save settings*:
+**Coaching** holds the ten settings, applied with *Save settings*:
 
 | On the form | Setting |
 |---|---|
@@ -333,12 +333,16 @@ follows your OS as it changes. The page has three panels.
 | Count interactions | `nudge_scope` |
 | While a course is in progress | `nudge_in_course` |
 | Lesson card in the chat | `lesson_format` |
+| Language of lessons | `lesson_language` |
 | Your name (for sharing) | `share_name` |
 | UI theme | `ui_theme` |
 | Home page | `ui_home` |
 
 Under *Lesson card in the chat* a sample lesson shows how the card looks in the format you pick; it
 changes as you choose, before you save.
+
+*Language of lessons* takes `auto` (or nothing) or a language tag, and suggests ten common ones. A
+value that is not a language is not saved: the page says so, and the other settings are saved.
 
 What each one does, its range and its default:
 [Configuration](../reference/configuration.md#settings).

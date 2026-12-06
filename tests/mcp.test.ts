@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as db from "../src/core/db";
 import { ShareInputError } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
-import { createServer, onboardingNextStep } from "../src/mcp/server";
+import { createServer, lessonLanguagePayload, onboardingNextStep } from "../src/mcp/server";
 
 vi.mock("../src/core/share-fetch", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/core/share-fetch")>();
@@ -197,6 +197,13 @@ describe("mcp server", () => {
     // surfaces to the model.
     expect(log.structuredContent.reply_check).toContain("ARGUMENTS are invisible");
     expect(log.structuredContent.reply_check).toContain("Never write it twice");
+    // The card shows the saved lesson: the same words, a tip only when the saved body has one.
+    expect(log.structuredContent.reply_check).toContain(
+      "The card shows the saved body word for word, in the same language:",
+    );
+    expect(log.structuredContent.reply_check).toContain(
+      "a tip appears in the card only if it is in the saved body",
+    );
     expect(text(log)).not.toContain("🎓 devcoach");
 
     // skip_lesson records the decline and resolves the pacing window: pending cue
@@ -450,6 +457,69 @@ describe("mcp server", () => {
       name: "update_settings",
       arguments: { key: "lesson_format", value: "quote-color" },
     });
+  });
+
+  it("the language of lessons: the briefing hands it over, update_settings checks it, log_lesson names it", async () => {
+    const { client } = await connect();
+    // auto (the default): nothing is forced, the briefing says so with null
+    const auto: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(auto.structuredContent.lesson_language).toBeNull();
+
+    const set: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_language", value: "IT" },
+    });
+    expect(set.structuredContent.lesson_language).toBe("it"); // stored canonical
+    const briefing: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(briefing.structuredContent.lesson_language).toEqual(lessonLanguagePayload("it"));
+    expect(briefing.structuredContent.lesson_language).toMatchObject({
+      tag: "it",
+      name: "Italian",
+    });
+    const resource: any = await client.readResource({ uri: "devcoach://briefing" });
+    expect(JSON.parse(resource.contents[0].text).lesson_language.tag).toBe("it");
+
+    const saved: any = await client.callTool({
+      name: "log_lesson",
+      arguments: {
+        id: "t-language",
+        topic_id: "python",
+        categories: ["python"],
+        title: "Lingua",
+        level: "mid",
+        summary: "s",
+        body: "Corpo.",
+      },
+    });
+    expect(saved.structuredContent.reply_check).toContain("in the same language, Italian (it):");
+
+    // a value that is not a language is refused, and nothing changes
+    const refused: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_language", value: "italiano" },
+    });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain("nothing was changed");
+    expect(text(refused)).toContain("pt-BR");
+    expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("it");
+
+    const back: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "lesson_language", value: "auto" },
+    });
+    expect(back.structuredContent.lesson_language).toBe("auto");
+    await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "t-language" } });
+  });
+
+  it("the language instructions: the whole lesson, saved and shown, labels and code untouched", () => {
+    expect(lessonLanguagePayload("auto")).toBeNull();
+    const pt = lessonLanguagePayload("pt-BR");
+    expect(pt?.name).toBe("Brazilian Portuguese");
+    const instructions = lessonLanguagePayload("it")?.instructions ?? "";
+    expect(instructions).toContain("Italian (it), whatever language the conversation is in");
+    expect(instructions).toContain("in what you save with log_lesson and in the card alike");
+    expect(instructions).toContain("`🎓 devcoach`");
+    expect(instructions).toContain("Code, identifiers");
   });
 
   it("log_lesson never elicits, even when the client declares the capability", async () => {

@@ -107,6 +107,32 @@ describe("web app", () => {
     expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("quote-color");
   });
 
+  it("settings takes the language of lessons as a tag; one that is not a language is reported", async () => {
+    const before = await (await get("/settings")).text();
+    expect(before).toContain('name="lesson_language" list="lesson-languages"');
+    expect(before).toContain('value="auto"');
+    expect(before).toContain('<option value="pt-BR">Brazilian Portuguese</option>');
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_language: "IT" });
+    expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("it");
+    expect(await (await get("/settings")).text()).toMatch(/name="lesson_language"[^>]*value="it"/);
+    // not a language: the rest of the form is saved, the language stays, and the page says so
+    const refused = await post("/settings", {
+      max_per_day: "3",
+      min_gap_minutes: "240",
+      lesson_language: "italiano",
+    });
+    expect(refused.headers.get("location")).toBe("/settings?invalid_language=1");
+    expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("it");
+    expect(db.withConnection((c) => db.getSettings(c).max_per_day)).toBe(3);
+    expect(await (await get("/settings?invalid_language=1")).text()).toContain(
+      "That is not a language tag devcoach knows",
+    );
+    expect(before).not.toContain("That is not a language tag");
+    // empty is auto
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", lesson_language: "" });
+    expect(db.withConnection((c) => db.getSettings(c).lesson_language)).toBe("auto");
+  });
+
   it("settings previews a lesson in every format and shows the selected one", async () => {
     const page = await (await get("/settings")).text();
     expect(page).toContain(`x-data="{ format: 'quote-color' }"`);
