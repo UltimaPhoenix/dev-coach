@@ -112,7 +112,7 @@ function lessonFormatPreview(format: LessonFormat, current: LessonFormat) {
   const preview = cardPreview(format);
   const hidden = format === current ? "" : 'style="display:none"';
   return html`<div x-show="format === '${format}'" ${raw(hidden)} data-format-preview="${format}">
-          <div class="rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-3 font-mono text-xs leading-relaxed text-gray-800 dark:text-gray-200 overflow-x-auto">
+          <div class="rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-3 font-mono text-xs xl:text-sm leading-relaxed text-gray-800 dark:text-gray-200 overflow-x-auto">
             <div class="${previewFrameClass(preview)}">${preview.lines.map((line) => previewLine(line, preview))}</div>
           </div>
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">${preview.note}</p>
@@ -1471,6 +1471,39 @@ function languageSettingOptions(current: string): Array<{ tag: string; label: st
     .sort((a, b) => a.label.localeCompare(b.label, "en"));
 }
 
+/**
+ * The caption under the lesson preview: the language lessons are written in, named as the list
+ * names it. The page script redraws it from the selected option when the choice changes.
+ */
+const LANGUAGE_CAPTION = {
+  auto: "Written in the language you write in.",
+  named: "Written in {name}.",
+};
+
+/** The caption for the stored setting: `auto`, or a language the list holds (it adds the stored one). */
+function languageCaption(stored: string): string {
+  const language = languageSettingOptions(stored).find((option) => option.tag === stored);
+  return language
+    ? LANGUAGE_CAPTION.named.replace("{name}", language.label)
+    : LANGUAGE_CAPTION.auto;
+}
+
+const SETTINGS_CARD =
+  "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-6";
+const SETTINGS_HEADING =
+  "text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-5";
+
+/**
+ * One titled group of the settings form. `placement` is a static class string: where the group
+ * sits in the two-column grid of a wide window (one column below lg, in source order).
+ */
+function settingsGroup(id: string, title: string, placement: string, fields: Html): Html {
+  return html`<section id="${id}" aria-labelledby="${id}-title" class="${SETTINGS_CARD} ${placement}">
+      <h2 id="${id}-title" class="${SETTINGS_HEADING}">${title}</h2>
+      <div class="space-y-4">${fields}</div>
+    </section>`;
+}
+
 // ── Courses (GET /courses, GET /courses/:id) ────────────────────────────────
 
 const COURSE_STATUS_BADGE: Record<string, string> = {
@@ -1687,33 +1720,13 @@ export function settingsPage(d: SettingsData): Html {
   ];
   const f = d.flash;
 
-  const body = html`
-<h1 class="text-2xl font-bold mb-6 text-accent-600 dark:text-accent-400">Settings</h1>
-${
-  f
-    ? html`<div class="mb-4 px-4 py-2 rounded-lg border text-sm ${f.invalid ? "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300" : "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700 text-green-700 dark:text-green-300"}">
-  ${f.imported} lesson${f.imported !== 1 ? "s" : ""} imported.${f.skipped ? ` ${f.skipped} skipped (already in DB).` : ""}${f.invalid ? ` ${f.invalid} rejected (failed validation).` : ""}${f.groups ? ` ${f.groups} group${f.groups !== 1 ? "s" : ""} added.` : ""}${f.notebook ? " Notebook restored." : ""}
-</div>`
-    : ""
-}
-${
-  d.invalidLanguage
-    ? html`<div role="alert" class="mb-4 px-4 py-2 rounded-lg border text-sm bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300">
-  That is not a language tag devcoach knows, so the language of lessons and courses was not changed; the other settings were saved. Use a tag such as it, en or pt-BR, or auto.
-</div>`
-    : ""
-}
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-  <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-6">
-    <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-5">Coaching</p>
-    <form method="post" action="/settings" class="space-y-4" onsubmit="try { localStorage.removeItem('theme-override') } catch (e) {}">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
+  const pacingFields = html`<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-rows-subgrid row-span-3 gap-y-0">
           <label for="max-per-day" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Max lessons per day</label>
           <input id="max-per-day" type="number" name="max_per_day" min="1" max="20" value="${d.settings.max_per_day}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Lessons in a 24h window.</p>
         </div>
-        <div>
+        <div class="grid grid-rows-subgrid row-span-3 gap-y-0">
           <label for="min-gap-minutes" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Minimum gap between lessons</label>
           <select id="min-gap-minutes" name="min_gap_minutes" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
             ${GAP_OPTIONS.map(([val, lbl]) => html`<option value="${val}" ${gap === val ? "selected" : ""}>${lbl}</option>`)}
@@ -1722,12 +1735,12 @@ ${
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
+        <div class="grid grid-rows-subgrid row-span-3 gap-y-0">
           <label for="nudge-every" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Interactions between lessons</label>
           <input id="nudge-every" type="number" name="nudge_every" min="0" max="1000" value="${d.settings.nudge_every}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">A cue at most once every N replies. 0 turns cues off: lessons only when you ask for one.</p>
         </div>
-        <div>
+        <div class="grid grid-rows-subgrid row-span-3 gap-y-0">
           <label for="nudge-scope" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Count interactions</label>
           <select id="nudge-scope" name="nudge_scope" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
             <option value="session" ${d.settings.nudge_scope === "session" ? "selected" : ""}>Per chat session</option>
@@ -1743,35 +1756,39 @@ ${
           <option value="pause" ${d.settings.nudge_in_course === "pause" ? "selected" : ""}>Lesson cues wait until the course is over</option>
         </select>
         <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">A course can last weeks; by default it does not silence the coach.</p>
-      </div>
-      <div x-data="{ format: '${d.settings.lesson_format}' }">
-        <label for="lesson-format" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Lesson card in the chat</label>
-        <select id="lesson-format" name="lesson_format" x-model="format" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
-          <option value="quote-color" ${d.settings.lesson_format === "quote-color" ? "selected" : ""}>Quote in devcoach's teal</option>
-          <option value="boxed" ${d.settings.lesson_format === "boxed" ? "selected" : ""}>Quote in a teal frame</option>
-          <option value="quote" ${d.settings.lesson_format === "quote" ? "selected" : ""}>Plain quote</option>
-          <option value="bands" ${d.settings.lesson_format === "bands" ? "selected" : ""}>Dash bands (earlier versions)</option>
-        </select>
-        <p class="text-xs text-gray-500 dark:text-gray-400 mt-3 mb-1">How a lesson looks in the chat with this format:</p>
-        ${LESSON_FORMATS.map((format) => lessonFormatPreview(format, d.settings.lesson_format))}
-      </div>
-      <div>
-        <label for="language" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Language of lessons and courses</label>
-        <select id="language" name="language" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
-          <option value="auto" ${d.settings.language === "auto" ? "selected" : ""}>Auto (default)</option>
-          ${languageSettingOptions(d.settings.language).map(
-            (language) =>
-              html`<option value="${language.tag}" ${language.tag === d.settings.language ? "selected" : ""}>${language.label}</option>`,
-          )}
-        </select>
-        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Auto follows the language you write in. Any other choice puts every lesson and course in that language.</p>
-      </div>
-      <div>
-        <label for="share-name" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Your name (for sharing)</label>
-        <input id="share-name" type="text" name="share_name" maxlength="80" value="${d.settings.share_name ?? ""}" placeholder="git user.name when empty" autocomplete="off" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
-        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Proposed as the sender when you share a lesson. Empty → your git name.</p>
-      </div>
-      <fieldset class="border-0 p-0 m-0">
+      </div>`;
+
+  // Format, then language, one per row: half a column is too narrow for their longest choices.
+  // The preview under them, switched by the select.
+  const lessonCardFields = html`<div x-data="{ format: '${d.settings.lesson_format}' }" class="space-y-4">
+        <div>
+          <label for="lesson-format" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Lesson card in the chat</label>
+          <select id="lesson-format" name="lesson_format" x-model="format" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
+            <option value="quote-color" ${d.settings.lesson_format === "quote-color" ? "selected" : ""}>Quote in devcoach's teal</option>
+            <option value="boxed" ${d.settings.lesson_format === "boxed" ? "selected" : ""}>Quote in a teal frame</option>
+            <option value="quote" ${d.settings.lesson_format === "quote" ? "selected" : ""}>Plain quote</option>
+            <option value="bands" ${d.settings.lesson_format === "bands" ? "selected" : ""}>Dash bands (earlier versions)</option>
+          </select>
+        </div>
+        <div>
+          <label for="language" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Language of lessons and courses</label>
+          <select id="language" name="language" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
+            <option value="auto" ${d.settings.language === "auto" ? "selected" : ""}>Auto (default)</option>
+            ${languageSettingOptions(d.settings.language).map(
+              (language) =>
+                html`<option value="${language.tag}" ${language.tag === d.settings.language ? "selected" : ""}>${language.label}</option>`,
+            )}
+          </select>
+          <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Auto follows the language you write in. Any other choice puts every lesson and course in that language.</p>
+        </div>
+        <div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">How a lesson looks in the chat with this format:</p>
+          ${LESSON_FORMATS.map((format) => lessonFormatPreview(format, d.settings.lesson_format))}
+          <p id="language-caption" data-language-caption aria-live="polite" class="text-xs text-gray-500 dark:text-gray-400 mt-2">${languageCaption(d.settings.language)}</p>
+        </div>
+      </div>`;
+
+  const dashboardFields = html`<fieldset class="border-0 p-0 m-0">
         <legend class="block text-sm text-gray-600 dark:text-gray-400 mb-1">UI theme</legend>
         <div class="flex gap-2">
           ${themeRadios.map(
@@ -1794,14 +1811,50 @@ ${
           )}
         </div>
         <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Auto opens Lessons once you have one, the knowledge map before.</p>
-      </fieldset>
-      <button type="submit" class="bg-accent-600 hover:bg-accent-500 text-white font-semibold rounded px-4 py-2 text-sm transition">Save settings</button>
-    </form>
-  </div>
+      </fieldset>`;
 
-  <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-6">
-    <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-5">Backup &amp; Restore</p>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  const sharingFields = html`<div>
+        <label for="share-name" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Your name (for sharing)</label>
+        <input id="share-name" type="text" name="share_name" maxlength="80" value="${d.settings.share_name ?? ""}" placeholder="git user.name when empty" autocomplete="off" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Proposed as the sender when you share a lesson. Empty → your git name.</p>
+      </div>`;
+
+  // A narrow window stacks the groups in source order. From lg: Pacing over Dashboard on the left,
+  // Lesson card over Sharing on the right; the two groups that span two rows absorb the difference,
+  // so both columns end on the same line.
+  const body = html`
+<h1 class="text-2xl font-bold mb-6 text-accent-600 dark:text-accent-400">Settings</h1>
+${
+  f
+    ? html`<div class="mb-4 px-4 py-2 rounded-lg border text-sm ${f.invalid ? "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300" : "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700 text-green-700 dark:text-green-300"}">
+  ${f.imported} lesson${f.imported !== 1 ? "s" : ""} imported.${f.skipped ? ` ${f.skipped} skipped (already in DB).` : ""}${f.invalid ? ` ${f.invalid} rejected (failed validation).` : ""}${f.groups ? ` ${f.groups} group${f.groups !== 1 ? "s" : ""} added.` : ""}${f.notebook ? " Notebook restored." : ""}
+</div>`
+    : ""
+}
+${
+  d.invalidLanguage
+    ? html`<div role="alert" class="mb-4 px-4 py-2 rounded-lg border text-sm bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300">
+  That is not a language tag devcoach knows, so the language of lessons and courses was not changed; the other settings were saved. Use a tag such as it, en or pt-BR, or auto.
+</div>`
+    : ""
+}
+<form method="post" action="/settings" onsubmit="try { localStorage.removeItem('theme-override') } catch (e) {}">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    ${settingsGroup("group-pacing", "Pacing", "lg:col-start-1 lg:row-start-1", pacingFields)}
+    ${settingsGroup("group-lesson-card", "Lesson card", "lg:col-start-2 lg:row-start-1 lg:row-span-2", lessonCardFields)}
+    ${settingsGroup("group-dashboard", "Dashboard", "lg:col-start-1 lg:row-start-2 lg:row-span-2", dashboardFields)}
+    ${settingsGroup("group-sharing", "Sharing", "lg:col-start-2 lg:row-start-3", sharingFields)}
+  </div>
+  <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800 flex flex-wrap items-center gap-x-4 gap-y-2">
+    <button type="submit" class="bg-accent-600 hover:bg-accent-500 text-white font-semibold rounded px-4 py-2 text-sm transition">Save settings</button>
+    <p class="text-xs text-gray-500 dark:text-gray-400">Saves Pacing, Lesson card, Dashboard and Sharing together.</p>
+  </div>
+</form>
+
+<div class="mt-6 space-y-6">
+  <section aria-labelledby="backup-title" class="${SETTINGS_CARD}">
+    <h2 id="backup-title" class="${SETTINGS_HEADING}">Backup &amp; Restore</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
       <div class="flex flex-col gap-1">
         <p class="text-sm font-medium text-gray-700 dark:text-gray-200">Full backup</p>
         <p class="text-xs text-gray-400 dark:text-gray-500">Settings + knowledge map + lessons + coaching notebook as a zip file.</p>
@@ -1810,10 +1863,10 @@ ${
       <div class="flex flex-col gap-1">
         <p class="text-sm font-medium text-gray-700 dark:text-gray-200">Restore backup</p>
         <p class="text-xs text-gray-400 dark:text-gray-500">Overwrites settings, knowledge map &amp; coaching notebook; duplicate lessons are skipped.</p>
-        <form method="post" action="/settings/import" enctype="multipart/form-data" class="mt-auto flex flex-col gap-2">
+        <form method="post" action="/settings/import" enctype="multipart/form-data" class="mt-auto flex flex-col xl:flex-row gap-2">
           <input id="file-restore" type="file" name="file" accept=".zip,.json" class="hidden" onchange="updateLabel('file-restore','label-restore','restore-submit')" />
-          <label id="label-restore" for="file-restore" class="cursor-pointer inline-flex items-center justify-center gap-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-medium rounded px-4 py-2 text-sm transition truncate">Choose file…</label>
-          <button id="restore-submit" type="submit" disabled class="bg-accent-600 hover:bg-accent-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium rounded px-4 py-2 text-sm transition">Restore</button>
+          <label id="label-restore" for="file-restore" class="xl:flex-1 min-w-0 cursor-pointer block text-center bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-medium rounded px-3 py-2 text-sm transition truncate">Choose file…</label>
+          <button id="restore-submit" type="submit" disabled class="bg-accent-600 hover:bg-accent-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium rounded px-3 py-2 text-sm transition">Restore</button>
         </form>
       </div>
       <div class="flex flex-col gap-1">
@@ -1824,16 +1877,16 @@ ${
       <div class="flex flex-col gap-1">
         <p class="text-sm font-medium text-gray-700 dark:text-gray-200">Import lessons</p>
         <p class="text-xs text-gray-400 dark:text-gray-500">Merge a lessons JSON file; duplicates are skipped.</p>
-        <form method="post" action="/lessons/import" enctype="multipart/form-data" class="mt-auto flex flex-col gap-2">
+        <form method="post" action="/lessons/import" enctype="multipart/form-data" class="mt-auto flex flex-col xl:flex-row gap-2">
           <input id="file-import" type="file" name="file" accept=".json" class="hidden" onchange="updateLabel('file-import','label-import','import-submit')" />
-          <label id="label-import" for="file-import" class="cursor-pointer inline-flex items-center justify-center gap-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-medium rounded px-4 py-2 text-sm transition truncate">Choose file…</label>
-          <button id="import-submit" type="submit" disabled class="bg-accent-600 hover:bg-accent-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium rounded px-4 py-2 text-sm transition">Import</button>
+          <label id="label-import" for="file-import" class="xl:flex-1 min-w-0 cursor-pointer block text-center bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-medium rounded px-3 py-2 text-sm transition truncate">Choose file…</label>
+          <button id="import-submit" type="submit" disabled class="bg-accent-600 hover:bg-accent-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium rounded px-3 py-2 text-sm transition">Import</button>
         </form>
       </div>
     </div>
-  </div>
+  </section>
 
-  <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-6 lg:col-span-2" x-data="{ nbMode: 'preview' }">
+  <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-6" x-data="{ nbMode: 'preview' }">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
       <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">Coaching Notebook</p>
       <div class="flex items-center gap-2">
@@ -1847,7 +1900,6 @@ ${
     </div>
     <div x-show="nbMode === 'preview'" id="notebook-preview-settings" class="markdown-body min-h-24"></div>
     <pre x-show="nbMode === 'source'" style="display:none" class="text-xs font-mono bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-3 overflow-x-auto whitespace-pre-wrap text-gray-700 dark:text-gray-200 min-h-24">${d.notebookContent}</pre>
-  </div>
 </div>`;
 
   const scripts = html`<script src="/static/vendor/marked.min.js"></script>
@@ -1858,6 +1910,16 @@ function updateLabel(inputId, labelId, submitId) {
   document.getElementById(labelId).textContent = input.files.length ? input.files[0].name : 'Choose file…';
   document.getElementById(submitId).disabled = !input.files.length;
 }
+// The caption under the preview names the language picked, as the list names it.
+(function () {
+  var captions = ${raw(jsonForScript(LANGUAGE_CAPTION))};
+  var select = document.getElementById('language');
+  var caption = document.getElementById('language-caption');
+  select.addEventListener('change', function () {
+    var picked = select.options[select.selectedIndex];
+    caption.textContent = select.value === 'auto' ? captions.auto : captions.named.replace('{name}', picked.text);
+  });
+})();
 marked.setOptions({ breaks: true, gfm: true });
 document.getElementById('notebook-preview-settings').innerHTML = DOMPurify.sanitize(marked.parse(${raw(jsonForScript(d.notebookContent))}));
 </script>`;
