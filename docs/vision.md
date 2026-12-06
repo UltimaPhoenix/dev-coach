@@ -1,7 +1,7 @@
 ---
 title: Vision & roadmap
 sidebar_label: Vision & roadmap
-description: "Free, local, open source and not for sale. Shipped: lesson sharing, courses and a lesson card in the format you choose. Exploring: a learning path across topics, and a course offered when a topic keeps coming back."
+description: "Free, local, open source and not for sale. Shipped: lesson sharing, courses and a lesson card in the format you choose. Exploring: a learning path across topics, a course offered when a topic keeps coming back, and a 3.0 that runs as CLI only or MCP only."
 keywords: [devcoach roadmap, open source AI coaching, learning paths, developer knowledge map]
 ---
 
@@ -64,7 +64,7 @@ Each release, change by change, is on [What's new](./news.md).
 <Stop version="2.7.0" date="2026-10-06" title="Guided setup" to="/install/claude-code-plugin">`/devcoach:setup`; `doctor` checks Claude Desktop.</Stop>
 <Stop entry="Windows, in one line" title="Windows" to="/install/windows">A one-line installer, and Scoop (beta).</Stop>
 <Stop entry="The lesson card comes in devcoach's teal" title="Lesson card formats" to="/usage/coaching#choosing-how-the-card-looks">A quote in devcoach's teal; four formats to choose from.</Stop>
-<Stop when="exploring" status="exploring" title="Ideas" to="#exploring">A learning path; a course when a topic keeps coming back.</Stop>
+<Stop when="exploring" status="exploring" title="Ideas" to="#exploring">A learning path; a course when a topic keeps coming back; a 3.0 that is CLI only or MCP only.</Stop>
 </Timeline>
 
 **In progress:** in the Claude Desktop chat, the lesson card drawn by devcoach itself, in the format
@@ -72,9 +72,9 @@ you chose, instead of the plain quote the model writes. It is still being checke
 
 ### Exploring
 
-Two directions we find interesting, written down to invite discussion.
+Three directions we find interesting, written down to invite discussion.
 
-<Cards columns={2}>
+<Cards columns={3}>
 <Card title="A learning path across topics">
 
 devcoach already knows where you're weak: topics with low confidence on your knowledge map, lessons
@@ -88,6 +88,12 @@ after.
 Today the coach offers a [course](./usage/courses.md) once, when you answer *couldn't follow* under a
 lesson, or starts one when you ask. The idea is to offer one by itself when the same topic keeps
 getting ❌.
+
+</Card>
+<Card title="3.0: CLI only, or MCP only">
+
+Today devcoach needs both an MCP server and a CLI. The idea for a 3.0 is to offer either one alone:
+all CLI, or all MCP for agents that support the MCP protocol's extensions.
 
 </Card>
 </Cards>
