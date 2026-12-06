@@ -24,6 +24,11 @@ user should never have to type *yes*. A question whose answer is a snippet's out
 or an explanation stays free text. Without a question UI (Gemini CLI, Codex CLI) use the
 text form with the options in parentheses.
 
+**The course's language.** Before the first question, read `get_briefing` once (reuse it if
+this context already has it). Its `language` set → the whole course in that language, as its
+`instructions` say: the questions, the `title` and `goal` of `create_course`, the document
+(`<html lang>` = its tag) and what you teach in chat. `null` → the language the user writes in.
+
 ## 1. Seed
 
 - From a lesson: the one the user points at — by id, or **by description**: run
@@ -42,8 +47,8 @@ text form with the options in parentheses.
 - Keep the lesson's `topic_id`; its `task_context` and git metadata come back from
   `create_course` as `seed_context` — draw examples from that work.
 - From a free concept ("teach me logarithms"): pick a `topic_id` as for a lesson.
-- Read `get_briefing` once: the profile's confidence on the topic sets the depth of every
-  step, and a tracked topic at confidence ≥ 6 is a floor the exploration never digs below.
+- From that briefing, the profile's confidence on the topic sets the depth of every step, and
+  a tracked topic at confidence ≥ 6 is a floor the exploration never digs below.
 
 ## 2. Explore the prerequisites — one question per message
 
@@ -257,7 +262,9 @@ choice, in these terms:
 ## 5. Teach — one step per message
 
 For each step, in chat: 4–8 lines of the idea in your own words, the pointer *"Step N is on
-the dashboard → Courses"*, then the step's check question. Then wait.
+the dashboard → Courses"*, then the step's check question. Then wait. A course stays in the
+language it was written in: if the `language` setting changed since, teach the remaining steps in
+the document's language.
 
 Classify the check before asking: a **pick** (the order of N lines, yes/no, which of 3–4
 candidates, spot the bug) is offered as choices with a last *"Not sure"*; a **typed** answer

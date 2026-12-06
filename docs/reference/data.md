@@ -87,7 +87,7 @@ the notebook and the topics you both have, the backup wins:
 
 | In the zip | What restore does with it | Effect |
 |---|---|---|
-| `settings.json`<br/>the seven settings | Replaces yours with the backup's. A backup without a `share_name` leaves yours. | **replaces** |
+| `settings.json`<br/>the ten settings | Replaces yours with the backup's. A backup without a `share_name` leaves yours. | **replaces** |
 | `knowledge.json`<br/>topics, confidence, groups | Adds topics and groups. A topic you already have takes the backup's confidence, and its group when the backup gives one. Topics you added since stay. | merges |
 | `lessons.json`<br/>every lesson, shared ones too | Adds each lesson whose id you do not have, so a deleted lesson comes back. A lesson you have stays as it is, with its star and your answer. | *adds* |
 | `learning-state.md`<br/>the notebook, when there is one | Replaces your notebook with the backup's. | **replaces** |

@@ -55,7 +55,7 @@ dev-coach/
 │   ├── bin.ts              # #!/usr/bin/env node → runCli(); Node < 24 → one sentence and exit (hooks: silent exit 0)
 │   ├── version.ts  skill.ts
 │   ├── core/               # pure logic, no I/O coupling to mcp/cli/web
-│   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult
+│   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult; lesson_format/language checks
 │   │   ├── db.ts           # node:sqlite schema + migrations + query helpers + DEFAULT_PROFILE
 │   │   ├── coach.ts        # rate limit, cue engine (evaluateCue/explainCue), profile, stats
 │   │   ├── git.ts  detect.ts  prompts.ts   # prompts.ts: the lesson card (formatLessonForDisplay) + stripCardChrome
@@ -119,12 +119,19 @@ Every tool registers a `title` + read-only/destructive annotations, a tight Zod 
 `.describe()` on each param, `outputSchema`/`structuredContent` for model-shaped returns
 (`Lesson`/`Profile`/`Settings`), and returns `{ isError: true, … }` with a recovery hint on failure.
 **The card** is ONE markdown blockquote — `` > `🎓 devcoach` · topic · level ``, the bold title,
-the body, the `💡 **Senior tip:**`, every line behind `>` (blank and code lines too) — so a rail
+the body (its `💡 **Senior tip:**` last, when it has one), every line behind `>` (blank and code lines too) — so a rail
 runs along the whole lesson in Claude Code and in the GFM chats; the feedback line sits under
 it, outside the quote (`formatLessonForDisplay` = the same shape for shares). `log_lesson`
 stores `stripCardChrome(body, title)`: the quote markers, the header, the title line, the
 feedback line and the `###` dash bands of the pre-2.8 card come off, so the database, the
 dashboard and every share hold the lesson only (a body that quotes a passage on purpose keeps it).
+**The saved lesson is the shown lesson**: `body` is the lesson exactly as the card shows it under
+the title — the prose and, when the lesson has one, its `💡` tip as the last line — and the card is
+its header, the title, then that body word for word, in the same language; a tip is in the card
+only if it is in the saved body. The tip is optional and the server checks nothing about it (it
+cannot see the reply): the rule lives in the wording of SKILL.md, the `body` `.describe()` and
+`cardReplyCheck`. They once named the tip apart from the body, and a real session saved English
+prose without a tip while the user read an Italian card with one.
 `log_lesson` is a **pure save** — it never elicits — and resets the pacing counters. Inline
 elicitation was removed: in the card-last flow the tool runs before the card is visible, so the
 "Did that land?" dialog asked about an unseen lesson (observed live in Claude Code, which DOES
@@ -161,7 +168,8 @@ entry) — a model once guessed `devcoach` under the plugin and the read failed.
 clients that browse them; never hardcode a server name in the skill.
 
 `devcoach://briefing` (**the pre-lesson read** — one call returns onboarding status, rate limit,
-taught topics, profile, and the notebook; SKILL.md prescribes this single read instead of five),
+taught topics, profile, the lesson format and language, and the notebook; SKILL.md prescribes this
+single read instead of five),
 `profile`, `notebook` (text/markdown — the coaching notebook),
 `settings`, `lessons/recent`, `stats`, `taught-topics`, `rate-limit`, `context`,
 `onboarding`, and the templated `lessons/{lesson_id}`. Each returns JSON (except `notebook`)
@@ -234,6 +242,13 @@ shown) the card gets the default rail. `devcoach share` and the hook's no-skill 
 write the quote. Adding a format = a file in `assets/formats/`, a name in `LESSON_FORMATS`, a
 line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
 (`tests/lesson-formats.test.ts` holds files and names together).
+**Language of lessons and courses** (the `language` setting): `get_briefing` carries `language:
+null` for `auto` (the model writes in the user's language), else `{ tag, name, instructions }`
+(`languagePayload`: the whole lesson in that language, saved and shown alike, and a course
+too; code, identifiers and the card's labels untouched) — the rule travels in the data, like
+`next_step`, because the cue path does not always load the skill. `log_lesson`'s `reply_check`
+names the language too. Imported/shared lessons keep their own language, an existing course the
+one it was written in; the hooks say nothing about it.
 **Previews** (`core/card-preview.ts`): ONE description of how a sample lesson looks per format
 (frame, painted, italic, lines, a note), drawn twice — `cli/format-picker.ts` (ANSI:
 `renderCardPreview`, and `pickLessonFormat`, the raw-mode picker behind `devcoach set
@@ -341,7 +356,15 @@ requests are served. `devcoach set nudge off|on` are CLI words for it, not a set
 reads 0 as "every turn" read-only), `nudge_scope=session` (count
 per chat session, or `global`) — the quiet session-scoped pacing is an explicit product decision;
 never raise cue frequency by default. `nudge_in_course=continue` (lesson cues during an active
-course; `pause` = wait until it is over).
+course; `pause` = wait until it is over). `language=auto` (nothing forced, the agent writes in
+the user's language) or a BCP 47 tag stored canonical (`it`, `pt-BR`): `normalizeLanguage` in
+`core/models.ts` is the one check, Node built-ins only (`Intl.getCanonicalLocales` +
+`Intl.DisplayNames` with `fallback: "none"`: a tag it cannot name is no language). A typed invalid
+value is an error on every surface (CLI exit 1, MCP `isError`, dashboard notice); a stored one reads
+back as `auto` (`parseLanguage`, also on restore). No schema bump: settings are key/value rows.
+One setting governs lessons AND courses (the dashboard says "Language of lessons and courses"): a
+new course is written in it, an existing one keeps its own. It is a human language, never the
+programming language of a lesson's code or a course's snippets.
 `DEFAULT_PROFILE` (`core/db.ts`) seeds 24 topics only via `complete_onboarding` (an empty knowledge
 table reliably means onboarding hasn't run).
 
@@ -357,6 +380,10 @@ file, no symlink, ≤ 2 MB), `addStep` refuses an anchor the document does not c
 `courses.json` + `courses/<id>/index.html`; restore whitelists entry names and never overwrites.
 Tools: `create_course` (returns `course_dir`, `document_path`, `seed_context`, a `reply_check` that
 has the model write the file), `add_course_step`, `update_course_progress`, `get_courses`.
+**Language**: a course is written in the `language` setting; `references/course.md` has the model
+read it from `get_briefing` before the first question (title and goal are `create_course`
+arguments), and `create_course` returns it (`language`, the briefing's shape) and names it in its
+`reply_check` (`courseReplyCheck`); a course keeps the language it was written in.
 Dashboard: `/courses`, `/courses/:id` (steps + `<iframe sandbox="allow-scripts allow-forms">`),
 `/courses/:id/index.html` served under `Content-Security-Policy: sandbox …; default-src 'none';
 script-src 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'; frame-ancestors

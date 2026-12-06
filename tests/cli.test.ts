@@ -478,6 +478,24 @@ describe("cli", () => {
     await run(["set", "lesson_format", "quote-color"]);
   });
 
+  it("set accepts/validates language, stores it canonical, and settings names it", async () => {
+    expect((await run(["settings"])).out).toMatch(/│ language\s*│\s*auto/);
+    expect((await run(["set", "language", "pt_br"])).out).toContain(
+      "Set language = pt-BR (Brazilian Portuguese)",
+    );
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("pt-BR");
+    expect((await run(["settings"])).out).toMatch(
+      /│ language\s*│\s*pt-BR \(Brazilian Portuguese\)/,
+    );
+    const bogus = await run(["set", "language", "italiano"]);
+    expect(bogus.code).toBe(1);
+    expect(bogus.out).toContain("Invalid language 'italiano'");
+    expect(bogus.out).toContain("it, en, de, pt-BR, zh-Hant");
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("pt-BR");
+    expect((await run(["set", "language", "AUTO"])).out).toContain("Set language = auto");
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("auto");
+  });
+
   it("set lesson_format previews the card; with no value and no terminal it names the formats", async () => {
     const boxed = await run(["set", "lesson_format", "boxed"]);
     expect(boxed.out).toMatch(/╭─+╮/);

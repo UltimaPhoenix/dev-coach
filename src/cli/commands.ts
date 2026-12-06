@@ -14,6 +14,8 @@ import {
   LESSON_FORMATS,
   type LessonFormat,
   LessonFormatSchema,
+  languageOf,
+  normalizeLanguage,
   parseLessonFormat,
 } from "../core/models";
 import {
@@ -378,6 +380,7 @@ function cmdSettings(): void {
         ["nudge_scope", s.nudge_scope],
         ["nudge_in_course", s.nudge_in_course],
         ["lesson_format", s.lesson_format],
+        ["language", languageLabel(s.language)],
         ["share_name", s.share_name ?? c.dim("(unset → git user.name)")],
       ],
     ),
@@ -456,6 +459,12 @@ function noteCues(every: number): void {
   }
 }
 
+/** `auto`, or a language tag with its English name: `it (Italian)`. */
+function languageLabel(setting: string): string {
+  const language = languageOf(setting);
+  return language ? `${language.tag} (${language.name})` : setting;
+}
+
 /** The card of a lesson format, as the chat would show it: printed after a choice. */
 function logLessonFormatPreview(format: LessonFormat): void {
   log("");
@@ -509,6 +518,7 @@ function cmdSet(key: string, value: string): void {
     "nudge_scope",
     "nudge_in_course",
     "lesson_format",
+    "language",
     "share_name",
   ];
   if (!validKeys.includes(key)) {
@@ -530,6 +540,10 @@ function cmdSet(key: string, value: string): void {
     log(name ? c.green(`Set share_name = ${name}`) : c.green("Cleared share_name"));
     return;
   }
+  if (key === "language") {
+    cmdSetLanguage(value);
+    return;
+  }
   if (key === "nudge_every") {
     const n = Number.parseInt(value, 10);
     if (!Number.isInteger(n) || n < 0) {
@@ -543,6 +557,21 @@ function cmdSet(key: string, value: string): void {
   }
   db.withConnection((conn) => db.setSetting(conn, key, value));
   log(c.green(`Set ${key} = ${value}`));
+}
+
+/** `set language <tag|auto>`: stored canonical (`IT` → `it`); a tag nobody speaks is refused. */
+function cmdSetLanguage(value: string): void {
+  const language = normalizeLanguage(value);
+  if (language === null) {
+    log(
+      c.red(
+        `Invalid language '${value}'. Use a language tag (it, en, de, pt-BR, zh-Hant) or auto.`,
+      ),
+    );
+    process.exit(1);
+  }
+  db.withConnection((conn) => db.setSetting(conn, "language", language));
+  log(c.green(`Set language = ${languageLabel(language)}`));
 }
 
 function cmdKnowledgeAdd(topic: string, confidence: number, group: string | null): void {
@@ -1145,7 +1174,7 @@ function buildProgram(): Command {
     .command("set")
     .description(
       "Update a setting: max_per_day | min_gap_minutes | nudge_every | nudge_scope | " +
-        "nudge_in_course | lesson_format | share_name. Lesson cues: nudge off | nudge on",
+        "nudge_in_course | lesson_format | language | share_name. Lesson cues: nudge off | nudge on",
     )
     .argument("<key>", "Setting key")
     .argument("[value]", "New value (lesson_format without one opens a picker with previews)")

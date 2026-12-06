@@ -154,6 +154,10 @@ only when the briefing carries no instructions (an older server), and use
 `formats/quote-color.md` when it names no format at all. Never mix two formats, and never
 change format because another one would look better.
 
+**Language:** the briefing's `language` set → write the lesson in that language, as its
+`instructions` say; `null` → in the language the user is writing in. Either way, what you save
+and what you show are the same words in the same language.
+
 Whatever the format, the tone is direct, like a senior colleague in a code review — never
 academic, never verbose.
 
@@ -162,12 +166,14 @@ academic, never verbose.
 **Once the lesson is chosen**, call `log_lesson` silently: `id` (a unique kebab-case
 slug of the title), `title`, `topic_id` (the single most characterizing word —
 `sqlite`, `docker`; max 3 words like `ci_cd`), `categories`, `level`, `summary` in
-their own fields; `body` = ONLY the prose + the 💡 tip as CLEAN markdown — not the card:
-none of the format's chrome (no `>` markers, no `🎓 devcoach` header, no bands), no title
-line. Git metadata is auto-detected server-side — omit it. **When it returns, write the card
-as the final message of the turn**, in the lesson format: its header, the title, the same
-prose you passed as `body`, the tip. That final message is the only place the user ever sees
-the lesson.
+their own fields; `body` = the lesson exactly as the card will show it under the title — the
+prose and, when the lesson has one, its 💡 tip as the last line — as CLEAN markdown, none of
+the format's chrome (no `>` markers, no `🎓 devcoach` header, no bands), no title line. Git
+metadata is auto-detected server-side — omit it. **When it returns, write the card as the
+final message of the turn**, in the lesson format: its header, the title, then the body you
+saved, word for word. A tip appears in the card only if it is in the saved body; nothing goes
+in the card that was not saved. That final message is the only place the user ever sees the
+lesson.
 
 `log_lesson` never asks the user anything — it only saves. Feedback is collected as
 text under the card: OUTSIDE the card, where the format says, append the prompt "Did

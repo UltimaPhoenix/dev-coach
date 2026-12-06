@@ -6,7 +6,6 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { DatabaseSync } from "node:sqlite";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
@@ -22,12 +21,16 @@ import {
   CourseStepStatusSchema,
   confidenceInputSchema,
   FeedbackSchema,
+  type Language,
   LESSON_FORMATS,
   type Lesson,
+  type LessonFormat,
   LessonFormatSchema,
   LevelSchema,
+  languageOf,
   NudgeInCourseSchema,
   NudgeScopeSchema,
+  normalizeLanguage,
   parseLesson,
   RepositoryPlatformSchema,
   UiHomeSchema,
@@ -94,18 +97,55 @@ const logLessonOutput = lessonOutput.extend({
   lesson_format: LessonFormatSchema,
 });
 
-const CARD_REPLY_CHECK =
-  "Saved — but saving does NOT display anything. The user sees ONLY plain text you " +
-  "write in your reply; the title/body inside this tool call's ARGUMENTS are invisible " +
-  "to them, and having composed them does not count as having shown the card. Did you " +
-  "already write the full card (in the lesson format the briefing gave you: its header, the " +
-  "title, the body, the tip) as plain reply text, outside any tool call? If yes: output nothing. " +
-  "If no: write the card now, as the final text of your reply. Never write it twice.";
+/**
+ * The self-check log_lesson answers with. The card must show the lesson that was saved: a model
+ * writes the lesson twice (the tool's arguments, then the reply) and nothing else ties the two —
+ * a real session saved three English paragraphs and showed an Italian card with a tip.
+ */
+function cardReplyCheck(language: Language | null): string {
+  const inLanguage = language ? `, ${language.name} (${language.tag})` : "";
+  return (
+    "Saved — but saving does NOT display anything. The user sees ONLY plain text you " +
+    "write in your reply; the title/body inside this tool call's ARGUMENTS are invisible " +
+    "to them, and having composed them does not count as having shown the card. Did you " +
+    "already write the full card (in the lesson format the briefing gave you: its header, the " +
+    "title, then the body you saved) as plain reply text, outside any tool call? If yes: output " +
+    "nothing. If no: write the card now, as the final text of your reply. The card shows the " +
+    `saved body word for word, in the same language${inLanguage}: a tip appears in the card ` +
+    "only if it is in the saved body, and nothing that was not saved goes in the card. " +
+    "Never write it twice."
+  );
+}
 
 /** The active lesson format and the text of its file: what a model follows to write the card. */
-function lessonFormatPayload(c: DatabaseSync): { name: string; instructions: string } {
-  const name = db.getSettings(c).lesson_format;
+function lessonFormatPayload(name: LessonFormat): { name: string; instructions: string } {
   return { name, instructions: readLessonFormat(writtenAs(name)) };
+}
+
+/** `language` as the model gets it: null when `auto`, else the language and its rule. */
+const languageOutput = z
+  .object({ tag: z.string(), name: z.string(), instructions: z.string() })
+  .nullable();
+
+/**
+ * The language the user wants lessons and courses in, with what to do about it; null when `auto`
+ * (the model writes in the language the user writes in). The rule travels in the data (the
+ * briefing, create_course's result) because the cue path does not always load the skill.
+ */
+export function languagePayload(setting: string): z.infer<typeof languageOutput> {
+  const language = languageOf(setting);
+  if (!language) return null;
+  const named = `${language.name} (${language.tag})`;
+  return {
+    ...language,
+    instructions:
+      `Write every lesson in ${named}, whatever language the conversation is in: the title, ` +
+      "the summary and the body (its tip too), in what you save with log_lesson and in the " +
+      `card alike. A course is in ${language.name} too: its title and goal, its document ` +
+      "(step titles, text, checks), the questions you ask while exploring prerequisites, and " +
+      "what you teach from it in chat. Code, identifiers and the card's fixed labels " +
+      "(`🎓 devcoach`, `💡 Senior tip:`, the feedback line) stay as they are.",
+  };
 }
 
 /** Present when this devcoach is older than the database it opened (read-only, see core/db). */
@@ -135,6 +175,7 @@ const settingsOutput = z.object({
   nudge_scope: NudgeScopeSchema,
   nudge_in_course: NudgeInCourseSchema,
   lesson_format: LessonFormatSchema,
+  language: z.string(),
   share_name: z.string().nullable(),
 });
 
@@ -232,6 +273,7 @@ function briefingPayload(): Payload {
         total_lessons: db.countFilteredLessons(c),
       };
       if (rate.reason != null) rateLimit.reason = rate.reason;
+      const settings = db.getSettings(c);
       return {
         onboarding: {
           knowledge_ready: knowledgeReady,
@@ -240,9 +282,11 @@ function briefingPayload(): Payload {
         },
         rate_limit: rateLimit,
         // "off" (`nudge_every` 0): the user turned lesson cues off — no lesson unless they ask.
-        nudge: db.getSettings(c).nudge_every === 0 ? "off" : "on",
+        nudge: settings.nudge_every === 0 ? "off" : "on",
         // How the card is written: the user's setting and the instructions of its format file.
-        lesson_format: lessonFormatPayload(c),
+        lesson_format: lessonFormatPayload(settings.lesson_format),
+        // The language of lessons and courses: null = the user's language (`auto`).
+        language: languagePayload(settings.language),
         taught_topics: coach.listTaughtTopics(c),
         profile: coach.getProfile(c),
         // Non-null when this devcoach is older than the file: reads work, writes will fail.
@@ -360,9 +404,11 @@ export function createServer(): McpServer {
           .string()
           .min(1)
           .describe(
-            "Clean lesson markdown: the prose + 💡 Senior tip only — NOT the card: no '>' " +
-              "quote markers, no `🎓 devcoach` header, no title/topic/level line (those are their " +
-              "own fields), no feedback line. Required, non-empty.",
+            "The lesson exactly as the card will show it under the title, as clean markdown: " +
+              "the prose and, when the lesson has one, its `💡 **Senior tip:**` as the last " +
+              "line. The card then shows this text word for word, in the same language. NOT the " +
+              "card's chrome: no '>' quote markers, no `🎓 devcoach` header, no title/topic/level " +
+              "line (those are their own fields), no feedback line. Required, non-empty.",
           ),
         task_context: z.string().nullish().describe("What the user was doing when taught"),
         project: z.string().nullish().describe("Project name (auto-detected from git if omitted)"),
@@ -413,13 +459,14 @@ export function createServer(): McpServer {
             usage.repository_platform ??
             null,
         });
-        const lessonFormat = db.withConnection((c) => {
+        const settings = db.withConnection((c) => {
           db.insertLesson(c, lesson);
           // A lesson was delivered → the cue is answered: the asked counters restart.
-          const settings = db.getSettings(c);
-          db.resetNudge(c, settings.nudge_scope);
-          return settings.lesson_format;
+          const current = db.getSettings(c);
+          db.resetNudge(c, current.nudge_scope);
+          return current;
         });
+        const replyCheck = cardReplyCheck(languageOf(settings.language));
 
         // Deliberately NO elicitation here: the card-last flow means log_lesson runs
         // BEFORE the card is visible, so an inline "Did that land?" dialog asked about
@@ -433,11 +480,11 @@ export function createServer(): McpServer {
         // here — after the tool-approval pause the model re-printed the echo,
         // doubling the card.
         return {
-          content: [txt(`Lesson saved. ${CARD_REPLY_CHECK}`), txt(JSON.stringify(lesson))],
+          content: [txt(`Lesson saved. ${replyCheck}`), txt(JSON.stringify(lesson))],
           structuredContent: {
             ...lesson,
-            reply_check: CARD_REPLY_CHECK,
-            lesson_format: lessonFormat,
+            reply_check: replyCheck,
+            lesson_format: settings.lesson_format,
           },
         };
       } catch (err) {
@@ -789,7 +836,9 @@ export function createServer(): McpServer {
         "written in the chat — 'quote-color' (the default: a quote, painted in devcoach's teal " +
         "where the client can), 'boxed' (a quote, painted as a closed teal frame where the " +
         "client can), 'quote' (the plain quote) or 'bands' (two dash bands, the card of " +
-        "earlier versions). share_name: the sender name proposed when " +
+        "earlier versions). language: the language lessons and courses are written in — " +
+        "a BCP 47 language tag such as 'it', 'en' or 'pt-BR', or 'auto' (the default: none is " +
+        "forced and they follow the user's language). share_name: the sender name proposed when " +
         "sharing a lesson (max 80 chars, empty clears). Returns the full updated Settings.",
       inputSchema: z.object({
         key: z
@@ -800,6 +849,7 @@ export function createServer(): McpServer {
             "nudge_scope",
             "nudge_in_course",
             "lesson_format",
+            "language",
             "share_name",
           ])
           .describe("Setting key"),
@@ -807,7 +857,8 @@ export function createServer(): McpServer {
           .string()
           .describe(
             "New value (integer string; 'session'|'global' for nudge_scope; 'continue'|'pause' " +
-              "for nudge_in_course; a format name for lesson_format; free text for share_name)",
+              "for nudge_in_course; a format name for lesson_format; a language tag or 'auto' " +
+              "for language; free text for share_name)",
           ),
       }),
       outputSchema: settingsOutput,
@@ -849,6 +900,17 @@ export function createServer(): McpServer {
           return errResult(`lesson_format must be one of: ${LESSON_FORMATS.join(", ")}`);
         }
         return save(args.value);
+      }
+      if (args.key === "language") {
+        const language = normalizeLanguage(args.value);
+        if (language === null) {
+          return errResult(
+            `'${args.value}' is not a language tag devcoach knows, so the language setting was not ` +
+              "changed. Use a BCP 47 tag such as it, en, de or pt-BR, or auto to let lessons " +
+              "and courses follow the user's language.",
+          );
+        }
+        return save(language);
       }
       const intVal = Number.parseInt(args.value, 10);
       if (Number.isNaN(intVal)) return errResult(`Value must be an integer, got '${args.value}'`);
@@ -1223,10 +1285,17 @@ export function createServer(): McpServer {
     completed_at: z.string().nullable(),
     steps: z.array(courseStepOutput),
   });
-  const COURSE_REPLY_CHECK =
+  /** What create_course asks of the model next; it names the course's language when one is set. */
+  const courseReplyCheck = (language: Language | null): string =>
     "Write ONE self-contained HTML document at document_path (inline CSS + JS, no external URLs, " +
     'no fetch, no <form>, no alert/confirm/prompt) with one <section id="step-N"> per step, using ' +
-    'your file tools — never paste HTML into the chat. Code goes in <pre><code class="language-…"> ' +
+    "your file tools — never paste HTML into the chat. " +
+    (language
+      ? `Write it in ${language.name} (${language.tag}), the language the user set for lessons ` +
+        `and courses — step titles, text, checks, <html lang="${language.tag}"> — and teach it ` +
+        `in ${language.name} in chat; code and identifiers stay as they are. `
+      : "") +
+    'Code goes in <pre><code class="language-…"> ' +
     'and the document carries ONE <script data-devcoach="highlighter"></script> placeholder: ' +
     "devcoach fills it with the highlighter when you register steps (never write one yourself, " +
     "never re-read the whole file afterwards). Then register every section with " +
@@ -1266,6 +1335,8 @@ export function createServer(): McpServer {
             branch: z.string().nullable(),
           })
           .nullable(),
+        // The language the course is written in (the language setting): null = the user's.
+        language: languageOutput,
         reply_check: z.string(),
       }),
       annotations: {
@@ -1291,8 +1362,9 @@ export function createServer(): McpServer {
             lesson_id: args.lesson_id ?? null,
             prerequisites: args.prerequisites,
           });
-          return { course, seed };
+          return { course, seed, language: db.getSettings(c).language };
         });
+        const language = languagePayload(created.language);
         return structured({
           ...created.course,
           course_dir: courses.courseDir(created.course.id),
@@ -1305,7 +1377,8 @@ export function createServer(): McpServer {
                 branch: created.seed.branch,
               }
             : null,
-          reply_check: COURSE_REPLY_CHECK,
+          language,
+          reply_check: courseReplyCheck(language),
         });
       } catch (err) {
         return errResult(`create_course failed: ${err}`);

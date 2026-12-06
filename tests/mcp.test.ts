@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as db from "../src/core/db";
 import { ShareInputError } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
-import { createServer, onboardingNextStep } from "../src/mcp/server";
+import { createServer, languagePayload, onboardingNextStep } from "../src/mcp/server";
 
 vi.mock("../src/core/share-fetch", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/core/share-fetch")>();
@@ -197,6 +197,13 @@ describe("mcp server", () => {
     // surfaces to the model.
     expect(log.structuredContent.reply_check).toContain("ARGUMENTS are invisible");
     expect(log.structuredContent.reply_check).toContain("Never write it twice");
+    // The card shows the saved lesson: the same words, a tip only when the saved body has one.
+    expect(log.structuredContent.reply_check).toContain(
+      "The card shows the saved body word for word, in the same language:",
+    );
+    expect(log.structuredContent.reply_check).toContain(
+      "a tip appears in the card only if it is in the saved body",
+    );
     expect(text(log)).not.toContain("🎓 devcoach");
 
     // skip_lesson records the decline and resolves the pacing window: pending cue
@@ -450,6 +457,74 @@ describe("mcp server", () => {
       name: "update_settings",
       arguments: { key: "lesson_format", value: "quote-color" },
     });
+  });
+
+  it("the language setting: the briefing hands it over, update_settings checks it, log_lesson names it", async () => {
+    const { client } = await connect();
+    // auto (the default): nothing is forced, the briefing says so with null
+    const auto: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(auto.structuredContent.language).toBeNull();
+
+    const set: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "language", value: "IT" },
+    });
+    expect(set.structuredContent.language).toBe("it"); // stored canonical
+    const briefing: any = await client.callTool({ name: "get_briefing", arguments: {} });
+    expect(briefing.structuredContent.language).toEqual(languagePayload("it"));
+    expect(briefing.structuredContent.language).toMatchObject({
+      tag: "it",
+      name: "Italian",
+    });
+    const resource: any = await client.readResource({ uri: "devcoach://briefing" });
+    expect(JSON.parse(resource.contents[0].text).language.tag).toBe("it");
+
+    const saved: any = await client.callTool({
+      name: "log_lesson",
+      arguments: {
+        id: "t-language",
+        topic_id: "python",
+        categories: ["python"],
+        title: "Lingua",
+        level: "mid",
+        summary: "s",
+        body: "Corpo.",
+      },
+    });
+    expect(saved.structuredContent.reply_check).toContain("in the same language, Italian (it):");
+
+    // a value that is not a language is refused, and nothing changes
+    const refused: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "language", value: "italiano" },
+    });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain(
+      "'italiano' is not a language tag devcoach knows, so the language setting was not changed",
+    );
+    expect(text(refused)).toContain("pt-BR");
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("it");
+
+    const back: any = await client.callTool({
+      name: "update_settings",
+      arguments: { key: "language", value: "auto" },
+    });
+    expect(back.structuredContent.language).toBe("auto");
+    await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "t-language" } });
+  });
+
+  it("the language instructions: the whole lesson, saved and shown, labels and code untouched", () => {
+    expect(languagePayload("auto")).toBeNull();
+    const pt = languagePayload("pt-BR");
+    expect(pt?.name).toBe("Brazilian Portuguese");
+    const instructions = languagePayload("it")?.instructions ?? "";
+    expect(instructions).toContain("Italian (it), whatever language the conversation is in");
+    expect(instructions).toContain("in what you save with log_lesson and in the card alike");
+    // …and a course, which the same setting governs
+    expect(instructions).toContain("A course is in Italian too: its title and goal, its document");
+    expect(instructions).toContain("the questions you ask while exploring prerequisites");
+    expect(instructions).toContain("`🎓 devcoach`");
+    expect(instructions).toContain("Code, identifiers");
   });
 
   it("log_lesson never elicits, even when the client declares the capability", async () => {
@@ -975,6 +1050,9 @@ describe("mcp courses", () => {
     expect(sc.document_path.endsWith("/courses/from-powers-to-logarithms/index.html")).toBe(true);
     expect(sc.seed_context.task_context).toBe("computing dB");
     expect(sc.reply_check).toContain("add_course_step");
+    // auto (the default): no language forced, and the reply_check names none
+    expect(sc.language).toBeNull();
+    expect(sc.reply_check).not.toContain("the language the user set");
     expect(existsSync(sc.course_dir)).toBe(true);
 
     // a step needs the document, and the anchor inside it
@@ -1033,5 +1111,37 @@ describe("mcp courses", () => {
     expect(active.structuredContent.courses).toHaveLength(0);
     await client.close();
     await server.close();
+  });
+
+  it("a course is written in the language setting: create_course carries it and names it", async () => {
+    const { client, server } = await connect();
+    await client.callTool({
+      name: "update_settings",
+      arguments: { key: "language", value: "it" },
+    });
+    try {
+      const created: any = await client.callTool({
+        name: "create_course",
+        arguments: { title: "Dalle potenze ai logaritmi", topic_id: "math" },
+      });
+      expect(created.isError).toBeFalsy();
+      const sc = created.structuredContent;
+      expect(sc.language).toEqual(languagePayload("it"));
+      expect(sc.reply_check).toContain(
+        "Write it in Italian (it), the language the user set for lessons and courses — step " +
+          'titles, text, checks, <html lang="it"> — and teach it in Italian in chat',
+      );
+      await client.callTool({
+        name: "update_course_progress",
+        arguments: { course_id: sc.id, status: "abandoned" },
+      });
+    } finally {
+      await client.callTool({
+        name: "update_settings",
+        arguments: { key: "language", value: "auto" },
+      });
+      await client.close();
+      await server.close();
+    }
   });
 });
