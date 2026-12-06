@@ -5,7 +5,7 @@ import type { Config } from "@docusaurus/types";
 import type { Compiler, Configuration } from "webpack";
 import sidebars from "./sidebars.ts";
 import { darkCodeTheme, lightCodeTheme } from "./src/lib/codeThemes.ts";
-import { type Changelog, parseChangelog } from "./src/lib/changelog.ts";
+import { type Changelog, forPages, parseChangelog } from "./src/lib/changelog.ts";
 import { type DemoCourse, loadDemoCourse } from "./src/lib/demoCourse.ts";
 import { docRoute, llmsIntro, mdxToMarkdown, pageTitle, sidebarDocIds } from "./src/lib/llmsFull.ts";
 import { READING_TIME_PAGES, type ReadingTimes, labelMinutes, readingMinutes } from "./src/lib/readingTime.ts";
@@ -111,11 +111,12 @@ function lazyMermaidPlugin() {
 // it is not sandboxed as the dashboard's copy is. Nothing on the site links to it: the tour's
 // step list is made of buttons that move the frame.
 const readChangelog = (siteDir: string): Changelog =>
-  parseChangelog(fs.readFileSync(path.join(siteDir, "..", "CHANGELOG.md"), "utf8"));
+  forPages(parseChangelog(fs.readFileSync(path.join(siteDir, "..", "CHANGELOG.md"), "utf8")));
 
 // What the docs read from CHANGELOG.md (src/lib/changelog.ts): which entries are still unreleased
-// and which release each added entry shipped in. The roadmap's timeline uses it, so a stop for the
-// coming release needs no edit when that release is cut.
+// and which release each added entry shipped in, and the latest releases with the titles of their
+// changes. The roadmap's timeline and the news page use it, so neither needs an edit when a
+// release is cut.
 function changelogPlugin(context: { siteDir: string }) {
   const changelog = readChangelog(context.siteDir);
   return {
@@ -325,7 +326,7 @@ const config: Config = {
           to: "/usage/coaching",
           label: "Docs",
           position: "left",
-          activeBaseRegex: `^${BASE_URL}(start|how-it-works|usage|reference|help|troubleshooting|faq|glossary|vision)(/|$)`,
+          activeBaseRegex: `^${BASE_URL}(start|how-it-works|usage|reference|help|troubleshooting|faq|glossary|vision|news)(/|$)`,
         },
         { to: "/install", label: "Install", position: "left", activeBaseRegex: `^${BASE_URL}install(/|$)` },
         { to: "/why", label: "Why devcoach", position: "left" },
@@ -395,6 +396,7 @@ const config: Config = {
           title: "Project",
           items: [
             { label: "Vision & roadmap", to: "/vision" },
+            { label: "What's new", to: "/news" },
             { label: "GitHub", href: "https://github.com/UltimaPhoenix/dev-coach" },
             { label: "npm", href: "https://www.npmjs.com/package/devcoach" },
             // The other copy of these docs: the unreleased `develop` branch, or back to the release.

@@ -16,7 +16,7 @@ import Link from "@docusaurus/Link";
 import { usePluginData } from "@docusaurus/useGlobalData";
 import clsx from "clsx";
 import type { ReactNode } from "react";
-import { type Changelog, whenShipped } from "../../lib/changelog";
+import { type Changelog, formatDate, whenShipped } from "../../lib/changelog";
 import styles from "./styles.module.css";
 
 export function Timeline({ label, caption, children }: { label: string; caption?: ReactNode; children: ReactNode }): ReactNode {
@@ -50,13 +50,6 @@ interface StopProps {
   /** An internal doc path or a `#anchor` on the page; the title becomes the link. */
   to?: string;
   children?: ReactNode;
-}
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function formatDate(iso: string): string {
-  const [year, month, day] = iso.split("-").map(Number);
-  return `${day} ${MONTHS[month - 1]} ${year}`;
 }
 
 export function Stop(props: StopProps): ReactNode {

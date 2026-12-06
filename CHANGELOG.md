@@ -69,7 +69,7 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   `http-proxy-middleware` 2.0.12, `webpack-dev-server` 5.2.7, `webpack-dev-middleware` 7.4.6, `ws`
   7.5.14 and 8.23.1, `terser` 5.51.4.
 
-### Fixed
+### Documentation
 - Docs: the configuration reference still said a cue, a lesson or a skip restart every session's
   counter, and that `doctor`'s verdict ignores courses; the dashboard guide and the MCP reference
   did not list `nudge_in_course`.
@@ -134,10 +134,6 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   `~/.devcoach` on Windows.
 
 ### Changed
-- **The docs site wears the product's colours**: teal links, buttons and highlights instead of
-  indigo, and in dark mode the dashboard's grey canvas and panels (`#1e1f22` / `#2b2d30`) instead
-  of Docusaurus' defaults. The footer and the share page's TL;DR box follow. Both themes keep WCAG
-  AA contrast for links and button text.
 - **One tagline everywhere.** devcoach introduced itself five different ways ("Progressive
   technical coaching, right inside your AI agent", "Progressive in-context technical
   coaching…", "Progressive technical coach for Claude Code…", …). Every surface now uses the same
@@ -145,6 +141,28 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   yet, drawn from a task your agent just finished*. This covers the npm, Claude Code plugin (+ self-marketplace), Gemini
   extension, `.mcpb`, MCP Registry and Homebrew descriptions, `devcoach --help`, the docs site
   tagline and description, `llms.txt`, and the social card.
+- **A shared lesson introduces devcoach to people who don't have it.** The share page names the
+  sender ("Alex shared a devcoach lesson with you"), and when no dashboard answers a *New to
+  devcoach?* panel follows the import panel: what devcoach does in one sentence, **Install
+  devcoach**, **See how it works**, and a reminder that the link keeps the lesson for later. With a
+  running dashboard the page is unchanged.
+
+### Security
+- **A web page can no longer change your dashboard.** While `devcoach ui` was running, any website
+  could submit a form to several dashboard actions — save the settings, the coaching notebook,
+  restore a backup, edit the knowledge map and its groups, star or answer a lesson — with no click
+  on the dashboard. A page could, for example, rewrite the notebook your agent reads before every
+  lesson, or change the lesson pacing. Every action that writes now refuses a request another site
+  starts (*403*). The docs site's share page keeps working: it only checks that your dashboard is
+  running and opens the import preview, and the lesson is saved by your click on the dashboard.
+- The dashboard answers only requests addressed to `127.0.0.1` or `localhost`: a page served under
+  another name that resolves to your machine (DNS rebinding) can no longer read or change it.
+
+### Documentation
+- **The docs site wears the product's colours**: teal links, buttons and highlights instead of
+  indigo, and in dark mode the dashboard's grey canvas and panels (`#1e1f22` / `#2b2d30`) instead
+  of Docusaurus' defaults. The footer and the share page's TL;DR box follow. Both themes keep WCAG
+  AA contrast for links and button text.
 - **The docs home is a landing page.** It opens with what devcoach does in two lines, the install
   command for your agent (Claude Code, Homebrew, npx, Gemini CLI, Codex CLI, Claude Desktop) with
   a copy button, and a terminal that plays the coaching loop: a task, the agent's reply, the
@@ -166,22 +184,6 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   [Troubleshooting](docs/troubleshooting.md) page, "what to expect" to the coaching guide, branches
   & releases to `CONTRIBUTING.md`. The GIF is recorded from the docs home's demo by
   `scripts/demo-gif.mjs`, and the screenshots workflow refreshes it.
-- **A shared lesson introduces devcoach to people who don't have it.** The share page names the
-  sender ("Alex shared a devcoach lesson with you"), and when no dashboard answers a *New to
-  devcoach?* panel follows the import panel: what devcoach does in one sentence, **Install
-  devcoach**, **See how it works**, and a reminder that the link keeps the lesson for later. With a
-  running dashboard the page is unchanged.
-
-### Security
-- **A web page can no longer change your dashboard.** While `devcoach ui` was running, any website
-  could submit a form to several dashboard actions — save the settings, the coaching notebook,
-  restore a backup, edit the knowledge map and its groups, star or answer a lesson — with no click
-  on the dashboard. A page could, for example, rewrite the notebook your agent reads before every
-  lesson, or change the lesson pacing. Every action that writes now refuses a request another site
-  starts (*403*). The docs site's share page keeps working: it only checks that your dashboard is
-  running and opens the import preview, and the lesson is saved by your click on the dashboard.
-- The dashboard answers only requests addressed to `127.0.0.1` or `localhost`: a page served under
-  another name that resolves to your machine (DNS rebinding) can no longer read or change it.
 
 ## [2.7.1] — 2026-10-08
 
@@ -237,6 +239,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   descriptions now say that a lesson teaches something you don't know yet — the knowledge map is
   there to skip what you already know, not to repeat it. The docs home page shows the three-answer
   feedback line (`y` · `u` · `n`) instead of the old two-answer one.
+
+### Documentation
 - **Docs show courses**: the screenshot fixture carries two demo courses (a cache stampede read off
   the origin's load curve; retry backoff and jitter), each with charts the document draws from
   its own functions, so the Courses list and two course pages appear in the user guide and the
@@ -248,7 +252,7 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [2.6.3] — 2026-09-30
 
-### Changed
+### Documentation
 - Documentation screenshots regenerated: they show the IDE-style dark theme, the teal accent and
   the theme toggle of 2.6.2. No change to the package itself.
 
@@ -276,12 +280,14 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   copy to claude.ai — the one case where course content leaves your machine. The coach now says
   so when it asks, names what the document contains from your own work, and asks again before
   every republish. The privacy page and the courses guide no longer claim otherwise.
-- Docs site dependencies: `qs` 6.15.3 and `image-size` 2.0.4 (lockfile only).
 
 ### Fixed
 - **Theme toggle**: the button now shows the current theme, from the first paint; the choice
   survives navigation when the saved setting is Dark or Light (it was dropped on every page);
   saving Settings, *System* included, clears it; *System* follows an OS change without a reload.
+
+### Documentation
+- Docs site dependencies: `qs` 6.15.3 and `image-size` 2.0.4 (lockfile only).
 
 ## [2.6.1] — 2026-09-28
 
@@ -390,7 +396,7 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   access* permission (asked, refused) is told apart from a dashboard that is really down, and a
   *retry the check* link replaces reloading. The Import button was never affected.
 
-### Changed
+### Documentation
 - Docs: Homebrew page explains that `brew upgrade` updates only the binary (re-run `devcoach install`
   for hooks and skill) and recommends **plugin + Homebrew** for Claude Code users — the plugin keeps the
   coaching wiring current automatically, Homebrew adds the CLI.
@@ -414,9 +420,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   the dashboard's import preview is wider and shows the full lesson.
 
 ### Changed
+- CI: the Homebrew job polls npm for the release tarball for up to 15 minutes (2.1.0 needed a re-run).
+
+### Documentation
 - Docs: the Claude Code plugin is no longer marked Beta; the `.mcpb` extension is marked Beta in the
   sidebar as well.
-- CI: the Homebrew job polls npm for the release tarball for up to 15 minutes (2.1.0 needed a re-run).
 
 ## [2.1.0] — 2026-09-14
 
@@ -534,7 +542,7 @@ content to 0.6.0. Use **0.7.0** (the current `latest` on npm).
 
 ## [0.3.65] — 2026-06-19
 
-### Changed
+### Documentation
 - **Docs**: restructured into chaptered categories (Installation / Using / Reference)
 - **Docs**: installation guidance now recommends method by audience — Homebrew for developers, Claude Code plugin or `.mcpb` for non-experts
 
@@ -542,7 +550,7 @@ content to 0.6.0. Use **0.7.0** (the current `latest` on npm).
 
 ## [0.3.64] — 2026-06-19
 
-### Changed
+### Documentation
 - **Docs**: split install instructions by method into dedicated pages (plugin, npx, Homebrew, `.mcpb`, claude.ai web)
 
 ---
@@ -552,7 +560,7 @@ content to 0.6.0. Use **0.7.0** (the current `latest` on npm).
 ### Added
 - **Plugin**: devcoach is now distributable as a Claude Code plugin (MCP server + Stop hooks + skill in one bundle)
 
-### Changed
+### Documentation
 - **Docs**: deepened the Why manifesto — how learning itself changes in the AI era
 
 ---
@@ -560,10 +568,10 @@ content to 0.6.0. Use **0.7.0** (the current `latest` on npm).
 ## [0.3.62] — 2026-06-18
 
 ### Added
-- **Docs**: `docs/why.md` — the full rationale for why devcoach exists
 - **CI**: CycloneDX SBOM and SHA256 checksums attached to every GitHub release
 
-### Changed
+### Documentation
+- **Docs**: `docs/why.md` — the full rationale for why devcoach exists
 - **Docs**: refreshed install methods; corrected MCP `remove` scope
 
 ---
@@ -573,7 +581,7 @@ content to 0.6.0. Use **0.7.0** (the current `latest` on npm).
 ### Fixed
 - **CI**: Sonar coverage reporting; raised coverage baseline and restored badges
 
-### Added
+### Documentation
 - **Docs**: Homebrew install method documented
 
 ---

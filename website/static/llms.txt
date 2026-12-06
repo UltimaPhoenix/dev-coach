@@ -2,7 +2,7 @@
 
 > devcoach is a free, open-source MCP (Model Context Protocol) server that runs on your machine, next to your AI coding agent. When your agent finishes a task and a lesson is due, devcoach teaches you one short lesson on something that task touched and you don't know yet. A private knowledge map of what you already know keeps each lesson at your level.
 
-- **When lessons come.** The pace is yours to set. By default: one lesson cue about every 10 interactions in a chat session, at most 2 lessons a day, at least 4 hours apart. Every number is a setting. Lesson cues pause while a course is in progress.
+- **When lessons come.** The pace is yours to set. By default: one lesson cue about every 10 interactions in a chat session, at most 2 lessons a day, at least 4 hours apart. Every number is a setting, and cues can be turned off (`devcoach set nudge off`): asking for a lesson still works. A lesson never interrupts a course in progress.
 - **Which agents.** devcoach wires automatic lessons only into Claude Code (through the plugin or `devcoach install`), Gemini CLI (beta) and Codex CLI (beta; its hooks run only after you trust them), which also get the devcoach skill. Claude Desktop and other MCP agents (Cursor, Windsurf, Cline, Continue, Zed) get devcoach's tools only: say "set up devcoach" once, then ask for a lesson ("teach me something from what we just did"). claude.ai web is not supported: it cannot reach a local MCP server. Every agent on one computer shares the same profile and lessons.
 - **The first time.** After your first task devcoach offers to set up your profile and asks how: Automatic (recommended), Automatic (Deep), Guided, or Import backup.
 - **Your data.** It lives in `~/.devcoach/`: a SQLite database (`coaching.db`), the coaching notebook (`learning-state.md`) and your course files (`courses/`). No account, no telemetry, no update check. devcoach makes one kind of network request, and only when you ask: importing a lesson from a web address. Your data leaves the machine only when you share a lesson or publish a course; as with anything in a session, what your agent reads from devcoach becomes part of its conversation with its model.
@@ -57,6 +57,7 @@ The methods in the order the docs list them; the Claude Code plugin is the recom
 ## Optional
 
 - [Vision & roadmap](https://ultimaphoenix.github.io/dev-coach/vision): free, local, open source and not for sale; what has shipped and what is being explored next.
+- [What's new](https://ultimaphoenix.github.io/dev-coach/news): a short list of what changed in the latest releases, with their dates; the changelog in the repository has all the details, with the patch releases and the documentation and security changes.
 - [The whole documentation in one file](https://ultimaphoenix.github.io/dev-coach/llms-full.txt): every page above as Markdown, in this order.
 - [Source code on GitHub](https://github.com/UltimaPhoenix/dev-coach): source, issues and releases.
 - [devcoach on npm](https://www.npmjs.com/package/devcoach): the `devcoach` package.

@@ -5,14 +5,15 @@
 //   chat, a matrix) gets it as a bold line; a chat line starts with its speaker; Choices lists its
 //   options with the one picked; a timeline's Stop becomes a list item that starts with its version,
 //   its date (or "next", "exploring") and its title, linked; one that names a changelog entry takes
-//   them from the changelog (changelog.ts), as the page does;
+//   them from the changelog (changelog.ts), as the page does; ReleaseNotes becomes the news page's
+//   list, from the same changelog;
 // - every other component tag is dropped and its children stay; MDX imports, exports and comments,
 //   <Head> blocks and images are dropped;
 // - links to other pages, to `#anchors` and to `/paths` become full URLs of the site.
 // Code (fenced blocks and `inline` spans) is copied as it is. Node built-ins only, so `npm test`
 // runs it without an install (llmsFull.test.ts).
 import * as path from "node:path";
-import { type Changelog, whenShipped } from "./changelog.ts";
+import { type Change, type Changelog, whenShipped } from "./changelog.ts";
 
 /** The route of a doc file under docs/: `install/index.md` → `install`, `index.mdx` → ``. */
 export function docRoute(relPath: string): string {
@@ -121,6 +122,7 @@ function openingText(tag: Tag, changelog?: Changelog): string {
     const to = attr(tag.attrs, "to");
     return `\n- **${when ? `${when}: ` : ""}${to ? `[${title}](${to})` : title}** `;
   }
+  if (tag.name === "ReleaseNotes") return changelog ? releaseNotesMarkdown(changelog) : "";
   if (tag.name === "Choices") {
     const list = tag.attrs.match(/options=\{\s*\[([\s\S]*?)\]\s*\}/)?.[1] ?? "";
     const options = [...list.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
@@ -131,6 +133,15 @@ function openingText(tag: Tag, changelog?: Changelog): string {
   if (tag.selfClosing) return "";
   const label = attr(tag.attrs, "label") ?? attr(tag.attrs, "title");
   return label ? `\n\n**${label}**\n\n` : "";
+}
+
+/** The news page's list as Markdown: what is not released yet, then each release, newest first. */
+export function releaseNotesMarkdown(changelog: Changelog): string {
+  const list = (changes: Change[]) =>
+    changes.length ? changes.map((change) => `- ${change.group}: ${change.title}`).join("\n") : "- Small fixes and updates only, listed in the changelog.";
+  const blocks = changelog.releases.map((release) => `**${release.version}** · ${release.date}\n\n${list(release.changes)}`);
+  if (changelog.upcoming.length) blocks.unshift(`**Next release** · not released yet\n\n${list(changelog.upcoming)}`);
+  return `\n\n${blocks.join("\n\n")}\n\n`;
 }
 
 /** Drops a page's MDX imports and exports: a statement runs until its brackets close. */

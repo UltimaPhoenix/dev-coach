@@ -1,7 +1,7 @@
 ---
 title: Vision & roadmap
 sidebar_label: Vision & roadmap
-description: "Free, local, open source and not for sale. Shipped: lesson sharing and courses. Exploring: a learning path across topics, and a course offered when a topic keeps coming back."
+description: "Free, local, open source and not for sale. Shipped: lesson sharing, courses and a lesson card in the format you choose. Exploring: a learning path across topics, a course offered when a topic keeps coming back, and a 3.0 that runs as CLI only or MCP only."
 keywords: [devcoach roadmap, open source AI coaching, learning paths, developer knowledge map]
 ---
 
@@ -29,7 +29,8 @@ Using devcoach costs nothing, at home or at work, and always will.
 </Card>
 <Card title="Unobtrusive by default">
 
-One short lesson when one is due, at a pace you set. Nothing to open or maintain.
+One short lesson when one is due, at a pace you set, or only when you ask for one. Nothing to open
+or maintain.
 
 </Card>
 </Cards>
@@ -52,24 +53,28 @@ covered; if that is ever your case, open an issue and it will be considered case
 ## Roadmap
 
 What has shipped, what comes next, and the ideas we're exploring. The ideas are not a commitment.
+Each release, change by change, is on [What's new](./news.md).
 
 <Timeline
   label="devcoach releases with their dates, then what comes next"
   caption={<>Release dates from the <a href="https://github.com/UltimaPhoenix/dev-coach/blob/main/CHANGELOG.md">changelog</a>.</>}
 >
-<Stop version="1.0" date="2026-08-27" title="First stable release" to="/install">Claude Code plugin; Gemini CLI and Codex CLI (beta).</Stop>
 <Stop version="2.1.0" date="2026-09-14" title="Lesson sharing" to="/usage/sharing">A lesson travels as text, a link or a file.</Stop>
 <Stop version="2.5.0" date="2026-09-28" title="Courses" to="/usage/courses">Step by step, from a lesson you couldn't follow.</Stop>
 <Stop version="2.7.0" date="2026-10-06" title="Guided setup" to="/install/claude-code-plugin">`/devcoach:setup`; `doctor` checks Claude Desktop.</Stop>
 <Stop entry="Windows, in one line" title="Windows" to="/install/windows">A one-line installer, and Scoop (beta).</Stop>
-<Stop when="exploring" status="exploring" title="Ideas" to="#exploring">A learning path; a course when a topic keeps coming back.</Stop>
+<Stop entry="The lesson card comes in devcoach's teal" title="Lesson card formats" to="/usage/coaching#choosing-how-the-card-looks">A quote in devcoach's teal; four formats to choose from.</Stop>
+<Stop when="exploring" status="exploring" title="Ideas" to="#exploring">A learning path; a course when a topic keeps coming back; a 3.0 that is CLI only or MCP only.</Stop>
 </Timeline>
+
+**In progress:** in the Claude Desktop chat, the lesson card drawn by devcoach itself, in the format
+you chose, instead of the plain quote the model writes. It is still being checked in the app.
 
 ### Exploring
 
-Two directions we find interesting, written down to invite discussion.
+Three directions we find interesting, written down to invite discussion.
 
-<Cards columns={2}>
+<Cards columns={3}>
 <Card title="A learning path across topics">
 
 devcoach already knows where you're weak: topics with low confidence on your knowledge map, lessons
@@ -83,6 +88,12 @@ after.
 Today the coach offers a [course](./usage/courses.md) once, when you answer *couldn't follow* under a
 lesson, or starts one when you ask. The idea is to offer one by itself when the same topic keeps
 getting ❌.
+
+</Card>
+<Card title="3.0: CLI only, or MCP only">
+
+Today devcoach needs both an MCP server and a CLI. The idea for a 3.0 is to offer either one alone:
+all CLI, or all MCP for agents that support the MCP protocol's extensions.
 
 </Card>
 </Cards>

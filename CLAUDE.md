@@ -653,7 +653,12 @@ release run is dispatched:
    does not do this. It is also what updates the roadmap: every `<Stop entry="…">` in
    `docs/vision.md` whose entry is in that section turns from "next" into a shipped stop with that
    version and date. Do not reword the bold title of an entry a stop points at
-   (`npm test --prefix website` fails if a stop's entry is gone).
+   (`npm test --prefix website` fails if a stop's entry is gone). Docs-only changes (the docs site,
+   the README, the guides, nothing in the product) go under `### Documentation`: the site's *What's
+   new* page (`docs/news.md`) lists every other group's bold titles but neither that group nor
+   `### Security`, so the heading is how it tells them apart. It does not list patch releases
+   either (`isPatchRelease`: x.y.1 and up are fixes); a line at its foot sends the reader to the
+   changelog for all of it.
 2. **The roadmap (`docs/vision.md`)**: read it once. Keep the timeline to about six stops: when one
    ships and the row gets crowded, drop the oldest. For the release after this one, add a stop
    that names its headline changelog entry as soon as that entry exists under `## [Unreleased]`;

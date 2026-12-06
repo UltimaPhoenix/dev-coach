@@ -69,6 +69,7 @@ const sidebars: SidebarsConfig = {
       items: ["troubleshooting", "faq", "glossary"],
     },
     "vision",
+    "news",
   ],
 };
 
