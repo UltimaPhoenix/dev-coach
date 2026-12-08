@@ -6,6 +6,14 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [2.12.2] — 2026-12-09
+
+### Documentation
+- **The install pages show today's `devcoach doctor`.** The output on the Homebrew, npx, Codex
+  CLI, Gemini CLI, plugin and Claude Desktop pages was captured with 2.7.1 and had no *Skills*
+  section. The script that takes the rest of the CLI output now takes these too, each in a test
+  home laid out the way that install method lays devcoach out, so they follow every release.
+
 ## [2.12.1] — 2026-12-08
 
 ### Fixed

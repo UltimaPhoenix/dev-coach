@@ -13,7 +13,6 @@ import TabItem from "@theme/TabItem";
 import Terminal from "@site/src/components/Terminal";
 import cli from "@site/src/data/cli-output.json";
 
-export const doctorPlugin = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n\u001b[1mEnvironment\u001b[22m\n  \u001b[32m✓\u001b[39m Node 24.22.3 via nvm (≥ 24)\n  \u001b[32m✓\u001b[39m this devcoach: claude-plugin (~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1/node_modules/devcoach)\n  \u001b[32m✓\u001b[39m Runtime: devcoach plugin · devcoach 2.7.1 · ~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1\n\u001b[1m\nClaude Code wiring\u001b[22m\n  \u001b[32m✓\u001b[39m hooks provided by the devcoach plugin\n  \u001b[32m✓\u001b[39m Claude Code skill bundled with the plugin\n\u001b[1m\nDatabase & pacing\u001b[22m\n  \u001b[32m✓\u001b[39m database opens (~/.devcoach/coaching.db)\n  \u001b[32m✓\u001b[39m schema v6, last upgraded by devcoach 2.7.1\n  \u001b[32m✓\u001b[39m onboarding complete\n    settings: max_per_day=2 · min_gap_minutes=240 · nudge_every=10 · nudge_scope=session\n    pacing: 0 session(s) counted, 0 interaction(s) total\n  \u001b[32m✓\u001b[39m rate limit: allowed\n\u001b[1m\nVerdict\u001b[22m\n  \u001b[33m→\u001b[39m the next eligible stop would NOT cue a lesson:\n      · pacing: next stop would be 1/10\n      · rate limit: allowed";
 
 Find the message on your screen in this table and follow its link; with no message at all, start
 with [`devcoach doctor`](#doctor).
@@ -71,7 +70,7 @@ a terminal: [plugin page](./install/claude-code-plugin.md#troubleshooting)).
 
 <Terminal
   command="node …/scripts/launch.mjs doctor"
-  output={doctorPlugin}
+  output={cli.doctorPlugin}
   maxLines={11}
   caption="The Claude Code plugin, through its launcher. It adds a Runtime line; the hooks and the skill come from the plugin, and its server needs no entry of its own."
 />
