@@ -6,6 +6,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [2.12.0] — 2026-12-08
+
 ### Added
 - **Choose the language of lessons and courses: `language`.** `auto`, the default, keeps
   lessons and courses in the language you write to your agent in. A language tag (`it`, `en`,
@@ -45,6 +47,7 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   beside the other two, and a line under the sample names the language lessons are written in.
   One *Save settings* under the groups applies them all, as before. *Backup & Restore* is a
   single row of four actions under the form, and the coaching notebook stays last.
+- Dependencies: tooling: Biome 2.6.10; docs site: DOMPurify 3.5.1, marked 18.4.0.
 
 ### Fixed
 - **The saved lesson is the one you read.** The card in the chat and the lesson devcoach saves
@@ -89,6 +92,10 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 - `devcoach doctor` shows the time of a pending cue, and the hook debug log its lines, in your
   local time.
 - The share page on the docs site shows the day a lesson was shared on the reader's calendar.
+
+### Documentation
+- The roadmap has a stop for the language of lessons and courses, and the screenshots show the
+  grouped Settings page and the new line of counts on the Profile page.
 
 ## [2.11.1] — 2026-12-06
 
