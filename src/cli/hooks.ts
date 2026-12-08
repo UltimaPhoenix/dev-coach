@@ -21,6 +21,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
+import { localIso } from "../core/time";
 
 /**
  * Which agent CLI invoked the hook. Selected by the subcommand the installed config
@@ -98,7 +99,7 @@ function hookDebugLog(hook: string, sessionId: string | null, msg: string): void
     if (existsSync(file) && statSync(file).size > 256 * 1024) writeFileSync(file, "");
     appendFileSync(
       file,
-      `${new Date().toISOString()} ${hook} ${(sessionId ?? "-").slice(0, 8)} ${msg}\n`,
+      `${localIso(new Date())} ${hook} ${(sessionId ?? "-").slice(0, 8)} ${msg}\n`,
     );
   } catch {
     // best-effort only

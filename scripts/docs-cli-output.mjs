@@ -227,7 +227,8 @@ function main() {
       // Claude Code, when linked: no update check, no telemetry from the throwaway home.
       DISABLE_AUTOUPDATER: "1",
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-      ...(process.env.TZ ? { TZ: process.env.TZ } : {}),
+      // Dates and times are shown in the local timezone: one zone, whatever machine captures.
+      TZ: "UTC",
     };
     const tilde = (text) =>
       homes

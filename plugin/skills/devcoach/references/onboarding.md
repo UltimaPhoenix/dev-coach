@@ -183,7 +183,7 @@ this structure:
 
 ```markdown
 # devcoach — Coaching Notebook
-_Last updated: [ISO timestamp]_
+_Last updated: [get_onboarding's time.now]_
 
 ## Observations
 [Specific, real notes about this user: background, how they work across their

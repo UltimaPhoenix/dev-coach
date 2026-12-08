@@ -19,6 +19,7 @@ import {
   CourseStatusSchema,
   CourseStepKindSchema,
   CourseStepStatusSchema,
+  type CourseWithSteps,
   confidenceInputSchema,
   FeedbackSchema,
   type Language,
@@ -50,6 +51,7 @@ import {
   sharedLessonFilename,
 } from "../core/share";
 import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
+import { isDateBound, localClock, localIso } from "../core/time";
 import { readLessonFormat, readSkill, readSkillReferences } from "../skill";
 import { VERSION } from "../version";
 
@@ -216,6 +218,12 @@ const IMPORT_REPLY_CHECK =
   "works as usual; it does not count against the daily limit). If topic_tracked is false, offer " +
   "to track the topic with add_topic — only on confirmation.";
 
+/** A `get_lessons` date bound: a local date or an ISO 8601 date-time, as core/time reads them. */
+const dateBound = z
+  .string()
+  .refine(isDateBound, "Use YYYY-MM-DD or an ISO 8601 date-time such as 2026-12-06T14:30")
+  .nullish();
+
 const deepScanOutput = z.object({
   window_months: z.number().int(),
   cutoff: z.string(),
@@ -230,6 +238,36 @@ const deepScanOutput = z.object({
     }),
   ),
 });
+
+// ── Times the model reads ────────────────────────────────────────────────────
+// Stored times are UTC instants. The model gets them on the user's clock, as the same instant with
+// its offset (`2026-12-05T23:30:00Z` → `2026-12-06T00:30:00+01:00`): the date it repeats, compares
+// with `time.now` or turns into a `date_from` is then the user's, with no conversion to get wrong.
+
+const localOrNull = (instant: string | null): string | null =>
+  instant == null ? null : localIso(instant);
+
+function lessonForModel<T extends { timestamp: string }>(lesson: T): T {
+  return { ...lesson, timestamp: localIso(lesson.timestamp) };
+}
+
+function stepForModel<T extends { done_at: string | null }>(step: T): T {
+  return { ...step, done_at: localOrNull(step.done_at) };
+}
+
+function courseForModel<T extends CourseWithSteps>(course: T): T {
+  return {
+    ...course,
+    created_at: localIso(course.created_at),
+    updated_at: localIso(course.updated_at),
+    completed_at: localOrNull(course.completed_at),
+    steps: course.steps.map(stepForModel),
+  };
+}
+
+function projectsForModel<T extends { last_activity: string | null }>(projects: T[]): T[] {
+  return projects.map((p) => ({ ...p, last_activity: localOrNull(p.last_activity) }));
+}
 
 // ── JSON resource helper ─────────────────────────────────────────────────────
 
@@ -293,7 +331,8 @@ function briefingPayload(): Payload {
         compat: db.compatOf(c),
       };
     });
-    return { ...data, notebook, notebook_path: db.LEARNING_STATE_PATH };
+    // The model has no clock: `time` is what it dates the notebook with and calls "today".
+    return { ...data, notebook, notebook_path: db.LEARNING_STATE_PATH, time: localClock() };
   } catch (err) {
     return { error: String(err) };
   }
@@ -344,11 +383,12 @@ function onboardingPayload(): Payload {
       notebook_ready: notebookReady,
       needs_onboarding: !(knowledgeReady && notebookReady),
       detected_stack: detected,
-      detected_projects: scan.projects,
+      detected_projects: projectsForModel(scan.projects),
       scanned_projects: scan.scanned_projects,
       default_topics: db.DEFAULT_PROFILE,
       context_ready: git.branch !== null,
       notebook_path: db.LEARNING_STATE_PATH,
+      time: localClock(),
       next_step: onboardingNextStep(
         knowledgeReady,
         notebookReady,
@@ -480,9 +520,12 @@ export function createServer(): McpServer {
         // here — after the tool-approval pause the model re-printed the echo,
         // doubling the card.
         return {
-          content: [txt(`Lesson saved. ${replyCheck}`), txt(JSON.stringify(lesson))],
+          content: [
+            txt(`Lesson saved. ${replyCheck}`),
+            txt(JSON.stringify(lessonForModel(lesson))),
+          ],
           structuredContent: {
-            ...lesson,
+            ...lessonForModel(lesson),
             reply_check: replyCheck,
             lesson_format: settings.lesson_format,
           },
@@ -527,9 +570,15 @@ export function createServer(): McpServer {
       title: "Get Lessons",
       description:
         "Query the coaching lesson history. All filters combine. period defaults to all; " +
-        "date_from/date_to override period; limit caps results newest-first (0 = all).",
+        "date_from/date_to override period; limit caps results newest-first (0 = all). Each " +
+        "timestamp is on the user's clock, with its UTC offset: its date is the user's date.",
       inputSchema: z.object({
-        period: z.enum(["today", "week", "month", "year", "all"]).nullish().describe("Time window"),
+        period: z
+          .enum(["today", "week", "month", "year", "all"])
+          .nullish()
+          .describe(
+            "Whole local calendar days, today included: today, or the last 7 / 30 / 365 days",
+          ),
         category: z.string().nullish().describe("Filter by a category tag, e.g. 'python'"),
         level: z.enum(["junior", "mid", "senior"]).nullish().describe("Filter by difficulty level"),
         project: z.string().nullish().describe("Fuzzy match on git project"),
@@ -556,11 +605,13 @@ export function createServer(): McpServer {
           .string()
           .nullish()
           .describe("Full-text search over title, topic_id, summary, body and the sender's name"),
-        date_from: z.string().nullish().describe("ISO date/datetime lower bound"),
-        date_to: z
-          .string()
-          .nullish()
-          .describe("ISO date/datetime upper bound (date-only = end-of-day)"),
+        date_from: dateBound.describe(
+          "Lower bound: a local date (YYYY-MM-DD, from its local midnight) or an ISO date-time " +
+            "(local time unless it ends in Z or an offset)",
+        ),
+        date_to: dateBound.describe(
+          "Upper bound, same forms (a date includes its whole local day)",
+        ),
         limit: z.number().int().default(10).describe("Max lessons, newest first. Pass 0 for all."),
       }),
       annotations: {
@@ -593,7 +644,7 @@ export function createServer(): McpServer {
             per_page: args.limit,
           }),
         );
-        return jsonText(lessons);
+        return jsonText(lessons.map(lessonForModel));
       } catch {
         return jsonText([]);
       }
@@ -1091,7 +1142,12 @@ export function createServer(): McpServer {
     },
     (args) => {
       try {
-        return structured({ ...scanRecentProjectWindow(args.months) });
+        const scan = scanRecentProjectWindow(args.months);
+        return structured({
+          ...scan,
+          cutoff: localIso(scan.cutoff),
+          candidates: projectsForModel(scan.candidates),
+        });
       } catch (err) {
         return errResult(`preview_deep_scan failed: ${err}`);
       }
@@ -1114,8 +1170,9 @@ export function createServer(): McpServer {
       title: "Lesson Briefing",
       description:
         "Everything needed before delivering a lesson, in ONE call: onboarding status, rate limit, " +
-        "taught topics, knowledge profile, the coaching notebook text and its notebook_path. Same " +
-        "data as the devcoach://briefing resource — call the tool, it needs no server name.",
+        "taught topics, knowledge profile, the coaching notebook text and its notebook_path, and " +
+        "the user's local time. Same data as the devcoach://briefing resource — call the tool, it " +
+        "needs no server name.",
       inputSchema: z.object({}),
       annotations: readOnly("Lesson Briefing"),
     },
@@ -1128,8 +1185,9 @@ export function createServer(): McpServer {
       title: "Onboarding Status & Detected Stack",
       description:
         "Onboarding status (knowledge_ready, notebook_ready, needs_onboarding), the stack detected " +
-        "across the full Claude Code history with per-project provenance, the default topics and " +
-        "the notebook_path. Same data as the devcoach://onboarding resource.",
+        "across the full Claude Code history with per-project provenance, the default topics, " +
+        "the notebook_path and the user's local time. Same data as the devcoach://onboarding " +
+        "resource.",
       inputSchema: z.object({}),
       annotations: readOnly("Onboarding Status & Detected Stack"),
     },
@@ -1249,7 +1307,11 @@ export function createServer(): McpServer {
             ? await fetchSharedInput(args.payload)
             : args.payload;
         const result = db.withConnection((c) => coach.importSharedInput(c, raw));
-        return structured({ ...result, reply_check: IMPORT_REPLY_CHECK });
+        return structured({
+          ...result,
+          lesson: result.lesson && lessonForModel(result.lesson),
+          reply_check: IMPORT_REPLY_CHECK,
+        });
       } catch (err) {
         if (err instanceof ShareInputError) return errResult(`import_lesson: ${err.message}`);
         return errResult(`import_lesson failed: ${err}`);
@@ -1366,7 +1428,7 @@ export function createServer(): McpServer {
         });
         const language = languagePayload(created.language);
         return structured({
-          ...created.course,
+          ...courseForModel(created.course),
           course_dir: courses.courseDir(created.course.id),
           document_path: courses.documentPath(created.course.id),
           seed_context: created.seed
@@ -1426,9 +1488,10 @@ export function createServer(): McpServer {
             anchor: args.anchor,
             after: args.after,
           });
-          return { ...courses.getCourse(c, args.course_id), step };
+          const course = courses.getCourse(c, args.course_id);
+          return { ...(course && courseForModel(course)), step: stepForModel(step) };
         });
-        return structured(out as Record<string, unknown>);
+        return structured(out);
       } catch (err) {
         return errResult(`add_course_step failed: ${err}`);
       }
@@ -1479,7 +1542,7 @@ export function createServer(): McpServer {
             } not found — call get_courses`,
           );
         }
-        return structured(out);
+        return structured(courseForModel(out));
       } catch (err) {
         return errResult(`update_course_progress failed: ${err}`);
       }
@@ -1513,7 +1576,10 @@ export function createServer(): McpServer {
           return courses.listCourses(c, { lesson_id: args.lesson_id, status: args.status });
         });
         return structured({
-          courses: list.map((course) => ({ ...course, course_dir: courses.courseDir(course.id) })),
+          courses: list.map((course) => ({
+            ...courseForModel(course),
+            course_dir: courses.courseDir(course.id),
+          })),
         });
       } catch {
         return structured({ courses: [] });
@@ -1581,7 +1647,9 @@ export function createServer(): McpServer {
       try {
         return jsonResource(
           uri,
-          db.withConnection((c) => db.getLessons(c, { period: "week", page: 1, per_page: 10 })),
+          db
+            .withConnection((c) => db.getLessons(c, { period: "week", page: 1, per_page: 10 }))
+            .map(lessonForModel),
         );
       } catch (err) {
         return jsonResource(uri, [{ error: String(err) }]);
@@ -1692,7 +1760,7 @@ export function createServer(): McpServer {
         const lessonId = String(variables.lesson_id);
         const lesson = db.withConnection((c) => db.getLessonById(c, lessonId));
         if (!lesson) return jsonResource(uri, { error: `Lesson '${lessonId}' not found` });
-        return jsonResource(uri, lesson);
+        return jsonResource(uri, lessonForModel(lesson));
       } catch (err) {
         return jsonResource(uri, { error: String(err) });
       }
