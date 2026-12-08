@@ -11,13 +11,19 @@
   var rtfExact = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
   var COMPACT_BELOW = 120; // cell width (px) under which the compact form is used
 
+  /* The number of the calendar day an instant falls on for the user: its year, month and day as
+     the browser's timezone reads them (getFullYear, getMonth and getDate are local), counted on
+     a ruler that has no clock changes. Date.UTC is only that ruler, nothing is converted to UTC:
+     two instants on the same local day get the same number, the next day the next one. */
+  function localDayNumber(date) {
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  }
+
   /* Calendar days, not 24-hour blocks: a lesson at 23:00 read at 08:00 the next morning is
-     "yesterday". Both dates go through their local Y/M/D, so a DST day of 23 or 25 hours still
-     counts as one. */
+     "yesterday", one at 00:30 read at 23:00 is "today", and a day of 23 or 25 hours (a clock
+     change) is still one day. */
   function calendarDays(date, now) {
-    var from = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-    var to = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    return Math.round((to - from) / 86400000);
+    return localDayNumber(now) - localDayNumber(date);
   }
 
   function parts(iso) {
@@ -39,8 +45,10 @@
     if (p.days === 0)   return 'today';
     if (p.days === 1)   return 'yesterday';
     if (p.days < 7)     return rtfAuto.format(-p.days, 'day');
-    if (p.months < 1)   return rtfExact.format(-Math.floor(p.days / 7), 'week');
-    if (p.months < 2)   return rtfExact.format(-p.months, 'month');
+    /* Weeks up to four, and to the end of the same month: November 20 read on December 3 is
+       13 days, "1 week ago", not "1 month ago" because the month's name changed. */
+    if (p.days < 28 || p.months < 1) return rtfExact.format(-Math.floor(p.days / 7), 'week');
+    if (p.months < 2)   return rtfExact.format(-1, 'month');
     return absoluteDate(iso, 'long');
   }
 

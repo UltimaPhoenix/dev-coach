@@ -65,7 +65,7 @@ dev-coach/
 │   │   ├── runtime.ts      # where devcoach runs from: classifyPath (channel × Node manager × OS), describeRuntime, the stderr startup line,
 │   │   │                   #   doctorHint (channel → the diagnostic the dashboard's first-run / empty states show)
 │   │   ├── text.ts         # stripControlChars(+Inline/Deep): escape sequences + control chars out of someone else's text
-│   │   ├── time.ts         # the local clock: localDate/localDateTime, startOfLocalDay, rangeStart/rangeEnd, localClock
+│   │   ├── time.ts         # the local clock: localDate/localDateTime/localIso, startOfLocalDay, lastLocalDays, rangeStart/rangeEnd, localClock
 │   ├── mcp/server.ts       # McpServer: 25 tools + 11 resources + devcoach_instructions prompt
 │   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
 │   │                       #   install.ts (install/uninstall/doctor) + mcp-command.ts (resolveCommand, chooseServerCommand, checkServerCommand)
@@ -547,12 +547,21 @@ hook (verified empirically) — hence priming-first design; blocks are the rare 
   server and the dashboard server show them, and cut days, on the process's clock (the system
   zone; `TZ` overrides): `localDate` (`2026-12-06`) and `localDateTime`
   (`2026-12-06 00:30 +01:00`: the offset says whose clock), never `.slice(0, 10)` on a timestamp.
-  Calendar days are local and computed with the calendar (`startOfLocalDay`: a DST day is 23 or
-  25 hours); filter bounds become stored-shape UTC (`rangeStart`, `rangeEnd` exclusive) before
-  SQL. Rolling windows stay durations: the rate limit, `week`/`month`/`year`, the stats'
-  `lessons_last_24h`/`lessons_last_7_days` — never call one "today". The browser formats in its
-  own zone (`relative-time.js`: calendar days, minutes elapsed). Tests run under `TZ=UTC`
-  (`tests/setup.ts`); `tests/local-time.test.ts` sets its own zones.
+  **The principle is the user's date**: whatever is shown as a date, or cut into days, is a local
+  calendar day, computed with the calendar (`startOfLocalDay`: a DST day is 23 or 25 hours).
+  A period is whole local days, today included (`lastLocalDays`: `today` 1, `week` 7, `month`
+  30, `year` 365), so it cuts where the dates the user reads change; the stats'
+  `lessons_today` / `lessons_this_week` are those same cuts. Filter bounds become stored-shape
+  UTC (`rangeStart`, `rangeEnd` exclusive) before SQL. **What the model reads is local too**:
+  `lessonForModel` / `courseForModel` in `mcp/server.ts` turn every time a tool or a resource
+  returns into `localIso` (`2026-12-06T00:30:00+01:00`, the same instant), so it never converts.
+  A stored value with no zone is UTC (`parseToUtc`). The one duration is the pacing: the rate
+  limit counts the last 24 hours and the minutes since the last lesson (a calendar day would
+  allow more lessons around midnight), and its count is `lessons_last_24h`, never called
+  "today". What leaves the machine stays UTC (a share's `shared_at`, backups). The browser
+  formats in its own zone (`relative-time.js`: `localDayNumber` counts calendar days, minutes
+  are elapsed). Tests run under `TZ=UTC` (`tests/setup.ts`); `tests/local-time.test.ts` sets
+  its own zones.
 - **The docs describe the version they ship with** (`docs/`, `website/`). The released site is built
   from `main` at each release and `/next/` from `develop`, from the same sources, so a page never
   names the release a feature arrives in ("from 2.8.0") and never shows an unreleased version number.

@@ -106,7 +106,7 @@ They combine: `devcoach lessons --period week --level senior --starred`.
 
 | Option | Values |
 |---|---|
-| `--period` | `today` (from your midnight), `week`, `month`, `year` (the last 7, 30, 365 days), `all` (default) |
+| `--period` | `today`, `week`, `month`, `year` (your last 1, 7, 30, 365 calendar days, today included), `all` (default) |
 | `--level` | `junior`, `mid`, `senior` |
 | `--feedback` | `know`, `understood`, `dont_know`, `none` (no answer yet) |
 | `--starred` `--imported` `--from <name>` | Only starred lessons; only lessons shared with you; only those one person shared. |
@@ -176,7 +176,7 @@ A `nudge_every` of 0 turns lesson cues off. What each setting does:
 <Terminal
   command="devcoach stats"
   output={cli.stats}
-  caption="Total lessons counts the lessons shared with you too. The last 24h and the last 7 days count only your own lessons: the same lessons max_per_day counts."
+  caption="Total lessons counts the lessons shared with you too; the other counts are your own lessons only. Today and the last 7 days are days on your calendar. The daily limit counts the last 24 hours, not the calendar day."
 />
 
 ## Backup, export & import

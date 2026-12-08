@@ -102,8 +102,9 @@ server's client-specific name. Older server without `get_briefing` → read the
   it is internal. One briefing read covers the whole context window; do not re-read
   for later lessons in the same window.
 - `time` — the user's clock (`now`, local ISO 8601 with its UTC offset; `zone`): you have
-  none, so every date you write or call "today" comes from it, and the UTC `timestamp` of a
-  lesson is shown in it.
+  none, so every date you write or call "today" comes from it. The times devcoach returns (a
+  lesson's `timestamp`, a course's dates) are already on that clock: say their date as it is
+  written, never convert it.
 
 ## When to activate
 

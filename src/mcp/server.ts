@@ -20,6 +20,7 @@ import {
   CourseStatusSchema,
   CourseStepKindSchema,
   CourseStepStatusSchema,
+  type CourseWithSteps,
   confidenceInputSchema,
   FeedbackSchema,
   LESSON_FORMATS,
@@ -47,7 +48,7 @@ import {
   sharedLessonFilename,
 } from "../core/share";
 import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
-import { isDateBound, localClock } from "../core/time";
+import { isDateBound, localClock, localIso } from "../core/time";
 import { readLessonFormat, readSkill, readSkillReferences } from "../skill";
 import { VERSION } from "../version";
 
@@ -197,6 +198,36 @@ const deepScanOutput = z.object({
   ),
 });
 
+// ── Times the model reads ────────────────────────────────────────────────────
+// Stored times are UTC instants. The model gets them on the user's clock, as the same instant with
+// its offset (`2026-12-05T23:30:00Z` → `2026-12-06T00:30:00+01:00`): the date it repeats, compares
+// with `time.now` or turns into a `date_from` is then the user's, with no conversion to get wrong.
+
+const localOrNull = (instant: string | null): string | null =>
+  instant == null ? null : localIso(instant);
+
+function lessonForModel<T extends { timestamp: string }>(lesson: T): T {
+  return { ...lesson, timestamp: localIso(lesson.timestamp) };
+}
+
+function stepForModel<T extends { done_at: string | null }>(step: T): T {
+  return { ...step, done_at: localOrNull(step.done_at) };
+}
+
+function courseForModel<T extends CourseWithSteps>(course: T): T {
+  return {
+    ...course,
+    created_at: localIso(course.created_at),
+    updated_at: localIso(course.updated_at),
+    completed_at: localOrNull(course.completed_at),
+    steps: course.steps.map(stepForModel),
+  };
+}
+
+function projectsForModel<T extends { last_activity: string | null }>(projects: T[]): T[] {
+  return projects.map((p) => ({ ...p, last_activity: localOrNull(p.last_activity) }));
+}
+
 // ── JSON resource helper ─────────────────────────────────────────────────────
 
 function jsonResource(uri: URL, payload: unknown) {
@@ -308,7 +339,7 @@ function onboardingPayload(): Payload {
       notebook_ready: notebookReady,
       needs_onboarding: !(knowledgeReady && notebookReady),
       detected_stack: detected,
-      detected_projects: scan.projects,
+      detected_projects: projectsForModel(scan.projects),
       scanned_projects: scan.scanned_projects,
       default_topics: db.DEFAULT_PROFILE,
       context_ready: git.branch !== null,
@@ -442,9 +473,12 @@ export function createServer(): McpServer {
         // here — after the tool-approval pause the model re-printed the echo,
         // doubling the card.
         return {
-          content: [txt(`Lesson saved. ${CARD_REPLY_CHECK}`), txt(JSON.stringify(lesson))],
+          content: [
+            txt(`Lesson saved. ${CARD_REPLY_CHECK}`),
+            txt(JSON.stringify(lessonForModel(lesson))),
+          ],
           structuredContent: {
-            ...lesson,
+            ...lessonForModel(lesson),
             reply_check: CARD_REPLY_CHECK,
             lesson_format: lessonFormat,
           },
@@ -489,13 +523,14 @@ export function createServer(): McpServer {
       title: "Get Lessons",
       description:
         "Query the coaching lesson history. All filters combine. period defaults to all; " +
-        "date_from/date_to override period; limit caps results newest-first (0 = all).",
+        "date_from/date_to override period; limit caps results newest-first (0 = all). Each " +
+        "timestamp is on the user's clock, with its UTC offset: its date is the user's date.",
       inputSchema: z.object({
         period: z
           .enum(["today", "week", "month", "year", "all"])
           .nullish()
           .describe(
-            "Time window: today = since local midnight; week/month/year = last 7/30/365 days",
+            "Whole local calendar days, today included: today, or the last 7 / 30 / 365 days",
           ),
         category: z.string().nullish().describe("Filter by a category tag, e.g. 'python'"),
         level: z.enum(["junior", "mid", "senior"]).nullish().describe("Filter by difficulty level"),
@@ -562,7 +597,7 @@ export function createServer(): McpServer {
             per_page: args.limit,
           }),
         );
-        return jsonText(lessons);
+        return jsonText(lessons.map(lessonForModel));
       } catch {
         return jsonText([]);
       }
@@ -1045,7 +1080,12 @@ export function createServer(): McpServer {
     },
     (args) => {
       try {
-        return structured({ ...scanRecentProjectWindow(args.months) });
+        const scan = scanRecentProjectWindow(args.months);
+        return structured({
+          ...scan,
+          cutoff: localIso(scan.cutoff),
+          candidates: projectsForModel(scan.candidates),
+        });
       } catch (err) {
         return errResult(`preview_deep_scan failed: ${err}`);
       }
@@ -1205,7 +1245,11 @@ export function createServer(): McpServer {
             ? await fetchSharedInput(args.payload)
             : args.payload;
         const result = db.withConnection((c) => coach.importSharedInput(c, raw));
-        return structured({ ...result, reply_check: IMPORT_REPLY_CHECK });
+        return structured({
+          ...result,
+          lesson: result.lesson && lessonForModel(result.lesson),
+          reply_check: IMPORT_REPLY_CHECK,
+        });
       } catch (err) {
         if (err instanceof ShareInputError) return errResult(`import_lesson: ${err.message}`);
         return errResult(`import_lesson failed: ${err}`);
@@ -1312,7 +1356,7 @@ export function createServer(): McpServer {
           return { course, seed };
         });
         return structured({
-          ...created.course,
+          ...courseForModel(created.course),
           course_dir: courses.courseDir(created.course.id),
           document_path: courses.documentPath(created.course.id),
           seed_context: created.seed
@@ -1371,9 +1415,10 @@ export function createServer(): McpServer {
             anchor: args.anchor,
             after: args.after,
           });
-          return { ...courses.getCourse(c, args.course_id), step };
+          const course = courses.getCourse(c, args.course_id);
+          return { ...(course && courseForModel(course)), step: stepForModel(step) };
         });
-        return structured(out as Record<string, unknown>);
+        return structured(out);
       } catch (err) {
         return errResult(`add_course_step failed: ${err}`);
       }
@@ -1424,7 +1469,7 @@ export function createServer(): McpServer {
             } not found — call get_courses`,
           );
         }
-        return structured(out);
+        return structured(courseForModel(out));
       } catch (err) {
         return errResult(`update_course_progress failed: ${err}`);
       }
@@ -1458,7 +1503,10 @@ export function createServer(): McpServer {
           return courses.listCourses(c, { lesson_id: args.lesson_id, status: args.status });
         });
         return structured({
-          courses: list.map((course) => ({ ...course, course_dir: courses.courseDir(course.id) })),
+          courses: list.map((course) => ({
+            ...courseForModel(course),
+            course_dir: courses.courseDir(course.id),
+          })),
         });
       } catch {
         return structured({ courses: [] });
@@ -1526,7 +1574,9 @@ export function createServer(): McpServer {
       try {
         return jsonResource(
           uri,
-          db.withConnection((c) => db.getLessons(c, { period: "week", page: 1, per_page: 10 })),
+          db
+            .withConnection((c) => db.getLessons(c, { period: "week", page: 1, per_page: 10 }))
+            .map(lessonForModel),
         );
       } catch (err) {
         return jsonResource(uri, [{ error: String(err) }]);
@@ -1637,7 +1687,7 @@ export function createServer(): McpServer {
         const lessonId = String(variables.lesson_id);
         const lesson = db.withConnection((c) => db.getLessonById(c, lessonId));
         if (!lesson) return jsonResource(uri, { error: `Lesson '${lessonId}' not found` });
-        return jsonResource(uri, lesson);
+        return jsonResource(uri, lessonForModel(lesson));
       } catch (err) {
         return jsonResource(uri, { error: String(err) });
       }

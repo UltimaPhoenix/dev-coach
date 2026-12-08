@@ -2,7 +2,7 @@
 // timezone of the process, which is the system's unless `TZ` is set. Everything the CLI, the MCP
 // server and the dashboard server show, or cut into days, goes through here. What the browser
 // formats (assets/static/relative-time.js) follows the browser's own timezone.
-import { formatIsoZ } from "./models";
+import { formatIsoZ, parseToUtc } from "./models";
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 
@@ -12,9 +12,13 @@ const datePart = (d: Date): string =>
 const timePart = (d: Date, seconds: boolean): string =>
   `${pad(d.getHours())}:${pad(d.getMinutes())}${seconds ? `:${pad(d.getSeconds())}` : ""}`;
 
-function readable(instant: string): Date | null {
-  const date = new Date(instant);
-  return Number.isNaN(date.getTime()) ? null : date;
+// A stored value without a zone is UTC, as devcoach has always stored it (models.parseToUtc).
+function readable(instant: string | Date): Date | null {
+  try {
+    return parseToUtc(instant);
+  } catch {
+    return null;
+  }
 }
 
 /** How far the local clock is from UTC at `date`: `+01:00`, `-05:00`, `+14:00`. */
@@ -39,6 +43,16 @@ export function localDateTime(instant: string, { seconds = false } = {}): string
   return date ? `${datePart(date)} ${timePart(date, seconds)} ${utcOffset(date)}` : instant;
 }
 
+/**
+ * A stored instant in ISO 8601 on the local clock, with its offset: `2026-12-06T00:30:00+01:00`.
+ * The same instant as the stored `2026-12-05T23:30:00Z`, written so that its date is the user's:
+ * what the agent reads. An unreadable value comes back as is.
+ */
+export function localIso(instant: string | Date): string {
+  const date = readable(instant);
+  return date ? `${datePart(date)}T${timePart(date, true)}${utcOffset(date)}` : String(instant);
+}
+
 /** The IANA name of the local timezone (`Europe/Rome`); null when the system names none. */
 export function localZone(): string | null {
   const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -50,7 +64,7 @@ export function localZone(): string | null {
  * (`2026-12-06T00:30:12+01:00`) and the zone's name.
  */
 export function localClock(now = new Date()): { now: string; zone: string | null } {
-  return { now: `${datePart(now)}T${timePart(now, true)}${utcOffset(now)}`, zone: localZone() };
+  return { now: localIso(now), zone: localZone() };
 }
 
 /**
@@ -59,6 +73,11 @@ export function localClock(now = new Date()): { now: string; zone: string | null
  */
 export function startOfLocalDay(date: Date, days = 0): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+/** Where the last `days` local calendar days begin, today included (1 = today's local midnight). */
+export function lastLocalDays(days: number, now = new Date()): Date {
+  return startOfLocalDay(now, 1 - days);
 }
 
 // ── Date filters (`date_from` / `date_to`) ───────────────────────────────────

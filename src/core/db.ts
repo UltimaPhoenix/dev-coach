@@ -33,7 +33,7 @@ import {
   type UiHome,
   type UiTheme,
 } from "./models";
-import { rangeEnd, rangeStart, startOfLocalDay } from "./time";
+import { lastLocalDays, rangeEnd, rangeStart } from "./time";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -1434,22 +1434,22 @@ export function restoreBackupZip(db: DatabaseSync, data: Uint8Array): RestoreRes
 
 // ── Private helpers ──────────────────────────────────────────────────────────
 
-/** `today` starts at local midnight; `week`, `month` and `year` are the last 7, 30 and 365 days. */
-export function periodToCutoff(period: string | null | undefined): string | null {
-  const now = new Date();
-  let cutoff: Date;
-  if (period === "today") {
-    cutoff = startOfLocalDay(now);
-  } else if (period === "week") {
-    cutoff = new Date(now.getTime() - 7 * 86_400_000);
-  } else if (period === "month") {
-    cutoff = new Date(now.getTime() - 30 * 86_400_000);
-  } else if (period === "year") {
-    cutoff = new Date(now.getTime() - 365 * 86_400_000);
-  } else {
-    return null;
-  }
-  return formatIsoZ(cutoff);
+// A period is whole local calendar days, today included, so it cuts where the dates the user
+// reads change: every lesson dated inside it is in, none dated before it.
+const PERIOD_DAYS = new Map([
+  ["today", 1],
+  ["week", 7],
+  ["month", 30],
+  ["year", 365],
+]);
+
+/**
+ * The first stored timestamp a period keeps: local midnight of today (`today`) or of the day 6,
+ * 29 or 364 days before it (`week`, `month`, `year`). Null for `all` and for no period.
+ */
+export function periodToCutoff(period: string | null | undefined, now = new Date()): string | null {
+  const days = period ? PERIOD_DAYS.get(period) : undefined;
+  return days === undefined ? null : formatIsoZ(lastLocalDays(days, now));
 }
 
 function rowToLesson(row: Row): Lesson {

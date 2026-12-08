@@ -409,8 +409,9 @@ function cmdStats(): void {
       [{ header: "Metric" }, { header: "Value", justify: "right" }],
       [
         ["Total lessons", String(num("total_lessons"))],
-        ["Lessons in the last 24h", `${num("lessons_last_24h")} / ${settings.max_per_day}`],
-        ["Lessons in the last 7 days", String(num("lessons_last_7_days"))],
+        ["Lessons today", String(num("lessons_today"))],
+        ["Lessons in the last 7 days", String(num("lessons_this_week"))],
+        ["Daily limit (last 24h)", `${num("lessons_last_24h")} / ${settings.max_per_day}`],
         ["Next lesson", rlLabel],
       ],
       false,

@@ -103,8 +103,9 @@ colour is its band, and the band sets how deep the lessons on that topic go:
 />
 
 - **Where you stand.** Once you have a lesson, the line under the title reads
-  `N lessons total · N / max in the last 24h · N in the last 7 days`, then *Available now* or why
-  the next lesson has to wait.
+  `N lessons total · N today · N in the last 7 days · N / max in the last 24h`, then *Available
+  now* or why the next lesson has to wait. Today and the last 7 days are days on your calendar;
+  the last one is what the daily limit counts.
 - **A topic's lessons.** Click a topic name to search your lessons for it.
 - **Change your map.** Click **✎ Edit**. Every change saves as you make it; **✓ Done** leaves edit
   mode.
@@ -163,7 +164,7 @@ Every lesson you received or imported, newest first, 25 to a page.
 
 | Filter | Options |
 |---|---|
-| Period | All time / Today (from your midnight) / Last 7 days / Last 30 days / Last year / Custom range (whole days on your calendar; the dates take an optional time: `2026-04-25T14:30`) |
+| Period | All time / Today / Last 7 days / Last 30 days / Last year (whole days on your calendar, today included) / Custom range (whole days too; the dates take an optional time: `2026-04-25T14:30`) |
 | Feedback | All feedback / ✓ Knew it / 💡 Understood / ✗ Couldn't follow / — No response |
 | Level | All levels / 🟢 Junior / 🟡 Mid / 🔴 Senior |
 | Filters | Category / Project / Repository / Branch / Commit |

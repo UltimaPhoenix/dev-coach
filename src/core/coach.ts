@@ -40,6 +40,7 @@ import {
   sharedLessonToLesson,
 } from "./share";
 import { stripControlCharsDeep } from "./text";
+import { lastLocalDays } from "./time";
 
 /** The instant `hours` before `now`, in the stored timestamp shape: a rolling window's start. */
 function hoursAgo(now: Date, hours: number): string {
@@ -149,15 +150,17 @@ export function recordFeedback(
 }
 
 /**
- * The counts are rolling windows, like the rate limit they sit next to (`max_per_day` counts the
- * last 24 hours): named for what they count, never "today" or "this week".
+ * `lessons_today` and `lessons_this_week` are local calendar days, the same cuts as the `today`
+ * and `week` periods. `lessons_last_24h` is the rolling window the daily limit counts: pacing, not
+ * a date, and never called "today".
  */
 export function getStats(db: DatabaseSync): Record<string, unknown> {
   try {
     const now = new Date();
     const total = countFilteredLessons(db);
+    const today = countLessonsSince(db, formatIsoZ(lastLocalDays(1, now)));
+    const thisWeek = countLessonsSince(db, formatIsoZ(lastLocalDays(7, now)));
     const last24h = countLessonsSince(db, hoursAgo(now, 24));
-    const last7Days = countLessonsSince(db, hoursAgo(now, 7 * 24));
     const knowledge = getAllKnowledge(db);
     const sortedK = Object.entries(knowledge).sort((a, b) => a[1] - b[1]);
     const weakest = sortedK.slice(0, 5).map(([topic, confidence]) => ({ topic, confidence }));
@@ -167,8 +170,9 @@ export function getStats(db: DatabaseSync): Record<string, unknown> {
       .map(([topic, confidence]) => ({ topic, confidence }));
     return {
       total_lessons: total,
+      lessons_today: today,
+      lessons_this_week: thisWeek,
       lessons_last_24h: last24h,
-      lessons_last_7_days: last7Days,
       imported_lessons: countFilteredLessons(db, { imported: true }),
       weakest_topics: weakest,
       strongest_topics: strongest,

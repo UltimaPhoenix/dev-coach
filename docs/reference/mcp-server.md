@@ -152,7 +152,8 @@ counter.
 
 Query lesson history, newest first. Filters combine:
 
-- `period`: `today` (from local midnight), `week`, `month`, `year` (the last 7, 30, 365 days), `all`
+- `period`: `today`, `week`, `month`, `year` (your last 1, 7, 30, 365 calendar days, today included,
+  each from its local midnight), `all`
 - `category`, `level`
 - `project` / `repository` / `branch` / `commit`: partial match
 - `starred`, `imported`, `shared_by`
@@ -447,7 +448,7 @@ Every resource is JSON except `notebook`, which is markdown.
 | `devcoach://notebook` | The coaching notebook, `learning-state.md`, as markdown. Empty when there is none yet |
 | `devcoach://settings` | All seven settings (see [Configuration](configuration.md#settings)) |
 | `devcoach://rate-limit` | `allowed`, `total_lessons` (shared lessons included) and `reason` when a lesson is not allowed now (see [How pacing works](configuration.md#rate-limits)) |
-| `devcoach://stats` | `total_lessons`; `lessons_last_24h` and `lessons_last_7_days` (rolling windows), both counting your own lessons only; `imported_lessons`; and the five `weakest_topics` and five `strongest_topics` (`topic`, `confidence`) |
+| `devcoach://stats` | `total_lessons`; `lessons_today` and `lessons_this_week` (your calendar days, as the `today` and `week` periods cut them) and `lessons_last_24h` (what the daily limit counts), all three counting your own lessons only; `imported_lessons`; and the five `weakest_topics` and five `strongest_topics` (`topic`, `confidence`) |
 | `devcoach://taught-topics` | Every `topic_id` that has a lesson, shared lessons included |
 | `devcoach://lessons/recent` | Up to 10 lessons from the last 7 days, newest first, shaped like [`get_lessons`](#data-models) |
 | `devcoach://lessons/{lesson_id}` | One lesson by id (a URI template) |
@@ -514,7 +515,7 @@ Lessons returned by `log_lesson`, `get_lessons`, `import_lesson` and the lesson 
 
 | Field | Meaning |
 |---|---|
-| `timestamp` | When the lesson was saved or imported, in UTC (`2026-12-06T14:45:32Z`) |
+| `timestamp` | When the lesson was saved or imported, on your clock with its offset from UTC (`2026-12-06T15:45:32+01:00`). Stored in UTC; a course's `created_at`, `updated_at`, `completed_at` and a step's `done_at` are returned the same way |
 | `starred` | `true` once you star it |
 | `feedback` | Your answer under the card: `know`, `understood`, `dont_know`, or `null` |
 | `imported` | `true` for a lesson someone shared with you; it never counts against the rate limit |

@@ -415,9 +415,11 @@ ${
     ? html`<div class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
   <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.total_lessons ?? 0)}</span> lessons total</span>
   <span class="text-gray-300 dark:text-gray-600">·</span>
-  <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_last_24h ?? 0)}</span> / ${d.pacing.maxPerDay} in the last 24h</span>
+  <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_today ?? 0)}</span> today</span>
   <span class="text-gray-300 dark:text-gray-600">·</span>
-  <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_last_7_days ?? 0)}</span> in the last 7 days</span>
+  <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_this_week ?? 0)}</span> in the last 7 days</span>
+  <span class="text-gray-300 dark:text-gray-600">·</span>
+  <span title="The daily limit counts the last 24 hours"><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_last_24h ?? 0)}</span> / ${d.pacing.maxPerDay} in the last 24h</span>
   <span class="text-gray-300 dark:text-gray-600">·</span>
   ${
     d.rateLimit.allowed

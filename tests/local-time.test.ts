@@ -18,6 +18,7 @@ import {
   localClock,
   localDate,
   localDateTime,
+  localIso,
   localZone,
   rangeEnd,
   rangeStart,
@@ -98,6 +99,20 @@ describe("core/time: shown on the local clock", () => {
     expect(utcOffset(new Date(ROME_0030))).toBe("-03:30");
     expect(localDate("not a date")).toBe("not a date");
     expect(localDateTime("")).toBe("");
+    // a stored value that names no zone is UTC, as it is everywhere else in devcoach
+    inZone(ROME);
+    expect(localDate("2026-12-05T23:30:00")).toBe("2026-12-06");
+    expect(localDateTime("2026-12-05 23:30:00")).toBe("2026-12-06 00:30 +01:00");
+  });
+
+  it("an instant for the model: the same instant in ISO 8601, on the local clock", () => {
+    inZone(ROME);
+    expect(localIso(ROME_0030)).toBe("2026-12-06T00:30:00+01:00");
+    expect(new Date(localIso(ROME_0030)).toISOString()).toBe("2026-12-05T23:30:00.000Z");
+    expect(localIso(new Date("2026-07-01T10:00:00Z"))).toBe("2026-07-01T12:00:00+02:00");
+    inZone(NEW_YORK);
+    expect(localIso("2026-12-05T23:30:00.123Z")).toBe("2026-12-05T18:30:00-05:00");
+    expect(localIso("not a date")).toBe("not a date");
   });
 
   it("the clock a model gets: local ISO 8601 with the offset, and the zone's name", () => {
@@ -253,13 +268,37 @@ describe("days cut at local midnight", () => {
     expect(ids({ date_from: "garbage" })).toEqual(["any"]);
   });
 
-  it("the stats are rolling windows, named so: an evening lesson still counts the next morning", () => {
+  it("week, month and year are whole local days, today included", () => {
+    // 08:00 on Sunday December 6th in Rome. The week starts at local midnight on Monday the
+    // 30th: a lesson at 00:30 that Monday is in, one at 23:30 on Sunday the 29th is not, even
+    // though both are less than 7 × 24 hours old.
+    addLesson("monday-0030", "2026-11-29T23:30:00Z");
+    addLesson("sunday-2330", "2026-11-29T22:30:00Z");
+    addLesson("nov-7th", "2026-11-07T10:00:00Z");
+    addLesson("nov-6th", "2026-11-06T10:00:00Z");
+    inZone(ROME, "2026-12-06T07:00:00Z");
+    expect(db.periodToCutoff("week")).toBe("2026-11-29T23:00:00Z");
+    expect(ids({ period: "week" })).toEqual(["monday-0030"]);
+    expect(ids({ period: "month" })).toEqual(["monday-0030", "nov-7th", "sunday-2330"]);
+    expect(db.periodToCutoff("year")).toBe("2025-12-06T23:00:00Z");
+    expect(db.periodToCutoff("all")).toBeNull();
+    expect(db.periodToCutoff("constructor")).toBeNull();
+    // in New York the same instant is Sunday the 6th at 02:00: the week starts on the 30th there
+    inZone(NEW_YORK, "2026-12-06T07:00:00Z");
+    expect(db.periodToCutoff("week")).toBe("2026-11-30T05:00:00Z");
+  });
+
+  it("the stats: today and this week are local days, the daily limit's count the last 24h", () => {
     addLesson("yesterday-evening", "2026-12-05T22:30:00Z"); // 23:30 in Rome
-    addLesson("two-days-ago", "2026-12-04T07:00:00Z");
+    addLesson("this-morning", "2026-12-06T06:30:00Z"); // 07:30 in Rome
+    addLesson("tuesday", "2026-12-01T07:00:00Z");
+    addLesson("last-week", "2026-11-28T07:00:00Z");
     inZone(ROME, "2026-12-06T08:00:00Z");
     const stats = db.withConnection((c) => coach.getStats(c));
-    expect(stats).toMatchObject({ lessons_last_24h: 1, lessons_last_7_days: 2 });
-    expect(stats).not.toHaveProperty("lessons_today");
+    expect(stats).toMatchObject({ lessons_today: 1, lessons_this_week: 3, lessons_last_24h: 2 });
+    // in New York the evening lesson (17:30 on the 5th) is not today's either
+    inZone(NEW_YORK, "2026-12-06T14:00:00Z");
+    expect(db.withConnection((c) => coach.getStats(c))).toMatchObject({ lessons_today: 1 });
   });
 });
 
@@ -314,7 +353,7 @@ describe("the CLI shows local dates", () => {
     expect(bad.out).toContain("Invalid --date-to '2026-02-30'");
   });
 
-  it("the courses table's Updated date, and the stats' rolling windows", async () => {
+  it("the courses table's Updated date, and the stats' local days", async () => {
     inZone(NEW_YORK, ROME_0030);
     db.withConnection((c) =>
       courses.createCourse(c, { title: "Local", topic_id: "sqlite", prerequisites: [] }),
@@ -323,10 +362,14 @@ describe("the CLI shows local dates", () => {
     expect((await cli(["courses"])).out).toContain("2026-12-05");
     inZone(ROME);
     expect((await cli(["courses"])).out).toContain("2026-12-06");
+    addLesson("rome-0030", ROME_0030);
+    inZone(ROME, "2026-12-06T08:00:00Z");
     const stats = (await cli(["stats"])).out;
-    expect(stats).toContain("Lessons in the last 24h");
-    expect(stats).toContain("Lessons in the last 7 days");
-    expect(stats).not.toContain("today");
+    expect(stats).toMatch(/Lessons today\s+│\s+1 │/);
+    expect(stats).toMatch(/Lessons in the last 7 days\s+│\s+1 │/);
+    expect(stats).toMatch(/Daily limit \(last 24h\)\s+│\s+1 \/ 2 │/);
+    inZone(NEW_YORK, "2026-12-06T14:00:00Z");
+    expect((await cli(["stats"])).out).toMatch(/Lessons today\s+│\s+0 │/);
   });
 });
 
@@ -386,9 +429,12 @@ describe("the dashboard renders local dates", () => {
       "Ada</span> · 2026-12-05",
     );
     db.withConnection((c) => db.upsertKnowledge(c, "sqlite", 5));
+    inZone(NEW_YORK, "2026-12-06T14:00:00Z");
     const knowledge = await page("/knowledge");
-    expect(knowledge).toContain("/ 2 in the last 24h");
-    expect(knowledge).toContain("in the last 7 days");
+    // 18:30 on the 5th in New York: not today, still in the last 7 days and the last 24 hours
+    expect(knowledge).toContain("0</span> today");
+    expect(knowledge).toContain("1</span> in the last 7 days");
+    expect(knowledge).toContain("1</span> / 2 in the last 24h");
   });
 });
 
@@ -440,6 +486,69 @@ describe("MCP: the model gets the local clock", () => {
     });
     expect(bad.isError).toBe(true);
     expect(bad.content[0].text).toContain("YYYY-MM-DD");
+    await close();
+  });
+
+  it("every time the model reads is on the user's clock; storage stays UTC", async () => {
+    const { client, close } = await mcp();
+    inZone(ROME, ROME_0030);
+    const logged: any = await client.callTool({
+      name: "log_lesson",
+      arguments: {
+        id: "rome-0030",
+        title: "Local",
+        topic_id: "sqlite",
+        categories: ["sqlite"],
+        level: "mid",
+        summary: "s",
+        body: "b",
+      },
+    });
+    expect(logged.structuredContent.timestamp).toBe("2026-12-06T00:30:00+01:00");
+    expect(db.withConnection((c) => db.getLessonById(c, "rome-0030"))?.timestamp).toBe(ROME_0030);
+    const course: any = await client.callTool({
+      name: "create_course",
+      arguments: { title: "Local", topic_id: "sqlite", prerequisites: [] },
+    });
+    expect(course.structuredContent.created_at).toBe("2026-12-06T00:30:00+01:00");
+    vi.useRealTimers();
+
+    inZone(NEW_YORK, "2026-12-06T14:00:00Z");
+    const listed: any = await client.callTool({ name: "get_lessons", arguments: {} });
+    const [lesson] = JSON.parse(listed.content[0].text);
+    expect(lesson.timestamp).toBe("2026-12-05T18:30:00-05:00");
+    // the time it read, given back as a range, finds the same lesson
+    const again: any = await client.callTool({
+      name: "get_lessons",
+      arguments: { date_from: lesson.timestamp, date_to: lesson.timestamp },
+    });
+    expect(JSON.parse(again.content[0].text).map((l: any) => l.id)).toEqual(["rome-0030"]);
+    for (const uri of ["devcoach://lessons/rome-0030", "devcoach://lessons/recent"]) {
+      const read: any = await client.readResource({ uri });
+      expect(read.contents[0].text).toContain('"timestamp":"2026-12-05T18:30:00-05:00"');
+    }
+    const listedCourses: any = await client.callTool({ name: "get_courses", arguments: {} });
+    const [mine] = listedCourses.structuredContent.courses;
+    expect(mine.created_at).toBe("2026-12-05T18:30:00-05:00");
+    expect(mine.completed_at).toBeNull();
+    const scan: any = await client.callTool({
+      name: "preview_deep_scan",
+      arguments: { months: 1 },
+    });
+    expect(scan.structuredContent.cutoff).toMatch(/^2026-11-06T09:00:00-05:00$/);
+
+    const code = encodeShareCode(
+      buildSharePayload(db.withConnection((c) => db.getLessonById(c, "rome-0030")) as never, {
+        includeContext: false,
+        sharedBy: "Ada",
+      }),
+    );
+    const imported: any = await client.callTool({
+      name: "import_lesson",
+      arguments: { payload: code },
+    });
+    // an imported lesson is dated when it arrives
+    expect(imported.structuredContent.lesson.timestamp).toBe("2026-12-06T09:00:00-05:00");
     await close();
   });
 });
@@ -502,5 +611,20 @@ describe("relative-time.js: calendar days in the browser's timezone", () => {
     // 23:30 on Monday to 00:30 on Thursday: three days.
     expect(label("2026-11-30T22:30:00Z", "2026-12-02T23:30:00Z")).toBe("3 days ago");
     expect(label("2026-12-06T12:00:00Z", "2026-12-20T12:00:00Z")).toBe("2 weeks ago");
+    // 23:30 on October 24th to 00:30 on the 26th: 26 hours over the 25-hour day, two days.
+    expect(label("2026-10-24T21:30:00Z", "2026-10-25T23:30:00Z")).toBe("2 days ago");
+    // 00:30 read at 23:00 the same day: 22.5 hours, still today.
+    expect(label("2026-12-05T23:30:00Z", "2026-12-06T22:00:00Z")).toBe("today");
+  });
+
+  it("weeks until four, whatever the month's name; then a month; then the date", () => {
+    inZone(ROME);
+    // November 20th read on December 3rd: 13 days, not "1 month ago"
+    expect(label("2026-11-20T12:00:00Z", "2026-12-03T12:00:00Z")).toBe("1 week ago");
+    expect(label("2026-11-30T12:00:00Z", "2026-12-08T12:00:00Z")).toBe("1 week ago");
+    // January 1st read on the 31st: still the same month, four weeks
+    expect(label("2026-01-01T12:00:00Z", "2026-01-31T12:00:00Z")).toBe("4 weeks ago");
+    expect(label("2026-11-01T12:00:00Z", "2026-12-08T12:00:00Z")).toBe("1 month ago");
+    expect(label("2026-10-31T12:00:00Z", "2026-12-01T12:00:00Z")).toBe("October 31");
   });
 });
