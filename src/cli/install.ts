@@ -29,6 +29,7 @@ import {
   resolveCommand,
   type ServerCommand,
 } from "./mcp-command";
+import { ask, orCancelled } from "./prompt";
 import { inspectSkillCopy, removeSkillCopy, type SkillCopy, writeSkillCopy } from "./skill-copy";
 import { c, sanitizeLine } from "./term";
 
@@ -419,11 +420,17 @@ function linkNote(dir: string, copy: LinkedCopy): string {
   return `${what}${copy.target ? ` to ${sanitizeLine(copy.target)}` : ""}`;
 }
 
-/** A [Y/n] question on the terminal: Enter is yes. */
+// Install is safe to run again: every step looks at what is there before it writes.
+const INSTALL_STOPPED =
+  "Stopped: the steps listed above are done. Run devcoach install again for the rest.";
+
+/** A [Y/n] question of `install` on the terminal: Enter is yes; Ctrl+C stops the install there. */
 async function askYes(question: string): Promise<boolean> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    return /^(y(es)?)?$/i.test((await rl.question(question)).trim());
+    return /^(y(es)?)?$/i.test((await ask(rl, question)).trim());
+  } catch (err) {
+    return orCancelled(err, INSTALL_STOPPED);
   } finally {
     rl.close();
   }
@@ -1221,10 +1228,13 @@ async function confirmDeleteData(yes: boolean): Promise<boolean> {
   }
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    const answer = await rl.question(
+    const answer = await ask(
+      rl,
       `Delete ${db.DEVCOACH_DIR} — every lesson, your profile and the notebook? [y/N] `,
     );
     return /^y(es)?$/i.test(answer.trim());
+  } catch (err) {
+    return orCancelled(err, "Cancelled: your lessons, profile and notebook were not deleted.");
   } finally {
     rl.close();
   }

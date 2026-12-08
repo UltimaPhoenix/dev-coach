@@ -6,6 +6,17 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Fixed
+- **Ctrl+C at a question stops the command, without a stack trace.** `setup`, `install` and
+  `uninstall --data` printed Node's `AbortError` and its stack when you left one of their
+  questions with Ctrl+C or Ctrl+D, and an input that ended early (`devcoach setup < /dev/null`)
+  ended in a Node warning with a piece of devcoach's code. The command now stops there and says
+  what it left behind: `setup` saves nothing, `install` keeps the steps already done and can be
+  run again, `uninstall --data` deletes nothing. The exit status is 130, as for any command
+  stopped with Ctrl+C.
+- **A pipe closed early is not an error.** `devcoach lessons | head`, or a pager closed before
+  the end, could finish with `Error: write EPIPE` and a stack. It now ends quietly.
+
 ## [2.12.0] — 2026-12-08
 
 ### Added

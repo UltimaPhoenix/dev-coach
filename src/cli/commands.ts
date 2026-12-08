@@ -35,6 +35,7 @@ import { VERSION } from "../version";
 import { pickLessonFormat, renderCardPreview } from "./format-picker";
 import { cmdDoctor, cmdInstall, cmdUninstall, skillHint } from "./install";
 import { openInBrowser } from "./open";
+import { ask as askOn, cancellationNote, INTERRUPTED, orCancelled } from "./prompt";
 import {
   type Column,
   c,
@@ -827,7 +828,7 @@ async function cmdSetup(): Promise<void> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const ask = async (msg: string, def = ""): Promise<string> => {
     const suffix = def ? ` [${def}]` : "";
-    const val = (await rl.question(`${msg}${suffix}: `)).trim();
+    const val = (await askOn(rl, `${msg}${suffix}: `)).trim();
     return val || def;
   };
   const askInt = async (msg: string, def: number, lo: number, hi: number): Promise<number> => {
@@ -972,6 +973,9 @@ async function cmdSetup(): Promise<void> {
 
     log(renderProfileTable(profile, "Knowledge Profile"));
     log(`\n${c.green("Setup complete!")} ${Object.keys(topics).length} topics saved.`);
+  } catch (err) {
+    // The wizard saves once, after the last question: leaving any question leaves no trace.
+    orCancelled(err, "Setup cancelled: nothing was saved.");
   } finally {
     rl.close();
   }
@@ -1389,11 +1393,23 @@ function buildProgram(): Command {
   return program;
 }
 
+/**
+ * The user left a question with Ctrl+C or Ctrl+D. The cursor is still on the question's line:
+ * end it, say what the stop left behind, and exit the way an interrupted command does.
+ */
+function stopCancelled(note: string): never {
+  process.stdout.write("\n");
+  console.error(c.yellow(note));
+  process.exit(INTERRUPTED);
+}
+
 export async function runCli(): Promise<void> {
   const program = buildProgram();
   try {
     await program.parseAsync(process.argv);
   } catch (err) {
+    const cancelled = cancellationNote(err);
+    if (cancelled !== null) stopCancelled(cancelled);
     const code = (err as { code?: string }).code ?? "";
     // Only Commander's own errors are handled here. Anything else (a real handler error, or a
     // handler that already called process.exit) propagates untouched.

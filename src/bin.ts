@@ -32,6 +32,16 @@ if (tooOld) {
   process.exit(1);
 }
 
+// `devcoach lessons | head`, or a pager closed before the end: the reader left, so there is
+// nobody to write to. That is the user stopping the command, not a failure: leave quietly
+// instead of dying on an unhandled EPIPE with a stack.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EPIPE") process.exit(0);
+    throw err;
+  });
+}
+
 try {
   if (HOOK_CMDS.has(cmd)) {
     const { runHook } = await import("./cli/hooks");

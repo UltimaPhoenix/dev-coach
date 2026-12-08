@@ -4,22 +4,78 @@ import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 // Scripted answers for the readline prompts (mock must be declared before importing commands).
-let scripted: string[] = [];
+// An Error among them is thrown in place of an answer: what readline does on Ctrl+C or Ctrl+D.
+let scripted: (string | Error)[] = [];
 let idx = 0;
+let closed = 0;
 vi.mock("node:readline/promises", () => ({
   createInterface: () => ({
-    question: async () => scripted[idx++] ?? "",
-    close: () => {},
+    question: async () => {
+      const next = scripted[idx++] ?? "";
+      if (next instanceof Error) throw next;
+      return next;
+    },
+    close: () => {
+      closed += 1;
+    },
+    once: () => {},
+    off: () => {},
   }),
 }));
 
 import { runCli } from "../src/cli/commands";
+import { Cancelled, cancellationNote, isPromptAbort, orCancelled } from "../src/cli/prompt";
 import { inspectSkillCopy, writeSkillCopy } from "../src/cli/skill-copy";
 import * as db from "../src/core/db";
 import { displayPath } from "../src/core/runtime";
 
 async function runSetup(answers: string[]): Promise<string> {
   return runAnswering(["setup"], answers);
+}
+
+/** readline's rejection of a pending answer when the user presses Ctrl+C (or Ctrl+D). */
+const pressed = (key: "C" | "D"): Error =>
+  Object.assign(new Error(`Aborted with Ctrl+${key}`), { name: "AbortError", code: "ABORT_ERR" });
+
+/** A command the user leaves at a question: what it printed, where, and how it ended. */
+async function runInterrupted(
+  args: string[],
+  answers: (string | Error)[],
+): Promise<{ out: string; err: string; code: number | null; ended: string }> {
+  scripted = answers;
+  idx = 0;
+  closed = 0;
+  const out: string[] = [];
+  const err: string[] = [];
+  let ended = "";
+  let code: number | null = null;
+  const logSpy = vi.spyOn(console, "log").mockImplementation((...a) => out.push(a.join(" ")));
+  const errSpy = vi.spyOn(console, "error").mockImplementation((...a) => err.push(a.join(" ")));
+  const writeSpy = vi.spyOn(process.stdout, "write").mockImplementation(((chunk: string) => {
+    ended += chunk;
+    return true;
+  }) as never);
+  const exitSpy = vi.spyOn(process, "exit").mockImplementation(((status?: number): never => {
+    code = status ?? 0;
+    throw new Error("__exit__");
+  }) as never);
+  const argv = process.argv;
+  const savedTty = process.stdin.isTTY;
+  const savedPath = process.env.PATH;
+  process.argv = ["node", "bin", ...args];
+  process.stdin.isTTY = true;
+  process.env.PATH = mkdtempSync(join(tmpdir(), "dc-nobin-")); // no client CLI: config files
+  try {
+    await runCli();
+  } catch (e) {
+    if ((e as Error).message !== "__exit__") throw e;
+  } finally {
+    process.argv = argv;
+    process.stdin.isTTY = savedTty;
+    process.env.PATH = savedPath;
+    for (const spy of [logSpy, errSpy, writeSpy, exitSpy]) spy.mockRestore();
+  }
+  return { out: out.join("\n"), err: err.join("\n"), code, ended };
 }
 
 async function runAnswering(args: string[], answers: string[]): Promise<string> {
@@ -214,5 +270,63 @@ describe("install asks before it changes a skill copy", () => {
     expect(removed).toContain(`✓ Removed ${displayPath(dir)}`);
     expect(existsSync(dir)).toBe(false);
     useSettings({});
+  });
+});
+
+// ── Ctrl+C and Ctrl+D at a question ─────────────────────────────────────────
+
+describe("a question left with Ctrl+C or Ctrl+D stops the command, with no stack", () => {
+  const home = () => process.env.HOME as string;
+
+  it("setup: nothing is saved, the prompt is closed, exit 130", async () => {
+    db.withConnection((c) => db.upsertKnowledge(c, "kept", 4));
+    const before = db.withConnection((c) => db.getAllKnowledge(c));
+    for (const key of ["C", "D"] as const) {
+      // backup: skip · mode: manual · one topic typed · then the user leaves
+      const r = await runInterrupted(["setup"], ["", "m", "python 7", pressed(key)]);
+      expect(r.code).toBe(130);
+      expect(r.err).toBe("Setup cancelled: nothing was saved.");
+      expect(r.ended).toBe("\n"); // the question's own line is ended first
+      expect(`${r.out}${r.err}`).not.toMatch(/AbortError|ABORT_ERR|\bat .*:\d+/);
+      expect(closed).toBe(1);
+      expect(db.withConnection((c) => db.getAllKnowledge(c))).toEqual(before);
+    }
+  });
+
+  it("install: stops at the question, the copy is as it was, and says how to go on", async () => {
+    mkdirSync(join(home(), ".claude"), { recursive: true });
+    writeFileSync(join(home(), ".claude", "settings.json"), "{}");
+    const dir = join(home(), ".claude", "skills", "devcoach");
+    writeSkillCopy(dir);
+    writeFileSync(join(dir, "SKILL.md"), "older\n");
+    const r = await runInterrupted(["install", "--claude-code"], [pressed("C")]);
+    expect(r.code).toBe(130);
+    expect(r.out).toContain("Out of date");
+    expect(r.err).toBe(
+      "Stopped: the steps listed above are done. Run devcoach install again for the rest.",
+    );
+    expect(closed).toBe(1);
+    expect(readFileSync(join(dir, "SKILL.md"), "utf8")).toBe("older\n");
+  });
+
+  it("uninstall --data: the data is not deleted", async () => {
+    db.withConnection((c) => db.upsertKnowledge(c, "kept", 4));
+    const r = await runInterrupted(["uninstall", "--claude-code", "--data"], [pressed("C")]);
+    expect(r.code).toBe(130);
+    expect(r.err).toBe("Cancelled: your lessons, profile and notebook were not deleted.");
+    expect(existsSync(db.DB_PATH)).toBe(true);
+    expect(closed).toBe(1);
+  });
+
+  it("tells a cancellation from any other error", () => {
+    expect(isPromptAbort(pressed("C"))).toBe(true);
+    expect(isPromptAbort(new Error("boom"))).toBe(false);
+    expect(isPromptAbort(null)).toBe(false);
+    expect(cancellationNote(pressed("D"))).toBe("Cancelled.");
+    expect(cancellationNote(new Cancelled("Left as it was."))).toBe("Left as it was.");
+    expect(cancellationNote(new Error("boom"))).toBeNull();
+    expect(() => orCancelled(pressed("C"), "Left as it was.")).toThrow(Cancelled);
+    const boom = new Error("boom");
+    expect(() => orCancelled(boom, "Left as it was.")).toThrow(boom);
   });
 });
