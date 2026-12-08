@@ -6,6 +6,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [2.12.1] — 2026-12-08
+
 ### Fixed
 - **Ctrl+C at a question stops the command, without a stack trace.** `setup`, `install` and
   `uninstall --data` printed Node's `AbortError` and its stack when you left one of their
