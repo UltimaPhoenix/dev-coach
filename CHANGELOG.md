@@ -32,6 +32,14 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   and still lists the changes. A copy that is already current is left as it is, and a folder that
   is a symbolic link is never written into.
 
+### Changed
+- **The Settings page is grouped, and the lesson preview has its own column.** The dashboard's
+  settings are now in four titled groups: *Pacing*, *Lesson card*, *Dashboard* and *Sharing*. On
+  a wide screen *Lesson card* (the format, the language and the sample lesson) and *Sharing* sit
+  beside the other two, and a line under the sample names the language lessons are written in.
+  One *Save settings* under the groups applies them all, as before. *Backup & Restore* is a
+  single row of four actions under the form, and the coaching notebook stays last.
+
 ### Fixed
 - **The saved lesson is the one you read.** The card in the chat and the lesson devcoach saves
   could differ: a 💡 tip only in the card, or the saved text in another language. The agent's
