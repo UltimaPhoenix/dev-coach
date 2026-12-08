@@ -2,10 +2,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
+import { languagePayload, onboardingNextStep } from "../src/api/state";
 import * as db from "../src/core/db";
 import { ShareInputError } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
-import { createServer, languagePayload, onboardingNextStep } from "../src/mcp/server";
+import { createServer } from "../src/mcp/server";
 
 vi.mock("../src/core/share-fetch", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/core/share-fetch")>();

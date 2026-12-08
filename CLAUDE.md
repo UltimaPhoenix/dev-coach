@@ -66,7 +66,15 @@ dev-coach/
 │   │   │                   #   doctorHint (channel → the diagnostic the dashboard's first-run / empty states show)
 │   │   ├── text.ts         # stripControlChars(+Inline/Deep): escape sequences + control chars out of someone else's text
 │   │   ├── time.ts         # the local clock: localDate/localDateTime/localIso, startOfLocalDay, lastLocalDays, rangeStart/rangeEnd, localClock
-│   ├── mcp/server.ts       # McpServer: 25 tools + 11 resources + devcoach_instructions prompt
+│   ├── api/                # what devcoach does for an agent, whichever transport carries the call (see "Operations" below)
+│   │   ├── operation.ts    # the contract: Operation, OperationResult (ok / fail), runOperation, envelope
+│   │   ├── operations/     # the registry: index.ts = OPERATIONS (25, in listing order) + findOperation; one file per domain
+│   │   │                   #   (lessons, knowledge, settings, dashboard, onboarding, reads, sharing, courses) + shapes.ts (shared output schemas)
+│   │   ├── state.ts        # the payload builders: briefingPayload / onboardingPayload / profilePayload, onboardingNextStep,
+│   │   │                   #   languagePayload, lessonFormatPayload — read by the get_* operations and by the MCP resources
+│   │   └── for-model.ts    # lessonForModel / courseForModel / stepForModel / projectsForModel: times on the user's clock
+│   ├── mcp/server.ts       # McpServer: one tool per operation (`toolResult` = an OperationResult as a tools/call result)
+│   │                       #   + 11 resources + devcoach_instructions prompt + the stderr startup line
 │   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
 │   │                       #   install.ts (install/uninstall/doctor) + mcp-command.ts (resolveCommand, chooseServerCommand, checkServerCommand)
 │   │                       #   prompt.ts: every question goes through `ask`. Left with Ctrl+C or Ctrl+D, or when the input ends, it rejects;
@@ -76,8 +84,10 @@ dev-coach/
 │   └── web/app.ts          # Hono app (33 routes incl. POST /shutdown) + views.ts (hono/html pages); assets/static/share.js
 │                           #   startUi returns the server; SIGINT/SIGTERM/SIGHUP → gracefulShutdown (close, 2 s drain, exit);
 │                           #   the open_ui child is detached, so stop_ui / `ui --stop` POST /shutdown (same-origin guarded)
-├── tests/                  # Vitest (16 files: core, db-extra, coach/git/claude-history, share, mcp, mcpb, web,
+├── tests/                  # Vitest (core, db-extra, coach/git/claude-history, share, mcp, mcpb, web,
 │                           #   cli, setup-wizard, hooks, hooks-spawn, plugin, gemini-extension, mcp-registry, …)
+│                           #   mcp-wire.test.ts + golden/: the recorded MCP wire (tools/list + 151 tools/call results);
+│                           #   operations.test.ts: the registry with no transport (results, envelopes, the import rules)
 ├── website/src/pages/lesson.tsx  # the share link's landing page (+ src/lib/shareCode.ts: browser decoder)
 ├── scripts/e2e-claude.mjs  # local-only e2e (SPENDS TOKENS): real `claude -p` sessions over a grid of installation methods
 │                           #   (plugin-tree, plugin-market, mcp-entry, homebrew) × session kinds (fresh-cue, fresh-explicit,
@@ -106,13 +116,53 @@ dev-coach/
 
 ---
 
+## Operations (`src/api/`): one registry, every transport an adapter
+
+What the coaching skill asks devcoach for is an **operation**: a name, a title, a description, a
+Zod `input` (`.describe()` on every field), an optional `output` schema, four annotations
+(`readOnly`, `destructive`, `idempotent`, `openWorld`) and `run(args)`. The 25 of them live in
+`src/api/operations/` and `OPERATIONS` (`index.ts`) is the whole table, in the order clients list
+them. Nothing under `src/api/` knows a transport: no MCP SDK type, no stdout, no `process.exit`
+(`tests/operations.test.ts` scans the imports: `api/` never reaches `mcp/`, `cli/`, the MCP SDK or
+Commander; `core/` never reaches `api/`, `mcp/`, `cli/`, `web/`).
+
+`run` answers ONE neutral value, `OperationResult` (`src/api/operation.ts`):
+- `{ ok: true, result, text? }` — `result` is the answer: an object (most), a list (`get_lessons`),
+  or a bare value (`true`, a confidence, a sentence such as `skip_lesson`'s). `text` is only for a
+  transport that carries text beside the result: the blocks to show instead of the result's JSON
+  (`log_lesson`: "Lesson saved. …" + the lesson; `stop_ui`: the sentence).
+- `{ ok: false, error, cause?, unflagged? }` — `error` is the message with the way out;
+  `cause` is what was thrown, to be recognised and never printed (`instanceof SchemaTooNewError`
+  = the database is read-only for this build); `unflagged` marks the one refusal the MCP wire has
+  always sent as plain text (an out-of-range port for `open_ui` / `stop_ui`).
+An operation returns the failures it foresees and may throw the rest (`update_settings` lets a
+refused write throw). `runOperation(operation, input)` is the transport-neutral runner: it
+validates `input`, runs, and turns a throw into a failure — it never throws. `envelope(result)`
+is the JSON form (`{ ok, result }` / `{ ok, error }`), for a transport that prints one object.
+
+**The MCP server is an adapter** (`src/mcp/server.ts`): it walks `OPERATIONS` and registers one
+tool each — `inputSchema` = `input` (the SDK validates before `run`, and answers a throw with the
+bare message), `outputSchema` = `output`, annotations as hints (`readOnlyHint` only when true).
+`toolResult` is the whole mapping: a failure → `isError` + the message (plain text when
+`unflagged`); a success → the `text` blocks, else the result itself (a sentence as it is, anything
+else as JSON), and `structuredContent` = the result whenever it is an object. **What it puts on
+the wire is recorded**: `tests/mcp-wire.test.ts` taps the server's transport and compares
+`tools/list` and 151 `tools/call` results (every tool; not found, refused input, a newer
+database, a database that throws) with `tests/golden/*.json`, taken before the tools moved into
+the registry. A change there is a change of what every MCP client reads: make it on purpose, and
+update the record with `npx vitest run tests/mcp-wire.test.ts -u`.
+
+**A new operation** = a `defineOperation({...})` in the right domain file and its place in
+`OPERATIONS`; every transport gets it. **A new transport** = an adapter over `OPERATIONS` +
+`runOperation`, beside `mcp/` — never a second implementation of an operation.
+
 ## Exposed MCP tools (25)
 
 `log_lesson`, `skip_lesson`, `update_knowledge`, `get_lessons`, `star_lesson`, `delete_lesson`,
 `submit_feedback`, `add_topic`, `remove_topic`, `add_group`, `remove_group`, `update_settings`,
 `open_ui`, `complete_onboarding`, `preview_deep_scan`, `get_briefing`, `get_onboarding`, `get_profile`,
 `share_lesson`, `import_lesson`, `stop_ui`, `create_course`, `add_course_step`,
-`update_course_progress`, `get_courses`.
+`update_course_progress`, `get_courses` — the operations of the registry, one tool each.
 
 **Feedback** (`submit_feedback`) has three answers: `know` = already knew it (the only one that moves
 confidence: +1 entering, −1 leaving), `understood` = new and clear (no change), `dont_know` = couldn't
@@ -122,7 +172,8 @@ writer (one transaction, idempotent) for MCP, CLI and the dashboard. Schema v4 r
 
 Every tool registers a `title` + read-only/destructive annotations, a tight Zod `inputSchema` with
 `.describe()` on each param, `outputSchema`/`structuredContent` for model-shaped returns
-(`Lesson`/`Profile`/`Settings`), and returns `{ isError: true, … }` with a recovery hint on failure.
+(`Lesson`/`Profile`/`Settings`), and returns `{ isError: true, … }` with a recovery hint on failure
+— all of it taken from the operation.
 **The card** is ONE markdown blockquote — `` > `🎓 devcoach` · topic · level ``, the bold title,
 the body (its `💡 **Senior tip:**` last, when it has one), every line behind `>` (blank and code lines too) — so a rail
 runs along the whole lesson in Claude Code and in the GFM chats; the feedback line sits under
@@ -167,7 +218,7 @@ references/onboarding.md` for the full flow and its privacy tradeoff.
 
 **The skill reads state through the `get_briefing` / `get_onboarding` / `get_profile` tools**, built
 from the same payload builders as the resources (`profilePayload`/`briefingPayload`/`onboardingPayload`
-in `mcp/server.ts`): tool names resolve in every client, whereas a resource read needs the
+in `api/state.ts`): tool names resolve in every client, whereas a resource read needs the
 client-specific server name (`plugin:devcoach:devcoach` under the plugin vs `devcoach` as a plain MCP
 entry) — a model once guessed `devcoach` under the plugin and the read failed. Resources stay for
 clients that browse them; never hardcode a server name in the skill.
@@ -280,7 +331,7 @@ so a rule that lives only in `references/onboarding.md` never reaches the cue pa
 showed the cost: on a machine with no Claude Code history (every new device) the model would not
 build a profile from an empty scan and asked the user again, forever. The rule therefore travels
 in the data the cue already asks for: `get_onboarding` (and the `devcoach://onboarding` resource)
-returns **`next_step`** (`onboardingNextStep` in `mcp/server.ts`) — what to do with this payload,
+returns **`next_step`** (`onboardingNextStep` in `api/state.ts`) — what to do with this payload,
 including "an empty scan does not block Automatic: use `default_topics` as returned". Verified in
 real sessions with the unchanged hook (`fresh-cue`, plugin and plain MCP entry). When onboarding
 needs a new rule on the cue path, put it there, not in the hook.
@@ -560,7 +611,8 @@ hook (verified empirically) — hence priming-first design; blocks are the rare 
 - **Biome** must pass: `npm run lint` (and `npm run format` to fix). **Typecheck**: `npm run typecheck`.
 - **Coverage thresholds** (`vitest.config.ts`): 92% lines · 95% functions · 91% statements · 76%
   branches — `npm run test:cov`. Do not merge below threshold.
-- One-way dependency: `core/` never imports from `mcp/`, `cli/`, or `web/`.
+- One-way dependencies: `core/` never imports from `api/`, `mcp/`, `cli/`, or `web/`; `api/` never
+  imports from `mcp/` or `cli/` (a test scans both).
 - `db.ts` = pure query helpers; every DB access wrapped in try/catch with graceful fallback —
   **never crash the server**.
 - DB/notebook paths always derived from `os.homedir()/.devcoach`, never hardcoded. Sole exceptions:
@@ -583,7 +635,7 @@ hook (verified empirically) — hence priming-first design; blocks are the rare 
   30, `year` 365), so it cuts where the dates the user reads change; the stats'
   `lessons_today` / `lessons_this_week` are those same cuts. Filter bounds become stored-shape
   UTC (`rangeStart`, `rangeEnd` exclusive) before SQL. **What the model reads is local too**:
-  `lessonForModel` / `courseForModel` in `mcp/server.ts` turn every time a tool or a resource
+  `lessonForModel` / `courseForModel` in `api/for-model.ts` turn every time a tool or a resource
   returns into `localIso` (`2026-12-06T00:30:00+01:00`, the same instant), so it never converts.
   A stored value with no zone is UTC (`parseToUtc`). The one duration is the pacing: the rate
   limit counts the last 24 hours and the minutes since the last lesson (a calendar day would
