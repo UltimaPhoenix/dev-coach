@@ -72,7 +72,9 @@ dev-coach/
 │   │   │                   #   (lessons, knowledge, settings, dashboard, onboarding, reads, sharing, courses) + shapes.ts (shared output schemas)
 │   │   ├── state.ts        # the payload builders: briefingPayload / onboardingPayload / profilePayload, onboardingNextStep,
 │   │   │                   #   languagePayload, lessonFormatPayload — read by the get_* operations and by the MCP resources
-│   │   └── for-model.ts    # lessonForModel / courseForModel / stepForModel / projectsForModel: times on the user's clock
+│   │   ├── for-model.ts    # lessonForModel / courseForModel / stepForModel / projectsForModel: times on the user's clock
+│   │   └── hooks.ts        # what each agent hook decides: the payload in, the JSON object for the agent out (or null).
+│   │                       #   No stdin, no stdout, no exit; imports node built-ins + core only (it loads on every stop)
 │   ├── mcp/server.ts       # McpServer: one tool per operation (`toolResult` = an OperationResult as a tools/call result)
 │   │                       #   + 11 resources + devcoach_instructions prompt + the stderr startup line
 │   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
@@ -81,6 +83,7 @@ dev-coach/
 │   │                       #   the command rethrows it as `Cancelled` with what the stop left behind (`orCancelled`) and `runCli` prints that
 │   │                       #   note and exits 130, never a stack. `bin.ts` exits 0 on EPIPE (`| head`), for hooks and the MCP server too
 │   │                       #   + skill-copy.ts (the skill copies: state by content, atomic write, removal)
+│   │                       #   + hooks.ts: the hooks as processes — read the payload on stdin, print what api/hooks.ts decides, exit 0
 │   └── web/app.ts          # Hono app (33 routes incl. POST /shutdown) + views.ts (hono/html pages); assets/static/share.js
 │                           #   startUi returns the server; SIGINT/SIGTERM/SIGHUP → gracefulShutdown (close, 2 s drain, exit);
 │                           #   the open_ui child is detached, so stop_ui / `ui --stop` POST /shutdown (same-origin guarded)
@@ -88,6 +91,7 @@ dev-coach/
 │                           #   cli, setup-wizard, hooks, hooks-spawn, plugin, gemini-extension, mcp-registry, …)
 │                           #   mcp-wire.test.ts + golden/: the recorded MCP wire (tools/list + 151 tools/call results);
 │                           #   operations.test.ts: the registry with no transport (results, envelopes, the import rules)
+│                           #   hooks-wire.test.ts + golden/hooks-*: the recorded stdout and trace of the 8 hooks in every state
 ├── website/src/pages/lesson.tsx  # the share link's landing page (+ src/lib/shareCode.ts: browser decoder)
 ├── scripts/e2e-claude.mjs  # local-only e2e (SPENDS TOKENS): real `claude -p` sessions over a grid of installation methods
 │                           #   (plugin-tree, plugin-market, mcp-entry, homebrew) × session kinds (fresh-cue, fresh-explicit,
@@ -260,6 +264,22 @@ user-invocable slash commands, **not** auto-injected — so coaching is driven b
 - `onboard-hook` / `lesson-ready` remain as the legacy two-entry layout; `devcoach install`
   repairs/normalizes hook entries without `--force` and skips them when the devcoach plugin is
   enabled (double registration would double-count).
+
+**A hook decides in `src/api/hooks.ts`, and a process only carries the decision.** Each decision
+takes the hook's payload (`HookPayload`: `stop_hook_active`, `permission_mode`, `session_id`) and
+returns the exact object to hand back to the agent, or `null` for nothing: `decideStop(payload,
+client)` → `{ decision, reason, systemMessage? }` (`decision` is `block`, or `deny` for Gemini),
+`decidePrompt(payload, client)` → `{ hookSpecificOutput: { hookEventName, additionalContext } }`,
+`decideOnboard` / `decideLessonReady` for the legacy pair; `hookNamed(name)` finds one by its
+subcommand name and `HOOK_NAMES` lists the eight. They read and write the database (the counter,
+the asked mark) and the `DEVCOACH_HOOK_DEBUG` trace, and nothing else: no stdin, no stdout, no
+`process.exit`, no throw. `src/cli/hooks.ts` is the process around them — `readHookPayload` (stdin
+when it is piped), `JSON.stringify` of the object on one line, exit 0 — and any other carrier
+(a tool the agent's hook entry calls on the running server) hands back the same object.
+`tests/hooks-wire.test.ts` holds both to one record (`tests/golden/hooks-output.json`, the stdout
+of every hook in every state, and `hooks-trace.txt`, the trace lines), taken before the split, and
+holds the hook path lean: `cli/hooks.ts` loads `api/hooks.ts`, `core/` and nothing else (never
+the operations registry), and `bin.ts`'s own list of hook names equals `HOOK_NAMES`.
 
 **The paint** (`assets/hooks/`, mirrored into `plugin/skills/devcoach/hooks/` by `plugin:sync`):
 Claude Code draws any quote with a grey rail and italics, and no markdown a model writes can

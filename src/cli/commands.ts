@@ -982,12 +982,12 @@ async function cmdSetup(): Promise<void> {
 }
 
 // ── Hooks ────────────────────────────────────────────────────────────────────
-// The hook implementations live in ./hooks (a lean chunk loaded by src/bin.ts without
-// the full CLI bundle); imported here for Commander registration, re-exported for the
-// tests and for API stability.
+// The hooks as processes live in ./hooks (a lean chunk loaded by src/bin.ts without
+// the full CLI bundle) and what they decide in ../api/hooks; imported here for Commander
+// registration, re-exported for the tests and for API stability.
 import { cmdLessonReady, cmdOnboardHook, cmdPromptHook, cmdStopHook } from "./hooks";
 
-export { buildLessonCue, type HookPayload, parseHookPayload } from "./hooks";
+export { buildLessonCue, type HookPayload, parseHookPayload } from "../api/hooks";
 export { cmdLessonReady, cmdOnboardHook, cmdPromptHook, cmdStopHook };
 
 // ── Welcome ──────────────────────────────────────────────────────────────────
