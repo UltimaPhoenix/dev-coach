@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 // Scripted answers for the readline prompts (mock must be declared before importing commands).
@@ -14,9 +14,15 @@ vi.mock("node:readline/promises", () => ({
 }));
 
 import { runCli } from "../src/cli/commands";
+import { inspectSkillCopy, writeSkillCopy } from "../src/cli/skill-copy";
 import * as db from "../src/core/db";
+import { displayPath } from "../src/core/runtime";
 
 async function runSetup(answers: string[]): Promise<string> {
+  return runAnswering(["setup"], answers);
+}
+
+async function runAnswering(args: string[], answers: string[]): Promise<string> {
   scripted = answers;
   idx = 0;
   const lines: string[] = [];
@@ -25,7 +31,7 @@ async function runSetup(answers: string[]): Promise<string> {
     throw new Error("__exit__");
   }) as never);
   const argv = process.argv;
-  process.argv = ["node", "bin", "setup"];
+  process.argv = ["node", "bin", ...args];
   try {
     await runCli();
   } catch (e) {
@@ -135,5 +141,78 @@ describe("setup wizard", () => {
     } finally {
       process.chdir(cwd);
     }
+  });
+});
+
+// `devcoach install` on a terminal: it asks before it changes a skill copy (Enter = yes).
+describe("install asks before it changes a skill copy", () => {
+  const home = () => process.env.HOME as string;
+  const settings = () => join(home(), ".claude", "settings.json");
+  const claudeSkill = () => join(home(), ".claude", "skills", "devcoach");
+  const outdatedCopy = (dir: string): string => {
+    writeSkillCopy(dir);
+    writeFileSync(join(dir, "SKILL.md"), "older\n");
+    return dir;
+  };
+  async function onTerminal(args: string[], answers: string[]): Promise<string> {
+    const savedTty = process.stdin.isTTY;
+    const savedPath = process.env.PATH;
+    process.stdin.isTTY = true;
+    process.env.PATH = mkdtempSync(join(tmpdir(), "dc-nobin-")); // no client CLI: config files
+    try {
+      return await runAnswering(args, answers);
+    } finally {
+      process.stdin.isTTY = savedTty;
+      process.env.PATH = savedPath;
+    }
+  }
+  const useSettings = (data: object) => {
+    mkdirSync(dirname(settings()), { recursive: true });
+    writeFileSync(settings(), JSON.stringify(data));
+  };
+
+  it("an outdated copy: Enter updates it, n keeps it, --force does not ask", async () => {
+    useSettings({});
+    const dir = outdatedCopy(claudeSkill());
+    const kept = await onTerminal(["install", "--claude-code"], ["n"]);
+    expect(idx).toBe(1);
+    expect(kept).toContain("1 changed: SKILL.md");
+    expect(kept).toContain("Kept as it is — devcoach doctor will keep showing it out of date");
+    expect(readFileSync(join(dir, "SKILL.md"), "utf8")).toBe("older\n");
+
+    const updated = await onTerminal(["install", "--claude-code"], [""]);
+    expect(idx).toBe(1);
+    expect(updated).toContain(`✓ Updated ${displayPath(dir)}`);
+    expect(inspectSkillCopy(dir).state).toBe("current");
+
+    outdatedCopy(dir);
+    const forced = await onTerminal(["install", "--claude-code", "--force"], []);
+    expect(idx).toBe(0);
+    expect(forced).toContain(`✓ Updated ${displayPath(dir)}`);
+    expect(inspectSkillCopy(dir).state).toBe("current");
+  });
+
+  it("Gemini and Codex share one copy: declined once, it is not asked about twice", async () => {
+    const dir = outdatedCopy(join(home(), ".agents", "skills", "devcoach"));
+    const out = await onTerminal(["install", "--gemini", "--codex"], ["no"]);
+    expect(idx).toBe(1);
+    expect(out.split("Kept as it is")).toHaveLength(3);
+    expect(inspectSkillCopy(dir).state).toBe("outdated");
+  });
+
+  it("beside the plugin: y removes the second skill, n keeps it", async () => {
+    useSettings({ enabledPlugins: { "devcoach@ultimaphoenix": true } });
+    const dir = claudeSkill();
+    writeSkillCopy(dir);
+    const kept = await onTerminal(["install", "--claude-code"], ["n"]);
+    expect(idx).toBe(1);
+    expect(kept).toContain("is a second devcoach skill");
+    expect(kept).toContain("Kept — devcoach doctor will keep showing the two skills");
+    expect(existsSync(join(dir, "SKILL.md"))).toBe(true);
+
+    const removed = await onTerminal(["install", "--claude-code"], ["y"]);
+    expect(removed).toContain(`✓ Removed ${displayPath(dir)}`);
+    expect(existsSync(dir)).toBe(false);
+    useSettings({});
   });
 });

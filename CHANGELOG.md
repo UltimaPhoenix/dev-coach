@@ -6,6 +6,36 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **`devcoach doctor` checks every copy of the devcoach skill.** A new *Skills* section compares
+  each copy that `devcoach install` writes (`~/.claude/skills/devcoach`, and
+  `~/.agents/skills/devcoach` for Gemini CLI and Codex CLI) with this version, file by file: up
+  to date, or which files changed, are missing or are no longer shipped, with the command that
+  updates it. The version that wrote a copy is shown for information; it no longer decides
+  whether the copy is current. A missing copy is reported only for an agent whose hooks are
+  wired, the shared `~/.agents` copy only once, and a copy that is a symbolic link is shown and
+  left alone. The skills of the Claude Code plugin and of the Gemini extension are listed with
+  their version: they update with the plugin and the extension. `devcoach stats` and the welcome
+  screen use the same comparison.
+- **`devcoach install` says what differs before it updates the skill.** For a copy that differs
+  from this version it lists what changed (counts and up to five file names) and asks *Update
+  it? [Y/n]*; Enter updates. Without a terminal, or with `--force`, it updates without asking
+  and still lists the changes. A copy that is already current is left as it is, and a folder that
+  is a symbolic link is never written into.
+
+### Fixed
+- **Updating the skill removes the files a new version no longer ships.** `devcoach install` used
+  to write the new files over the old folder, so a reference or a format that a release renamed
+  or removed stayed behind for good. An update now leaves exactly this version's files, and
+  builds the new folder next to the old one before it swaps them, so an interrupted install
+  never leaves half an old skill and half a new one.
+- **No second devcoach skill next to the Claude Code plugin.** With the plugin enabled,
+  `devcoach install` wrote `~/.claude/skills/devcoach` all the same, and Claude Code loaded two
+  devcoach skills (`devcoach` and the plugin's `devcoach:devcoach`), possibly of two versions,
+  while `devcoach doctor` called the copy installed. Install now skips the skill next to the
+  plugin and, on a terminal, offers to remove a copy already there; `devcoach doctor` and
+  `devcoach stats` flag the second skill and how to remove it.
+
 ## [2.11.1] — 2026-12-06
 
 ### Fixed

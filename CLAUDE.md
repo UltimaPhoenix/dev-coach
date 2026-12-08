@@ -68,6 +68,7 @@ dev-coach/
 │   ├── mcp/server.ts       # McpServer: 25 tools + 11 resources + devcoach_instructions prompt
 │   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
 │   │                       #   install.ts (install/uninstall/doctor) + mcp-command.ts (resolveCommand, chooseServerCommand, checkServerCommand)
+│   │                       #   + skill-copy.ts (the skill copies: state by content, atomic write, removal)
 │   └── web/app.ts          # Hono app (33 routes incl. POST /shutdown) + views.ts (hono/html pages); assets/static/share.js
 │                           #   startUi returns the server; SIGINT/SIGTERM/SIGHUP → gracefulShutdown (close, 2 s drain, exit);
 │                           #   the open_ui child is detached, so stop_ui / `ui --stop` POST /shutdown (same-origin guarded)
@@ -264,11 +265,33 @@ including "an empty scan does not block Automatic: use `default_topics` as retur
 real sessions with the unchanged hook (`fresh-cue`, plugin and plain MCP entry). When onboarding
 needs a new rule on the cue path, put it there, not in the hook.
 
-The Claude Code **skill**: `devcoach install` copies `assets/SKILL.md` + `references/` to
-`~/.claude/skills/devcoach/` with a `.devcoach-version` stamp; the welcome screen and `stats` hint
-to re-run `install` when the installed skill is missing/outdated (e.g. after `brew upgrade`).
+The **skill copies**: `devcoach install` copies the skill folder (`readSkillFiles` in `src/skill.ts`:
+`SKILL.md` + `references/` + `formats/` — that list IS the folder) into the two folders devcoach owns,
+`~/.claude/skills/devcoach/` (Claude Code) and `~/.agents/skills/devcoach/` (shared by Gemini CLI and
+Codex CLI), with a `.devcoach-version` stamp. `cli/skill-copy.ts` is the one place that reads and
+writes them: `inspectSkillCopy` tells the state **by content**, byte for byte against the shipped
+files — `missing` (no `SKILL.md`), `current`, `outdated` (changed / absent / stale lists; a stale
+file is anything not shipped, except the stamp) or `unmanaged` (the folder or its `SKILL.md` is a
+symbolic link: reported, never written into). The stamp decides nothing; doctor shows it as
+"written by x.y.z". `writeSkillCopy` leaves exactly the shipped set: it builds a hidden sibling
+(`.devcoach.tmp-<pid>`), renames the old copy aside (`.devcoach.old-<pid>`), renames the new one in
+(the old one goes back on a failure) and sweeps leftovers of dead pids on the next run — the
+launcher's rename-into-place, so files a later version drops never linger and an interrupted
+install is never half old, half new. `install` writes a missing copy, says "Up to date" and writes
+nothing for a current one, lists what differs in an outdated one (counts + ≤ 5 names) and asks
+`Update it? [Y/n]` on a terminal — no terminal or `--force` updates without asking (scripted
+installs) — and skips a link. **Beside an enabled devcoach plugin** a `~/.claude/skills/devcoach`
+copy is a second skill (`devcoach` + the plugin's `devcoach:devcoach`, possibly two versions):
+install writes none, offers to remove one on a terminal, prints the remedy otherwise. Doctor's
+**Skills** section (after the client sections) replaces the per-client skill lines: each managed
+copy (a missing one only for a client whose hooks are wired; the shared `~/.agents` copy once, its
+remedy `--gemini` or `--codex` by which client is wired), the plugin double as a warning, and
+information lines for the bundled skills it can see — the enabled plugin's (version from the
+`installPath` in `~/.claude/plugins/installed_plugins.json`, that folder only, never the cache's
+other versions) and the Gemini extension's. `skillHint` (welcome screen, `stats`) uses the same state.
 `devcoach uninstall` is the exact inverse of `install` (MCP registration, devcoach-owned hook
-entries, skill dirs; user hooks untouched; `--data` wipes `~/.devcoach` after a prompt) — it exists
+entries, skill dirs — a linked one is removed as a link, its target untouched; user hooks
+untouched; `--data` wipes `~/.devcoach` after a prompt) — it exists
 because Homebrew formulae have no uninstall hook, so the formula's `caveats` tell users to run it before
 `brew uninstall`. `devcoach doctor` diagnoses the whole wiring and explains why the next stop would(n't) cue;
 `DEVCOACH_HOOK_DEBUG=1` traces every hook decision to `~/.devcoach/hook.log`.
