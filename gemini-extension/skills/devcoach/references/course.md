@@ -285,5 +285,5 @@ follows the same rule.
 When every step is done or skipped the course completes itself. Close with two lines: what
 the user can now do, and where the document lives. If the course grew from a ❌ lesson,
 offer ONCE, as a **Yes / No** choice: *"Want me to mark that lesson as understood now?"* →
-`submit_feedback(lesson_id, "understood")` only on a yes. Offer nothing else — no star, no
+`submit_feedback({lesson_id, feedback: "understood"})` only on a yes. Offer nothing else — no star, no
 share, no new lesson.

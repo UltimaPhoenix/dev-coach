@@ -1,9 +1,53 @@
-// Reads bundled markdown from assets/ (the single source of truth).
+// Reads bundled markdown from assets/ (the single source of truth), and writes the skill out
+// for one transport. No import but node built-ins, and nothing Node cannot strip:
+// scripts/sync-plugin.mjs imports this file as it is.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * The skill names devcoach's operations and never says how one is called: that is the one thing
+ * that differs between transports (an MCP tool here, a shell command there), and it lives in ONE
+ * file per transport, `assets/transports/<name>.md`. The skill a model reads is the body with
+ * that file's text in the place of this line of `assets/SKILL.md` — written in, not linked: the
+ * model needs it before its first call, and a file to read first is a call it can skip.
+ */
+export const TRANSPORT_SLOT = "<!-- devcoach:transport -->";
+
+/** How the operations are reached where nothing says otherwise: the MCP server's tools. */
+export const DEFAULT_TRANSPORT = "mcp";
+
+const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
+
+/**
+ * The skill for one transport: `source` (assets/SKILL.md) with the transport file's text in the
+ * slot. A transport file may open with front matter of its own (`allowed-tools: …`): those lines
+ * join the skill's front matter, since what a skill may call depends on how it calls.
+ */
+export function composeSkill(source: string, transportFile: string): string {
+  const own = FRONT_MATTER.exec(transportFile);
+  const text = (own ? transportFile.slice(own[0].length) : transportFile).trim();
+  const body = source.replace(TRANSPORT_SLOT, () => text);
+  if (!own) return body;
+  const eol = body.startsWith("---\r\n") ? "\r\n" : "\n";
+  return body.replace(
+    FRONT_MATTER,
+    (_, lines: string) => `---${eol}${lines}${eol}${own[1]}${eol}---${eol}`,
+  );
+}
+
+/** One transport file of the skill (assets/transports/<name>.md); empty when there is none. */
+export function readTransport(name: string): string {
+  const base = findAssets();
+  if (base === null || !/^[a-z-]+$/.test(name)) return "";
+  try {
+    return readFileSync(join(base, "transports", `${name}.md`), "utf8");
+  } catch {
+    return "";
+  }
+}
 
 // Candidate bases: prod (dist/bin.js → ../assets) and dev (src/skill.ts → ../assets).
 function findAssets(): string | null {
@@ -13,11 +57,12 @@ function findAssets(): string | null {
   return null;
 }
 
-export const readSkill = (): string => {
+/** The skill as a model reads it: SKILL.md, saying how operations are called on `transport`. */
+export const readSkill = (transport: string = DEFAULT_TRANSPORT): string => {
   const base = findAssets();
   if (base === null)
     return "devcoach: coaching instructions unavailable (SKILL.md not found in package).";
-  return readFileSync(join(base, "SKILL.md"), "utf8");
+  return composeSkill(readFileSync(join(base, "SKILL.md"), "utf8"), readTransport(transport));
 };
 
 /**
@@ -60,12 +105,13 @@ export interface SkillFile {
 }
 
 /**
- * Every file a copy of the skill folder holds (`devcoach install`): SKILL.md, references/ and
- * formats/. This list is the whole folder: a file a copy holds beyond it is no longer shipped.
+ * Every file a copy of the skill folder holds (`devcoach install`, the plugin's and the Gemini
+ * extension's bundled skill): SKILL.md written for `transport`, references/ and formats/. This
+ * list is the whole folder: a file a copy holds beyond it is no longer shipped.
  */
-export function readSkillFiles(): SkillFile[] {
+export function readSkillFiles(transport: string = DEFAULT_TRANSPORT): SkillFile[] {
   return [
-    { path: "SKILL.md", content: readSkill() },
+    { path: "SKILL.md", content: readSkill(transport) },
     ...readSkillReferences().map((r) => ({ path: `references/${r.name}`, content: r.content })),
     ...readSkillFormats().map((f) => ({ path: `formats/${f.name}`, content: f.content })),
   ];

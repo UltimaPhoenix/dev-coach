@@ -48,12 +48,14 @@ dev-coach/
 ├── package.json            # bin: devcoach → dist/bin.js; engines.node >=24; ESM
 ├── tsconfig.json  biome.json  vitest.config.ts  tsup.config.ts  tsup.mcpb.config.ts  .node-version (26)
 ├── assets/                 # tracked single source of truth
-│   ├── SKILL.md            # coaching instructions (slim body; served as the MCP prompt)
+│   ├── SKILL.md            # coaching instructions (slim body; served as the MCP prompt). Names operations, never a transport
 │   ├── references/         # skill progressive disclosure: onboarding.md, calibration.md, review.md, sharing.md, course.md
+│   ├── transports/         # ONE short file per transport: how an operation is called there and how its answer comes back
+│   │                       #   (mcp.md). Its text is written into SKILL.md's slot wherever a copy of the skill is made
 │   └── static/             # vendored web bundle (tailwind.js, alpinejs, htmx, flatpickr, …)
 ├── src/
 │   ├── bin.ts              # #!/usr/bin/env node → runCli(); Node < 24 → one sentence and exit (hooks: silent exit 0)
-│   ├── version.ts  skill.ts
+│   ├── version.ts  skill.ts  # skill.ts: reads assets/ and writes the skill for a transport (composeSkill, readSkill, readSkillFiles)
 │   ├── core/               # pure logic, no I/O coupling to mcp/cli/web
 │   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult; lesson_format/language checks
 │   │   ├── db.ts           # node:sqlite schema + migrations + query helpers + DEFAULT_PROFILE
@@ -92,6 +94,7 @@ dev-coach/
 │                           #   mcp-wire.test.ts + golden/: the recorded MCP wire (tools/list + 151 tools/call results);
 │                           #   operations.test.ts: the registry with no transport (results, envelopes, the import rules)
 │                           #   hooks-wire.test.ts + golden/hooks-*: the recorded stdout and trace of the 8 hooks in every state
+│                           #   skill.test.ts: the skill body names no transport, the transport slot, the two bundled skills
 ├── website/src/pages/lesson.tsx  # the share link's landing page (+ src/lib/shareCode.ts: browser decoder)
 ├── scripts/e2e-claude.mjs  # local-only e2e (SPENDS TOKENS): real `claude -p` sessions over a grid of installation methods
 │                           #   (plugin-tree, plugin-market, mcp-entry, homebrew) × session kinds (fresh-cue, fresh-explicit,
@@ -101,8 +104,9 @@ dev-coach/
 │                       #   {devcoach.cmd, devcoach} launchers — what install.ps1 and the Scoop bucket download
 ├── scripts/scoop-manifest.mjs # bucket/devcoach.json for UltimaPhoenix/scoop-bucket (CI job `scoop`, twin of `homebrew`)
 ├── website/static/install.ps1 # the Windows one-liner (irm … | iex): private Node + standalone zip + PATH + devcoach install
-├── scripts/sync-plugin.mjs # pins plugin/, gemini-extension/, server.json + self-marketplace to package.json; copies the skill,
-│                           #   the LICENSE and the launcher (assets/launcher/launch.mjs → both scripts/launch.mjs)
+├── scripts/sync-plugin.mjs # pins plugin/, gemini-extension/, server.json + self-marketplace to package.json; writes the skill
+│                           #   (readSkillFiles("mcp"), imported from src/skill.ts as it is), copies the LICENSE and the launcher
+│                           #   (assets/launcher/launch.mjs → both scripts/launch.mjs)
 ├── scripts/marketplace-entry.mjs # the devcoach marketplace entry, derived from plugin.json (+ category/tags); used by update-marketplace.mjs
 ├── scripts/screenshots.mjs # Playwright capture of docs/screenshots from scripts/screenshots/fixture.zip (5 lessons + 1 shared
 │                           #   by "Ada" + 2 demo courses with SVG charts; the zip keeps the highlighter placeholder — filled on
@@ -247,7 +251,8 @@ IANA name or null) — the model has no clock, and dates the notebook and "today
 
 ## MCP prompt
 
-`devcoach_instructions` returns the bundled `assets/SKILL.md` + inlined `assets/references/*.md`
+`devcoach_instructions` returns the bundled `assets/SKILL.md` (written for the MCP transport, see
+*The skill names operations* below) + inlined `assets/references/*.md`
 (single source of truth; read at runtime by `src/skill.ts`). MCP prompts are surfaced as
 user-invocable slash commands, **not** auto-injected — so coaching is driven by the hooks:
 
@@ -356,8 +361,31 @@ including "an empty scan does not block Automatic: use `default_topics` as retur
 real sessions with the unchanged hook (`fresh-cue`, plugin and plain MCP entry). When onboarding
 needs a new rule on the cue path, put it there, not in the hook.
 
+**The skill names operations; one file per transport says how to call one.** `assets/SKILL.md`
+and `assets/references/*.md` say *what* to ask devcoach for — `get_briefing`,
+`get_lessons({search: "sqlite"})`, arguments by their schema names — and never *how*: no "MCP",
+no "the `x` tool", no `devcoach://`, no `isError`, no "server" (`tests/skill.test.ts` fails on
+each, and on a called name that is no operation of the registry). How an operation is called
+and how its answer comes back is the one thing that differs between transports, and it lives in
+ONE short file each, `assets/transports/<name>.md` (`mcp.md`: an operation is the tool of the same
+name, the answer is the tool's result, state is read through tools and not resources, with the
+older-server fallback). **The text is written into the skill, not linked from it**: `SKILL.md` has
+one slot, the line `<!-- devcoach:transport -->` under `## Operations` (after the three hard
+rules), and `composeSkill` (`src/skill.ts`) puts the transport file's text there — the model
+needs it before its first call, and a file it must read first is a call it can skip. A
+transport file may open with front matter of its own (`allowed-tools: …`): those lines join the
+skill's. `readSkill(transport)` / `readSkillFiles(transport)` are the only readers, default
+`mcp`: the MCP prompt, `devcoach install`'s copies, and — through `scripts/sync-plugin.mjs`,
+which imports `src/skill.ts` as it is (so that file imports node built-ins only) — the plugin's
+and the Gemini extension's bundled skills. **A new transport** = one file in
+`assets/transports/` and its name passed where that setup's copies are written; the skill body
+is not touched. What stays worded for MCP on purpose, because this change keeps today's setup as
+it is: the hook cues and primes (`api/hooks.ts`: "call the devcoach `skip_lesson` tool",
+`ONBOARD_CUE`'s "MCP tool (not a shell command)"), the operations' own descriptions and
+`reply_check` texts, the plugin's `commands/*.md`, and onboarding's "three surfaces" list.
+
 The **skill copies**: `devcoach install` copies the skill folder (`readSkillFiles` in `src/skill.ts`:
-`SKILL.md` + `references/` + `formats/` — that list IS the folder) into the two folders devcoach owns,
+`SKILL.md` — written for the transport — + `references/` + `formats/` — that list IS the folder) into the two folders devcoach owns,
 `~/.claude/skills/devcoach/` (Claude Code) and `~/.agents/skills/devcoach/` (shared by Gemini CLI and
 Codex CLI), with a `.devcoach-version` stamp. `cli/skill-copy.ts` is the one place that reads and
 writes them: `inspectSkillCopy` tells the state **by content**, byte for byte against the shipped
@@ -640,7 +668,8 @@ hook (verified empirically) — hence priming-first design; blocks are the rare 
   `DEVCOACH_CLAUDE_DIR`/`CLAUDE_CONFIG_DIR` (`core/claude-history.ts`) to relocate the
   Claude Code history the onboarding scan reads.
 - `assets/` is the tracked source of truth (SKILL.md + web static) — `package.json` `files` ships it.
-  `plugin/skills/`, `gemini-extension/skills/` and both `LICENSE` copies are byte-checked mirrors: never
+  `plugin/skills/`, `gemini-extension/skills/` (the skill as `readSkillFiles("mcp")` writes it:
+  `SKILL.md` with the transport text in its slot) and both `LICENSE` copies are byte-checked mirrors: never
   edit them, run `npm run plugin:sync` (it also pins every manifest version to `package.json`).
   Marketplace entries (public tap + self-marketplace) mirror `plugin.json`'s metadata — change it there.
 - Prefer a Node built-in over a dependency; pin deps at latest stable.
@@ -702,6 +731,13 @@ node dist/bin.js doctor            # diagnose wiring + pacing (read-only)
 # Sandbox mutating commands so they don't touch your real ~/.devcoach:
 HOME=$(mktemp -d) node dist/bin.js stats     # or DEVCOACH_DIR=$(mktemp -d) …
 ```
+
+**A real session must see ONE devcoach skill.** A personal `~/.claude/skills/devcoach` is a
+second skill beside the one a `--plugin-dir` session brings (`devcoach` and `devcoach:devcoach`),
+and a cue that says "invoke the `devcoach` skill" loads either: a session meant to test this
+checkout's skill then tests the installed copy (seen 2026-12-09, with a pre-2.12 copy that lacked
+the rules under test). Run `claude -p` with `--setting-sources project,local` to leave the user
+scope out, and check the session's `init` event (`skills`) and the Skill result's "Base directory".
 
 ## MCP config (Claude Code / Desktop)
 

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { readSkill } from "../src/skill";
 
 // Repo root = tests/ → ..  (these are static repo files, not runtime code).
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -33,8 +34,9 @@ describe("claude code plugin packaging", () => {
     expect(manifest.keywords).toEqual(expect.arrayContaining(["mcp"]));
   });
 
-  it("bundled skill dir is identical to assets/ (single source of truth)", () => {
-    expect(read("plugin", "skills", "devcoach", "SKILL.md")).toBe(read("assets", "SKILL.md"));
+  it("bundled skill dir is the skill of assets/, written for the MCP transport (single source of truth)", () => {
+    // SKILL.md carries assets/transports/mcp.md in its slot (see tests/skill.test.ts).
+    expect(read("plugin", "skills", "devcoach", "SKILL.md")).toBe(readSkill("mcp"));
     for (const ref of readdirSync(join(root, "assets", "references"))) {
       expect(read("plugin", "skills", "devcoach", "references", ref)).toBe(
         read("assets", "references", ref),

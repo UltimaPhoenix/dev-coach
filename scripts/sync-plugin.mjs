@@ -1,9 +1,11 @@
 // Keep the Claude Code plugin (plugin/) and the Gemini CLI extension (gemini-extension/)
 // in sync with the repo's single sources of truth:
 //   • plugin/.claude-plugin/plugin.json  version  ←  package.json version
-//   • plugin/skills/devcoach/            ←  assets/SKILL.md + assets/references/
+//   • plugin/skills/devcoach/            ←  the skill as src/skill.ts writes it for the MCP transport:
+//                                            assets/SKILL.md with assets/transports/mcp.md in its slot,
+//                                            assets/references/, assets/formats/ (+ assets/hooks/, the paint)
 //   • gemini-extension/gemini-extension.json  version  ←  package.json version
-//   • gemini-extension/skills/devcoach/  ←  assets/SKILL.md + assets/references/
+//   • gemini-extension/skills/devcoach/  ←  the same skill files (no hooks/)
 //   • both package.json pins             ←  package.json version
 //   • server.json (MCP Registry) versions ←  package.json version
 //   • .claude-plugin/marketplace.json version ←  package.json version (self-marketplace entry)
@@ -14,9 +16,28 @@
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+// The one place that says what a copy of the skill holds, and how SKILL.md is written for a
+// transport — the same files `devcoach install` writes. Node runs the TypeScript as it is.
+import { readSkillFiles } from "../src/skill.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+
+/**
+ * Write the bundled skill of a host into `skillDir`: every skill file, nothing left over from an
+ * earlier sync. Both hosts reach devcoach through its MCP server, so both get the MCP transport.
+ */
+function writeSkill(skillDir) {
+  mkdirSync(skillDir, { recursive: true });
+  for (const folder of ["references", "formats"]) {
+    rmSync(join(skillDir, folder), { recursive: true, force: true });
+  }
+  for (const file of readSkillFiles("mcp")) {
+    const path = join(skillDir, ...file.path.split("/"));
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, file.content);
+  }
+}
 
 // 1. Sync the plugin manifest version with an in-place regex edit (same approach as the mcpb manifest
 //    in the bump job) so the file keeps its Biome formatting — a full reserialize would fight Biome.
@@ -24,15 +45,10 @@ const manifestPath = join(root, "plugin", ".claude-plugin", "plugin.json");
 const manifest = readFileSync(manifestPath, "utf8");
 writeFileSync(manifestPath, manifest.replace(/"version": "[^"]+"/, `"version": "${version}"`));
 
-// 2. Copy the coaching skill verbatim (single source of truth: assets/SKILL.md +
-//    assets/references/ for progressive disclosure).
+// 2. Write the coaching skill (single source of truth: assets/SKILL.md + the transport file,
+//    assets/references/ for progressive disclosure, assets/formats/).
 const skillDir = join(root, "plugin", "skills", "devcoach");
-mkdirSync(skillDir, { recursive: true });
-cpSync(join(root, "assets", "SKILL.md"), join(skillDir, "SKILL.md"));
-rmSync(join(skillDir, "references"), { recursive: true, force: true });
-cpSync(join(root, "assets", "references"), join(skillDir, "references"), { recursive: true });
-rmSync(join(skillDir, "formats"), { recursive: true, force: true });
-cpSync(join(root, "assets", "formats"), join(skillDir, "formats"), { recursive: true });
+writeSkill(skillDir);
 // The code that paints the card (assets/hooks): the plugin's hooks.json names it from here.
 rmSync(join(skillDir, "hooks"), { recursive: true, force: true });
 cpSync(join(root, "assets", "hooks"), join(skillDir, "hooks"), { recursive: true });
@@ -50,13 +66,7 @@ writeFileSync(
   extManifestPath,
   extManifest.replace(/"version": "[^"]+"/, `"version": "${version}"`),
 );
-const extSkillDir = join(root, "gemini-extension", "skills", "devcoach");
-mkdirSync(extSkillDir, { recursive: true });
-cpSync(join(root, "assets", "SKILL.md"), join(extSkillDir, "SKILL.md"));
-rmSync(join(extSkillDir, "references"), { recursive: true, force: true });
-cpSync(join(root, "assets", "references"), join(extSkillDir, "references"), { recursive: true });
-rmSync(join(extSkillDir, "formats"), { recursive: true, force: true });
-cpSync(join(root, "assets", "formats"), join(extSkillDir, "formats"), { recursive: true });
+writeSkill(join(root, "gemini-extension", "skills", "devcoach"));
 const extPkgPath = join(root, "gemini-extension", "package.json");
 const extPkg = readFileSync(extPkgPath, "utf8");
 writeFileSync(extPkgPath, extPkg.replace(/"devcoach": "[^"]+"/, `"devcoach": "${version}"`));
