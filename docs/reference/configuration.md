@@ -23,7 +23,7 @@ Every setting devcoach has, and the rules that decide when a lesson comes.
 
 <Cards columns={2}>
   <Card title="Settings and pacing" label="On this page" to="#settings-and-pacing">
-    The seven settings and where to change them, the exact pacing rules, and the environment variables.
+    The ten settings and where to change them, the exact pacing rules, and the environment variables.
   </Card>
   <Card title="Your data" label="Its own page" to="/reference/data">
     What is in `~/.devcoach`, what a backup holds and what a restore does, how to reset, and the database.
@@ -34,7 +34,7 @@ Every setting devcoach has, and the rules that decide when a lesson comes.
 
 The pace is yours to set. The numbers below are the defaults.
 
-### The seven settings {/* #settings */}
+### The ten settings {/* #settings */}
 
 They live in the `settings` table of the database and travel in every backup.
 
@@ -48,6 +48,7 @@ They live in the `settings` table of the database and travel in every backup.
 | `nudge_scope` | Count interactions per chat session, or all your sessions together.<br/>Allowed: `session`, `global`. | default session |
 | `nudge_in_course` | What lesson cues do while a [course](../usage/courses.md) is in progress. `continue`: they keep coming, a course silences nothing. `pause`: they wait, without counting, until the course is completed or abandoned.<br/>Allowed: `continue`, `pause`. | default continue |
 | `lesson_format` | How the lesson card is written in the chat. `quote-color`: one quote, shown with a rail and a label in devcoach's teal where devcoach can paint. `boxed`: the same quote, shown inside a closed teal frame where devcoach can paint. `quote`: the plain quote, never painted. `bands`: two dash bands, the card of earlier versions. devcoach can paint in Claude Code with the devcoach plugin; everywhere else `quote-color` and `boxed` are the plain quote. | default `quote-color` |
+| `language` | The language lessons and [courses](../usage/courses.md) are written in. `auto`: the language you write to your agent in. A language tag (`it`, `en`, `pt-BR`, …): every lesson and course in that language, whatever you write in; code and the card's labels stay as they are. A course keeps the language it was written in. Stored in canonical form (`IT` becomes `it`).<br/>Allowed: `auto` or a language tag. | default `auto` |
 | `share_name` | The name put on lessons you share. Empty: your git `user.name`, else anonymous. Sharing with `devcoach share --by <name>` while it is empty also sets it.<br/>Allowed: up to 80 characters. | default empty |
 | `ui_theme` | The dashboard's colours. `system` follows your OS. Dashboard only.<br/>Allowed: `system`, `light`, `dark`. | default system |
 | `ui_home` | Where the dashboard opens. `auto`: Lessons once you have one, the knowledge map before. Dashboard only.<br/>Allowed: `auto`, `lessons`, `knowledge`. | default auto |
@@ -58,14 +59,14 @@ They live in the `settings` table of the database and travel in every backup.
 
 <Cards columns={3}>
   <Card title="Ask your agent" label="Agent">
-    Say *set my max lessons per day to 3*. Its `update_settings` tool checks the range. The first five
+    Say *set my max lessons per day to 3*. Its `update_settings` tool checks the range. The first eight
     settings.
   </Card>
   <Card title="In a terminal" label="CLI">
-    `devcoach set max_per_day 3`, and `devcoach settings` to list them. The first five settings.
+    `devcoach set max_per_day 3`, and `devcoach settings` to list them. The first eight settings.
   </Card>
   <Card title="On the dashboard" label="Web">
-    The Settings page of `devcoach ui`. All seven; the gap is a list of 12 presets, from none to 24 hours.
+    The Settings page of `devcoach ui`. All ten; the gap is a list of 12 presets, from none to 24 hours.
   </Card>
 </Cards>
 
@@ -83,7 +84,7 @@ it: <code style={{ whiteSpace: "nowrap" }}>{"--port <n>"}</code> picks another p
   they stay on, raise `nudge_every` or lower `max_per_day`.
 - **`devcoach set` does not check ranges.** It checks only that `nudge_every` starts with a whole
   number of 0 or more (`1.5` and `12abc` pass), that `nudge_scope` is `session` or `global`, that
-  `nudge_in_course` is `continue` or `pause`, that `lesson_format` is one of its four names, and that `share_name` is at most 80 characters. Anything else is stored as typed, and a value outside its
+  `nudge_in_course` is `continue` or `pause`, that `lesson_format` is one of its four names, that `language` is `auto` or a language tag, and that `share_name` is at most 80 characters. Anything else is stored as typed, and a value outside its
   range, or a word, can stop lessons or remove a limit. Your agent's tool and the dashboard do check.
 - **The dashboard's gap is a list of presets.** With another value set elsewhere (say 100 minutes), the
   list shows *No cooldown*, and saving the form stores 0. Pick the gap again before you save.

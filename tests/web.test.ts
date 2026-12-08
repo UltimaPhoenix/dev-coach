@@ -107,6 +107,117 @@ describe("web app", () => {
     expect(db.withConnection((c) => db.getSettings(c).lesson_format)).toBe("quote-color");
   });
 
+  it("settings lists the languages of lessons by full name, Auto first; a value that is not a language is reported", async () => {
+    const before = await (await get("/settings")).text();
+    expect(before).toContain('<select id="language" name="language"');
+    // one setting for lessons and courses, and the page says so
+    expect(before).toMatch(/<label for="language"[^>]*>Language of lessons and courses</);
+    expect(before).toContain("Any other choice puts every lesson and course in that language.");
+    expect(before).toMatch(/<option value="auto" selected\s*>Auto \(default\)<\/option>/);
+    // the full name only: the tag is the option's value and is never shown
+    expect(before).toMatch(/<option value="it"\s*>Italian<\/option>/);
+    expect(before).toMatch(/<option value="pt-BR"\s*>Portuguese \(Brazil\)<\/option>/);
+    expect(before).not.toMatch(
+      /<option value="[^"]+"[^>]*>\s*[a-z]{2,3}(-[A-Za-z]+)?\s*<\/option>/,
+    );
+    // sorted by name: "Portuguese (Brazil)" sits right after "Portuguese"
+    expect(before).toMatch(/>Portuguese<\/option>\s*<option value="pt-BR"/);
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", language: "it" });
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("it");
+    const saved = await (await get("/settings")).text();
+    expect(saved).toMatch(/<option value="it" selected\s*>Italian<\/option>/);
+    expect(saved).not.toMatch(/<option value="auto" selected/);
+    // not a language: the rest of the form is saved, the language stays, and the page says so
+    const refused = await post("/settings", {
+      max_per_day: "3",
+      min_gap_minutes: "240",
+      language: "italiano",
+    });
+    expect(refused.headers.get("location")).toBe("/settings?invalid_language=1");
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("it");
+    expect(db.withConnection((c) => db.getSettings(c).max_per_day)).toBe(3);
+    expect(await (await get("/settings?invalid_language=1")).text()).toContain(
+      "That is not a language tag devcoach knows",
+    );
+    expect(before).not.toContain("That is not a language tag");
+    // a language set elsewhere that the list does not offer is shown, selected, so a save keeps it
+    db.withConnection((c) => db.setSetting(c, "language", "gsw"));
+    expect(await (await get("/settings")).text()).toMatch(
+      /<option value="gsw" selected\s*>Swiss German<\/option>/,
+    );
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", language: "gsw" });
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("gsw");
+    // Auto goes back to the default (an empty value does too)
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", language: "auto" });
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("auto");
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", language: "" });
+    expect(db.withConnection((c) => db.getSettings(c).language)).toBe("auto");
+  });
+
+  it("settings: the caption under the preview names the language lessons are written in", async () => {
+    const caption =
+      /<p id="language-caption" data-language-caption aria-live="polite"[^>]*>([^<]*)<\/p>/;
+    const captionOf = async () => (await (await get("/settings")).text()).match(caption)?.[1];
+    expect(await captionOf()).toBe("Written in the language you write in.");
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", language: "it" });
+    expect(await captionOf()).toBe("Written in Italian.");
+    // the name the list shows, not the tag
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", language: "pt-BR" });
+    expect(await captionOf()).toBe("Written in Portuguese (Brazil).");
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", language: "auto" });
+    // the page redraws it from the option picked, as text: the sample lesson is never translated
+    const page = await (await get("/settings")).text();
+    expect(page).toContain(
+      '{"auto":"Written in the language you write in.","named":"Written in {name}."}',
+    );
+    expect(page).toContain("select.addEventListener('change'");
+    expect(page).toContain("caption.textContent = select.value === 'auto'");
+    expect(page).not.toContain("caption.innerHTML");
+  });
+
+  it("settings: four titled groups in one form and one save, then backup, then the notebook", async () => {
+    const page = await (await get("/settings")).text();
+    // source order is the order in a narrow window
+    const landmarks = [
+      '<h2 id="group-pacing-title"',
+      '<h2 id="group-lesson-card-title"',
+      '<h2 id="group-dashboard-title"',
+      '<h2 id="group-sharing-title"',
+      ">Save settings</button>",
+      '<h2 id="backup-title"',
+      ">Coaching Notebook</p>",
+    ].map((mark) => page.indexOf(mark));
+    expect(landmarks.every((at) => at >= 0)).toBe(true);
+    expect(landmarks).toEqual([...landmarks].sort((a, b) => a - b));
+    for (const [id, title] of [
+      ["group-pacing", "Pacing"],
+      ["group-lesson-card", "Lesson card"],
+      ["group-dashboard", "Dashboard"],
+      ["group-sharing", "Sharing"],
+    ])
+      expect(page).toMatch(new RegExp(`<h2 id="${id}-title" class="[^"]+">${title}</h2>`));
+    // every setting and the one save button sit in the one form; backup and restore do not
+    const start = page.indexOf('<form method="post" action="/settings"');
+    const form = page.slice(start, page.indexOf("</form>", start));
+    for (const name of [
+      "max_per_day",
+      "min_gap_minutes",
+      "nudge_every",
+      "nudge_scope",
+      "nudge_in_course",
+      "lesson_format",
+      "language",
+      "ui_theme",
+      "ui_home",
+      "share_name",
+    ])
+      expect(form).toContain(`name="${name}"`);
+    expect(form.match(/type="submit"/g)).toHaveLength(1);
+    expect(form).toContain(">Save settings</button>");
+    expect(form).not.toContain("Backup");
+    expect(page.match(/action="\/settings"/g)).toHaveLength(1);
+  });
+
   it("settings previews a lesson in every format and shows the selected one", async () => {
     const page = await (await get("/settings")).text();
     expect(page).toContain(`x-data="{ format: 'quote-color' }"`);
@@ -198,6 +309,8 @@ describe("web app", () => {
       page.match(/<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">/g)?.length,
     ).toBeGreaterThanOrEqual(2);
     expect(page).not.toContain('<div class="grid grid-cols-2 gap-4">');
+    // side by side, a pair shares its rows: a label that wraps does not push one input below the other
+    expect(page.match(/<div class="grid grid-rows-subgrid row-span-3 gap-y-0">/g)).toHaveLength(4);
   });
 
   it("multipart import (lessons.json + backup.zip)", async () => {

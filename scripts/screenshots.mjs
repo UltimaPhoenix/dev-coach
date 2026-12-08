@@ -44,7 +44,7 @@ const WIDTH = {
   // the lessons table: Topic shows from sm, Categories from lg, Feedback from xl — every column
   // the web dashboard guide lists
   table: 1280,
-  // the knowledge map (two columns of topics), Settings (two panels side by side from lg) and the
+  // the knowledge map (two columns of topics), Settings (its groups in two columns from lg) and the
   // courses list
   page: 1024,
   // a course page: the step list sits beside the document from lg; at 1100 the document's text

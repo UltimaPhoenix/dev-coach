@@ -119,6 +119,24 @@ describe("db edge cases", () => {
     expect(db.getSettings(restored).lesson_format).toBe("bands");
   });
 
+  it("language: absent or invalid reads as auto, and a backup carries it", () => {
+    const c = db.getInitializedConnection(":memory:");
+    expect(db.getSettings(c).language).toBe("auto");
+    c.exec("DELETE FROM settings WHERE key = 'language'"); // a database from before it
+    expect(db.getSettings(c).language).toBe("auto");
+    db.setSetting(c, "language", "italiano"); // a hand-edited database
+    expect(db.getSettings(c).language).toBe("auto");
+    db.setSetting(c, "language", "pt-BR");
+    const zip = db.createBackupZip(c);
+    const restored = db.getInitializedConnection(":memory:");
+    db.restoreBackupZip(restored, zip);
+    expect(db.getSettings(restored).language).toBe("pt-BR");
+    // a backup with a value nobody speaks restores as auto
+    const bogus = zipSync({ "settings.json": strToU8(JSON.stringify({ language: "xx" })) });
+    db.restoreBackupZip(restored, bogus);
+    expect(db.getSettings(restored).language).toBe("auto");
+  });
+
   it("restoreBackupZip restores grouped and ungrouped topics", () => {
     const zip = zipSync({
       "knowledge.json": strToU8(

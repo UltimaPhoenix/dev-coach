@@ -139,7 +139,7 @@ One entry per tool, in the order of the tables above.
 
 #### `log_lesson` <Tag>write</Tag> {/* #log_lesson */}
 
-Save a delivered lesson — a **pure save** that never elicits feedback. The body is stored without the chat card: quote markers, the `🎓 devcoach` header, the title line and the feedback line come off. Auto-fills git context, stamps the timestamp server-side, resets the pacing counters, and returns the saved lesson, the `lesson_format` in use (the devcoach plugin reads it to paint the card in Claude Code) and a `reply_check` self-check reminding the model that tool arguments are invisible to the user and the card must be written as the final text of the turn.
+Save a delivered lesson — a **pure save** that never elicits feedback. The body is stored without the chat card: quote markers, the `🎓 devcoach` header, the title line and the feedback line come off. Auto-fills git context, stamps the timestamp server-side, resets the pacing counters, and returns the saved lesson, the `lesson_format` in use (the devcoach plugin reads it to paint the card in Claude Code) and a `reply_check` self-check reminding the model that tool arguments are invisible to the user, that the card must be written as the final text of the turn, and that it shows the saved body word for word, in the same language (named when the `language` setting sets one).
 
 Its arguments are under [Data models](#data-models).
 
@@ -208,6 +208,7 @@ Everything the skill reads before a lesson, in one call:
 - `rate_limit`: `allowed`, `total_lessons`, and `reason` when a lesson is not allowed now
 - `taught_topics`, `profile`, `compat`
 - `lesson_format`: the `name` of the user's [lesson format](../usage/coaching.md#choosing-how-the-card-looks) and its `instructions`, the text of that format's file in the skill, which the model follows to write the card
+- `language`: `null` when the [language of lessons and courses](../usage/coaching.md#choosing-the-language-of-lessons-and-courses) is `auto`; otherwise its `tag`, its English `name` and the `instructions` the model follows: the whole lesson in that language, in what it saves and in the card, and a course too
 - the `notebook` text
 - `notebook_path`, the file the model edits directly
 - `time`: the user's clock, `now` (local ISO 8601 with its UTC offset) and `zone` (the IANA name,
@@ -368,7 +369,8 @@ on a clash); an unknown `lesson_id` fails. Returns:
 - the course and `course_dir`
 - `document_path`: where the model writes the single HTML document itself
 - `seed_context`: the seed lesson's task, project, repository and branch
-- a `reply_check`
+- `language`: as in [`get_briefing`](#get_briefing), the language the course is written in
+- a `reply_check`, which names that language when one is set
 
 #### `add_course_step` <Tag>write</Tag> {/* #add_course_step */}
 
@@ -414,9 +416,10 @@ Set one setting by key:
 - `nudge_scope`: `session` or `global`
 - `nudge_in_course`: `continue` or `pause`
 - `lesson_format`: `quote-color`, `boxed`, `quote` or `bands`
+- `language`: `auto` or a language tag (`it`, `en`, `pt-BR`), stored in canonical form; a tag that is not a language is refused
 - `share_name`: ≤ 80 chars, empty clears
 
-`value` is always passed as a string. Returns all eight settings. `ui_theme` and `ui_home` are set on
+`value` is always passed as a string. Returns all ten settings. `ui_theme` and `ui_home` are set on
 the dashboard.
 
 ### When a call fails
@@ -446,7 +449,7 @@ Every resource is JSON except `notebook`, which is markdown.
 | `devcoach://onboarding` | Same payload as [`get_onboarding`](#get_onboarding) |
 | `devcoach://profile` | Same payload as [`get_profile`](#get_profile) |
 | `devcoach://notebook` | The coaching notebook, `learning-state.md`, as markdown. Empty when there is none yet |
-| `devcoach://settings` | All seven settings (see [Configuration](configuration.md#settings)) |
+| `devcoach://settings` | All ten settings (see [Configuration](configuration.md#settings)) |
 | `devcoach://rate-limit` | `allowed`, `total_lessons` (shared lessons included) and `reason` when a lesson is not allowed now (see [How pacing works](configuration.md#rate-limits)) |
 | `devcoach://stats` | `total_lessons`; `lessons_today` and `lessons_this_week` (your calendar days, as the `today` and `week` periods cut them) and `lessons_last_24h` (what the daily limit counts), all three counting your own lessons only; `imported_lessons`; and the five `weakest_topics` and five `strongest_topics` (`topic`, `confidence`) |
 | `devcoach://taught-topics` | Every `topic_id` that has a lesson, shared lessons included |
@@ -495,7 +498,7 @@ takes these arguments (snake_case, checked by Zod):
   "title": "Promise.allSettled vs Promise.all",
   "level": "mid",                      // junior | mid | senior
   "summary": "…",                      // 1–3 sentences, shown in the card
-  "body": "…",                         // required: prose + 💡 tip, clean markdown
+  "body": "…",                         // required: the lesson as the card shows it (its 💡 tip last, if any), clean markdown
   "task_context": "…",                 // optional
   // optional, detected when omitted:
   "project": null, "repository": null, "branch": null,

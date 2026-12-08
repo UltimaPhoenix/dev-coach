@@ -7,6 +7,15 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 ## [Unreleased]
 
 ### Added
+- **Choose the language of lessons and courses: `language`.** `auto`, the default, keeps
+  lessons and courses in the language you write to your agent in. A language tag (`it`, `en`,
+  `pt-BR`, …) puts every lesson in that language whatever the conversation is in: the title, the
+  text and the tip, in the chat and in your log; code and the card's labels stay as they are. A
+  new course follows it too: its questions, its title and goal, its document and its teaching in
+  the chat; a course keeps the language it was written in. Set it with
+  `devcoach set language <tag|auto>`, from the list of languages under *Language of
+  lessons and courses* on the dashboard's Settings page, or ask your agent. A tag that is not a language is refused, and
+  `devcoach settings` shows the language's name.
 - **`devcoach doctor` checks every copy of the devcoach skill.** A new *Skills* section compares
   each copy that `devcoach install` writes (`~/.claude/skills/devcoach`, and
   `~/.agents/skills/devcoach` for Gemini CLI and Codex CLI) with this version, file by file: up
@@ -29,7 +38,20 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   course's dates come back on your clock with their offset (`2026-12-06T00:30:00+01:00`), so the
   agent no longer tells you a lesson of the 6th was on the 5th.
 
+### Changed
+- **The Settings page is grouped, and the lesson preview has its own column.** The dashboard's
+  settings are now in four titled groups: *Pacing*, *Lesson card*, *Dashboard* and *Sharing*. On
+  a wide screen *Lesson card* (the format, the language and the sample lesson) and *Sharing* sit
+  beside the other two, and a line under the sample names the language lessons are written in.
+  One *Save settings* under the groups applies them all, as before. *Backup & Restore* is a
+  single row of four actions under the form, and the coaching notebook stays last.
+
 ### Fixed
+- **The saved lesson is the one you read.** The card in the chat and the lesson devcoach saves
+  could differ: a 💡 tip only in the card, or the saved text in another language. The agent's
+  instructions named the tip apart from the lesson's body; they now say that the body is the
+  lesson as the card shows it, its tip included when it has one, and that the card shows that
+  body word for word, in the same language.
 - **Updating the skill removes the files a new version no longer ships.** `devcoach install` used
   to write the new files over the old folder, so a reference or a format that a release renamed
   or removed stayed behind for good. An update now leaves exactly this version's files, and
