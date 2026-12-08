@@ -69,6 +69,9 @@ dev-coach/
 │   ├── mcp/server.ts       # McpServer: 25 tools + 11 resources + devcoach_instructions prompt
 │   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
 │   │                       #   install.ts (install/uninstall/doctor) + mcp-command.ts (resolveCommand, chooseServerCommand, checkServerCommand)
+│   │                       #   prompt.ts: every question goes through `ask`. Left with Ctrl+C or Ctrl+D, or when the input ends, it rejects;
+│   │                       #   the command rethrows it as `Cancelled` with what the stop left behind (`orCancelled`) and `runCli` prints that
+│   │                       #   note and exits 130, never a stack. `bin.ts` exits 0 on EPIPE (`| head`), for hooks and the MCP server too
 │   │                       #   + skill-copy.ts (the skill copies: state by content, atomic write, removal)
 │   └── web/app.ts          # Hono app (33 routes incl. POST /shutdown) + views.ts (hono/html pages); assets/static/share.js
 │                           #   startUi returns the server; SIGINT/SIGTERM/SIGHUP → gracefulShutdown (close, 2 s drain, exit);

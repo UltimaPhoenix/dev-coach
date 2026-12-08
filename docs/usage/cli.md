@@ -243,6 +243,10 @@ on [Troubleshooting](../troubleshooting.md).
 
 <Terminal command="devcoach doctor" output={cli.doctor} maxLines={11} />
 
+**Ctrl+C at a question** stops the command there, and it says what it left: `setup` saves nothing,
+`install` keeps the steps already done (run it again for the rest), `uninstall --data` deletes
+nothing. The exit status is 130. `devcoach ui` finishes the requests in flight before it stops.
+
 Eight more commands are hidden from `--help`: `stop-hook`, `prompt-hook` and their Gemini CLI, Codex CLI
 and legacy versions. Your agent's hooks run them on each turn; see
 [How it works](../how-it-works.md#coaching-loop).

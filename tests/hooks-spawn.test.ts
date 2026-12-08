@@ -193,3 +193,26 @@ describe("hooks via real child processes (piped stdin)", () => {
     expect(total).toBe(3); // no bump silently lost to SQLITE_BUSY
   }, 30_000);
 });
+
+describe("a reader that leaves (real child process)", () => {
+  it("a closed pipe ends the command quietly: exit 0 and no stack", async () => {
+    const home = freshHome();
+    // `devcoach --help | head -0`: stdout is closed before devcoach writes a word.
+    const result = await new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
+      const child = spawn(process.execPath, [...BIN, "--help"], {
+        cwd: root,
+        env: { ...process.env, HOME: home, USERPROFILE: home, NO_COLOR: "1" },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      child.stdout.destroy();
+      let stderr = "";
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk;
+      });
+      child.on("error", reject);
+      child.on("close", (code) => resolve({ code, stderr }));
+    });
+    expect(result.stderr).toBe("");
+    expect(result.code).toBe(0);
+  }, 30_000);
+});
