@@ -24,7 +24,13 @@ import {
   upsertKnowledge,
   withTransaction,
 } from "./db";
-import type { Lesson, Profile, RateLimitResult, Settings } from "./models";
+import {
+  formatIsoZ,
+  type Lesson,
+  type Profile,
+  type RateLimitResult,
+  type Settings,
+} from "./models";
 import {
   isSameSharedLesson,
   parseSharedInput,
@@ -34,14 +40,19 @@ import {
   sharedLessonToLesson,
 } from "./share";
 import { stripControlCharsDeep } from "./text";
+import { lastLocalDays } from "./time";
+
+/** The instant `hours` before `now`, in the stored timestamp shape: a rolling window's start. */
+function hoursAgo(now: Date, hours: number): string {
+  return formatIsoZ(new Date(now.getTime() - hours * 3_600_000));
+}
 
 export function checkRateLimit(db: DatabaseSync): RateLimitResult {
   try {
     const settings = getSettings(db);
     const now = new Date();
 
-    const since24h = new Date(now.getTime() - 24 * 3_600_000).toISOString();
-    const count = countLessonsSince(db, since24h);
+    const count = countLessonsSince(db, hoursAgo(now, 24));
     if (count >= settings.max_per_day) {
       return {
         allowed: false,
@@ -138,14 +149,18 @@ export function recordFeedback(
   });
 }
 
+/**
+ * `lessons_today` and `lessons_this_week` are local calendar days, the same cuts as the `today`
+ * and `week` periods. `lessons_last_24h` is the rolling window the daily limit counts: pacing, not
+ * a date, and never called "today".
+ */
 export function getStats(db: DatabaseSync): Record<string, unknown> {
   try {
     const now = new Date();
     const total = countFilteredLessons(db);
-    const todayCutoff = new Date(now.getTime() - 24 * 3_600_000).toISOString();
-    const weekCutoff = new Date(now.getTime() - 7 * 86_400_000).toISOString();
-    const lessonsToday = countLessonsSince(db, todayCutoff);
-    const lessonsWeek = countLessonsSince(db, weekCutoff);
+    const today = countLessonsSince(db, formatIsoZ(lastLocalDays(1, now)));
+    const thisWeek = countLessonsSince(db, formatIsoZ(lastLocalDays(7, now)));
+    const last24h = countLessonsSince(db, hoursAgo(now, 24));
     const knowledge = getAllKnowledge(db);
     const sortedK = Object.entries(knowledge).sort((a, b) => a[1] - b[1]);
     const weakest = sortedK.slice(0, 5).map(([topic, confidence]) => ({ topic, confidence }));
@@ -155,8 +170,9 @@ export function getStats(db: DatabaseSync): Record<string, unknown> {
       .map(([topic, confidence]) => ({ topic, confidence }));
     return {
       total_lessons: total,
-      lessons_today: lessonsToday,
-      lessons_this_week: lessonsWeek,
+      lessons_today: today,
+      lessons_this_week: thisWeek,
+      lessons_last_24h: last24h,
       imported_lessons: countFilteredLessons(db, { imported: true }),
       weakest_topics: weakest,
       strongest_topics: strongest,

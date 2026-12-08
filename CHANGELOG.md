@@ -22,6 +22,12 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   it? [Y/n]*; Enter updates. Without a terminal, or with `--force`, it updates without asking
   and still lists the changes. A copy that is already current is left as it is, and a folder that
   is a symbolic link is never written into.
+- **Your agent knows your local time.** A model has no clock: `get_briefing` and
+  `get_onboarding` now carry `time`, your local time in ISO 8601 with its offset from UTC and
+  your timezone's name, so the date the agent writes in the coaching notebook and the day it
+  calls "today" are yours. The times it reads are yours too: a lesson's `timestamp` and a
+  course's dates come back on your clock with their offset (`2026-12-06T00:30:00+01:00`), so the
+  agent no longer tells you a lesson of the 6th was on the 5th.
 
 ### Fixed
 - **Updating the skill removes the files a new version no longer ships.** `devcoach install` used
@@ -35,6 +41,32 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   while `devcoach doctor` called the copy installed. Install now skips the skill next to the
   plugin and, on a terminal, offers to remove a copy already there; `devcoach doctor` and
   `devcoach stats` flag the second skill and how to remove it.
+- **"Today" starts at your midnight.** `--period today`, the dashboard's *Today* and
+  `get_lessons` cut the day at midnight UTC: in Italy a lesson at 00:30 was not today's, in New
+  York yesterday evening's lessons were. Date ranges (`--date-from` / `--date-to`, the
+  dashboard's custom range, `get_lessons`' `date_from` / `date_to`) are your local days too, a
+  time without an offset is your local time, and a date that does not exist (`2026-02-30`) is
+  refused instead of matched as text.
+- **Dates and times are shown in your timezone.** The CLI's `lessons`, `lesson` and `courses`,
+  the dashboard's dates and the exact time when you point at one, and the import preview showed
+  UTC without saying so. They are local now, and a time carries its offset
+  (`2026-12-06 00:30 +01:00`). devcoach follows your system's timezone; `TZ` overrides it.
+- **The last 7 days, 30 days and year are whole days on your calendar.** `week`, `month` and
+  `year` cut at the current time of day, 7, 30 or 365 times 24 hours back, so of two lessons
+  dated the same day one could be in and one out. They now start at your midnight and count
+  today: the last 7 days are today and the six days before it.
+- **"Yesterday" on the dashboard means yesterday.** The relative dates counted 24-hour blocks, so
+  a lesson at 23:00 read at 08:00 the next morning said *today*. They now count calendar days in
+  your browser's timezone; minutes stay minutes. A lesson from late last month no longer reads
+  *1 month ago* after two weeks: weeks are counted up to four.
+- **"Today" in the stats is today.** *Lessons today* and *this week* counted the last 24 and
+  168 hours. They now count your calendar days, like the periods above, in the CLI, on the
+  dashboard and in `devcoach://stats` (`lessons_today`, `lessons_this_week`). The count the daily
+  limit uses is still the last 24 hours, and it is shown as that: *Daily limit (last 24h)*,
+  `lessons_last_24h`.
+- `devcoach doctor` shows the time of a pending cue, and the hook debug log its lines, in your
+  local time.
+- The share page on the docs site shows the day a lesson was shared on the reader's calendar.
 
 ## [2.11.1] — 2026-12-06
 

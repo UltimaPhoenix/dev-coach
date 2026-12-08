@@ -103,8 +103,9 @@ colour is its band, and the band sets how deep the lessons on that topic go:
 />
 
 - **Where you stand.** Once you have a lesson, the line under the title reads
-  `N lessons total · N / max today · N this week`, then *Available now* or why the next lesson has
-  to wait.
+  `N lessons total · N today · N in the last 7 days · N / max in the last 24h`, then *Available
+  now* or why the next lesson has to wait. Today and the last 7 days are days on your calendar;
+  the last one is what the daily limit counts.
 - **A topic's lessons.** Click a topic name to search your lessons for it.
 - **Change your map.** Click **✎ Edit**. Every change saves as you make it; **✓ Done** leaves edit
   mode.
@@ -163,7 +164,7 @@ Every lesson you received or imported, newest first, 25 to a page.
 
 | Filter | Options |
 |---|---|
-| Period | All time / Today / Last 7 days / Last 30 days / Last year / Custom range (the dates take an optional time: `2026-04-25T14:30`) |
+| Period | All time / Today / Last 7 days / Last 30 days / Last year (whole days on your calendar, today included) / Custom range (whole days too; the dates take an optional time: `2026-04-25T14:30`) |
 | Feedback | All feedback / ✓ Knew it / 💡 Understood / ✗ Couldn't follow / — No response |
 | Level | All levels / 🟢 Junior / 🟡 Mid / 🔴 Senior |
 | Filters | Category / Project / Repository / Branch / Commit |
@@ -182,6 +183,8 @@ period or a date range is set, **Search all time**, which drops only that.
 
 - **Columns:** ★, Date, Topic, Title, Level, Categories, Feedback, Share (`↗`). A narrower
   window hides Feedback first (under 1280 px), then Categories (under 1024 px), then Topic (under 640 px).
+- **Date** says how long ago, with *today* and *yesterday* on your calendar; point at it for the
+  exact time and its UTC offset (`2026-12-06 00:30 +01:00`).
 - **Topic** carries `🤝 <sender>` under it for a lesson someone shared with you. **Feedback** shows
   `✓ Knew it`, `💡 Understood` or `✗ Couldn't follow`, or nothing yet.
 - **Sort:** click the Date, Topic, Title, Level or Feedback header; click again to reverse.
@@ -231,7 +234,7 @@ On a small screen, click the picture to see it at full size. From top to bottom:
 1. **Title row:** star, title, level pill, **⋯** and **↗ Share**. Click the pill to list that level;
    🗑 Delete lesson… is under **⋯**. `← Back to lessons` is above the card.
 2. **Metadata:** date, topic, categories and, once you answer, your answer with **Clear**. Point at
-   the date for the exact time. A shared lesson adds `🤝 shared by <name>`, a lesson that seeded a
+   the date for the exact time and its UTC offset. A shared lesson adds `🤝 shared by <name>`, a lesson that seeded a
    course a `🎓 Course · N/M` link.
 3. **TL;DR:** the lesson in one sentence.
 4. **The lesson,** with highlighted code.

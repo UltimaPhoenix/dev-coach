@@ -63,7 +63,7 @@ in the terminal's colours.
 <Terminal
   command="devcoach lessons"
   output={cli.lessons}
-  caption="★ starred. After a title, your answer: ✓ knew it, 💡 understood, ✗ couldn't follow. Lessons from a git repository add Project, Branch and Commit; shared ones add Shared by. Scroll sideways for more."
+  caption="★ starred. Dates are your local ones. After a title, your answer: ✓ knew it, 💡 understood, ✗ couldn't follow. Lessons from a git repository add Project, Branch and Commit; shared ones add Shared by. Scroll sideways for more."
 />
 
 ### Where a lesson's ID comes from {/* #lesson-ids */}
@@ -71,7 +71,11 @@ in the terminal's colours.
 `lesson`, `star`, `unstar`, `feedback`, `delete` and `share <id>` need a lesson's whole ID, such as
 `lesson-redis-cache-stampede-001`, and `devcoach lessons` does not show it.
 
-<Terminal command="devcoach lesson lesson-redis-cache-stampede-001" output={cli.lesson} />
+<Terminal
+  command="devcoach lesson lesson-redis-cache-stampede-001"
+  output={cli.lesson}
+  caption="Date is your local time, with its offset from UTC."
+/>
 
 Get it from one of these:
 
@@ -102,12 +106,12 @@ They combine: `devcoach lessons --period week --level senior --starred`.
 
 | Option | Values |
 |---|---|
-| `--period` | `today`, `week`, `month`, `year`, `all` (default) |
+| `--period` | `today`, `week`, `month`, `year` (your last 1, 7, 30, 365 calendar days, today included), `all` (default) |
 | `--level` | `junior`, `mid`, `senior` |
 | `--feedback` | `know`, `understood`, `dont_know`, `none` (no answer yet) |
 | `--starred` `--imported` `--from <name>` | Only starred lessons; only lessons shared with you; only those one person shared. |
 | `--category` `--project` `--repository` `--branch` `--commit` | One category, such as `docker`; part of a name or of a commit hash. |
-| `--date-from` `--date-to` | `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`. Either one replaces `--period`. |
+| `--date-from` `--date-to` | `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, in your local time: a date covers your whole day. Either one replaces `--period`. |
 | `--sort` `--order` | `timestamp` (default), `level`, `topic_id`, `title`, `feedback`; then `desc` (default) or `asc`. |
 
 </RefTable>
@@ -172,7 +176,7 @@ A `nudge_every` of 0 turns lesson cues off. What each setting does:
 <Terminal
   command="devcoach stats"
   output={cli.stats}
-  caption="Total lessons counts the lessons shared with you too. Lessons today (24h) and Lessons this week (the last 7 days) count only your own: the same lessons max_per_day counts."
+  caption="Total lessons counts the lessons shared with you too; the other counts are your own lessons only. Today and the last 7 days are days on your calendar. The daily limit counts the last 24 hours, not the calendar day."
 />
 
 ## Backup, export & import

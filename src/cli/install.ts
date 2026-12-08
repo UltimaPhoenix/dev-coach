@@ -17,6 +17,7 @@ import {
 import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { classifyPath, describeRuntime, describeWhere, displayPath } from "../core/runtime";
+import { localDateTime } from "../core/time";
 import { VERSION } from "../version";
 import {
   checkServerCommand,
@@ -1121,7 +1122,8 @@ export function cmdDoctor(): void {
       const cue = db.getCueState(conn);
       if (cue.pending) {
         const armedFor = settings.nudge_scope === "session" ? " for the session it asked" : "";
-        warn(`a cue is pending since ${cue.last_cue_at} (retry threshold armed${armedFor})`);
+        const since = cue.last_cue_at ? ` since ${localDateTime(cue.last_cue_at)}` : "";
+        warn(`a cue is pending${since} (retry threshold armed${armedFor})`);
       } else if (cue.last_skip_reason)
         log(`    last skip: "${sanitizeLine(cue.last_skip_reason)}"`);
       const rate = coach.checkRateLimit(conn);

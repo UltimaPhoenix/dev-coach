@@ -11,3 +11,6 @@ process.env.USERPROFILE = home; // os.homedir() reads USERPROFILE on Windows, HO
 process.env.APPDATA = join(home, "AppData", "Roaming");
 process.env.LOCALAPPDATA = join(home, "AppData", "Local");
 process.env.NO_COLOR = "1";
+// Dates are shown, and days cut, on the local clock: one zone for every machine the suite runs
+// on. tests/local-time.test.ts sets its own zones, and each test file runs in its own process.
+process.env.TZ = "UTC";

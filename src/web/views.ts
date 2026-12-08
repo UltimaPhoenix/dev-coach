@@ -14,6 +14,7 @@ import {
 } from "../core/models";
 import type { DoctorHint } from "../core/runtime";
 import type { SharedLesson } from "../core/share";
+import { localDate, localDateTime } from "../core/time";
 
 type Html = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -414,9 +415,11 @@ ${
     ? html`<div class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
   <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.total_lessons ?? 0)}</span> lessons total</span>
   <span class="text-gray-300 dark:text-gray-600">·</span>
-  <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_today ?? 0)}</span> / ${d.pacing.maxPerDay} today</span>
+  <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_today ?? 0)}</span> today</span>
   <span class="text-gray-300 dark:text-gray-600">·</span>
-  <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_this_week ?? 0)}</span> this week</span>
+  <span><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_this_week ?? 0)}</span> in the last 7 days</span>
+  <span class="text-gray-300 dark:text-gray-600">·</span>
+  <span title="The daily limit counts the last 24 hours"><span class="font-semibold text-gray-800 dark:text-gray-100">${Number(d.stats.lessons_last_24h ?? 0)}</span> / ${d.pacing.maxPerDay} in the last 24h</span>
   <span class="text-gray-300 dark:text-gray-600">·</span>
   ${
     d.rateLimit.allowed
@@ -917,8 +920,8 @@ ${
     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
       ${d.lessons.map((lesson) => {
         const rowId = domId("lesson-row-", lesson.id);
-        const date = lesson.timestamp.slice(0, 10);
-        const tip = lesson.timestamp.slice(0, 16).replace("T", " ");
+        const date = localDate(lesson.timestamp);
+        const tip = localDateTime(lesson.timestamp);
         return html`<tr id="${rowId}" data-id="${lesson.id}" data-title="${lesson.title}" data-href="/lessons/${encodeURIComponent(lesson.id)}" class="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors group cursor-pointer" tabindex="0" role="link" @click="if (selectMode) toggle($el.dataset.id); else if (!$event.target.closest('a, button, input, label')) window.location = $el.dataset.href" @keydown.enter="if (selectMode) toggle($el.dataset.id); else if ($event.target === $el) window.location = $el.dataset.href" @keydown.space.prevent="selectMode && toggle($el.dataset.id)" :class="selected.includes($el.dataset.id) && 'bg-accent-50 dark:bg-accent-900/20'">
         <td class="px-3 py-3">
           <form x-show="!selectMode" method="post" action="/lessons/${encodeURIComponent(lesson.id)}/star" hx-post="/lessons/${encodeURIComponent(lesson.id)}/star" hx-target="#${rowId}" hx-select="#${rowId}" hx-swap="outerHTML">
@@ -1162,8 +1165,8 @@ export function lessonDetailPage(d: {
           : `${repoUrl}/commit/${l.commit_hash}`;
   }
   const hasMeta = Boolean(l.project || l.repository || l.branch || l.commit_hash || l.folder);
-  const date = l.timestamp.slice(0, 10);
-  const tip = l.timestamp.slice(0, 16).replace("T", " ");
+  const date = localDate(l.timestamp);
+  const tip = localDateTime(l.timestamp);
   // One feedback POST re-renders both regions: the badge row (target) and, out of band,
   // the footer buttons — the markdown body is client-rendered, so a full-page swap would blank it.
   const feedbackHx = `hx-post="/lessons/${encodeURIComponent(l.id)}/feedback" hx-target="#lesson-meta" hx-select="#lesson-meta" hx-swap="outerHTML" hx-select-oob="#lesson-feedback:outerHTML"`;
@@ -1335,7 +1338,7 @@ export function importPage(d: {
   <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400 mb-5">
     <span>🏷 <span class="text-cyan-600 dark:text-cyan-400">${p.lesson.topic_id}</span></span>
     ${p.lesson.categories.map((cat) => html`<span class="inline-block bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 text-xs rounded px-2 py-0.5 border border-gray-200 dark:border-gray-700">${cat}</span>`)}
-    <span>🤝 shared by <span class="text-gray-700 dark:text-gray-200">${p.shared_by ?? "anonymous"}</span> · ${p.shared_at.slice(0, 10)}</span>
+    <span>🤝 shared by <span class="text-gray-700 dark:text-gray-200">${p.shared_by ?? "anonymous"}</span> · ${localDate(p.shared_at)}</span>
   </div>
   <div class="my-5 pl-4 border-l-4 border-accent-400 dark:border-accent-500 bg-accent-50 dark:bg-accent-950/40 rounded-r-lg py-3 pr-4">
     <p class="text-xs font-semibold uppercase tracking-wide text-accent-500 dark:text-accent-400 mb-1">TL;DR</p>
@@ -1457,7 +1460,7 @@ ${
           <div class="flex items-center gap-2"><div class="flex-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden"><div class="h-full bg-accent-500" style="width:${pct}%"></div></div><span class="text-xs tabular-nums text-gray-500 dark:text-gray-400 shrink-0">${done}/${c.steps.length}</span></div>
         </td>
         <td class="block sm:table-cell sm:px-3 sm:py-3">${statusBadge(c.status)}</td>
-        <td class="block sm:table-cell sm:px-3 sm:py-3 whitespace-nowrap text-gray-400 dark:text-gray-500 tabular-nums"><span data-ts="${c.updated_at}">${c.updated_at.slice(0, 10)}</span></td>
+        <td class="block sm:table-cell sm:px-3 sm:py-3 whitespace-nowrap text-gray-400 dark:text-gray-500 tabular-nums"><span data-ts="${c.updated_at}">${localDate(c.updated_at)}</span></td>
       </tr>`;
       })}
     </tbody>

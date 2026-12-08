@@ -152,13 +152,15 @@ counter.
 
 Query lesson history, newest first. Filters combine:
 
-- `period`: `today`, `week`, `month`, `year`, `all`
+- `period`: `today`, `week`, `month`, `year` (your last 1, 7, 30, 365 calendar days, today included,
+  each from its local midnight), `all`
 - `category`, `level`
 - `project` / `repository` / `branch` / `commit`: partial match
 - `starred`, `imported`, `shared_by`
 - `feedback` (or `none`)
 - `search`: every word must match the title, topic, summary, body or sender
-- `date_from` / `date_to`
+- `date_from` / `date_to`: a date (`2026-12-06`, the whole local day) or an ISO 8601 date-time, local
+  unless it ends in `Z` or an offset; anything else is refused
 
 `limit` defaults to 10, `0` = all. Returns a JSON list of [lessons](#data-models).
 
@@ -208,6 +210,9 @@ Everything the skill reads before a lesson, in one call:
 - `lesson_format`: the `name` of the user's [lesson format](../usage/coaching.md#choosing-how-the-card-looks) and its `instructions`, the text of that format's file in the skill, which the model follows to write the card
 - the `notebook` text
 - `notebook_path`, the file the model edits directly
+- `time`: the user's clock, `now` (local ISO 8601 with its UTC offset) and `zone` (the IANA name,
+  `null` when the system has none). A model has no clock: this is the date it writes in the notebook
+  and calls "today"
 
 Same payload as `devcoach://briefing`.
 
@@ -240,7 +245,8 @@ Same payload as `devcoach://briefing`.
   },
   "compat": null,
   "notebook": "# devcoach — Coaching Notebook\n_Last updated: 2026-04-28T12:00:00Z_\n\n## Observations\n…",
-  "notebook_path": "~/.devcoach/learning-state.md"
+  "notebook_path": "~/.devcoach/learning-state.md",
+  "time": { "now": "2026-04-28T14:05:12+02:00", "zone": "Europe/Rome" }
 }
 ```
 
@@ -257,7 +263,7 @@ What onboarding needs:
   `memory`, an excerpt of its Claude Code memory file
 - `scanned_projects` and `default_topics`
 - `context_ready`: a git branch was found
-- `notebook_path` and `compat`
+- `notebook_path`, `time` (as in `get_briefing`) and `compat`
 - `next_step`: what the model should do with this payload, `null` once onboarding is done
 
 Same payload as `devcoach://onboarding`.
@@ -442,7 +448,7 @@ Every resource is JSON except `notebook`, which is markdown.
 | `devcoach://notebook` | The coaching notebook, `learning-state.md`, as markdown. Empty when there is none yet |
 | `devcoach://settings` | All seven settings (see [Configuration](configuration.md#settings)) |
 | `devcoach://rate-limit` | `allowed`, `total_lessons` (shared lessons included) and `reason` when a lesson is not allowed now (see [How pacing works](configuration.md#rate-limits)) |
-| `devcoach://stats` | `total_lessons`; `lessons_today` (last 24 h) and `lessons_this_week` (last 7 days), both counting your own lessons only; `imported_lessons`; and the five `weakest_topics` and five `strongest_topics` (`topic`, `confidence`) |
+| `devcoach://stats` | `total_lessons`; `lessons_today` and `lessons_this_week` (your calendar days, as the `today` and `week` periods cut them) and `lessons_last_24h` (what the daily limit counts), all three counting your own lessons only; `imported_lessons`; and the five `weakest_topics` and five `strongest_topics` (`topic`, `confidence`) |
 | `devcoach://taught-topics` | Every `topic_id` that has a lesson, shared lessons included |
 | `devcoach://lessons/recent` | Up to 10 lessons from the last 7 days, newest first, shaped like [`get_lessons`](#data-models) |
 | `devcoach://lessons/{lesson_id}` | One lesson by id (a URI template) |
@@ -509,7 +515,7 @@ Lessons returned by `log_lesson`, `get_lessons`, `import_lesson` and the lesson 
 
 | Field | Meaning |
 |---|---|
-| `timestamp` | When the lesson was saved or imported (UTC) |
+| `timestamp` | When the lesson was saved or imported, on your clock with its offset from UTC (`2026-12-06T15:45:32+01:00`). Stored in UTC; a course's `created_at`, `updated_at`, `completed_at` and a step's `done_at` are returned the same way |
 | `starred` | `true` once you star it |
 | `feedback` | Your answer under the card: `know`, `understood`, `dont_know`, or `null` |
 | `imported` | `true` for a lesson someone shared with you; it never counts against the rate limit |

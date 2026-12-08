@@ -22,6 +22,7 @@ import {
   CourseSchema,
   type CourseStep,
   CourseStepSchema,
+  formatIsoZ,
   type KnowledgeEntry,
   type KnowledgeGroup,
   type Lesson,
@@ -32,6 +33,7 @@ import {
   type UiHome,
   type UiTheme,
 } from "./models";
+import { lastLocalDays, rangeEnd, rangeStart } from "./time";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -556,17 +558,18 @@ const LIKE_COLUMNS: [keyof LessonFilters, string][] = [
   ["commit", "commit_hash"],
 ];
 
+// The bounds are UTC instants in the stored shape, so SQL compares like with like; a date alone
+// is a local calendar day (see core/time). An unreadable bound filters nothing.
 function addDateRange(f: LessonFilters, add: AddClause): void {
   if (f.date_from == null && f.date_to == null) {
     const cutoff = periodToCutoff(f.period ?? null);
     if (cutoff != null) add("timestamp >= ?", cutoff);
     return;
   }
-  if (f.date_from != null) add("timestamp >= ?", f.date_from);
-  if (f.date_to != null) {
-    const hasTime = f.date_to.includes("T") || f.date_to.includes(" ");
-    add("timestamp <= ?", hasTime ? f.date_to : `${f.date_to}T23:59:59`);
-  }
+  const start = f.date_from == null ? null : rangeStart(f.date_from);
+  const end = f.date_to == null ? null : rangeEnd(f.date_to);
+  if (start != null) add("timestamp >= ?", start);
+  if (end != null) add("timestamp < ?", end);
 }
 
 function lessonWhere(f: LessonFilters): { where: string; params: SqlParam[] } {
@@ -1431,23 +1434,22 @@ export function restoreBackupZip(db: DatabaseSync, data: Uint8Array): RestoreRes
 
 // ── Private helpers ──────────────────────────────────────────────────────────
 
-export function periodToCutoff(period: string | null | undefined): string | null {
-  const now = new Date();
-  let cutoff: Date;
-  if (period === "today") {
-    cutoff = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0),
-    );
-  } else if (period === "week") {
-    cutoff = new Date(now.getTime() - 7 * 86_400_000);
-  } else if (period === "month") {
-    cutoff = new Date(now.getTime() - 30 * 86_400_000);
-  } else if (period === "year") {
-    cutoff = new Date(now.getTime() - 365 * 86_400_000);
-  } else {
-    return null;
-  }
-  return cutoff.toISOString();
+// A period is whole local calendar days, today included, so it cuts where the dates the user
+// reads change: every lesson dated inside it is in, none dated before it.
+const PERIOD_DAYS = new Map([
+  ["today", 1],
+  ["week", 7],
+  ["month", 30],
+  ["year", 365],
+]);
+
+/**
+ * The first stored timestamp a period keeps: local midnight of today (`today`) or of the day 6,
+ * 29 or 364 days before it (`week`, `month`, `year`). Null for `all` and for no period.
+ */
+export function periodToCutoff(period: string | null | undefined, now = new Date()): string | null {
+  const days = period ? PERIOD_DAYS.get(period) : undefined;
+  return days === undefined ? null : formatIsoZ(lastLocalDays(days, now));
 }
 
 function rowToLesson(row: Row): Lesson {

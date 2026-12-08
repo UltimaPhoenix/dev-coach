@@ -27,7 +27,7 @@ export function formatIsoZ(dt: Date): string {
 
 /** Parse an ISO 8601 string/Date to a Date. Naive (timezone-less) input is treated as UTC,
  *  matching Python's `datetime.fromisoformat(...).replace(tzinfo=UTC)`. */
-function parseToUtc(value: string | Date): Date {
+export function parseToUtc(value: string | Date): Date {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) throw new TypeError("Invalid Date");
     return value;
