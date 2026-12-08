@@ -3,3 +3,5 @@
 scripts/standalone/devcoach.cmd text eol=crlf
 scripts/standalone/devcoach text eol=lf
 website/static/install.ps1 text eol=lf
+# The golden records are compared byte for byte with what the tests write (LF), on every checkout.
+tests/golden/* text eol=lf

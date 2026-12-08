@@ -1,0 +1,4033 @@
+[
+  {
+    "call": "get_onboarding",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "compat": null,
+        "knowledge_ready": false,
+        "notebook_ready": false,
+        "needs_onboarding": true,
+        "detected_stack": {},
+        "detected_projects": [],
+        "scanned_projects": 0,
+        "default_topics": {
+          "engineering": 8,
+          "architecture": 8,
+          "patterns": 7,
+          "debugging": 8,
+          "node": 7,
+          "javascript": 7,
+          "typescript": 6,
+          "python": 4,
+          "django": 3,
+          "fastapi": 4,
+          "docker": 8,
+          "traefik": 7,
+          "coolify": 7,
+          "postgresql": 6,
+          "redis": 6,
+          "git": 7,
+          "ci_cd": 6,
+          "security": 5,
+          "performance": 6,
+          "testing": 5,
+          "linux": 7,
+          "networking": 6,
+          "react": 5,
+          "frontend": 5
+        },
+        "context_ready": true,
+        "notebook_path": "<home>/.devcoach/learning-state.md",
+        "time": {
+          "now": "2026-12-06T10:30:00+00:00",
+          "zone": "UTC"
+        },
+        "next_step": "Let the user choose how to set up (lead with Automatic, never pick for them). No Claude Code history was found on this machine (detected_stack is empty). That does NOT block Automatic: use default_topics exactly as returned as the starting map — it is devcoach's general developer baseline, not a guess of yours — and tell the user it is a starting point that corrects itself as they work. Do not stop, do not ask again, do not switch to Guided unless they ask. Then save with complete_onboarding and write the notebook to notebook_path, in the same turn. The devcoach skill's references/onboarding.md has the full flow when the skill is available."
+      }
+    }
+  },
+  {
+    "call": "get_briefing",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "onboarding": {
+          "knowledge_ready": false,
+          "notebook_ready": false,
+          "needs_onboarding": true
+        },
+        "rate_limit": {
+          "allowed": true,
+          "total_lessons": 0
+        },
+        "nudge": "on",
+        "lesson_format": {
+          "name": "quote-color",
+          "instructions": "<the text of assets/formats/quote.md>"
+        },
+        "language": null,
+        "taught_topics": [],
+        "profile": {
+          "knowledge": [],
+          "groups": []
+        },
+        "compat": null,
+        "notebook": "",
+        "notebook_path": "<home>/.devcoach/learning-state.md",
+        "time": {
+          "now": "2026-12-06T10:30:00+00:00",
+          "zone": "UTC"
+        }
+      }
+    }
+  },
+  {
+    "call": "get_profile",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "knowledge": [],
+        "groups": [],
+        "compat": null
+      }
+    }
+  },
+  {
+    "call": "preview_deep_scan",
+    "arguments": {
+      "months": 6
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "window_months": 6,
+        "cutoff": "2026-06-09T10:30:00+00:00",
+        "candidate_count": 0,
+        "over_soft_limit": false,
+        "candidates": []
+      }
+    }
+  },
+  {
+    "call": "preview_deep_scan",
+    "arguments": {
+      "months": 0
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool preview_deep_scan: months: Too small: expected number to be >=1"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "complete_onboarding",
+    "arguments": {
+      "topics": {
+        "typescript": 4,
+        "sqlite": 6,
+        "docker": 2
+      },
+      "groups": {
+        "Languages": [
+          "typescript"
+        ],
+        "Data": [
+          "sqlite",
+          "not-a-topic"
+        ]
+      }
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "knowledge": [
+          {
+            "topic": "docker",
+            "confidence": 2
+          },
+          {
+            "topic": "sqlite",
+            "confidence": 6
+          },
+          {
+            "topic": "typescript",
+            "confidence": 4
+          }
+        ],
+        "groups": [
+          {
+            "name": "Data",
+            "topics": [
+              "sqlite"
+            ]
+          },
+          {
+            "name": "Languages",
+            "topics": [
+              "typescript"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "complete_onboarding",
+    "arguments": {
+      "topics": {
+        "typescript": 11
+      }
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool complete_onboarding: topics.typescript: Too big: expected number to be <=10"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_onboarding",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "compat": null,
+        "knowledge_ready": true,
+        "notebook_ready": true,
+        "needs_onboarding": false,
+        "detected_stack": {},
+        "detected_projects": [],
+        "scanned_projects": 0,
+        "default_topics": {
+          "engineering": 8,
+          "architecture": 8,
+          "patterns": 7,
+          "debugging": 8,
+          "node": 7,
+          "javascript": 7,
+          "typescript": 6,
+          "python": 4,
+          "django": 3,
+          "fastapi": 4,
+          "docker": 8,
+          "traefik": 7,
+          "coolify": 7,
+          "postgresql": 6,
+          "redis": 6,
+          "git": 7,
+          "ci_cd": 6,
+          "security": 5,
+          "performance": 6,
+          "testing": 5,
+          "linux": 7,
+          "networking": 6,
+          "react": 5,
+          "frontend": 5
+        },
+        "context_ready": true,
+        "notebook_path": "<home>/.devcoach/learning-state.md",
+        "time": {
+          "now": "2026-12-06T10:30:00+00:00",
+          "zone": "UTC"
+        },
+        "next_step": null
+      }
+    }
+  },
+  {
+    "call": "add_topic",
+    "arguments": {
+      "topic": "rust",
+      "confidence": 3,
+      "group": "Languages"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "add_topic",
+    "arguments": {
+      "topic": "go"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "add_topic",
+    "arguments": {
+      "topic": "go",
+      "confidence": 42
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool add_topic: confidence: Too big: expected number to be <=10"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_group",
+    "arguments": {
+      "name": "  Infra  "
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "remove_group",
+    "arguments": {
+      "name": "Infra"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "remove_group",
+    "arguments": {
+      "name": "Infra"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "false"
+        }
+      ]
+    }
+  },
+  {
+    "call": "remove_topic",
+    "arguments": {
+      "topic": "docker"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "remove_topic",
+    "arguments": {
+      "topic": "docker"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "false"
+        }
+      ]
+    }
+  },
+  {
+    "call": "update_knowledge",
+    "arguments": {
+      "topic": "typescript",
+      "delta": 1
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "5"
+        }
+      ]
+    }
+  },
+  {
+    "call": "update_knowledge",
+    "arguments": {
+      "topic": "elixir",
+      "delta": -2
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "3"
+        }
+      ]
+    }
+  },
+  {
+    "call": "update_knowledge",
+    "arguments": {
+      "topic": "typescript",
+      "delta": 0.5
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool update_knowledge: delta: Invalid input: expected int, received number"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_profile",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "knowledge": [
+          {
+            "topic": "elixir",
+            "confidence": 3
+          },
+          {
+            "topic": "go",
+            "confidence": 5
+          },
+          {
+            "topic": "rust",
+            "confidence": 3
+          },
+          {
+            "topic": "sqlite",
+            "confidence": 6
+          },
+          {
+            "topic": "typescript",
+            "confidence": 5
+          }
+        ],
+        "groups": [
+          {
+            "name": "Data",
+            "topics": [
+              "sqlite"
+            ]
+          },
+          {
+            "name": "Languages",
+            "topics": [
+              "rust",
+              "typescript"
+            ]
+          }
+        ],
+        "compat": null
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "max_per_day",
+      "value": "5"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 240,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 10,
+        "nudge_scope": "session",
+        "nudge_in_course": "continue",
+        "lesson_format": "quote-color",
+        "language": "auto",
+        "share_name": null
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "min_gap_minutes",
+      "value": "0"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 10,
+        "nudge_scope": "session",
+        "nudge_in_course": "continue",
+        "lesson_format": "quote-color",
+        "language": "auto",
+        "share_name": null
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "nudge_every",
+      "value": "3"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 3,
+        "nudge_scope": "session",
+        "nudge_in_course": "continue",
+        "lesson_format": "quote-color",
+        "language": "auto",
+        "share_name": null
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "nudge_scope",
+      "value": "global"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 3,
+        "nudge_scope": "global",
+        "nudge_in_course": "continue",
+        "lesson_format": "quote-color",
+        "language": "auto",
+        "share_name": null
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "nudge_in_course",
+      "value": "pause"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 3,
+        "nudge_scope": "global",
+        "nudge_in_course": "pause",
+        "lesson_format": "quote-color",
+        "language": "auto",
+        "share_name": null
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "lesson_format",
+      "value": "bands"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 3,
+        "nudge_scope": "global",
+        "nudge_in_course": "pause",
+        "lesson_format": "bands",
+        "language": "auto",
+        "share_name": null
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "lesson_format",
+      "value": "quote-color"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 3,
+        "nudge_scope": "global",
+        "nudge_in_course": "pause",
+        "lesson_format": "quote-color",
+        "language": "auto",
+        "share_name": null
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "share_name",
+      "value": "  Ada   Lovelace "
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 3,
+        "nudge_scope": "global",
+        "nudge_in_course": "pause",
+        "lesson_format": "quote-color",
+        "language": "auto",
+        "share_name": "Ada   Lovelace"
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "max_per_day",
+      "value": "many"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Value must be an integer, got 'many'"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "max_per_day",
+      "value": "21"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "max_per_day must be between 1 and 20"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "min_gap_minutes",
+      "value": "1441"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "min_gap_minutes must be between 0 and 1440"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "nudge_every",
+      "value": "-1"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "nudge_every must be between 0 and 1000"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "nudge_scope",
+      "value": "project"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "nudge_scope must be 'session' or 'global'"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "nudge_in_course",
+      "value": "stop"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "nudge_in_course must be 'continue' or 'pause'"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "lesson_format",
+      "value": "neon"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "lesson_format must be one of: quote-color, boxed, quote, bands"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "language",
+      "value": "klingon"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "'klingon' is not a language tag devcoach knows, so the language setting was not changed. Use a BCP 47 tag such as it, en, de or pt-BR, or auto to let lessons and courses follow the user's language."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "share_name",
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "share_name must be at most 80 characters"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "ui_theme",
+      "value": "dark"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool update_settings: key: Invalid option: expected one of \"max_per_day\"|\"min_gap_minutes\"|\"nudge_every\"|\"nudge_scope\"|\"nudge_in_course\"|\"lesson_format\"|\"language\"|\"share_name\""
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "log_lesson",
+    "arguments": {
+      "id": "n-plus-one",
+      "topic_id": "sqlite",
+      "categories": [
+        "sqlite",
+        "performance"
+      ],
+      "title": "One query per row is the N+1 problem",
+      "level": "mid",
+      "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+      "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell."
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
+        },
+        {
+          "type": "text",
+          "text = JSON.stringify of": {
+            "id": "n-plus-one",
+            "timestamp": "2026-12-06T10:30:00+00:00",
+            "topic_id": "sqlite",
+            "categories": [
+              "sqlite",
+              "performance"
+            ],
+            "title": "One query per row is the N+1 problem",
+            "level": "mid",
+            "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+            "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+            "task_context": null,
+            "project": "shop",
+            "repository": "acme/shop",
+            "branch": "main",
+            "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+            "folder": "<home>/workspace",
+            "repository_platform": "github",
+            "starred": false,
+            "feedback": null,
+            "imported": false,
+            "shared_by": null
+          }
+        }
+      ],
+      "structuredContent": {
+        "id": "n-plus-one",
+        "timestamp": "2026-12-06T10:30:00+00:00",
+        "topic_id": "sqlite",
+        "categories": [
+          "sqlite",
+          "performance"
+        ],
+        "title": "One query per row is the N+1 problem",
+        "level": "mid",
+        "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+        "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+        "task_context": null,
+        "project": "shop",
+        "repository": "acme/shop",
+        "branch": "main",
+        "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+        "folder": "<home>/workspace",
+        "repository_platform": "github",
+        "starred": false,
+        "feedback": null,
+        "imported": false,
+        "shared_by": null,
+        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
+        "lesson_format": "quote-color"
+      }
+    }
+  },
+  {
+    "call": "log_lesson",
+    "arguments": {
+      "id": "explicit-context",
+      "topic_id": "typescript",
+      "categories": [
+        "typescript"
+      ],
+      "title": "Narrow before you index",
+      "level": "junior",
+      "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+      "body": "> `🎓 devcoach` · typescript · junior\n> **Narrow before you index**\n>\n> `xs[i]` can be undefined.\n\nDid that land? ✅ knew it (y) · 💡 understood (u) · ❌ couldn't follow (n)",
+      "task_context": "reviewing a sum() helper",
+      "project": "explicit-project",
+      "repository": "o/r",
+      "branch": "feat/x",
+      "commit_hash": "c0ffee",
+      "folder": "/explicit/folder",
+      "repository_platform": "gitlab"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
+        },
+        {
+          "type": "text",
+          "text = JSON.stringify of": {
+            "id": "explicit-context",
+            "timestamp": "2026-12-06T10:30:00+00:00",
+            "topic_id": "typescript",
+            "categories": [
+              "typescript"
+            ],
+            "title": "Narrow before you index",
+            "level": "junior",
+            "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+            "body": "`xs[i]` can be undefined.",
+            "task_context": "reviewing a sum() helper",
+            "project": "explicit-project",
+            "repository": "o/r",
+            "branch": "feat/x",
+            "commit_hash": "c0ffee",
+            "folder": "/explicit/folder",
+            "repository_platform": "gitlab",
+            "starred": false,
+            "feedback": null,
+            "imported": false,
+            "shared_by": null
+          }
+        }
+      ],
+      "structuredContent": {
+        "id": "explicit-context",
+        "timestamp": "2026-12-06T10:30:00+00:00",
+        "topic_id": "typescript",
+        "categories": [
+          "typescript"
+        ],
+        "title": "Narrow before you index",
+        "level": "junior",
+        "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+        "body": "`xs[i]` can be undefined.",
+        "task_context": "reviewing a sum() helper",
+        "project": "explicit-project",
+        "repository": "o/r",
+        "branch": "feat/x",
+        "commit_hash": "c0ffee",
+        "folder": "/explicit/folder",
+        "repository_platform": "gitlab",
+        "starred": false,
+        "feedback": null,
+        "imported": false,
+        "shared_by": null,
+        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
+        "lesson_format": "quote-color"
+      }
+    }
+  },
+  {
+    "call": "log_lesson",
+    "arguments": {
+      "id": "no-body",
+      "topic_id": "sqlite",
+      "categories": [
+        "sqlite",
+        "performance"
+      ],
+      "title": "One query per row is the N+1 problem",
+      "level": "mid",
+      "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+      "body": ""
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool log_lesson: body: Too small: expected string to have >=1 characters"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "log_lesson",
+    "arguments": {
+      "id": "half",
+      "title": "Half a lesson"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool log_lesson: topic_id: Invalid input: expected string, received undefined, categories: Invalid input: expected array, received undefined, level: Invalid option: expected one of \"junior\"|\"mid\"|\"senior\", summary: Invalid input: expected string, received undefined, body: Invalid input: expected string, received undefined"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "log_lesson",
+    "arguments": {
+      "id": "n-plus-one",
+      "topic_id": "sqlite",
+      "categories": [
+        "sqlite",
+        "performance"
+      ],
+      "title": "One query per row is the N+1 problem",
+      "level": "mid",
+      "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+      "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell."
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
+        },
+        {
+          "type": "text",
+          "text = JSON.stringify of": {
+            "id": "n-plus-one",
+            "timestamp": "2026-12-06T10:30:00+00:00",
+            "topic_id": "sqlite",
+            "categories": [
+              "sqlite",
+              "performance"
+            ],
+            "title": "One query per row is the N+1 problem",
+            "level": "mid",
+            "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+            "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+            "task_context": null,
+            "project": "shop",
+            "repository": "acme/shop",
+            "branch": "main",
+            "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+            "folder": "<home>/workspace",
+            "repository_platform": "github",
+            "starred": false,
+            "feedback": null,
+            "imported": false,
+            "shared_by": null
+          }
+        }
+      ],
+      "structuredContent": {
+        "id": "n-plus-one",
+        "timestamp": "2026-12-06T10:30:00+00:00",
+        "topic_id": "sqlite",
+        "categories": [
+          "sqlite",
+          "performance"
+        ],
+        "title": "One query per row is the N+1 problem",
+        "level": "mid",
+        "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+        "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+        "task_context": null,
+        "project": "shop",
+        "repository": "acme/shop",
+        "branch": "main",
+        "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+        "folder": "<home>/workspace",
+        "repository_platform": "github",
+        "starred": false,
+        "feedback": null,
+        "imported": false,
+        "shared_by": null,
+        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
+        "lesson_format": "quote-color"
+      }
+    }
+  },
+  {
+    "call": "get_briefing",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "onboarding": {
+          "knowledge_ready": true,
+          "notebook_ready": true,
+          "needs_onboarding": false
+        },
+        "rate_limit": {
+          "allowed": true,
+          "total_lessons": 2
+        },
+        "nudge": "on",
+        "lesson_format": {
+          "name": "quote-color",
+          "instructions": "<the text of assets/formats/quote.md>"
+        },
+        "language": null,
+        "taught_topics": [
+          "sqlite",
+          "typescript"
+        ],
+        "profile": {
+          "knowledge": [
+            {
+              "topic": "elixir",
+              "confidence": 3
+            },
+            {
+              "topic": "go",
+              "confidence": 5
+            },
+            {
+              "topic": "rust",
+              "confidence": 3
+            },
+            {
+              "topic": "sqlite",
+              "confidence": 6
+            },
+            {
+              "topic": "typescript",
+              "confidence": 5
+            }
+          ],
+          "groups": [
+            {
+              "name": "Data",
+              "topics": [
+                "sqlite"
+              ]
+            },
+            {
+              "name": "Languages",
+              "topics": [
+                "rust",
+                "typescript"
+              ]
+            }
+          ]
+        },
+        "compat": null,
+        "notebook": "# devcoach — Coaching Notebook\n",
+        "notebook_path": "<home>/.devcoach/learning-state.md",
+        "time": {
+          "now": "2026-12-06T10:30:00+00:00",
+          "zone": "UTC"
+        }
+      }
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text = JSON.stringify of": [
+            {
+              "id": "n-plus-one",
+              "timestamp": "2026-12-06T10:30:00+00:00",
+              "topic_id": "sqlite",
+              "categories": [
+                "sqlite",
+                "performance"
+              ],
+              "title": "One query per row is the N+1 problem",
+              "level": "mid",
+              "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+              "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+              "task_context": null,
+              "project": "shop",
+              "repository": "acme/shop",
+              "branch": "main",
+              "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+              "folder": "<home>/workspace",
+              "repository_platform": "github",
+              "starred": false,
+              "feedback": null,
+              "imported": false,
+              "shared_by": null
+            },
+            {
+              "id": "explicit-context",
+              "timestamp": "2026-12-06T10:30:00+00:00",
+              "topic_id": "typescript",
+              "categories": [
+                "typescript"
+              ],
+              "title": "Narrow before you index",
+              "level": "junior",
+              "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+              "body": "`xs[i]` can be undefined.",
+              "task_context": "reviewing a sum() helper",
+              "project": "explicit-project",
+              "repository": "o/r",
+              "branch": "feat/x",
+              "commit_hash": "c0ffee",
+              "folder": "/explicit/folder",
+              "repository_platform": "gitlab",
+              "starred": false,
+              "feedback": null,
+              "imported": false,
+              "shared_by": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {
+      "search": "nothing matches this",
+      "limit": 5
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text = JSON.stringify of": []
+        }
+      ]
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {
+      "period": "week",
+      "category": "typescript",
+      "level": "junior",
+      "limit": 0
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text = JSON.stringify of": [
+            {
+              "id": "explicit-context",
+              "timestamp": "2026-12-06T10:30:00+00:00",
+              "topic_id": "typescript",
+              "categories": [
+                "typescript"
+              ],
+              "title": "Narrow before you index",
+              "level": "junior",
+              "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+              "body": "`xs[i]` can be undefined.",
+              "task_context": "reviewing a sum() helper",
+              "project": "explicit-project",
+              "repository": "o/r",
+              "branch": "feat/x",
+              "commit_hash": "c0ffee",
+              "folder": "/explicit/folder",
+              "repository_platform": "gitlab",
+              "starred": false,
+              "feedback": null,
+              "imported": false,
+              "shared_by": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {
+      "date_from": "2026-12-06",
+      "date_to": "2026-12-06T23:00",
+      "limit": 1
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text = JSON.stringify of": [
+            {
+              "id": "n-plus-one",
+              "timestamp": "2026-12-06T10:30:00+00:00",
+              "topic_id": "sqlite",
+              "categories": [
+                "sqlite",
+                "performance"
+              ],
+              "title": "One query per row is the N+1 problem",
+              "level": "mid",
+              "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+              "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+              "task_context": null,
+              "project": "shop",
+              "repository": "acme/shop",
+              "branch": "main",
+              "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+              "folder": "<home>/workspace",
+              "repository_platform": "github",
+              "starred": false,
+              "feedback": null,
+              "imported": false,
+              "shared_by": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {
+      "date_from": "yesterday"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool get_lessons: date_from: Use YYYY-MM-DD or an ISO 8601 date-time such as 2026-12-06T14:30"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "star_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "starred": true
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "star_lesson",
+    "arguments": {
+      "lesson_id": "no-such-lesson",
+      "starred": true
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "false"
+        }
+      ]
+    }
+  },
+  {
+    "call": "submit_feedback",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "feedback": "know"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "submit_feedback",
+    "arguments": {
+      "lesson_id": "explicit-context",
+      "feedback": "dont_know"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "submit_feedback",
+    "arguments": {
+      "lesson_id": "explicit-context",
+      "feedback": "clear"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "submit_feedback",
+    "arguments": {
+      "lesson_id": "no-such-lesson",
+      "feedback": "understood"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "false"
+        }
+      ]
+    }
+  },
+  {
+    "call": "submit_feedback",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "feedback": "maybe"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool submit_feedback: feedback: Invalid option: expected one of \"know\"|\"understood\"|\"dont_know\"|\"clear\""
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "skip_lesson",
+    "arguments": {
+      "reason": "a question about holidays, nothing technical"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Cue skipped — pacing re-armed. Output nothing to the user."
+        }
+      ]
+    }
+  },
+  {
+    "call": "skip_lesson",
+    "arguments": {
+      "reason": ""
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool skip_lesson: reason: Too small: expected string to have >=1 characters"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "share_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "text",
+        "code": "<share-code>",
+        "text": "> `🎓 devcoach` · sqlite · mid\n>\n> **One query per row is the N+1 problem**\n>\n> The loop runs one `SELECT` per order.\n>\n> ```sql\n> SELECT * FROM items WHERE order_id = ?;\n> ```\n>\n> Fetch them in one statement with `IN (…)` or a join.\n>\n> 💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.\n\nShared by Ada   Lovelace with devcoach — paste it to your agent or run: devcoach import\n<share-code>",
+        "link": null,
+        "markdown": null,
+        "filename": null,
+        "shared_by": "Ada   Lovelace",
+        "include_context": false,
+        "reply_check": "Reply with `text` verbatim as the final message: the card as markdown, then the last line (devcoach:lesson:1:…) inside a fenced code block, character for character — never paraphrase, wrap, truncate or split it."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.lesson",
+        "version": 1,
+        "lesson": {
+          "title": "One query per row is the N+1 problem",
+          "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+          "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+          "topic_id": "sqlite",
+          "categories": [
+            "sqlite",
+            "performance"
+          ],
+          "level": "mid"
+        },
+        "origin": {
+          "id": "n-plus-one",
+          "timestamp": "2026-12-06T10:30:00Z"
+        },
+        "shared_by": "Ada   Lovelace",
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "share_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "transport": "link",
+      "shared_by": ""
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "link",
+        "code": "<share-code>",
+        "text": null,
+        "link": "https://ultimaphoenix.github.io/dev-coach/lesson#<share-code>",
+        "markdown": null,
+        "filename": null,
+        "shared_by": null,
+        "include_context": false,
+        "reply_check": "Reply with `link` on its own line, unchanged."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.lesson",
+        "version": 1,
+        "lesson": {
+          "title": "One query per row is the N+1 problem",
+          "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+          "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+          "topic_id": "sqlite",
+          "categories": [
+            "sqlite",
+            "performance"
+          ],
+          "level": "mid"
+        },
+        "origin": {
+          "id": "n-plus-one",
+          "timestamp": "2026-12-06T10:30:00Z"
+        },
+        "shared_by": null,
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "share_lesson",
+    "arguments": {
+      "lesson_id": "explicit-context",
+      "transport": "file",
+      "include_context": true,
+      "shared_by": "Linus"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "file",
+        "code": "<share-code>",
+        "text": null,
+        "link": null,
+        "markdown": "---\nformat: devcoach.lesson\nversion: 1\ntitle: \"Narrow before you index\"\ntopic_id: typescript\nlevel: junior\ncategories: [typescript]\nsummary: \"noUncheckedIndexedAccess makes an index a possibly-undefined read.\"\norigin_id: explicit-context\norigin_timestamp: 2026-12-06T10:30:00Z\nshared_by: \"Linus\"\nshared_at: 2026-12-06T10:30:00Z\napp_version: <version>\ntask_context: \"reviewing a sum() helper\"\nproject: \"explicit-project\"\nrepository: \"o/r\"\nbranch: \"feat/x\"\ncommit_hash: \"c0ffee\"\nrepository_platform: \"gitlab\"\n---\n\n`xs[i]` can be undefined.\n",
+        "filename": "explicit-context.devcoach.md",
+        "shared_by": "Linus",
+        "include_context": true,
+        "reply_check": "Write `markdown` to `filename` (in the workspace unless the user named a path) with your file tool, then confirm the path in one line; do not print the markdown."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.lesson",
+        "version": 1,
+        "lesson": {
+          "title": "Narrow before you index",
+          "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+          "body": "`xs[i]` can be undefined.",
+          "topic_id": "typescript",
+          "categories": [
+            "typescript"
+          ],
+          "level": "junior",
+          "task_context": "reviewing a sum() helper",
+          "project": "explicit-project",
+          "repository": "o/r",
+          "branch": "feat/x",
+          "commit_hash": "c0ffee",
+          "repository_platform": "gitlab"
+        },
+        "origin": {
+          "id": "explicit-context",
+          "timestamp": "2026-12-06T10:30:00Z"
+        },
+        "shared_by": "Linus",
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "share_lesson",
+    "arguments": {
+      "lesson_id": "no-such-lesson"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "share_lesson: lesson 'no-such-lesson' not found — call get_lessons to pick one"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "share_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "transport": "pigeon"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool share_lesson: transport: Invalid option: expected one of \"text\"|\"link\"|\"file\""
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "import_lesson",
+    "arguments": {
+      "payload": "Look at this one:\n\n<share-code>\n"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "kind": "shared",
+        "inserted": 1,
+        "duplicated": 0,
+        "invalid": 0,
+        "lesson": {
+          "id": "n-plus-one-shared",
+          "timestamp": "2026-12-06T10:30:00+00:00",
+          "topic_id": "sqlite",
+          "categories": [
+            "sqlite",
+            "performance"
+          ],
+          "title": "One query per row is the N+1 problem",
+          "level": "mid",
+          "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+          "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+          "task_context": null,
+          "project": null,
+          "repository": null,
+          "branch": null,
+          "commit_hash": null,
+          "folder": null,
+          "repository_platform": null,
+          "starred": false,
+          "feedback": null,
+          "imported": true,
+          "shared_by": "Ada   Lovelace"
+        },
+        "topic_tracked": true,
+        "reply_check": "Confirm in one line: the title, who shared it, and that it joined the coaching log (feedback works as usual; it does not count against the daily limit). If topic_tracked is false, offer to track the topic with add_topic — only on confirmation."
+      }
+    }
+  },
+  {
+    "call": "import_lesson",
+    "arguments": {
+      "payload": "<share-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "kind": "shared",
+        "inserted": 0,
+        "duplicated": 1,
+        "invalid": 0,
+        "lesson": {
+          "id": "n-plus-one-shared",
+          "timestamp": "2026-12-06T10:30:00+00:00",
+          "topic_id": "sqlite",
+          "categories": [
+            "sqlite",
+            "performance"
+          ],
+          "title": "One query per row is the N+1 problem",
+          "level": "mid",
+          "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+          "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+          "task_context": null,
+          "project": null,
+          "repository": null,
+          "branch": null,
+          "commit_hash": null,
+          "folder": null,
+          "repository_platform": null,
+          "starred": false,
+          "feedback": null,
+          "imported": true,
+          "shared_by": "Ada   Lovelace"
+        },
+        "topic_tracked": true,
+        "reply_check": "Confirm in one line: the title, who shared it, and that it joined the coaching log (feedback works as usual; it does not count against the daily limit). If topic_tracked is false, offer to track the topic with add_topic — only on confirmation."
+      }
+    }
+  },
+  {
+    "call": "import_lesson",
+    "arguments": {
+      "payload": "this is not a lesson"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "import_lesson: Not a devcoach lesson: expected a devcoach:lesson code, a share link, a .devcoach.md file or a lessons JSON export."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "import_lesson",
+    "arguments": {
+      "payload": ""
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool import_lesson: payload: Too small: expected string to have >=1 characters"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {
+      "imported": true
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text = JSON.stringify of": [
+            {
+              "id": "n-plus-one-shared",
+              "timestamp": "2026-12-06T10:30:00+00:00",
+              "topic_id": "sqlite",
+              "categories": [
+                "sqlite",
+                "performance"
+              ],
+              "title": "One query per row is the N+1 problem",
+              "level": "mid",
+              "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+              "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+              "task_context": null,
+              "project": null,
+              "repository": null,
+              "branch": null,
+              "commit_hash": null,
+              "folder": null,
+              "repository_platform": null,
+              "starred": false,
+              "feedback": null,
+              "imported": true,
+              "shared_by": "Ada   Lovelace"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "call": "delete_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one-shared"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "delete_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one-shared"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "false"
+        }
+      ]
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "language",
+      "value": "it"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 3,
+        "nudge_scope": "global",
+        "nudge_in_course": "pause",
+        "lesson_format": "quote-color",
+        "language": "it",
+        "share_name": "Ada   Lovelace"
+      }
+    }
+  },
+  {
+    "call": "log_lesson",
+    "arguments": {
+      "id": "in-italian",
+      "topic_id": "sqlite",
+      "categories": [
+        "sqlite",
+        "performance"
+      ],
+      "title": "Una query per riga",
+      "level": "mid",
+      "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+      "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell."
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language, Italian (it): a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
+        },
+        {
+          "type": "text",
+          "text = JSON.stringify of": {
+            "id": "in-italian",
+            "timestamp": "2026-12-06T10:30:00+00:00",
+            "topic_id": "sqlite",
+            "categories": [
+              "sqlite",
+              "performance"
+            ],
+            "title": "Una query per riga",
+            "level": "mid",
+            "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+            "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+            "task_context": null,
+            "project": "shop",
+            "repository": "acme/shop",
+            "branch": "main",
+            "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+            "folder": "<home>/workspace",
+            "repository_platform": "github",
+            "starred": false,
+            "feedback": null,
+            "imported": false,
+            "shared_by": null
+          }
+        }
+      ],
+      "structuredContent": {
+        "id": "in-italian",
+        "timestamp": "2026-12-06T10:30:00+00:00",
+        "topic_id": "sqlite",
+        "categories": [
+          "sqlite",
+          "performance"
+        ],
+        "title": "Una query per riga",
+        "level": "mid",
+        "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+        "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+        "task_context": null,
+        "project": "shop",
+        "repository": "acme/shop",
+        "branch": "main",
+        "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+        "folder": "<home>/workspace",
+        "repository_platform": "github",
+        "starred": false,
+        "feedback": null,
+        "imported": false,
+        "shared_by": null,
+        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language, Italian (it): a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
+        "lesson_format": "quote-color"
+      }
+    }
+  },
+  {
+    "call": "get_briefing",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "onboarding": {
+          "knowledge_ready": true,
+          "notebook_ready": true,
+          "needs_onboarding": false
+        },
+        "rate_limit": {
+          "allowed": true,
+          "total_lessons": 3
+        },
+        "nudge": "on",
+        "lesson_format": {
+          "name": "quote-color",
+          "instructions": "<the text of assets/formats/quote.md>"
+        },
+        "language": {
+          "tag": "it",
+          "name": "Italian",
+          "instructions": "Write every lesson in Italian (it), whatever language the conversation is in: the title, the summary and the body (its tip too), in what you save with log_lesson and in the card alike. A course is in Italian too: its title and goal, its document (step titles, text, checks), the questions you ask while exploring prerequisites, and what you teach from it in chat. Code, identifiers and the card's fixed labels (`🎓 devcoach`, `💡 Senior tip:`, the feedback line) stay as they are."
+        },
+        "taught_topics": [
+          "sqlite",
+          "typescript"
+        ],
+        "profile": {
+          "knowledge": [
+            {
+              "topic": "elixir",
+              "confidence": 3
+            },
+            {
+              "topic": "go",
+              "confidence": 5
+            },
+            {
+              "topic": "rust",
+              "confidence": 3
+            },
+            {
+              "topic": "sqlite",
+              "confidence": 7
+            },
+            {
+              "topic": "typescript",
+              "confidence": 5
+            }
+          ],
+          "groups": [
+            {
+              "name": "Data",
+              "topics": [
+                "sqlite"
+              ]
+            },
+            {
+              "name": "Languages",
+              "topics": [
+                "rust",
+                "typescript"
+              ]
+            }
+          ]
+        },
+        "compat": null,
+        "notebook": "# devcoach — Coaching Notebook\n",
+        "notebook_path": "<home>/.devcoach/learning-state.md",
+        "time": {
+          "now": "2026-12-06T10:30:00+00:00",
+          "zone": "UTC"
+        }
+      }
+    }
+  },
+  {
+    "call": "create_course",
+    "arguments": {
+      "title": "Dalle query ai join",
+      "topic_id": "sqlite",
+      "goal": "Leggere un piano di esecuzione",
+      "lesson_id": "explicit-context",
+      "prerequisites": [
+        {
+          "concept": "join",
+          "known": false
+        },
+        {
+          "concept": "select",
+          "known": true
+        }
+      ]
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "dalle-query-ai-join",
+        "lesson_id": "explicit-context",
+        "topic_id": "sqlite",
+        "title": "Dalle query ai join",
+        "goal": "Leggere un piano di esecuzione",
+        "prerequisites": [
+          {
+            "concept": "join",
+            "known": false
+          },
+          {
+            "concept": "select",
+            "known": true
+          }
+        ],
+        "status": "active",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": [],
+        "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join",
+        "document_path": "<home>/.devcoach/courses/dalle-query-ai-join/index.html",
+        "seed_context": {
+          "task_context": "reviewing a sum() helper",
+          "project": "explicit-project",
+          "repository": "o/r",
+          "branch": "feat/x"
+        },
+        "language": {
+          "tag": "it",
+          "name": "Italian",
+          "instructions": "Write every lesson in Italian (it), whatever language the conversation is in: the title, the summary and the body (its tip too), in what you save with log_lesson and in the card alike. A course is in Italian too: its title and goal, its document (step titles, text, checks), the questions you ask while exploring prerequisites, and what you teach from it in chat. Code, identifiers and the card's fixed labels (`🎓 devcoach`, `💡 Senior tip:`, the feedback line) stay as they are."
+        },
+        "reply_check": "Write ONE self-contained HTML document at document_path (inline CSS + JS, no external URLs, no fetch, no <form>, no alert/confirm/prompt) with one <section id=\"step-N\"> per step, using your file tools — never paste HTML into the chat. Write it in Italian (it), the language the user set for lessons and courses — step titles, text, checks, <html lang=\"it\"> — and teach it in Italian in chat; code and identifiers stay as they are. Code goes in <pre><code class=\"language-…\"> and the document carries ONE <script data-devcoach=\"highlighter\"></script> placeholder: devcoach fills it with the highlighter when you register steps (never write one yourself, never re-read the whole file afterwards). Then register every section with add_course_step (position order, anchor = the section id). Teach one step per message and tell the user the course is on the dashboard under Courses (/devcoach:ui)."
+      }
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "language",
+      "value": "auto"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 3,
+        "nudge_scope": "global",
+        "nudge_in_course": "pause",
+        "lesson_format": "quote-color",
+        "language": "auto",
+        "share_name": "Ada   Lovelace"
+      }
+    }
+  },
+  {
+    "call": "create_course",
+    "arguments": {
+      "title": "Plain course",
+      "topic_id": "typescript"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "plain-course",
+        "lesson_id": null,
+        "topic_id": "typescript",
+        "title": "Plain course",
+        "goal": null,
+        "prerequisites": [],
+        "status": "active",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": [],
+        "course_dir": "<home>/.devcoach/courses/plain-course",
+        "document_path": "<home>/.devcoach/courses/plain-course/index.html",
+        "seed_context": null,
+        "language": null,
+        "reply_check": "Write ONE self-contained HTML document at document_path (inline CSS + JS, no external URLs, no fetch, no <form>, no alert/confirm/prompt) with one <section id=\"step-N\"> per step, using your file tools — never paste HTML into the chat. Code goes in <pre><code class=\"language-…\"> and the document carries ONE <script data-devcoach=\"highlighter\"></script> placeholder: devcoach fills it with the highlighter when you register steps (never write one yourself, never re-read the whole file afterwards). Then register every section with add_course_step (position order, anchor = the section id). Teach one step per message and tell the user the course is on the dashboard under Courses (/devcoach:ui)."
+      }
+    }
+  },
+  {
+    "call": "create_course",
+    "arguments": {
+      "title": "Orphan",
+      "topic_id": "sqlite",
+      "lesson_id": "no-such-lesson"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "create_course failed: Error: lesson 'no-such-lesson' not found — call get_lessons to pick one"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "create_course",
+    "arguments": {
+      "title": "",
+      "topic_id": "sqlite"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool create_course: title: Too small: expected string to have >=1 characters"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_course_step",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "title": "Select",
+      "kind": "concept",
+      "anchor": "step-1"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "add_course_step failed: Error: Course 'dalle-query-ai-join' has no document yet — write <home>/.devcoach/courses/dalle-query-ai-join/index.html first"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_course_step",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "title": "Select",
+      "kind": "concept",
+      "anchor": "step-1"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "dalle-query-ai-join",
+        "lesson_id": "explicit-context",
+        "topic_id": "sqlite",
+        "title": "Dalle query ai join",
+        "goal": "Leggere un piano di esecuzione",
+        "prerequisites": [
+          {
+            "concept": "join",
+            "known": false
+          },
+          {
+            "concept": "select",
+            "known": true
+          }
+        ],
+        "status": "active",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": [
+          {
+            "course_id": "dalle-query-ai-join",
+            "position": 1,
+            "title": "Select",
+            "kind": "concept",
+            "anchor": "step-1",
+            "status": "todo",
+            "done_at": null
+          }
+        ],
+        "step": {
+          "course_id": "dalle-query-ai-join",
+          "position": 1,
+          "title": "Select",
+          "kind": "concept",
+          "anchor": "step-1",
+          "status": "todo",
+          "done_at": null
+        }
+      }
+    }
+  },
+  {
+    "call": "add_course_step",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "title": "Join",
+      "kind": "practice",
+      "anchor": "step-2"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "dalle-query-ai-join",
+        "lesson_id": "explicit-context",
+        "topic_id": "sqlite",
+        "title": "Dalle query ai join",
+        "goal": "Leggere un piano di esecuzione",
+        "prerequisites": [
+          {
+            "concept": "join",
+            "known": false
+          },
+          {
+            "concept": "select",
+            "known": true
+          }
+        ],
+        "status": "active",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": [
+          {
+            "course_id": "dalle-query-ai-join",
+            "position": 1,
+            "title": "Select",
+            "kind": "concept",
+            "anchor": "step-1",
+            "status": "todo",
+            "done_at": null
+          },
+          {
+            "course_id": "dalle-query-ai-join",
+            "position": 2,
+            "title": "Join",
+            "kind": "practice",
+            "anchor": "step-2",
+            "status": "todo",
+            "done_at": null
+          }
+        ],
+        "step": {
+          "course_id": "dalle-query-ai-join",
+          "position": 2,
+          "title": "Join",
+          "kind": "practice",
+          "anchor": "step-2",
+          "status": "todo",
+          "done_at": null
+        }
+      }
+    }
+  },
+  {
+    "call": "add_course_step",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "title": "Before all",
+      "kind": "example",
+      "anchor": "step-0",
+      "after": 0
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "dalle-query-ai-join",
+        "lesson_id": "explicit-context",
+        "topic_id": "sqlite",
+        "title": "Dalle query ai join",
+        "goal": "Leggere un piano di esecuzione",
+        "prerequisites": [
+          {
+            "concept": "join",
+            "known": false
+          },
+          {
+            "concept": "select",
+            "known": true
+          }
+        ],
+        "status": "active",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": [
+          {
+            "course_id": "dalle-query-ai-join",
+            "position": 1,
+            "title": "Before all",
+            "kind": "example",
+            "anchor": "step-0",
+            "status": "todo",
+            "done_at": null
+          },
+          {
+            "course_id": "dalle-query-ai-join",
+            "position": 2,
+            "title": "Select",
+            "kind": "concept",
+            "anchor": "step-1",
+            "status": "todo",
+            "done_at": null
+          },
+          {
+            "course_id": "dalle-query-ai-join",
+            "position": 3,
+            "title": "Join",
+            "kind": "practice",
+            "anchor": "step-2",
+            "status": "todo",
+            "done_at": null
+          }
+        ],
+        "step": {
+          "course_id": "dalle-query-ai-join",
+          "position": 1,
+          "title": "Before all",
+          "kind": "example",
+          "anchor": "step-0",
+          "status": "todo",
+          "done_at": null
+        }
+      }
+    }
+  },
+  {
+    "call": "add_course_step",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "title": "Ghost",
+      "kind": "check",
+      "anchor": "step-9"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "add_course_step failed: Error: No element with id=\"step-9\" in <home>/.devcoach/courses/dalle-query-ai-join/index.html"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_course_step",
+    "arguments": {
+      "course_id": "no-such-course",
+      "title": "Lost",
+      "kind": "check",
+      "anchor": "step-1"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "add_course_step failed: Error: Course 'no-such-course' not found"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_course_step",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "title": "Bad anchor",
+      "kind": "check",
+      "anchor": "Step One"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool add_course_step: anchor: Invalid string: must match pattern /^[a-z0-9][a-z0-9-]*$/"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "position": 1,
+      "status": "done"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "dalle-query-ai-join",
+        "lesson_id": "explicit-context",
+        "topic_id": "sqlite",
+        "title": "Dalle query ai join",
+        "goal": "Leggere un piano di esecuzione",
+        "prerequisites": [
+          {
+            "concept": "join",
+            "known": false
+          },
+          {
+            "concept": "select",
+            "known": true
+          }
+        ],
+        "status": "active",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": [
+          {
+            "course_id": "dalle-query-ai-join",
+            "position": 1,
+            "title": "Before all",
+            "kind": "example",
+            "anchor": "step-0",
+            "status": "done",
+            "done_at": "2026-12-06T10:30:00+00:00"
+          },
+          {
+            "course_id": "dalle-query-ai-join",
+            "position": 2,
+            "title": "Select",
+            "kind": "concept",
+            "anchor": "step-1",
+            "status": "todo",
+            "done_at": null
+          },
+          {
+            "course_id": "dalle-query-ai-join",
+            "position": 3,
+            "title": "Join",
+            "kind": "practice",
+            "anchor": "step-2",
+            "status": "todo",
+            "done_at": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "position": 9,
+      "status": "done"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress: course 'dalle-query-ai-join' step 9 not found — call get_courses"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "position": 2,
+      "status": "finished"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress failed: [\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"todo\",\n      \"done\",\n      \"skipped\"\n    ],\n    \"path\": [],\n    \"message\": \"Invalid option: expected one of \\\"todo\\\"|\\\"done\\\"|\\\"skipped\\\"\"\n  }\n]"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "plain-course",
+      "status": "abandoned"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "plain-course",
+        "lesson_id": null,
+        "topic_id": "typescript",
+        "title": "Plain course",
+        "goal": null,
+        "prerequisites": [],
+        "status": "abandoned",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": []
+      }
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "no-such-course",
+      "status": "completed"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress: course 'no-such-course' not found — call get_courses"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "status": "paused"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress failed: [\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"active\",\n      \"completed\",\n      \"abandoned\"\n    ],\n    \"path\": [],\n    \"message\": \"Invalid option: expected one of \\\"active\\\"|\\\"completed\\\"|\\\"abandoned\\\"\"\n  }\n]"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_courses",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "courses": [
+          {
+            "id": "dalle-query-ai-join",
+            "lesson_id": "explicit-context",
+            "topic_id": "sqlite",
+            "title": "Dalle query ai join",
+            "goal": "Leggere un piano di esecuzione",
+            "prerequisites": [
+              {
+                "concept": "join",
+                "known": false
+              },
+              {
+                "concept": "select",
+                "known": true
+              }
+            ],
+            "status": "active",
+            "created_at": "2026-12-06T10:30:00+00:00",
+            "updated_at": "2026-12-06T10:30:00+00:00",
+            "completed_at": null,
+            "steps": [
+              {
+                "course_id": "dalle-query-ai-join",
+                "position": 1,
+                "title": "Before all",
+                "kind": "example",
+                "anchor": "step-0",
+                "status": "done",
+                "done_at": "2026-12-06T10:30:00+00:00"
+              },
+              {
+                "course_id": "dalle-query-ai-join",
+                "position": 2,
+                "title": "Select",
+                "kind": "concept",
+                "anchor": "step-1",
+                "status": "todo",
+                "done_at": null
+              },
+              {
+                "course_id": "dalle-query-ai-join",
+                "position": 3,
+                "title": "Join",
+                "kind": "practice",
+                "anchor": "step-2",
+                "status": "todo",
+                "done_at": null
+              }
+            ],
+            "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join"
+          },
+          {
+            "id": "plain-course",
+            "lesson_id": null,
+            "topic_id": "typescript",
+            "title": "Plain course",
+            "goal": null,
+            "prerequisites": [],
+            "status": "abandoned",
+            "created_at": "2026-12-06T10:30:00+00:00",
+            "updated_at": "2026-12-06T10:30:00+00:00",
+            "completed_at": null,
+            "steps": [],
+            "course_dir": "<home>/.devcoach/courses/plain-course"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "get_courses",
+    "arguments": {
+      "status": "active"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "courses": [
+          {
+            "id": "dalle-query-ai-join",
+            "lesson_id": "explicit-context",
+            "topic_id": "sqlite",
+            "title": "Dalle query ai join",
+            "goal": "Leggere un piano di esecuzione",
+            "prerequisites": [
+              {
+                "concept": "join",
+                "known": false
+              },
+              {
+                "concept": "select",
+                "known": true
+              }
+            ],
+            "status": "active",
+            "created_at": "2026-12-06T10:30:00+00:00",
+            "updated_at": "2026-12-06T10:30:00+00:00",
+            "completed_at": null,
+            "steps": [
+              {
+                "course_id": "dalle-query-ai-join",
+                "position": 1,
+                "title": "Before all",
+                "kind": "example",
+                "anchor": "step-0",
+                "status": "done",
+                "done_at": "2026-12-06T10:30:00+00:00"
+              },
+              {
+                "course_id": "dalle-query-ai-join",
+                "position": 2,
+                "title": "Select",
+                "kind": "concept",
+                "anchor": "step-1",
+                "status": "todo",
+                "done_at": null
+              },
+              {
+                "course_id": "dalle-query-ai-join",
+                "position": 3,
+                "title": "Join",
+                "kind": "practice",
+                "anchor": "step-2",
+                "status": "todo",
+                "done_at": null
+              }
+            ],
+            "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "get_courses",
+    "arguments": {
+      "lesson_id": "explicit-context"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "courses": [
+          {
+            "id": "dalle-query-ai-join",
+            "lesson_id": "explicit-context",
+            "topic_id": "sqlite",
+            "title": "Dalle query ai join",
+            "goal": "Leggere un piano di esecuzione",
+            "prerequisites": [
+              {
+                "concept": "join",
+                "known": false
+              },
+              {
+                "concept": "select",
+                "known": true
+              }
+            ],
+            "status": "active",
+            "created_at": "2026-12-06T10:30:00+00:00",
+            "updated_at": "2026-12-06T10:30:00+00:00",
+            "completed_at": null,
+            "steps": [
+              {
+                "course_id": "dalle-query-ai-join",
+                "position": 1,
+                "title": "Before all",
+                "kind": "example",
+                "anchor": "step-0",
+                "status": "done",
+                "done_at": "2026-12-06T10:30:00+00:00"
+              },
+              {
+                "course_id": "dalle-query-ai-join",
+                "position": 2,
+                "title": "Select",
+                "kind": "concept",
+                "anchor": "step-1",
+                "status": "todo",
+                "done_at": null
+              },
+              {
+                "course_id": "dalle-query-ai-join",
+                "position": 3,
+                "title": "Join",
+                "kind": "practice",
+                "anchor": "step-2",
+                "status": "todo",
+                "done_at": null
+              }
+            ],
+            "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "get_courses",
+    "arguments": {
+      "course_id": "plain-course"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "courses": [
+          {
+            "id": "plain-course",
+            "lesson_id": null,
+            "topic_id": "typescript",
+            "title": "Plain course",
+            "goal": null,
+            "prerequisites": [],
+            "status": "abandoned",
+            "created_at": "2026-12-06T10:30:00+00:00",
+            "updated_at": "2026-12-06T10:30:00+00:00",
+            "completed_at": null,
+            "steps": [],
+            "course_dir": "<home>/.devcoach/courses/plain-course"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "get_courses",
+    "arguments": {
+      "course_id": "no-such-course"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "courses": []
+      }
+    }
+  },
+  {
+    "call": "get_courses",
+    "arguments": {
+      "status": "sleeping"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool get_courses: status: Invalid option: expected one of \"active\"|\"completed\"|\"abandoned\""
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "open_ui",
+    "arguments": {
+      "port": 80
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "error: port 80 is out of valid range (1024-65535)"
+        }
+      ]
+    }
+  },
+  {
+    "call": "open_ui",
+    "arguments": {
+      "port": 7999
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "devcoach UI is already running at http://localhost:7999"
+        }
+      ]
+    }
+  },
+  {
+    "call": "open_ui",
+    "arguments": {
+      "port": 7998
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "devcoach UI starting at http://localhost:7998"
+        }
+      ]
+    }
+  },
+  {
+    "call": "open_ui",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "devcoach UI starting at http://localhost:7860"
+        }
+      ]
+    }
+  },
+  {
+    "call": "open_ui",
+    "arguments": {
+      "port": "eighty"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool open_ui: port: Invalid input: expected number, received string"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "stop_ui",
+    "arguments": {
+      "port": 70000
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "error: port 70000 is out of valid range (1024-65535)"
+        }
+      ]
+    }
+  },
+  {
+    "call": "stop_ui",
+    "arguments": {
+      "port": 7999
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "devcoach UI on port 7999 stopped"
+        }
+      ],
+      "structuredContent": {
+        "stopped": true,
+        "port": 7999
+      }
+    }
+  },
+  {
+    "call": "stop_ui",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "No devcoach UI is running on port 7860"
+        }
+      ],
+      "structuredContent": {
+        "stopped": false,
+        "port": 7860
+      }
+    }
+  },
+  {
+    "call": "update_notebook",
+    "arguments": {
+      "text": "x"
+    },
+    "result": {
+      "jsonrpc_error": {
+        "code": -32602,
+        "message": "Tool update_notebook not found"
+      }
+    }
+  },
+  {
+    "call": "get_briefing",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "onboarding": {
+          "knowledge_ready": true,
+          "notebook_ready": true,
+          "needs_onboarding": false
+        },
+        "rate_limit": {
+          "allowed": true,
+          "total_lessons": 3
+        },
+        "nudge": "on",
+        "lesson_format": {
+          "name": "quote-color",
+          "instructions": "<the text of assets/formats/quote.md>"
+        },
+        "language": null,
+        "taught_topics": [
+          "sqlite",
+          "typescript"
+        ],
+        "profile": {
+          "knowledge": [
+            {
+              "topic": "elixir",
+              "confidence": 3
+            },
+            {
+              "topic": "go",
+              "confidence": 5
+            },
+            {
+              "topic": "rust",
+              "confidence": 3
+            },
+            {
+              "topic": "sqlite",
+              "confidence": 7
+            },
+            {
+              "topic": "typescript",
+              "confidence": 5
+            }
+          ],
+          "groups": [
+            {
+              "name": "Data",
+              "topics": [
+                "sqlite"
+              ]
+            },
+            {
+              "name": "Languages",
+              "topics": [
+                "rust",
+                "typescript"
+              ]
+            }
+          ]
+        },
+        "compat": {
+          "readOnly": true,
+          "dbSchema": 99,
+          "appSchema": 8,
+          "upgradedBy": "<version>",
+          "minApp": "2.10.0"
+        },
+        "notebook": "# devcoach — Coaching Notebook\n",
+        "notebook_path": "<home>/.devcoach/learning-state.md",
+        "time": {
+          "now": "2026-12-06T10:30:00+00:00",
+          "zone": "UTC"
+        }
+      }
+    }
+  },
+  {
+    "call": "get_profile",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "knowledge": [
+          {
+            "topic": "elixir",
+            "confidence": 3
+          },
+          {
+            "topic": "go",
+            "confidence": 5
+          },
+          {
+            "topic": "rust",
+            "confidence": 3
+          },
+          {
+            "topic": "sqlite",
+            "confidence": 7
+          },
+          {
+            "topic": "typescript",
+            "confidence": 5
+          }
+        ],
+        "groups": [
+          {
+            "name": "Data",
+            "topics": [
+              "sqlite"
+            ]
+          },
+          {
+            "name": "Languages",
+            "topics": [
+              "rust",
+              "typescript"
+            ]
+          }
+        ],
+        "compat": {
+          "readOnly": true,
+          "dbSchema": 99,
+          "appSchema": 8,
+          "upgradedBy": "<version>",
+          "minApp": "2.10.0"
+        }
+      }
+    }
+  },
+  {
+    "call": "get_onboarding",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "compat": {
+          "readOnly": true,
+          "dbSchema": 99,
+          "appSchema": 8,
+          "upgradedBy": "<version>",
+          "minApp": "2.10.0"
+        },
+        "knowledge_ready": true,
+        "notebook_ready": true,
+        "needs_onboarding": false,
+        "detected_stack": {},
+        "detected_projects": [],
+        "scanned_projects": 0,
+        "default_topics": {
+          "engineering": 8,
+          "architecture": 8,
+          "patterns": 7,
+          "debugging": 8,
+          "node": 7,
+          "javascript": 7,
+          "typescript": 6,
+          "python": 4,
+          "django": 3,
+          "fastapi": 4,
+          "docker": 8,
+          "traefik": 7,
+          "coolify": 7,
+          "postgresql": 6,
+          "redis": 6,
+          "git": 7,
+          "ci_cd": 6,
+          "security": 5,
+          "performance": 6,
+          "testing": 5,
+          "linux": 7,
+          "networking": 6,
+          "react": 5,
+          "frontend": 5
+        },
+        "context_ready": true,
+        "notebook_path": "<home>/.devcoach/learning-state.md",
+        "time": {
+          "now": "2026-12-06T10:30:00+00:00",
+          "zone": "UTC"
+        },
+        "next_step": null
+      }
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {
+      "limit": 1
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text = JSON.stringify of": [
+            {
+              "id": "in-italian",
+              "timestamp": "2026-12-06T10:30:00+00:00",
+              "topic_id": "sqlite",
+              "categories": [
+                "sqlite",
+                "performance"
+              ],
+              "title": "Una query per riga",
+              "level": "mid",
+              "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+              "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+              "task_context": null,
+              "project": "shop",
+              "repository": "acme/shop",
+              "branch": "main",
+              "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+              "folder": "<home>/workspace",
+              "repository_platform": "github",
+              "starred": false,
+              "feedback": null,
+              "imported": false,
+              "shared_by": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "call": "get_courses",
+    "arguments": {
+      "status": "abandoned"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "courses": [
+          {
+            "id": "plain-course",
+            "lesson_id": null,
+            "topic_id": "typescript",
+            "title": "Plain course",
+            "goal": null,
+            "prerequisites": [],
+            "status": "abandoned",
+            "created_at": "2026-12-06T10:30:00+00:00",
+            "updated_at": "2026-12-06T10:30:00+00:00",
+            "completed_at": null,
+            "steps": [],
+            "course_dir": "<home>/.devcoach/courses/plain-course"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "share_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "transport": "link"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "link",
+        "code": "<share-code>",
+        "text": null,
+        "link": "https://ultimaphoenix.github.io/dev-coach/lesson#<share-code>",
+        "markdown": null,
+        "filename": null,
+        "shared_by": "Ada   Lovelace",
+        "include_context": false,
+        "reply_check": "Reply with `link` on its own line, unchanged."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.lesson",
+        "version": 1,
+        "lesson": {
+          "title": "One query per row is the N+1 problem",
+          "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+          "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+          "topic_id": "sqlite",
+          "categories": [
+            "sqlite",
+            "performance"
+          ],
+          "level": "mid"
+        },
+        "origin": {
+          "id": "n-plus-one",
+          "timestamp": "2026-12-06T10:30:00Z"
+        },
+        "shared_by": "Ada   Lovelace",
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "log_lesson",
+    "arguments": {
+      "id": "refused",
+      "topic_id": "sqlite",
+      "categories": [
+        "sqlite",
+        "performance"
+      ],
+      "title": "One query per row is the N+1 problem",
+      "level": "mid",
+      "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+      "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell."
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "log_lesson failed: SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "skip_lesson",
+    "arguments": {
+      "reason": "refused"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "skip_lesson failed: SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "star_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "starred": false
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "star_lesson failed for 'n-plus-one': SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "delete_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "delete_lesson failed for 'n-plus-one': SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "submit_feedback",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "feedback": "understood"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "submit_feedback failed for 'n-plus-one': SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_knowledge",
+    "arguments": {
+      "topic": "sqlite",
+      "delta": 1
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_knowledge failed for 'sqlite': SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_topic",
+    "arguments": {
+      "topic": "zig"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "add_topic failed for 'zig': SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "remove_topic",
+    "arguments": {
+      "topic": "sqlite"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "remove_topic failed for 'sqlite': SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_group",
+    "arguments": {
+      "name": "Later"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "add_group failed for 'Later': SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "remove_group",
+    "arguments": {
+      "name": "Languages"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "remove_group failed for 'Languages': SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "max_per_day",
+      "value": "3"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "complete_onboarding",
+    "arguments": {
+      "topics": {
+        "zig": 1
+      }
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "complete_onboarding failed: SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "import_lesson",
+    "arguments": {
+      "payload": "<share-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "import_lesson failed: SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "create_course",
+    "arguments": {
+      "title": "Refused",
+      "topic_id": "sqlite"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "create_course failed: SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_course_step",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "title": "Refused",
+      "kind": "check",
+      "anchor": "step-2"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "add_course_step failed: SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "position": 2,
+      "status": "done"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress failed: SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "status": "completed"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress failed: SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_briefing",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "get_briefing failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_onboarding",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "get_onboarding failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_profile",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "get_profile failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text = JSON.stringify of": []
+        }
+      ]
+    }
+  },
+  {
+    "call": "get_courses",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "courses": []
+      }
+    }
+  },
+  {
+    "call": "log_lesson",
+    "arguments": {
+      "id": "boom",
+      "topic_id": "sqlite",
+      "categories": [
+        "sqlite",
+        "performance"
+      ],
+      "title": "One query per row is the N+1 problem",
+      "level": "mid",
+      "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+      "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell."
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "log_lesson failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "skip_lesson",
+    "arguments": {
+      "reason": "boom"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "skip_lesson failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "star_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "starred": true
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "star_lesson failed for 'n-plus-one': Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "delete_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "delete_lesson failed for 'n-plus-one': Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "submit_feedback",
+    "arguments": {
+      "lesson_id": "n-plus-one",
+      "feedback": "know"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "submit_feedback failed for 'n-plus-one': Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_knowledge",
+    "arguments": {
+      "topic": "sqlite",
+      "delta": 1
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_knowledge failed for 'sqlite': Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_topic",
+    "arguments": {
+      "topic": "zig"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "add_topic failed for 'zig': Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "remove_topic",
+    "arguments": {
+      "topic": "sqlite"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "remove_topic failed for 'sqlite': Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_group",
+    "arguments": {
+      "name": "Later"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "add_group failed for 'Later': Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "remove_group",
+    "arguments": {
+      "name": "Languages"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "remove_group failed for 'Languages': Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_settings",
+    "arguments": {
+      "key": "max_per_day",
+      "value": "3"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "complete_onboarding",
+    "arguments": {
+      "topics": {
+        "zig": 1
+      }
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "complete_onboarding failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "share_lesson",
+    "arguments": {
+      "lesson_id": "n-plus-one"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "share_lesson failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "import_lesson",
+    "arguments": {
+      "payload": "<share-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "import_lesson failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "create_course",
+    "arguments": {
+      "title": "Boom",
+      "topic_id": "sqlite"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "create_course failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "add_course_step",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "title": "Boom",
+      "kind": "check",
+      "anchor": "step-2"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "add_course_step failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "status": "completed"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress failed: Error: boom"
+        }
+      ],
+      "isError": true
+    }
+  }
+]
