@@ -9,10 +9,20 @@ import { Card, Cards } from "@site/src/components/Cards";
 import FileTree from "@site/src/components/FileTree";
 import LogLine from "@site/src/components/LogLine";
 import Terminal from "@site/src/components/Terminal";
+import cli from "@site/src/data/cli-output.json";
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-export const doctorDesktop = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n…\n\u001b[1m\nClaude Desktop\u001b[22m\n  \u001b[32m✓\u001b[39m registered: ~/.nvm/versions/node/v24.22.3/bin/devcoach mcp\n  \u001b[32m✓\u001b[39m command resolves to ~/.nvm/versions/node/v24.22.3/bin/devcoach\n  \u001b[33m→\u001b[39m bound to Node v24.22.3 (nvm) — removing or switching that version breaks it with `Failed to spawn process: No such file or directory`; run `devcoach install --force` after\n  \u001b[32m✓\u001b[39m runs on Node 24.22.3 (~/.nvm/versions/node/v24.22.3/bin/node)\n  \u001b[32m✓\u001b[39m it runs devcoach 2.7.1\n\n…";
+export const doctorDesktop = (() => {
+  // The Claude Desktop section of `doctor` after an npm install, the other sections cut (…).
+  const lines = cli.doctorGlobal.split("\n");
+  const plain = (line) => line.replace(/\u001b\[\d+m/g, "");
+  const from = lines.findIndex((line) => plain(line) === "Claude Desktop");
+  const to = lines.findIndex((line, i) => i > from && plain(line) === "");
+  if (from < 1 || to < 0) return cli.doctorGlobal;
+  // The line before a heading is blank and opens the heading's bold: it comes along.
+  return [...lines.slice(0, 2), "", "…", ...lines.slice(from - 1, to), "", "…"].join("\n");
+})();
 export const doctorFixture = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n…\n\u001b[1m\nClaude Desktop\u001b[22m\n  \u001b[32m✓\u001b[39m registered: devcoach mcp\n  \u001b[31m✗\u001b[39m `devcoach` is not found on Claude Desktop's PATH (from its log) — the host fails with `Failed to spawn process: No such file or directory`. Reinstall devcoach, then run `devcoach install --force`\n    log: ~/.config/Claude/logs/mcp-server-devcoach.log\n    last error in it: Failed to spawn process: No such file or directory\n\n…";
 
 # Claude Desktop
@@ -165,7 +175,7 @@ With `devcoach install`, run `devcoach doctor` and read its **Claude Desktop** s
 <Terminal
   command="devcoach doctor"
   output={doctorDesktop}
-  caption="devcoach 2.7.1 installed with npm under nvm, captured on Linux in a test home (home shown as ~), the other sections cut (…). Claude Desktop starts this exact command."
+  caption="devcoach installed with npm under nvm, in a test home (home shown as ~), the other sections cut (…). Claude Desktop starts this exact command."
 />
 
 What matters: **command resolves to** your devcoach, **runs on Node** 24 or newer, **it runs

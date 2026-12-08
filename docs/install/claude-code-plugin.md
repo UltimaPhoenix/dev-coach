@@ -8,10 +8,10 @@ keywords: [devcoach claude code plugin, claude code marketplace, claude code mcp
 import { Card, Cards } from "@site/src/components/Cards";
 import FileTree from "@site/src/components/FileTree";
 import Terminal from "@site/src/components/Terminal";
+import cli from "@site/src/data/cli-output.json";
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-export const doctorPlugin = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n\u001b[1mEnvironment\u001b[22m\n  \u001b[32m✓\u001b[39m Node 24.22.3 via nvm (≥ 24)\n  \u001b[32m✓\u001b[39m this devcoach: claude-plugin (~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1/node_modules/devcoach)\n  \u001b[32m✓\u001b[39m Runtime: devcoach plugin · devcoach 2.7.1 · ~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1\n\u001b[1m\nClaude Code wiring\u001b[22m\n  \u001b[32m✓\u001b[39m hooks provided by the devcoach plugin\n  \u001b[32m✓\u001b[39m Claude Code skill bundled with the plugin\n\u001b[1m\nDatabase & pacing\u001b[22m\n  \u001b[33m→\u001b[39m no database yet (~/.devcoach/coaching.db) — onboarding runs on the first technical task\n";
 export const oldNode = "devcoach plugin: the devcoach runtime is not available.\n  reason:   Node 22.22.0 is too old: devcoach needs Node 24 or newer (it uses the built-in node:sqlite). Upgrade Node (e.g. `brew upgrade node`), then restart.\n  node:     22.22.0 (needs ≥ 24) — ~/.nvm/versions/node/v22.22.0/bin/node\n  npm:      10.9.4\n  pinned:   devcoach 2.7.1\n  runtime:  ~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1 (not installed)\n  log:      ~/.claude/plugins/data/devcoach-ultimaphoenix/install.log\n";
 export const noNpm = "devcoach plugin: the devcoach runtime is not available.\n  reason:   `npm` was not found on the PATH this session uses. Install Node with npm (e.g. `brew install node`), then restart.\n  node:     24.22.3 (needs ≥ 24) — ~/.nvm/versions/node/v24.22.3/bin/node\n  npm:      not found on PATH\n  pinned:   devcoach 2.7.1\n  runtime:  ~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1 (not installed)\n  log:      ~/.claude/plugins/data/devcoach-ultimaphoenix/install.log\n  last lines of the log:\n    [2026-11-22T01:39:59.174Z] npm install devcoach@2.7.1\n";
 export const offline = "devcoach plugin: the devcoach runtime is not available.\n  reason:   could not install devcoach 2.7.1 from npm (network needed on first use). Log: ~/.claude/plugins/data/devcoach-ultimaphoenix/install.log\n  node:     24.22.3 (needs ≥ 24) — ~/.nvm/versions/node/v24.22.3/bin/node\n  npm:      10.9.4\n  pinned:   devcoach 2.7.1\n  runtime:  ~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1 (not installed)\n  log:      ~/.claude/plugins/data/devcoach-ultimaphoenix/install.log\n  last lines of the log:\n    [2026-11-22T01:39:59.254Z] npm install devcoach@2.7.1\n    npm error code EAI_AGAIN\n    npm error syscall getaddrinfo\n    npm error errno EAI_AGAIN\n    npm error request to https://registry.npmjs.org/devcoach failed, reason: getaddrinfo EAI_AGAIN registry.npmjs.org\n    npm error A complete log of this run can be found in: ~/.npm/_logs/2026-11-22T01_39_59_321Z-debug-0.log\n";
@@ -143,7 +143,7 @@ CLAUDE_PLUGIN_DATA=~/.claude/plugins/data/devcoach-ultimaphoenix \
 
 <Terminal
   command="node …/scripts/launch.mjs doctor"
-  output={doctorPlugin}
+  output={cli.doctorPlugin}
   caption="Right after install, home shown as ~. Runtime names the plugin's own copy of devcoach; the hooks and the skill come from the plugin."
 />
 

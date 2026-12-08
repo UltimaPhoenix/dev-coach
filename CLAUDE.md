@@ -742,6 +742,15 @@ release run is dispatched:
 3. **Captures**, when what they show has changed: `npm run docs:cli-output` (the real CLI output the
    guides print) and the *Update documentation screenshots* workflow, dispatched on `develop`
    (screenshots and clips).
+   `docs:cli-output` also takes the install pages' captures, one throwaway home per install
+   method (`SCENES` in `scripts/docs-cli-output.mjs`: npm global, npx, Homebrew laid out as the
+   formula does, Gemini CLI, Codex CLI, the Claude Code plugin installed by `claude` itself, the
+   Gemini extension). The plugin's and the extension's launchers install the devcoach they pin
+   from npm, so those two show the last released build: exact right after a release, one behind
+   while the next is prepared. Still pasted in their pages, with the version they were captured
+   with: the launchers' failure messages (they need Node 22, no npm or no network), Codex's
+   trust screen, and the Claude Desktop page's `doctor` against a real Desktop log (it looks
+   for devcoach on that log's PATH, in the capturing machine's real folders).
 
 The release run then deploys both sites itself (`gh workflow run docs.yml --ref main` at the end of
 `bump`), so the released docs and `/next/` are rebuilt from the bump commit.

@@ -12,9 +12,6 @@ import cli from "@site/src/data/cli-output.json";
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-export const doctorGemini = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n\u001b[1mEnvironment\u001b[22m\n  \u001b[32m✓\u001b[39m Node 24.22.3 via nvm (≥ 24)\n  \u001b[32m✓\u001b[39m this devcoach: npm-global, bound to Node v24.22.3 (nvm) (~/.nvm/versions/node/v24.22.3/lib/node_modules/devcoach)\n\u001b[1m\nClaude Code wiring\u001b[22m\n  \u001b[31m✗\u001b[39m no devcoach hooks in ~/.claude/settings.json — run \u001b[1mdevcoach install\u001b[22m\n  \u001b[33m→\u001b[39m Claude Code skill not installed — run \u001b[1mdevcoach install\u001b[22m\n  \u001b[33m→\u001b[39m MCP server not found in ~/.claude.json — it may be registered elsewhere (check with \u001b[1mclaude mcp get devcoach\u001b[22m)\n\u001b[1m\nGemini CLI wiring (beta)\u001b[22m\n  \u001b[32m✓\u001b[39m AfterAgent stop hook wired\n  \u001b[32m✓\u001b[39m BeforeAgent priming hook wired\n  \u001b[32m✓\u001b[39m skill installed (~/.agents/skills, current version)\n  \u001b[32m✓\u001b[39m MCP server registered (settings.json)\n\u001b[1m\nDatabase & pacing\u001b[22m\n  \u001b[33m→\u001b[39m no database yet (~/.devcoach/coaching.db) — onboarding runs on the first technical task";
-export const doctorExtension = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n\u001b[1mEnvironment\u001b[22m\n  \u001b[32m✓\u001b[39m Node 24.22.3 via nvm (≥ 24)\n  \u001b[32m✓\u001b[39m this devcoach: gemini-extension (~/.devcoach/gemini-ext/runtime/2.7.1/node_modules/devcoach)\n  \u001b[32m✓\u001b[39m Runtime: devcoach extension · devcoach 2.7.1 · ~/.devcoach/gemini-ext/runtime/2.7.1\n\u001b[1m\nClaude Code wiring\u001b[22m\n  \u001b[31m✗\u001b[39m no devcoach hooks in ~/.claude/settings.json — run \u001b[1mdevcoach install\u001b[22m\n  \u001b[33m→\u001b[39m Claude Code skill not installed — run \u001b[1mdevcoach install\u001b[22m\n  \u001b[33m→\u001b[39m MCP server not found in ~/.claude.json — it may be registered elsewhere (check with \u001b[1mclaude mcp get devcoach\u001b[22m)\n\u001b[1m\nGemini CLI wiring (beta)\u001b[22m\n  \u001b[32m✓\u001b[39m hooks provided by the devcoach Gemini extension\n  \u001b[32m✓\u001b[39m skill bundled with the devcoach Gemini extension\n  \u001b[33m→\u001b[39m MCP server not found in settings.json — it may be registered elsewhere (check with \u001b[1mgemini mcp list\u001b[22m)\n\u001b[1m\nDatabase & pacing\u001b[22m\n  \u001b[33m→\u001b[39m no database yet (~/.devcoach/coaching.db) — onboarding runs on the first technical task";
-export const uninstallGemini = "\u001b[1mRemoving devcoach from your agents\u001b[22m\n\n\u001b[1mGemini CLI (beta)\u001b[22m\n  MCP server…  \u001b[32m✓\u001b[39m Removed from ~/.gemini/settings.json\n  Hooks…       \u001b[32m✓\u001b[39m Hooks removed from ~/.gemini/settings.json (AfterAgent + BeforeAgent)\n\n\u001b[1mShared skill (Gemini + Codex)\u001b[22m\n  Skill…       \u001b[32m✓\u001b[39m Removed ~/.agents/skills/devcoach\n\n\u001b[2mYour lessons, profile and notebook are still in ~/.devcoach — keep them for a\nreinstall, or delete them with: devcoach uninstall --data  (devcoach backup first).\u001b[22m\n\u001b[2mThen remove the program itself: brew uninstall devcoach · npm uninstall -g devcoach · scoop uninstall devcoach · %LOCALAPPDATA%\\devcoach\\uninstall.ps1\n(npx: nothing to remove).\u001b[22m";
 export const extensionNoNpm = "devcoach extension: the devcoach runtime is not available.\n  reason:   `npm` was not found on the PATH this session uses. Install Node with npm (e.g. `brew install node`), then restart.\n  node:     24.22.3 (needs ≥ 24) — ~/.nvm/versions/node/v24.22.3/bin/node\n  npm:      not found on PATH\n  pinned:   devcoach 2.7.1\n  runtime:  ~/.devcoach/gemini-ext/runtime/2.7.1 (not installed)\n  log:      ~/.devcoach/gemini-ext/install.log\n  last lines of the log:\n    [2026-11-22T02:28:15.572Z] npm install devcoach@2.7.1";
 
 # Gemini CLI (beta)
@@ -108,7 +105,7 @@ the extension's. To switch routes, [remove](#remove) the first one before you ad
 
 <Terminal
   command="devcoach doctor"
-  output={doctorGemini}
+  output={cli.doctorGemini}
   caption="Right after the install, on a computer with Gemini CLI and no Claude Code."
 />
 
@@ -129,7 +126,7 @@ node ~/.gemini/extensions/devcoach/scripts/launch.mjs doctor
 
 <Terminal
   command="node …/scripts/launch.mjs doctor"
-  output={doctorExtension}
+  output={cli.doctorExtension}
   caption={<>Runtime names the extension's own copy of devcoach. The server comes from the extension, so the line about <code>settings.json</code> is expected.</>}
 />
 
@@ -265,7 +262,7 @@ old copy.
 devcoach uninstall --gemini
 ```
 
-<Terminal command="devcoach uninstall --gemini" output={uninstallGemini} />
+<Terminal command="devcoach uninstall --gemini" output={cli.uninstallGemini} />
 
 It removes the server and the hooks from `~/.gemini/settings.json`. The devcoach skill in
 `~/.agents/skills/devcoach/` goes too, unless Codex CLI still uses it.

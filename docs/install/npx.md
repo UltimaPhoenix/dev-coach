@@ -8,11 +8,10 @@ keywords: [devcoach npx, npm install -g devcoach, devcoach node 24, claude code 
 import { Card, Cards } from "@site/src/components/Cards";
 import FileTree from "@site/src/components/FileTree";
 import Terminal from "@site/src/components/Terminal";
+import cli from "@site/src/data/cli-output.json";
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-export const npxDoctor = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n\u001b[1mEnvironment\u001b[22m\n  \u001b[32m✓\u001b[39m Node 24.22.3 via nvm (≥ 24)\n  \u001b[32m✓\u001b[39m this devcoach: npx, temporary location (~/.npm/_npx/edf3918481d23863/node_modules/devcoach)\n\u001b[1m\nClaude Code wiring\u001b[22m\n  \u001b[32m✓\u001b[39m Stop hook wired (1 entry)\n  \u001b[32m✓\u001b[39m UserPromptSubmit priming hook wired\n  \u001b[33m→\u001b[39m hook runs via npx — needs the npx cache (or network) on every stop\n  \u001b[33m→\u001b[39m hook runs via npx — needs the npx cache (or network) on every stop\n  \u001b[32m✓\u001b[39m Claude Code skill installed (current version)\n  \u001b[32m✓\u001b[39m MCP server registered (user scope)\n  \u001b[33m→\u001b[39m starts via `npx -y devcoach` — needs the npx cache (or the network) at every start\n\u001b[1m\nClaude Desktop\u001b[22m\n  \u001b[32m✓\u001b[39m registered: npx -y devcoach mcp\n  \u001b[33m→\u001b[39m starts via `npx -y devcoach` — needs the npx cache (or the network) at every start\n\u001b[1m\nDatabase & pacing\u001b[22m\n  \u001b[33m→\u001b[39m no database yet (~/.devcoach/coaching.db) — onboarding runs on the first technical task";
-export const globalDoctor = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n\u001b[1mEnvironment\u001b[22m\n  \u001b[32m✓\u001b[39m Node 24.22.3 via nvm (≥ 24)\n  \u001b[32m✓\u001b[39m this devcoach: npm-global, bound to Node v24.22.3 (nvm) (~/.nvm/versions/node/v24.22.3/lib/node_modules/devcoach)\n\u001b[1m\nClaude Code wiring\u001b[22m\n  \u001b[32m✓\u001b[39m Stop hook wired (1 entry)\n  \u001b[32m✓\u001b[39m UserPromptSubmit priming hook wired\n  \u001b[32m✓\u001b[39m Claude Code skill installed (current version)\n  \u001b[32m✓\u001b[39m MCP server registered (user scope)\n  \u001b[32m✓\u001b[39m command resolves to ~/.nvm/versions/node/v24.22.3/bin/devcoach\n  \u001b[33m→\u001b[39m bound to Node v24.22.3 (nvm) — removing or switching that version breaks it with `Failed to spawn process: No such file or directory`; run `devcoach install --force` after\n  \u001b[32m✓\u001b[39m runs on Node 24.22.3 (~/.nvm/versions/node/v24.22.3/bin/node)\n  \u001b[32m✓\u001b[39m it runs devcoach 2.7.1\n\u001b[1m\nClaude Desktop\u001b[22m\n  \u001b[32m✓\u001b[39m registered: ~/.nvm/versions/node/v24.22.3/bin/devcoach mcp\n  \u001b[32m✓\u001b[39m command resolves to ~/.nvm/versions/node/v24.22.3/bin/devcoach\n  \u001b[33m→\u001b[39m bound to Node v24.22.3 (nvm) — removing or switching that version breaks it with `Failed to spawn process: No such file or directory`; run `devcoach install --force` after\n  \u001b[32m✓\u001b[39m runs on Node 24.22.3 (~/.nvm/versions/node/v24.22.3/bin/node)\n  \u001b[32m✓\u001b[39m it runs devcoach 2.7.1\n\u001b[1m\nDatabase & pacing\u001b[22m\n  \u001b[33m→\u001b[39m no database yet (~/.devcoach/coaching.db) — onboarding runs on the first technical task";
 
 # npx / npm
 
@@ -89,8 +88,8 @@ Run `devcoach doctor` (through npx: `npx -y devcoach doctor`). It checks each pa
 
 <Terminal
   command="npx -y devcoach doctor"
-  output={npxDoctor}
-  caption="Right after npx -y devcoach install, captured on Linux in a test home (home shown as ~), Node 24 from nvm. Every line is a check; a ✗ line says what to run."
+  output={cli.doctorNpx}
+  caption="Right after npx -y devcoach install, in a test home (home shown as ~), Node from nvm. Every line is a check; a ✗ line says what to run."
 />
 
 </TabItem>
@@ -98,8 +97,8 @@ Run `devcoach doctor` (through npx: `npx -y devcoach doctor`). It checks each pa
 
 <Terminal
   command="devcoach doctor"
-  output={globalDoctor}
-  caption="Right after npm install -g devcoach and devcoach install, Node 24 from nvm, same kind of test home. Every line is a check; a ✗ line says what to run."
+  output={cli.doctorGlobal}
+  caption="Right after npm install -g devcoach and devcoach install, Node from nvm, same kind of test home. Every line is a check; a ✗ line says what to run."
 />
 
 </TabItem>

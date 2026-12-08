@@ -8,9 +8,8 @@ keywords: [devcoach homebrew, brew install devcoach, homebrew tap, devcoach macO
 import { Card, Cards } from "@site/src/components/Cards";
 import FileTree from "@site/src/components/FileTree";
 import Terminal from "@site/src/components/Terminal";
+import cli from "@site/src/data/cli-output.json";
 
-export const brewInstall = "\u001b[1mSetting up devcoach\u001b[22m\u001b[2m  (~/.linuxbrew/bin/devcoach mcp)\u001b[22m\n\n\u001b[1mClaude Code\u001b[22m\n  MCP server…  \u001b[32m✓\u001b[39m Registered via `claude mcp add` (scope: user)\n  Hooks…       \u001b[32m✓\u001b[39m Hooks installed into ~/.claude/settings.json (Stop + UserPromptSubmit)\n  Skill…       \u001b[32m✓\u001b[39m Installed into ~/.claude/skills/devcoach\n\n\u001b[1mClaude Desktop\u001b[22m\n  MCP server…  \u001b[32m✓\u001b[39m Installed into ~/.config/Claude/claude_desktop_config.json\n\n\u001b[33m→\u001b[39m Restart Claude Desktop to pick up the new server.\n\n\u001b[2mTip: run devcoach backup to export your profile, lessons and settings.\n     run devcoach restore <file> to import a backup on a new machine.\n     After upgrading devcoach (npm, Homebrew), re-run devcoach install to refresh the skill.\u001b[22m";
-export const brewDoctor = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n\u001b[1mEnvironment\u001b[22m\n  \u001b[32m✓\u001b[39m Node 24.22.3 via homebrew (≥ 24)\n  \u001b[32m✓\u001b[39m this devcoach: homebrew (~/.linuxbrew/Cellar/devcoach/2.7.1/libexec/lib/node_modules/devcoach)\n\u001b[1m\nClaude Code wiring\u001b[22m\n  \u001b[32m✓\u001b[39m Stop hook wired (1 entry)\n  \u001b[32m✓\u001b[39m UserPromptSubmit priming hook wired\n  \u001b[32m✓\u001b[39m Claude Code skill installed (current version)\n  \u001b[32m✓\u001b[39m MCP server registered (user scope)\n  \u001b[32m✓\u001b[39m command resolves to ~/.linuxbrew/bin/devcoach\n  \u001b[32m✓\u001b[39m runs on Node 24.22.3 (~/.linuxbrew/bin/node)\n  \u001b[32m✓\u001b[39m it runs devcoach 2.7.1\n\u001b[1m\nClaude Desktop\u001b[22m\n  \u001b[32m✓\u001b[39m registered: ~/.linuxbrew/bin/devcoach mcp\n  \u001b[32m✓\u001b[39m command resolves to ~/.linuxbrew/bin/devcoach\n  \u001b[32m✓\u001b[39m runs on Node 24.22.3 (~/.linuxbrew/bin/node)\n  \u001b[32m✓\u001b[39m it runs devcoach 2.7.1\n\u001b[1m\nDatabase & pacing\u001b[22m\n  \u001b[33m→\u001b[39m no database yet (~/.devcoach/coaching.db) — onboarding runs on the first technical task";
 
 # Homebrew
 
@@ -75,8 +74,8 @@ Run `devcoach doctor`. It checks each part of the wiring:
 
 <Terminal
   command="devcoach doctor"
-  output={brewDoctor}
-  caption="Right after install, captured on Linux in a test home (home shown as ~, Homebrew under ~/.linuxbrew). Your Node line shows the version Homebrew installed. Every line is a check; a ✗ line says what to run."
+  output={cli.brewDoctor}
+  caption="Right after install, in a test home (home shown as ~). Homebrew sits under ~/.linuxbrew there, so that it fits in that home: yours is /opt/homebrew on a Mac. Your Node line shows the version Homebrew installed. Every line is a check; a ✗ line says what to run."
 />
 
 What to look for: a ✓ on the two hooks, the skill and the server, and under each agent **command
@@ -102,8 +101,8 @@ on something that task touched. The pace is yours to set:
 
 <Terminal
   command="devcoach install"
-  output={brewInstall}
-  caption="Captured on Linux in a test home (home shown as ~), with devcoach laid out as the formula installs it (Homebrew under ~/.linuxbrew). On a Mac the path is /opt/homebrew/bin/devcoach."
+  output={cli.brewInstall}
+  caption="In a test home (home shown as ~), with devcoach laid out as the formula installs it and Homebrew under ~/.linuxbrew so that it fits in that home. On a Mac the path is /opt/homebrew/bin/devcoach."
 />
 
 Agents start it as `/opt/homebrew/bin/devcoach mcp` (`/usr/local/bin` on Intel Macs,

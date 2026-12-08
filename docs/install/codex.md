@@ -12,9 +12,7 @@ import cli from "@site/src/data/cli-output.json";
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-export const doctorCodex = "\n\u001b[1mdevcoach doctor\u001b[22m \u001b[2mv2.7.1\u001b[22m\n\n\u001b[1mEnvironment\u001b[22m\n  \u001b[32m✓\u001b[39m Node 24.22.3 via nvm (≥ 24)\n  \u001b[32m✓\u001b[39m this devcoach: npm-global, bound to Node v24.22.3 (nvm) (~/.nvm/versions/node/v24.22.3/lib/node_modules/devcoach)\n\u001b[1m\nClaude Code wiring\u001b[22m\n  \u001b[31m✗\u001b[39m no devcoach hooks in ~/.claude/settings.json — run \u001b[1mdevcoach install\u001b[22m\n  \u001b[33m→\u001b[39m Claude Code skill not installed — run \u001b[1mdevcoach install\u001b[22m\n  \u001b[33m→\u001b[39m MCP server not found in ~/.claude.json — it may be registered elsewhere (check with \u001b[1mclaude mcp get devcoach\u001b[22m)\n\u001b[1m\nCodex CLI wiring (beta)\u001b[22m\n  \u001b[32m✓\u001b[39m Stop hook wired\n  \u001b[32m✓\u001b[39m UserPromptSubmit priming hook wired\n  \u001b[33m→\u001b[39m Codex runs hooks only after you trust them once — check the prompt on the next run\n  \u001b[32m✓\u001b[39m skill installed (~/.agents/skills, current version)\n  \u001b[32m✓\u001b[39m MCP server registered (config.toml)\n\u001b[1m\nDatabase & pacing\u001b[22m\n  \u001b[33m→\u001b[39m no database yet (~/.devcoach/coaching.db) — onboarding runs on the first technical task";
 export const trustScreen = "\u001b[0m  \u001b[0;1mHooks need review\u001b[0m\u001b[0m\n\u001b[0m  \u001b[0;33m2 hooks are new or changed.\u001b[0m\u001b[0m\n\u001b[0m  Hooks can run outside the sandbox after you trust them.\u001b[0m\n\u001b[0m\u001b[0m\n\u001b[0m\u001b[0m\n\u001b[0;1m› 1. Review hooks\u001b[0m\n\u001b[0m  2. Trust all and continue\u001b[0m\n\u001b[0m  3. Continue without trusting (hooks won't run)\u001b[0m\n\u001b[0m\u001b[0m\n\u001b[0m  \u001b[0;1menter\u001b[0m confirm · \u001b[0;1mesc\u001b[0m skip\u001b[0m";
-export const uninstallCodex = "\u001b[1mRemoving devcoach from your agents\u001b[22m\n\n\u001b[1mCodex CLI (beta)\u001b[22m\n  MCP server…  \u001b[33mManual step\u001b[39m — codex CLI not found. Delete the [mcp_servers.devcoach] table from ~/.codex/config.toml\n  Hooks…       \u001b[32m✓\u001b[39m Hooks removed from ~/.codex/hooks.json (Stop + UserPromptSubmit)\n\n\u001b[1mShared skill (Gemini + Codex)\u001b[22m\n  Skill…       \u001b[32m✓\u001b[39m Removed ~/.agents/skills/devcoach\n\n\u001b[2mYour lessons, profile and notebook are still in ~/.devcoach — keep them for a\nreinstall, or delete them with: devcoach uninstall --data  (devcoach backup first).\u001b[22m\n\u001b[2mThen remove the program itself: brew uninstall devcoach · npm uninstall -g devcoach · scoop uninstall devcoach · %LOCALAPPDATA%\\devcoach\\uninstall.ps1\n(npx: nothing to remove).\u001b[22m";
 
 # Codex CLI (beta)
 
@@ -112,7 +110,7 @@ needs.
 
 <Terminal
   command="devcoach doctor"
-  output={doctorCodex}
+  output={cli.doctorCodex}
   caption="After the install and the TOML table, on a computer with Codex CLI and no Claude Code. The → line about trust always shows: doctor cannot see whether you trusted the hooks."
 />
 
@@ -218,7 +216,7 @@ Otherwise delete the three-line `[mcp_servers.devcoach]` table from `~/.codex/co
 Codex's trust records for the two hooks (the `[hooks.state."…"]` tables that name `hooks.json`) run
 nothing and can go too.
 
-<Terminal command="devcoach uninstall --codex" output={uninstallCodex} caption={<>Without <code>codex</code> on the PATH: the manual step.</>} />
+<Terminal command="devcoach uninstall --codex" output={cli.uninstallCodex} caption={<>Without <code>codex</code> on the PATH: the manual step.</>} />
 
 The devcoach skill in `~/.agents/skills/devcoach/` goes too, unless Gemini CLI still uses it.
 
