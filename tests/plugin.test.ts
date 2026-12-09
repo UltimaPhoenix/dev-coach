@@ -13,6 +13,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import {
+  commandOperations,
+  composeCommand,
+  readCommandSources,
+} from "../scripts/lib/plugin-commands.mjs";
+import { FLAVOURS } from "../scripts/lib/plugin-flavours.mjs";
+import { OPERATIONS } from "../src/api/operations";
 import { HOOK_TOOLS } from "../src/mcp/hook-tools";
 import { readSkill } from "../src/skill";
 
@@ -186,6 +193,7 @@ describe("claude code plugin packaging", () => {
       "assets/transports/cli.md",
     ];
     const missing = needs.filter((path) => !existsSync(join(root, path)));
+    if (!FLAVOURS.cli.commands) missing.push("FLAVOURS.cli.commands");
     if (missing.length) {
       expect(refusal).toContain("the 'cli' plugin flavour is not filled in yet");
       for (const path of missing) expect(refusal).toContain(path);
@@ -339,6 +347,59 @@ describe("claude code plugin packaging", () => {
       expect(allowed).toContain(`mcp__devcoach__${tool}`);
       expect(cmd.split("---")[2]).toContain(tool);
     }
+  });
+
+  // The slash commands have ONE source each (assets/commands): it names operations and never a
+  // transport, and each flavour gets its own writing of it. plugin/commands is the mcp one.
+  it("plugin/commands is assets/commands written for the mcp flavour (run `npm run plugin:sync`)", () => {
+    const sources = readCommandSources(join(root, "assets", "commands"));
+    expect(sources.map((s: { file: string }) => s.file)).toEqual(
+      readdirSync(join(root, "plugin", "commands")).sort(),
+    );
+    const operations = OPERATIONS.map((operation) => operation.name);
+    for (const { file, source } of sources) {
+      expect(read("plugin", "commands", file), file).toBe(composeCommand(source, FLAVOURS.mcp));
+      const named = commandOperations(source);
+      expect(named.length, file).toBeGreaterThan(0);
+      for (const operation of named)
+        expect(operations, `${file}: ${operation}`).toContain(operation);
+      // Outside the lines kept for one transport, a source says nothing of how a call travels.
+      const shared = source.replace(
+        /<!-- devcoach:only [a-z]+ -->[\s\S]*?<!-- devcoach:end -->/g,
+        "",
+      );
+      expect(shared, file).toContain("<!-- devcoach:transport -->");
+      expect(shared, file).not.toMatch(
+        /\bMCP\b|mcp__|allowed-tools|devcoach api|the devcoach `\w+` tool/,
+      );
+    }
+  });
+
+  it("a command is written for its flavour: the tools that run its operations, its transport's lines, its plugin's name", () => {
+    const source = read("assets", "commands", "setup.md");
+    const shell = {
+      name: "devcoach-cli",
+      transport: "cli",
+      commands: { tools: (operation: string) => [`Bash(devcoach api ${operation}:*)`], how: "HOW" },
+    };
+    const written = composeCommand(source, shell);
+    expect(written).toContain(
+      "allowed-tools: Bash(node:*), Bash(devcoach api get_onboarding:*), Bash(devcoach api complete_onboarding:*)",
+    );
+    expect(written).toContain("\nHOW\n");
+    expect(written).toContain("`/devcoach-cli:setup redo`");
+    // nothing of another transport, and nothing of the source's own marks
+    expect(written).not.toMatch(
+      /mcp|MCP|devcoach:only|devcoach:end|devcoach:transport|^operations:|^tools:/m,
+    );
+    expect(written).toContain("**Profile.**");
+    expect(written).not.toContain("**Server.**");
+    // the mcp writing keeps its own lines, and both spellings of each tool
+    const mcp = composeCommand(source, FLAVOURS.mcp);
+    expect(mcp).toContain("**Server.**");
+    expect(mcp).toContain(
+      "mcp__plugin_devcoach_devcoach__get_onboarding, mcp__devcoach__get_onboarding",
+    );
   });
 
   // /devcoach:setup is the explicit way in when coaching never started: the server first (a

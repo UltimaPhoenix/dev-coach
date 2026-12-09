@@ -6,6 +6,8 @@
 //   • plugin/skills/devcoach/            ←  the skill as src/skill.ts writes it for the MCP transport:
 //                                            assets/SKILL.md with assets/transports/mcp.md in its slot,
 //                                            assets/references/, assets/formats/ (+ assets/hooks/, the paint)
+//   • plugin/commands/                   ←  assets/commands/*.md, written for the `mcp` flavour
+//                                            (scripts/lib/plugin-commands.mjs)
 //   • gemini-extension/gemini-extension.json  version  ←  package.json version
 //   • gemini-extension/skills/devcoach/  ←  the same skill files (no hooks/)
 //   • server.json (MCP Registry) versions ←  package.json version
@@ -19,6 +21,7 @@ import { fileURLToPath } from "node:url";
 // The one place that says what a copy of the skill holds, and how SKILL.md is written for a
 // transport — the same files `devcoach install` writes. Node runs the TypeScript as it is.
 import { readSkillFiles } from "../src/skill.ts";
+import { FLAVOURS, writeCommands } from "./lib/plugin-flavours.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
@@ -53,6 +56,9 @@ writeSkill(skillDir);
 rmSync(join(skillDir, "hooks"), { recursive: true, force: true });
 cpSync(join(root, "assets", "hooks"), join(skillDir, "hooks"), { recursive: true });
 
+// The slash commands: one source, written here as the `mcp` flavour ships them.
+writeCommands(FLAVOURS.mcp, join(root, "plugin", "commands"));
+
 // 3. The same two steps for the Gemini CLI extension (manifest version, skill copy).
 const extManifestPath = join(root, "gemini-extension", "gemini-extension.json");
 const extManifest = readFileSync(extManifestPath, "utf8");
@@ -82,5 +88,5 @@ for (const dir of ["plugin", "gemini-extension"]) {
 }
 
 console.log(
-  `synced plugin + gemini-extension + server.json + self-marketplace → version ${version}, SKILL.md + LICENSE copied`,
+  `synced plugin + gemini-extension + server.json + self-marketplace → version ${version}, SKILL.md + commands + LICENSE written`,
 );

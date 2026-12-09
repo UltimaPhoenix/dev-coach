@@ -3,6 +3,8 @@ description: Check why devcoach is not coaching (the server, Node, the wiring, t
 allowed-tools: Bash(node:*), mcp__plugin_devcoach_devcoach__get_diagnostics, mcp__devcoach__get_diagnostics
 ---
 
+Each operation named below is the devcoach tool of the same name: run it by calling that tool with the arguments given.
+
 Diagnose devcoach, and do nothing else.
 
 1. If the devcoach `get_diagnostics` tool is available in this session, call it and show its
@@ -18,4 +20,4 @@ Diagnose devcoach, and do nothing else.
    - Otherwise tell the user to run `/mcp`, reconnect `plugin:devcoach:devcoach` and read the
      error it shows there, or to restart Claude Code.
 
-Do not call any other devcoach tool and do not deliver a lesson in this turn.
+Do not run any other devcoach operation and do not deliver a lesson in this turn.

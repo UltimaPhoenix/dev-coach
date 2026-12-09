@@ -13,16 +13,42 @@
 //   cli    no server: the skill written for the CLI transport, command hooks, a `devcoach` shim
 //          on the PATH. Its files live in plugin-flavours/cli/ (see FLAVOURS.cli.needs).
 //
+// The slash commands are written per flavour from one source (assets/commands/*.md, see
+// plugin-commands.mjs): `commands` says which tools run an operation there, and in one sentence
+// how. plugin/commands/ is the `mcp` flavour's copy, a synced mirror.
+//
 // To add a flavour: one entry here, and its folder under plugin-flavours/.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 // The one place that says what a copy of the skill holds and how SKILL.md is written for a
 // transport. Node runs the TypeScript as it is.
 import { readSkillFiles } from "../../src/skill.ts";
+import { composeCommand, readCommandSources } from "./plugin-commands.mjs";
 import { root, version } from "./self-contained.mjs";
 
+// Where the operations are MCP tools: under a plugin Claude Code names them after the plugin and
+// its server, and a plain MCP entry (or Codex) after the server alone. Both spellings are
+// allowed, so a command works however the server was registered.
+const asMcpTools = (plugin) => ({
+  tools: (operation) => [
+    `mcp__plugin_${plugin}_devcoach__${operation}`,
+    `mcp__devcoach__${operation}`,
+  ],
+  how:
+    "Each operation named below is the devcoach tool of the same name: run it by calling that " +
+    "tool with the arguments given.",
+});
+
 export const FLAVOURS = {
-  mcp: { name: "devcoach", dir: "devcoach", transport: "mcp", overlay: null, drop: [], needs: [] },
+  mcp: {
+    name: "devcoach",
+    dir: "devcoach",
+    transport: "mcp",
+    overlay: null,
+    drop: [],
+    needs: [],
+    commands: asMcpTools("devcoach"),
+  },
   codex: {
     name: "devcoach",
     dir: "devcoach-codex",
@@ -30,6 +56,7 @@ export const FLAVOURS = {
     overlay: "plugin-flavours/codex",
     drop: [],
     needs: ["plugin-flavours/codex/hooks/hooks.json", "plugin-flavours/codex/.mcp.json"],
+    commands: asMcpTools("devcoach"),
   },
   cli: {
     name: "devcoach-cli",
@@ -44,6 +71,10 @@ export const FLAVOURS = {
       "plugin-flavours/cli/bin/devcoach",
       "assets/transports/cli.md",
     ],
+    // To fill in with the files above: `{ tools: (operation) => [...], how: "…" }` — what a
+    // command may run without asking to reach an operation through the shell, and the one
+    // sentence that says how (see asMcpTools). Until then the flavour does not build.
+    commands: null,
   },
 };
 
@@ -55,6 +86,8 @@ export function flavourNamed(name) {
     process.exit(1);
   }
   const missing = flavour.needs.filter((path) => !existsSync(join(root, path)));
+  if (!flavour.commands)
+    missing.push(`FLAVOURS.${name}.commands (scripts/lib/plugin-flavours.mjs)`);
   if (missing.length) {
     console.error(
       `the '${name}' plugin flavour is not filled in yet; missing: ${missing.join(", ")}`,
@@ -62,6 +95,15 @@ export function flavourNamed(name) {
     process.exit(1);
   }
   return flavour;
+}
+
+/** A flavour's slash commands in `dir`: every source composed for it, nothing left from before. */
+export function writeCommands(flavour, dir) {
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  for (const { file, source } of readCommandSources(join(root, "assets", "commands"))) {
+    writeFileSync(join(dir, file), composeCommand(source, flavour));
+  }
 }
 
 /**
@@ -77,6 +119,7 @@ export function assemblePlugin(flavour, bundle, out) {
   for (const path of flavour.drop) rmSync(join(out, path), { recursive: true, force: true });
   if (flavour.overlay) cpSync(join(root, flavour.overlay), out, { recursive: true });
 
+  writeCommands(flavour, join(out, "commands"));
   for (const file of readSkillFiles(flavour.transport)) {
     const path = join(out, "skills", "devcoach", ...file.path.split("/"));
     mkdirSync(dirname(path), { recursive: true });
