@@ -73,6 +73,55 @@ describe("the skill body names operations, not a transport", () => {
   });
 });
 
+/** The front matter's `description` as a reader of the YAML gets it: the folded lines, one space apart. */
+function descriptionOf(skill: string): string {
+  const block = /\ndescription: >\n((?: {2}.*\n)+)/.exec(skill)?.[1] ?? "";
+  return block
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => line.slice(2))
+    .join(" ");
+}
+
+describe("the skill's front matter", () => {
+  it("keeps the description within the 1,024 characters of the Agent Skills format", () => {
+    // Over it, the MCP SDK refuses to serve the skill and Codex CLI cuts it (it was 1,323).
+    const description = descriptionOf(source);
+    expect(description.startsWith("The user's own learning record")).toBe(true);
+    // however a reader counts: characters, bytes, or with the newline a folded scalar keeps
+    expect(description.length + 1).toBeLessThanOrEqual(1024);
+    expect(Buffer.byteLength(description) + 1).toBeLessThanOrEqual(1024);
+    expect(/\nname: devcoach\n/.test(source)).toBe(true);
+    // a transport that adds front matter of its own leaves the description as it is
+    const withMore = composeSkill(source, "---\nallowed-tools: Bash(devcoach *)\n---\ntext");
+    expect(descriptionOf(withMore)).toBe(description);
+    expect(descriptionOf(lf(readSkill()))).toBe(description);
+  });
+
+  it("still names every case the skill fires on, and the one it must stay out of", () => {
+    const description = descriptionOf(source);
+    const cases = description.split(/\(\d\) /).slice(1);
+    expect(cases).toHaveLength(6);
+    const says = (index: number, ...words: string[]): void => {
+      for (const word of words) expect(cases[index], `(${index + 1}) ${word}`).toContain(word);
+    };
+    says(0, "mentions devcoach in any form", "setup", "onboarding", "topic", "profile", "notebook");
+    says(1, "their own learning or skill level", "what they learned", "coaching log");
+    says(1, "lesson history", "starred", "couldn't-follow", "technology", "new tech");
+    says(2, "a devcoach hook cue requests a lesson");
+    says(3, "you just completed substantial technical work", "ONE lesson", "silently");
+    says(3, "code", "review", "commit", "debugging", "config", "queries", "infra");
+    says(4, "share or import a lesson", "`devcoach:lesson:` code", "share link", "URL");
+    says(4, "`.devcoach.md` file");
+    says(5, "taught properly", '"explain this step by step"', '"start a course"');
+    says(5, '"teach me X from the basics"', "`/devcoach:course`", "courses");
+    expect(description).toContain(
+      "Do NOT use for ordinary development work that merely contains words like profile, " +
+        "lessons or notebook: only for the user's own coaching data.",
+    );
+  });
+});
+
 describe("the transport, written into the skill", () => {
   it("the source has one slot, after the hard rules and before the first flow", () => {
     expect(source.split(TRANSPORT_SLOT)).toHaveLength(2);
@@ -106,7 +155,7 @@ describe("the transport, written into the skill", () => {
     expect(frontMatter.startsWith("---\nname: devcoach\ndescription: >")).toBe(true);
     expect(
       frontMatter.endsWith(
-        "only when the subject\n  is the user's own coaching data.\nallowed-tools: Bash(devcoach *)",
+        "only for\n  the user's own coaching data.\nallowed-tools: Bash(devcoach *)",
       ),
     ).toBe(true);
     expect(composed).toContain("comes back:\n\nRun `devcoach api <operation>`.\n\n## Onboarding");

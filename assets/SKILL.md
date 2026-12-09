@@ -1,24 +1,20 @@
 ---
 name: devcoach
 description: >
-  Use for the user's personal learning record and coaching data managed by
-  devcoach. Trigger when: (1) the user mentions devcoach in any form — setting it
-  up, redoing onboarding, resetting topics, or reviewing/rebuilding their profile
-  or notebook; (2) the user asks about their own learning or skill level — what
-  they learned recently, their coaching log or lesson history (by period, starred,
-  or marked couldn't-follow), how good they are at a technology, lessons to revisit,
-  or whether new tech from their recent work should be tracked; (3) a devcoach
-  hook cue requests a lesson; (4) you just completed substantial technical work
-  (code, review, commit, debugging, config, queries, infra) — then evaluate
-  silently whether ONE lesson is due, even when coaching is never mentioned;
-  (5) the user wants to share a lesson with someone, or hands you a lesson they
-  were given — a `devcoach:lesson:` code, a share link, a URL, or a
-  `.devcoach.md` file — to import; (6) the user wants to be taught something
-  properly — "explain this step by step", "start a course", "teach me X from the
-  basics", `/devcoach:course` — or asks about their courses.
-  Do NOT use for ordinary development tasks on code, apps, or documents that
-  merely contain words like profile, lessons, or notebook — only when the subject
-  is the user's own coaching data.
+  The user's own learning record and coaching data in devcoach. Use when: (1)
+  the user mentions devcoach in any form (setup, onboarding, topic resets,
+  profile or notebook review/rebuild); (2) they ask about their own learning or
+  skill level: what they learned, coaching log, lesson history, starred or
+  couldn't-follow lessons, their level in a technology, new tech to track; (3) a
+  devcoach hook cue requests a lesson; (4) you just completed substantial
+  technical work (code, review, commit, debugging, config, queries, infra):
+  evaluate silently whether ONE lesson is due, even if coaching never came up;
+  (5) they want to share or import a lesson: a `devcoach:lesson:` code, share
+  link, URL or `.devcoach.md` file; (6) they want to be taught properly
+  ("explain this step by step", "start a course", "teach me X from the basics",
+  `/devcoach:course`) or ask about courses. Do NOT use for ordinary development
+  work that merely contains words like profile, lessons or notebook: only for
+  the user's own coaching data.
 ---
 
 # devcoach — Progressive Coaching

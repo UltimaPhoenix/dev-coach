@@ -388,6 +388,12 @@ and the Gemini extension's bundled skills. **A new transport** = one file in
 `assets/transports/` and its name passed where that setup's copies are written; the skill body
 is not touched.
 
+**The skill's `description` stays within 1,024 characters** (the Agent Skills limit: over it the
+MCP SDK refuses to serve the skill and Codex CLI cuts it; it was 1,323). It decides when the
+skill fires, so it still names the six numbered cases and the "Do NOT use for" clause, in fewer
+words and in ASCII; `tests/skill.test.ts` measures it as YAML folds it (characters and bytes) and
+fails when a case loses its words.
+
 **Outside the skill, the transport is a value** (`src/api/transport.ts`). Some texts that reach
 a model say how an operation is called and are not the skill's: the hook cues and primes (the
 onboarding cue, the lesson cue's no-skill fallback, "decline with `skip_lesson`", "never

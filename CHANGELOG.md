@@ -16,6 +16,13 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   cue at the end of a turn is lost and a lesson arrives only when devcoach can ask for it as the
   turn starts. Codex CLI and Gemini CLI are unchanged.
 
+### Fixed
+- **The devcoach skill's description fits the 1,024 characters a skill is allowed.** It was 1,323
+  long. An agent that holds a skill to the limit lost its end: cut at 1,024, the description
+  stopped in the middle of the last case (being taught something step by step, courses) and
+  never reached the rule that keeps the skill out of ordinary work on code that merely contains
+  words like profile, lessons or notebook. It now says the same six cases and that rule in 1,009.
+
 ## [2.12.2] — 2026-12-09
 
 ### Documentation
