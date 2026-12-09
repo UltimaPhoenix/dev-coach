@@ -21,6 +21,20 @@ export const DEFAULT_TRANSPORT = "mcp";
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
 
+/** The command a transport file names, as its text is written: what a shell runs by default. */
+export const DEFAULT_COMMAND = "devcoach";
+
+/**
+ * A transport file's text for a setup whose command goes by another name (a plugin that brings
+ * `devcoach-cli`, so that no other devcoach on the PATH answers in its place): every
+ * `devcoach api` in it — the calls and the `allowed-tools` rule alike — names that command.
+ */
+export function namingCommand(transportFile: string, command: string): string {
+  return command === DEFAULT_COMMAND
+    ? transportFile
+    : transportFile.replaceAll(`${DEFAULT_COMMAND} api`, () => `${command} api`);
+}
+
 /**
  * The skill for one transport: `source` (assets/SKILL.md) with the transport file's text in the
  * slot. A transport file may open with front matter of its own (`allowed-tools: …`): those lines
@@ -57,12 +71,21 @@ function findAssets(): string | null {
   return null;
 }
 
-/** The skill as a model reads it: SKILL.md, saying how operations are called on `transport`. */
-export const readSkill = (transport: string = DEFAULT_TRANSPORT): string => {
+/**
+ * The skill as a model reads it: SKILL.md, saying how operations are called on `transport` —
+ * and, where the transport is a command, under which name (`command`).
+ */
+export const readSkill = (
+  transport: string = DEFAULT_TRANSPORT,
+  command: string = DEFAULT_COMMAND,
+): string => {
   const base = findAssets();
   if (base === null)
     return "devcoach: coaching instructions unavailable (SKILL.md not found in package).";
-  return composeSkill(readFileSync(join(base, "SKILL.md"), "utf8"), readTransport(transport));
+  return composeSkill(
+    readFileSync(join(base, "SKILL.md"), "utf8"),
+    namingCommand(readTransport(transport), command),
+  );
 };
 
 /**
@@ -109,9 +132,12 @@ export interface SkillFile {
  * extension's bundled skill): SKILL.md written for `transport`, references/ and formats/. This
  * list is the whole folder: a file a copy holds beyond it is no longer shipped.
  */
-export function readSkillFiles(transport: string = DEFAULT_TRANSPORT): SkillFile[] {
+export function readSkillFiles(
+  transport: string = DEFAULT_TRANSPORT,
+  command: string = DEFAULT_COMMAND,
+): SkillFile[] {
   return [
-    { path: "SKILL.md", content: readSkill(transport) },
+    { path: "SKILL.md", content: readSkill(transport, command) },
     ...readSkillReferences().map((r) => ({ path: `references/${r.name}`, content: r.content })),
     ...readSkillFormats().map((f) => ({ path: `formats/${f.name}`, content: f.content })),
   ];

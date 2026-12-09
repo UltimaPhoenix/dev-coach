@@ -188,6 +188,52 @@ describe("the transport, written into the skill", () => {
   });
 });
 
+describe("the skill, written for the CLI transport", () => {
+  const cli = lf(readSkill("cli"));
+  const frontMatter = cli.slice(0, cli.indexOf("\n---\n", 4));
+
+  it("carries the transport text in the slot and its rule in the front matter", () => {
+    const transport = lf(readTransport("cli"));
+    const text = transport.slice(transport.indexOf("\n---\n", 4) + 5).trim();
+    expect(text.length).toBeGreaterThan(400);
+    expect(text.length).toBeLessThan(1600); // one short file, like mcp.md — not a second skill
+    expect(cli).toContain(text);
+    expect(frontMatter.startsWith("---\nname: devcoach\ndescription: >")).toBe(true);
+    expect(frontMatter.endsWith("allowed-tools: Bash(devcoach api *)")).toBe(true);
+    // the body around the slot is the same skill, word for word
+    expect(cli.slice(cli.indexOf("## Onboarding"))).toBe(
+      source.slice(source.indexOf("## Onboarding")),
+    );
+    expect(readSkillFiles("cli")[0]).toEqual({ path: "SKILL.md", content: readSkill("cli") });
+    expect(readSkillFiles("cli").slice(1)).toEqual(readSkillFiles("mcp").slice(1));
+  });
+
+  it("says how a call is made, how it answers, where argument names are, and to stay silent", () => {
+    expect(cli).toContain("**Each operation is the shell command `devcoach api <operation>`**");
+    expect(cli).toContain('`devcoach api get_lessons \'{"search": "sqlite"}\'`');
+    expect(cli).toContain("write every one as `'\\''`");
+    expect(cli).toContain('`{"ok":false,"error":"…"}`: the call failed');
+    expect(cli).toContain("`devcoach api --json <operation>` prints its schema");
+    expect(cli).toContain("**A call is silent, like the rest of the flow**");
+    // nothing of the other transport
+    for (const word of [/\bMCP\b/, /devcoach:\/\//, /\bisError\b/, /tool of the same name/])
+      expect(cli.slice(cli.indexOf("## Operations"), cli.indexOf("## Onboarding"))).not.toMatch(
+        word,
+      );
+  });
+
+  it("names another command where a wrapper brings its own", () => {
+    const plugin = readSkill("cli", "devcoach-cli");
+    expect(plugin).toContain("allowed-tools: Bash(devcoach-cli api *)");
+    expect(plugin).toContain("`devcoach-cli api get_briefing`");
+    expect(plugin).not.toMatch(/devcoach api\b/);
+    expect(plugin.replaceAll("devcoach-cli api", "devcoach api")).toBe(readSkill("cli"));
+    // the MCP skill names no command: nothing to rename
+    expect(readSkill("mcp", "devcoach-cli")).toBe(readSkill("mcp"));
+    expect(readSkillFiles("cli", "devcoach-cli")[0]?.content).toBe(plugin);
+  });
+});
+
 describe("the bundled skills are that skill (run `npm run plugin:sync`)", () => {
   const filesIn = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true, recursive: true })
