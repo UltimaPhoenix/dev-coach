@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { defineOperation, fail, type OperationResult, ok, READ_ONLY } from "../operation";
 import { briefingPayload, onboardingPayload, type Payload, profilePayload } from "../state";
+import { wording } from "../transport";
 import { profileOutput } from "./shapes";
 
 /** The result of a state read: a payload's { error } is a failure, anything else the answer. */
@@ -12,11 +13,13 @@ const stateResult = (name: string, payload: Payload): OperationResult =>
 export const getBriefing = defineOperation({
   name: "get_briefing",
   title: "Lesson Briefing",
-  description:
-    "Everything needed before delivering a lesson, in ONE call: onboarding status, rate limit, " +
-    "taught topics, knowledge profile, the coaching notebook text and its notebook_path, and " +
-    "the user's local time. Same data as the devcoach://briefing resource — call the tool, it " +
-    "needs no server name.",
+  get description() {
+    return (
+      "Everything needed before delivering a lesson, in ONE call: onboarding status, rate limit, " +
+      "taught topics, knowledge profile, the coaching notebook text and its notebook_path, and " +
+      `the user's local time.${wording().description.sameData.briefing}`
+    );
+  },
   input: z.object({}),
   annotations: READ_ONLY,
   run: () => stateResult("get_briefing", briefingPayload()),
@@ -25,11 +28,13 @@ export const getBriefing = defineOperation({
 export const getOnboarding = defineOperation({
   name: "get_onboarding",
   title: "Onboarding Status & Detected Stack",
-  description:
-    "Onboarding status (knowledge_ready, notebook_ready, needs_onboarding), the stack detected " +
-    "across the full Claude Code history with per-project provenance, the default topics, " +
-    "the notebook_path and the user's local time. Same data as the devcoach://onboarding " +
-    "resource.",
+  get description() {
+    return (
+      "Onboarding status (knowledge_ready, notebook_ready, needs_onboarding), the stack detected " +
+      "across the full Claude Code history with per-project provenance, the default topics, " +
+      `the notebook_path and the user's local time.${wording().description.sameData.onboarding}`
+    );
+  },
   input: z.object({}),
   annotations: READ_ONLY,
   run: () => stateResult("get_onboarding", onboardingPayload()),
@@ -38,9 +43,12 @@ export const getOnboarding = defineOperation({
 export const getProfile = defineOperation({
   name: "get_profile",
   title: "Knowledge Profile",
-  description:
-    "Current knowledge map: topics with confidence 0–10 and their groups. Same data as the " +
-    "devcoach://profile resource.",
+  get description() {
+    return (
+      "Current knowledge map: topics with confidence 0–10 and their groups." +
+      wording().description.sameData.profile
+    );
+  },
   input: z.object({}),
   output: profileOutput,
   annotations: READ_ONLY,

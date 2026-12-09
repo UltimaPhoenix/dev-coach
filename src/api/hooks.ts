@@ -4,8 +4,9 @@
 // the payload, print the object, exit 0), and any other carrier — a tool the agent's hook entry
 // calls on a running server — hands back the same object.
 //
-// This module is on the path of EVERY agent stop: it imports node built-ins and core/ only,
-// never the operations registry (tests/hooks-wire.test.ts holds the import list).
+// This module is on the path of EVERY agent stop: it imports node built-ins, core/ and the
+// transport's words (./transport, which imports nothing), never the operations registry
+// (tests/hooks-wire.test.ts holds the import list).
 //
 // Gemini CLI and Codex CLI both cloned Claude Code's hook wire protocol: the stop-stage
 // payload carries the same `stop_hook_active` loop guard on all three, so one payload
@@ -18,6 +19,7 @@ import type { DatabaseSync } from "node:sqlite";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { localIso } from "../core/time";
+import { currentTransport, type Transport, wording } from "./transport";
 
 /**
  * Which agent CLI invoked the hook. Selected by the hook the installed config names
@@ -124,18 +126,24 @@ function block(client: HookClient, reason: string, systemMessage?: string): Stop
   return out;
 }
 
-// No DB yet → onboarding has not run. Cue WITHOUT creating coaching.db or any
-// marker file, so an interrupted onboarding leaves nothing behind and re-cues on
-// the next task. The artifacts appear only when complete_onboarding actually runs.
-const ONBOARD_CUE =
-  "devcoach: the user has no coaching profile yet. Ask them how they want to set it up " +
-  "and STRONGLY recommend Automatic — devcoach scans their full Claude Code history " +
-  "across all their projects (call get_onboarding for the detected stack and " +
-  "per-project evidence) so the profile reflects what they actually build. Also offer " +
-  "Guided (a short conversation to map topics and confidence levels) and Import " +
-  "(restore from a backup), but lead with Automatic; do not pick for them. After they " +
-  "choose, build the profile and save it by calling the devcoach `complete_onboarding` " +
-  "MCP tool (not a shell command) before ending your turn.";
+/**
+ * No DB yet → onboarding has not run. Cue WITHOUT creating coaching.db or any
+ * marker file, so an interrupted onboarding leaves nothing behind and re-cues on
+ * the next task. The artifacts appear only when complete_onboarding actually runs.
+ * How the two operations it names are called is the transport's (see ./transport).
+ */
+export function buildOnboardCue(transport: Transport = currentTransport()): string {
+  const { cue } = wording(transport);
+  return (
+    "devcoach: the user has no coaching profile yet. Ask them how they want to set it up " +
+    "and STRONGLY recommend Automatic — devcoach scans their full Claude Code history " +
+    `across all their projects (${cue.readOnboarding} for the detected stack and ` +
+    "per-project evidence) so the profile reflects what they actually build. Also offer " +
+    "Guided (a short conversation to map topics and confidence levels) and Import " +
+    "(restore from a backup), but lead with Automatic; do not pick for them. After they " +
+    `choose, build the profile and save it by ${cue.saveOnboarding} before ending your turn.`
+  );
+}
 
 /** The legacy `onboard-hook` (the two-entry layout): cue onboarding while no profile exists. */
 export function decideOnboard(payload: HookPayload): StopBlock | null {
@@ -154,7 +162,7 @@ export function decideOnboard(payload: HookPayload): StopBlock | null {
     if (ready) return null;
   }
   hookDebugLog("onboard-hook", payload.session_id, "onboarding cue");
-  return block("claude", ONBOARD_CUE);
+  return block("claude", buildOnboardCue());
 }
 
 // The notebook's observations are refreshed only every Nth delivered lesson, not after
@@ -189,9 +197,15 @@ const SKILL_INVOCATION: Record<HookClient, { cue: string; prime: string }> = {
  * client's skill mechanism and repeats NONE of its rules (a duplicated copy drifts;
  * a drifted "output nothing" once ate the card entirely). It carries only what the
  * skill cannot know — the notebook-checkpoint count — plus a fallback that keeps the
- * cue self-contained when the skill is not installed.
+ * cue self-contained when the skill is not installed. The fallback is the one part that
+ * says how an operation is called: those words are the transport's (see ./transport).
  */
-export function buildLessonCue(nextLessonNumber: number, client: HookClient = "claude"): string {
+export function buildLessonCue(
+  nextLessonNumber: number,
+  client: HookClient = "claude",
+  transport: Transport = currentTransport(),
+): string {
+  const { cue } = wording(transport);
   const updateDue = nextLessonNumber % NOTEBOOK_UPDATE_EVERY === 0;
   const nextCheckpoint =
     Math.ceil(nextLessonNumber / NOTEBOOK_UPDATE_EVERY) * NOTEBOOK_UPDATE_EVERY;
@@ -210,20 +224,20 @@ export function buildLessonCue(nextLessonNumber: number, client: HookClient = "c
     "source of truth for the entire flow, including the explicit no-op when the completed " +
     "work does not warrant a lesson.\n" +
     `${notebookStep}\n\n` +
-    "If the devcoach skill is not available, fall back to: call get_briefing (one call: " +
-    "profile, taught topics, notebook); pick ONE untaught profile topic at or " +
-    "above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs " +
-    "tied to the task, the last line a `💡 **Senior tip:**` when the lesson has one, clean " +
-    "markdown: no '>' markers, no header, no title line); THEN write the card as the FINAL " +
+    `If the devcoach skill is not available, fall back to: ${cue.readBriefing}; ` +
+    "pick ONE untaught profile topic at or above the user's confidence band; " +
+    `${cue.saveLesson(
+      "3–6 short paragraphs tied to the task, the last line a `💡 **Senior tip:**` when the " +
+        "lesson has one, clean markdown: no '>' markers, no header, no title line",
+    )}; THEN write the card as the FINAL ` +
     "message of the turn: ONE markdown blockquote where EVERY line starts with '>' (blank " +
     "lines and code lines too) — " +
     "first `> \\`🎓 devcoach\\` · [topic] · [level]`, then `> **[Title]**`, then the body you " +
     "saved, word for word — saving is not showing; the card in the final message is the only " +
     "thing the user sees. If instead the work does not warrant a lesson " +
-    "(pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a " +
-    "one-line reason.\n\n" +
-    "The rate-limit check is already done by this hook — skip it. Work in silence: never " +
-    "narrate devcoach tool calls or resource reads ('checking your profile…'). Output only " +
+    `(pure questions, chat, nothing technical), ${cue.declineCue}.\n\n` +
+    "The rate-limit check is already done by this hook — skip it. Work in silence: " +
+    `${cue.neverNarrate} ('checking your profile…'). Output only ` +
     "the lesson card (or nothing). No preamble, no meta-commentary."
   );
 }
@@ -277,7 +291,7 @@ function stopDecision(
   hookDebugLog(hookName, payload.session_id, decision.note);
   switch (decision.kind) {
     case "onboard":
-      return block(opts.client, ONBOARD_CUE);
+      return block(opts.client, buildOnboardCue());
     case "cue":
       return block(
         opts.client,
@@ -308,22 +322,24 @@ export function decideStop(payload: HookPayload, client: HookClient = "claude"):
   if (!existsSync(db.DB_PATH)) {
     if (payload.stop_hook_active || payload.permission_mode === "plan") return null;
     hookDebugLog(hookName, payload.session_id, "onboarding cue (no DB)");
-    return block(client, ONBOARD_CUE);
+    return block(client, buildOnboardCue());
   }
   return stopDecision(hookName, payload, { onboardCue: true, client });
 }
 
-export function buildPromptPrime(client: HookClient = "claude"): string {
+export function buildPromptPrime(
+  client: HookClient = "claude",
+  transport: Transport = currentTransport(),
+): string {
+  const { cue } = wording(transport);
   return (
     "devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve " +
     "it before finishing:\n" +
     `- If this task is technical: ${SKILL_INVOCATION[client].prime} and follow it exactly ` +
     "to close your reply — the skill is the single source of truth for the entire lesson " +
     "flow.\n" +
-    "- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line " +
-    "reason and output nothing about it.\n" +
-    "- Either way, work in silence: never narrate devcoach tool calls or resource reads " +
-    "('checking your profile…')."
+    `- If it is not technical: silently ${cue.declineCue} and output nothing about it.\n` +
+    `- Either way, work in silence: ${cue.neverNarrate} ('checking your profile…').`
   );
 }
 

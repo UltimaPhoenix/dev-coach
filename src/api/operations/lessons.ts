@@ -16,6 +16,7 @@ import { stripCardChrome } from "../../core/prompts";
 import { isDateBound } from "../../core/time";
 import { lessonForModel } from "../for-model";
 import { defineOperation, fail, ok, READ_ONLY } from "../operation";
+import { wording } from "../transport";
 import { lessonOutput } from "./shapes";
 
 // log_lesson's result adds a model-facing self-check. It must be IN the result: when a tool
@@ -37,7 +38,7 @@ function cardReplyCheck(language: Language | null): string {
   const inLanguage = language ? `, ${language.name} (${language.tag})` : "";
   return (
     "Saved — but saving does NOT display anything. The user sees ONLY plain text you " +
-    "write in your reply; the title/body inside this tool call's ARGUMENTS are invisible " +
+    `write in your reply; the title/body inside ${wording().lessonInput} are invisible ` +
     "to them, and having composed them does not count as having shown the card. Did you " +
     "already write the full card (in the lesson format the briefing gave you: its header, the " +
     "title, then the body you saved) as plain reply text, outside any tool call? If yes: output " +
@@ -51,11 +52,14 @@ function cardReplyCheck(language: Language | null): string {
 export const logLesson = defineOperation({
   name: "log_lesson",
   title: "Log Lesson",
-  description:
-    "Save a delivered lesson to the coaching log. Git metadata (project, repository, branch, " +
-    "commit_hash, folder, repository_platform) is auto-detected from the workspace when omitted. " +
-    "timestamp is always stamped server-side with the current time — there is no argument for it. " +
-    "Returns the saved Lesson with all resolved fields.",
+  get description() {
+    return (
+      "Save a delivered lesson to the coaching log. Git metadata (project, repository, branch, " +
+      "commit_hash, folder, repository_platform) is auto-detected from the workspace when omitted. " +
+      `timestamp is always stamped ${wording().description.stampedBy} with the current time — there is no argument for it. ` +
+      "Returns the saved Lesson with all resolved fields."
+    );
+  },
   input: z.object({
     id: z.string().describe("Unique lesson id (uuid or random string)"),
     topic_id: z.string().describe("Primary topic id, e.g. 'python'"),

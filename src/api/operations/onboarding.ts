@@ -9,18 +9,22 @@ import { confidenceInputSchema } from "../../core/models";
 import { localIso } from "../../core/time";
 import { projectsForModel } from "../for-model";
 import { defineOperation, fail, ok, READ_ONLY } from "../operation";
+import { wording } from "../transport";
 import { profileOutput } from "./shapes";
 
 export const completeOnboarding = defineOperation({
   name: "complete_onboarding",
   title: "Complete Onboarding",
-  description:
-    "Save the user's initial knowledge profile and mark onboarding complete. Wipes any " +
-    "default-seeded profile. topics: {topic_id: confidence_0_to_10}. groups: {group_name: [topic_id,...]} " +
-    "(topics not in any group go to 'Other'). Ensures learning-state.md exists and is non-empty " +
-    "(a placeholder if needed) — there is no notebook argument here. Write the real personalized " +
-    "notebook yourself right after, directly to the path in devcoach://onboarding's notebook_path " +
-    "field. Returns the updated Profile.",
+  get description() {
+    return (
+      "Save the user's initial knowledge profile and mark onboarding complete. Wipes any " +
+      "default-seeded profile. topics: {topic_id: confidence_0_to_10}. groups: {group_name: [topic_id,...]} " +
+      "(topics not in any group go to 'Other'). Ensures learning-state.md exists and is non-empty " +
+      "(a placeholder if needed) — there is no notebook argument here. Write the real personalized " +
+      `notebook yourself right after, directly to the path in ${wording().description.notebookPathOf} notebook_path ` +
+      "field. Returns the updated Profile."
+    );
+  },
   input: z.object({
     topics: z.record(z.string(), confidenceInputSchema).describe("{topic_id: confidence 0-10}"),
     groups: z

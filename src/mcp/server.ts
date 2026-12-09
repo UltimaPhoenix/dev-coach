@@ -10,6 +10,7 @@ import { lessonForModel } from "../api/for-model";
 import type { Operation, OperationResult } from "../api/operation";
 import { OPERATIONS } from "../api/operations";
 import { briefingPayload, onboardingPayload, profilePayload } from "../api/state";
+import { pinTransport } from "../api/transport";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { detectGitContext } from "../core/git";
@@ -323,6 +324,9 @@ export function startupLine(): string {
 }
 
 export async function runStdio(): Promise<void> {
+  // This process is the MCP transport, whatever DEVCOACH_TRANSPORT it inherited: its tools, its
+  // reply checks and any hook decision taken in here speak of tools.
+  pinTransport("mcp");
   process.stderr.write(`${startupLine()}\n`);
   const server = createServer();
   server.server.oninitialized = () => {

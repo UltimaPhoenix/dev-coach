@@ -75,8 +75,10 @@ dev-coach/
 │   │   ├── state.ts        # the payload builders: briefingPayload / onboardingPayload / profilePayload, onboardingNextStep,
 │   │   │                   #   languagePayload, lessonFormatPayload — read by the get_* operations and by the MCP resources
 │   │   ├── for-model.ts    # lessonForModel / courseForModel / stepForModel / projectsForModel: times on the user's clock
-│   │   └── hooks.ts        # what each agent hook decides: the payload in, the JSON object for the agent out (or null).
-│   │                       #   No stdin, no stdout, no exit; imports node built-ins + core only (it loads on every stop)
+│   │   ├── hooks.ts        # what each agent hook decides: the payload in, the JSON object for the agent out (or null).
+│   │                       #   No stdin, no stdout, no exit; imports node built-ins + core + transport.ts only (it loads on every stop)
+│   │   └── transport.ts    # the transport as a value ("mcp" | "cli", DEVCOACH_TRANSPORT) and the words that depend on it
+│   │                       #   outside the skill: the hook cues, log_lesson's reply_check, five descriptions. No import at all
 │   ├── mcp/server.ts       # McpServer: one tool per operation (`toolResult` = an OperationResult as a tools/call result)
 │   │                       #   + 11 resources + devcoach_instructions prompt + the stderr startup line
 │   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
@@ -95,6 +97,7 @@ dev-coach/
 │                           #   operations.test.ts: the registry with no transport (results, envelopes, the import rules)
 │                           #   hooks-wire.test.ts + golden/hooks-*: the recorded stdout and trace of the 8 hooks in every state
 │                           #   skill.test.ts: the skill body names no transport, the transport slot, the two bundled skills
+│                           #   transport.test.ts + golden/cli-wording.json; golden/hooks-output.cli.json: the "cli" words
 ├── website/src/pages/lesson.tsx  # the share link's landing page (+ src/lib/shareCode.ts: browser decoder)
 ├── scripts/e2e-claude.mjs  # local-only e2e (SPENDS TOKENS): real `claude -p` sessions over a grid of installation methods
 │                           #   (plugin-tree, plugin-market, mcp-entry, homebrew) × session kinds (fresh-cue, fresh-explicit,
@@ -379,10 +382,29 @@ skill's. `readSkill(transport)` / `readSkillFiles(transport)` are the only reade
 which imports `src/skill.ts` as it is (so that file imports node built-ins only) — the plugin's
 and the Gemini extension's bundled skills. **A new transport** = one file in
 `assets/transports/` and its name passed where that setup's copies are written; the skill body
-is not touched. What stays worded for MCP on purpose, because this change keeps today's setup as
-it is: the hook cues and primes (`api/hooks.ts`: "call the devcoach `skip_lesson` tool",
-`ONBOARD_CUE`'s "MCP tool (not a shell command)"), the operations' own descriptions and
-`reply_check` texts, the plugin's `commands/*.md`, and onboarding's "three surfaces" list.
+is not touched.
+
+**Outside the skill, the transport is a value** (`src/api/transport.ts`). Some texts that reach
+a model say how an operation is called and are not the skill's: the hook cues and primes (the
+onboarding cue, the lesson cue's no-skill fallback, "decline with `skip_lesson`", "never
+narrate…"), `log_lesson`'s `reply_check` ("inside this tool call's ARGUMENTS") and five operation
+descriptions (`log_lesson`, `complete_onboarding`, `get_briefing`, `get_onboarding`,
+`get_profile`: "server-side", the `devcoach://` resources). They take those words from
+`wording(transport)`: `"mcp"` is today's text, byte for byte (the four golden records of the MCP
+wire and of the hooks do not move); `"cli"` says the same sentences for a model that reaches
+devcoach through its shell, by ONE contract — `devcoach api <operation> [<json> | -]`, one JSON
+object on stdout (`envelope()`), the command's name from `DEVCOACH_COMMAND` when set
+(`apiCommand`). `currentTransport()` is the pinned transport, else `DEVCOACH_TRANSPORT`
+(`cli`; anything else, or nothing, is `mcp`). **A process that IS a transport pins it**
+(`pinTransport`): the MCP server does in `runStdio`, a command that answers `devcoach api` must
+too, because the shell a model runs it from carries no `DEVCOACH_TRANSPORT`. A hook process is
+neither and reads the environment: the setup that wires the hooks sets the variable. The five
+descriptions are getters, so `operation.description` is the wording of the moment it is read.
+The `cli` words are recorded like the `mcp` ones: `tests/golden/hooks-output.cli.json` (every hook
+in every state) and `cli-wording.json` (the five descriptions, the reply check). Add a phrase =
+a field of `Wording` with both values; never an `if (transport)` at the place that says it.
+Still worded for today's setup, on purpose: the plugin's `commands/*.md` (they are per-flavour
+files) and onboarding's "three surfaces" list and "call `restore` (CLI)".
 
 The **skill copies**: `devcoach install` copies the skill folder (`readSkillFiles` in `src/skill.ts`:
 `SKILL.md` — written for the transport — + `references/` + `formats/` — that list IS the folder) into the two folders devcoach owns,

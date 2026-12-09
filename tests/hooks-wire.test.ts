@@ -5,7 +5,10 @@
 // was recorded before the decisions were pulled out of the process wrapper, and must not move.
 // The decisions themselves (src/api/hooks.ts) are held to the same record: what a hook process
 // prints is the object its decision returns, and nothing else.
-import { existsSync, readFileSync } from "node:fs";
+// That record is the MCP transport's wording, today's. A setup that reaches devcoach through the
+// shell sets DEVCOACH_TRANSPORT=cli, and the same hooks then say how to run the operations as
+// commands: tests/golden/hooks-output.cli.json holds those words just as firmly.
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { HOOK_NAMES, hookNamed } from "../src/api/hooks";
@@ -54,7 +57,7 @@ function runAsProcess(cmd: string, input: HookPayload): { stdout: string; exit: 
   return { stdout: written.join(""), exit };
 }
 
-const recorded: Record<string, Record<string, { stdout: string; exit: number | null }>> = {};
+type Recorded = Record<string, Record<string, { stdout: string; exit: number | null }>>;
 
 // The trace of every decision (DEVCOACH_HOOK_DEBUG=1) is recorded too: it is what a bug report
 // carries, and each line names the hook that decided.
@@ -79,16 +82,21 @@ function decide(cmd: string, input: HookPayload): object | null {
  * Every hook in one state, twice from the same counters (a cue resets them): the decision
  * alone, then the process. The process prints the decision's object on one line, or nothing.
  */
-function record(state: string, input: HookPayload, reset: () => void = () => {}): void {
-  recorded[state] = {};
+function everyHook(
+  state: string,
+  input: HookPayload,
+  reset: () => void = () => {},
+): Recorded[string] {
+  const hooks: Recorded[string] = {};
   for (const cmd of HOOKS) {
     reset();
     const decided = decide(cmd, input);
     reset();
     const ran = runAsProcess(cmd, input);
     expect(ran.stdout, `${state} / ${cmd}`).toBe(decided ? `${JSON.stringify(decided)}\n` : "");
-    recorded[state][cmd] = ran;
+    hooks[cmd] = ran;
   }
+  return hooks;
 }
 
 const seedProfile = (): void =>
@@ -123,55 +131,113 @@ const addLessons = (count: number): void =>
     }
   });
 
-describe("what every hook writes, as recorded", () => {
-  it("in each state that changes the answer", async () => {
-    // No database at all: onboarding never ran, and no hook creates the file.
-    record("no database", payload());
-    record("no database, forced continuation", payload({ stop_hook_active: true }));
-    record("no database, plan mode", payload({ permission_mode: "plan" }));
-    record("no database, no session", payload({ session_id: null, permission_mode: null }));
+/**
+ * Every hook in every state that changes the answer, from an empty data folder: what each
+ * printed, and the trace of the decisions without its times.
+ */
+function recordEveryState(): { recorded: Recorded; trace: string } {
+  rmSync(db.DEVCOACH_DIR, { recursive: true, force: true });
+  const recorded: Recorded = {};
+  const record = (state: string, input: HookPayload, reset?: () => void): void => {
+    recorded[state] = everyHook(state, input, reset);
+  };
 
-    // A database with no profile in it.
-    db.withConnection((c) => c.exec("DELETE FROM knowledge"));
-    record("no profile", payload());
-    record("no profile, plan mode", payload({ permission_mode: "plan" }));
+  // No database at all: onboarding never ran, and no hook creates the file.
+  record("no database", payload());
+  record("no database, forced continuation", payload({ stop_hook_active: true }));
+  record("no database, plan mode", payload({ permission_mode: "plan" }));
+  record("no database, no session", payload({ session_id: null, permission_mode: null }));
 
-    // A profile, and pacing out of the way: a lesson is due on every eligible stop.
-    seedProfile();
-    record("lesson due", payload(), freshCounters);
-    record("lesson due, forced continuation", payload({ stop_hook_active: true }), freshCounters);
-    record("lesson due, plan mode", payload({ permission_mode: "plan" }), freshCounters);
+  // A database with no profile in it.
+  db.withConnection((c) => c.exec("DELETE FROM knowledge"));
+  record("no profile", payload());
+  record("no profile, plan mode", payload({ permission_mode: "plan" }));
 
-    // Nine lessons delivered: the next one is a notebook checkpoint, and the cue says so.
-    addLessons(9);
-    record("lesson due, notebook checkpoint", payload(), freshCounters);
+  // A profile, and pacing out of the way: a lesson is due on every eligible stop.
+  seedProfile();
+  record("lesson due", payload(), freshCounters);
+  record("lesson due, forced continuation", payload({ stop_hook_active: true }), freshCounters);
+  record("lesson due, plan mode", payload({ permission_mode: "plan" }), freshCounters);
 
-    // Cues turned off, and a hook nobody knows.
-    db.withConnection((c) => db.setSetting(c, "nudge_every", "0"));
-    record("cues off", payload(), freshCounters);
-    recorded["unknown hook"] = { frobnicate: runAsProcess("frobnicate", payload()) };
+  // Nine lessons delivered: the next one is a notebook checkpoint, and the cue says so.
+  addLessons(9);
+  record("lesson due, notebook checkpoint", payload(), freshCounters);
 
-    // A hook always exits 0, and says one JSON object on one line or nothing.
-    for (const [state, hooks] of Object.entries(recorded)) {
-      for (const [cmd, { stdout, exit }] of Object.entries(hooks)) {
-        expect(exit, `${state} / ${cmd}`).toBe(0);
-        if (stdout !== "") {
-          expect(stdout.endsWith("\n"), `${state} / ${cmd}`).toBe(true);
-          expect(stdout.trimEnd().includes("\n"), `${state} / ${cmd}`).toBe(false);
-          expect(typeof JSON.parse(stdout), `${state} / ${cmd}`).toBe("object");
-        }
+  // Cues turned off, and a hook nobody knows.
+  db.withConnection((c) => db.setSetting(c, "nudge_every", "0"));
+  record("cues off", payload(), freshCounters);
+  recorded["unknown hook"] = { frobnicate: runAsProcess("frobnicate", payload()) };
+
+  // A hook always exits 0, and says one JSON object on one line or nothing.
+  for (const [state, hooks] of Object.entries(recorded)) {
+    for (const [cmd, { stdout, exit }] of Object.entries(hooks)) {
+      expect(exit, `${state} / ${cmd}`).toBe(0);
+      if (stdout !== "") {
+        expect(stdout.endsWith("\n"), `${state} / ${cmd}`).toBe(true);
+        expect(stdout.trimEnd().includes("\n"), `${state} / ${cmd}`).toBe(false);
+        expect(typeof JSON.parse(stdout), `${state} / ${cmd}`).toBe("object");
       }
     }
-    await expect(`${JSON.stringify(recorded, null, 2)}\n`).toMatchFileSnapshot(
-      join(import.meta.dirname, "golden", "hooks-output.json"),
-    );
-    // One line per decision: `<local time> <hook> <session, 8 chars> <what was decided>`.
-    const trace = readFileSync(join(db.DEVCOACH_DIR, "hook.log"), "utf8")
-      .split("\n")
-      .map((line) => line.replace(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d /, "<time> "));
-    await expect(trace.join("\n")).toMatchFileSnapshot(
-      join(import.meta.dirname, "golden", "hooks-trace.txt"),
-    );
+  }
+  // One line per decision: `<local time> <hook> <session, 8 chars> <what was decided>`.
+  const trace = readFileSync(join(db.DEVCOACH_DIR, "hook.log"), "utf8")
+    .split("\n")
+    .map((line) => line.replace(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d /, "<time> "))
+    .join("\n");
+  return { recorded, trace };
+}
+
+const golden = (name: string): string => join(import.meta.dirname, "golden", name);
+const pretty = (recorded: Recorded): string => `${JSON.stringify(recorded, null, 2)}\n`;
+/** Every text a hook handed to the model in a run: the cues and the primes. */
+const said = (recorded: Recorded): string[] =>
+  Object.values(recorded)
+    .flatMap((hooks) => Object.values(hooks))
+    .filter(({ stdout }) => stdout !== "")
+    .map(({ stdout }) => {
+      const out = JSON.parse(stdout);
+      return (out.reason ?? out.hookSpecificOutput?.additionalContext) as string;
+    });
+
+describe("what every hook writes, as recorded", () => {
+  it("in each state that changes the answer", async () => {
+    const { recorded, trace } = recordEveryState();
+    await expect(pretty(recorded)).toMatchFileSnapshot(golden("hooks-output.json"));
+    await expect(trace).toMatchFileSnapshot(golden("hooks-trace.txt"));
+  });
+
+  it("with DEVCOACH_TRANSPORT=cli: the same hooks in the same states, the operations as commands", async () => {
+    const mcp = recordEveryState();
+    process.env.DEVCOACH_TRANSPORT = "cli";
+    try {
+      const cli = recordEveryState();
+      await expect(pretty(cli.recorded)).toMatchFileSnapshot(golden("hooks-output.cli.json"));
+      // Only the words change: the same hooks speak in the same states, for the same reasons.
+      expect(cli.trace).toBe(mcp.trace);
+      const silence = (recorded: Recorded) =>
+        Object.entries(recorded).map(([state, hooks]) => [
+          state,
+          Object.entries(hooks).map(([cmd, { stdout }]) => [cmd, stdout === ""]),
+        ]);
+      expect(silence(cli.recorded)).toEqual(silence(mcp.recorded));
+      // No text of this run sends the model to an MCP tool or a resource…
+      for (const text of said(cli.recorded)) {
+        expect(text).not.toMatch(/\bMCP\b|resource|`[a-z_]+` tool\b|devcoach tool calls/);
+        // …and every operation it names is a `devcoach api` command.
+        expect(text).toMatch(/`devcoach api (get_onboarding|get_briefing|skip_lesson)\b/);
+      }
+      // The command is the one this setup runs devcoach with (a lesson is due again for this).
+      process.env.DEVCOACH_COMMAND = 'node "/opt/dc/launch.mjs"';
+      db.withConnection((c) => db.setSetting(c, "nudge_every", "1"));
+      freshCounters();
+      const named = runAsProcess("stop-hook", payload()).stdout;
+      expect(JSON.parse(named).reason).toContain(
+        '`node "/opt/dc/launch.mjs" api skip_lesson \'{"reason":"<one line: why no lesson>"}\'`',
+      );
+    } finally {
+      delete process.env.DEVCOACH_TRANSPORT;
+      delete process.env.DEVCOACH_COMMAND;
+    }
   });
 });
 
@@ -200,7 +266,7 @@ describe("the hook path stays lean and complete", () => {
     const loaded = [...files].map((file) => relative(src, file).replaceAll("\\", "/")).sort();
     const outsideCore = loaded.filter((file) => !file.startsWith("core/"));
     // The operations registry, the MCP server, the CLI and the dashboard never load on a stop.
-    expect(outsideCore).toEqual(["api/hooks.ts", "cli/hooks.ts", "version.ts"]);
+    expect(outsideCore).toEqual(["api/hooks.ts", "api/transport.ts", "cli/hooks.ts", "version.ts"]);
     // core/ brings zod (models) and fflate (share): no other package, and never the MCP SDK,
     // Commander or Hono.
     expect([...packages].sort()).toEqual(["fflate", "zod"]);
