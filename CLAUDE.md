@@ -50,6 +50,8 @@ dev-coach/
 ├── assets/                 # tracked single source of truth
 │   ├── SKILL.md            # coaching instructions (slim body; served as the MCP prompt). Names operations, never a transport
 │   ├── references/         # skill progressive disclosure: onboarding.md, calibration.md, review.md, sharing.md, course.md
+│   ├── commands/           # the plugin's slash commands, ONE source each: operations named, never a transport
+│   │                       #   (`operations:` in the front matter, the `<!-- devcoach:transport -->` slot, only/end marks)
 │   ├── transports/         # ONE short file per transport: how an operation is called there and how its answer comes back
 │   │                       #   (mcp.md). Its text is written into SKILL.md's slot wherever a copy of the skill is made
 │   └── static/             # vendored web bundle (tailwind.js, alpinejs, htmx, flatpickr, …)
@@ -129,6 +131,7 @@ dev-coach/
 │                           #   :course commands, the skill mirror (skills/ synced, never hand-edited). NOT a whole plugin: the
 │                           #   bundle (dist/bin.js + assets/) is a build product — `npm run plugin:build` → dist-plugin/devcoach/
 ├── plugin-flavours/        # what a flavour lays over plugin/: codex/ (command hooks, ${PLUGIN_ROOT}); cli/ is the CLI setup's slot
+├── scripts/lib/plugin-commands.mjs # composeCommand: a command source written for a flavour (allowed-tools, its lines, its name)
 ├── gemini-extension/       # Gemini CLI extension's tracked files (manifest starts the bundle; AfterAgent/BeforeAgent command
 │                           #   hooks on the bundle; skill mirror) — synced; built by scripts/build-gemini-extension.mjs
 ├── server.json             # MCP Registry manifest (io.github.UltimaPhoenix/devcoach) — version pinned by sync
@@ -430,7 +433,19 @@ connection", so an `mcp_tool` hook could find no server) and a `.mcp.json` with 
 hook commands only). `cli` is the CLI setup's slot: it drops `.mcp.json` and the hooks, is named
 `devcoach-cli`, writes the skill for the `cli` transport, and refuses to build until its `needs`
 exist (`plugin-flavours/cli/hooks/hooks.json`, `plugin-flavours/cli/bin/devcoach`,
-`assets/transports/cli.md`). A flavour = one entry in `FLAVOURS` + its folder.
+`assets/transports/cli.md`) and its `commands` entry is filled. A flavour = one entry in
+`FLAVOURS` + its folder.
+**The slash commands have one source** (`assets/commands/*.md`), written per flavour like the
+skill: a source lists the operations it runs (`operations: open_ui, stop_ui`, plus `tools:` for
+what it needs anyway), has the `<!-- devcoach:transport -->` slot for the one sentence that says
+how an operation is run, keeps lines for one transport between `<!-- devcoach:only mcp -->` and
+`<!-- devcoach:end -->` (a server to reconnect), and says `/devcoach:` for its plugin's name.
+`composeCommand(source, flavour)` (`scripts/lib/plugin-commands.mjs`) turns that into the
+flavour's file: `allowed-tools` from `flavour.commands.tools(operation)` (for `mcp`: both
+spellings, `mcp__plugin_devcoach_devcoach__x` and `mcp__devcoach__x`), the sentence from
+`flavour.commands.how`, the other transports' lines dropped. `plugin/commands/` is the `mcp`
+writing, a synced mirror (never hand-edited; `tests/plugin.test.ts` holds it, and holds every
+`operations:` name to the registry and every source free of a transport outside its marks).
 **The Gemini CLI extension** has no launcher either: `gemini-extension.json` starts `node
 ${extensionPath}/dist/bin.js mcp` and its hooks are command hooks on the same bundle (`…
 gemini-stop-hook` / `gemini-prompt-hook`) — Gemini has command hooks only, so there a hook is a
@@ -841,6 +856,7 @@ hook's added context is shown in the transcript as "Stop hook says: …".
   `DEVCOACH_CLAUDE_DIR`/`CLAUDE_CONFIG_DIR` (`core/claude-history.ts`) to relocate the
   Claude Code history the onboarding scan reads.
 - `assets/` is the tracked source of truth (SKILL.md + web static) — `package.json` `files` ships it.
+  `plugin/commands/` (assets/commands written for the `mcp` flavour),
   `plugin/skills/`, `gemini-extension/skills/` (the skill as `readSkillFiles("mcp")` writes it:
   `SKILL.md` with the transport text in its slot) and both `LICENSE` copies are byte-checked mirrors: never
   edit them, run `npm run plugin:sync` (it also pins every manifest version to `package.json`).
