@@ -50,7 +50,7 @@ export const register: Register = (on) => {
     if (joined && !joined.isConnected && joined.reason === "failed")
       $.ui.toast(`${LABEL} is not running. ${joined.message} Run /devcoach:doctor.`);
     return started;
-  }).catch(($, e, next) => next(e));
+  }).catch((_$, e, next) => next(e));
 
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
     const paint = paintFor(format);
