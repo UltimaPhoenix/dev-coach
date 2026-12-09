@@ -24,6 +24,26 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 - **`devcoach doctor` knows the plugin.** It says how each enabled plugin is wired and names
   what an earlier `devcoach install` left beside it: hooks in `settings.json`, a second server
   in `~/.claude.json`, a second copy of the skill. Each comes with how to remove it.
+- **A setup with no MCP server: your agent runs devcoach in its shell.**
+  `devcoach install --transport cli` connects Claude Code, Gemini CLI (`--gemini`) or Codex CLI
+  (`--codex`) with hooks and the devcoach skill only. The hooks pace the lessons as before, and
+  the agent runs each coaching operation as a command, `devcoach api <operation>`, which prints
+  one JSON object. Nothing has to start or stay connected, and Codex CLI needs no
+  `[mcp_servers.devcoach]` block. It needs the `devcoach` command on your `PATH`; Claude Desktop's
+  chat and agents that only speak MCP keep the setup with the server. An agent has one setup at a
+  time: `install` removes what the other one left, keeps the setup an agent already has when you
+  run it again, and `--transport mcp` goes back. In Claude Code, `install` offers the one
+  permission rule that lets the agent run `devcoach api` without asking,
+  `Bash(devcoach api *)`; it adds it only when you say yes or pass `--allow-api`, and
+  `uninstall` removes it. `devcoach doctor` says which setup each agent has, checks that the
+  agent's shell finds a `devcoach` with the `api` command, and names the case where both setups
+  are wired at once.
+- **`devcoach api`: every coaching operation as a command.** `devcoach api` lists the operations,
+  `devcoach api --json` prints the schema of what each one takes, and
+  `devcoach api <operation> '<json>'` runs one (`-` reads the JSON from stdin). The answer is one
+  JSON object on stdout, `{"ok":true,"result":…}` or `{"ok":false,"error":"…"}`, and the exit
+  status says the same to a script: 0 done, 1 failed, 2 a wrong call, 3 a database that a newer
+  devcoach upgraded.
 
 ### Changed
 - **The plugin no longer downloads devcoach when it first starts.** It used to install devcoach

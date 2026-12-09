@@ -8,6 +8,9 @@ MCP-compatible agents via stdio transport.
 Every time the agent completes a technical task, devcoach decides whether to deliver a lesson based on
 the user's knowledge map, the rate limit, and what has already been taught. It also ships a CLI and a
 local web dashboard. Everything is local — one SQLite file at `~/.devcoach/coaching.db`.
+An agent with a shell can also be set up with **no MCP server** (`devcoach install --transport cli`):
+the same hooks and skill, and the operations as shell commands, `devcoach api <operation>` — see
+*The full-CLI setup* below.
 
 - Repo: https://github.com/UltimaPhoenix/dev-coach
 - npm package: `devcoach`
@@ -53,7 +56,7 @@ dev-coach/
 │   ├── commands/           # the plugin's slash commands, ONE source each: operations named, never a transport
 │   │                       #   (`operations:` in the front matter, the `<!-- devcoach:transport -->` slot, only/end marks)
 │   ├── transports/         # ONE short file per transport: how an operation is called there and how its answer comes back
-│   │                       #   (mcp.md). Its text is written into SKILL.md's slot wherever a copy of the skill is made
+│   │                       #   (mcp.md, cli.md). Its text is written into SKILL.md's slot wherever a copy of the skill is made
 │   └── static/             # vendored web bundle (tailwind.js, alpinejs, htmx, flatpickr, …)
 ├── src/
 │   ├── bin.ts              # #!/usr/bin/env node → runCli(); Node < 24 → one sentence and exit (hooks: silent exit 0)
@@ -85,9 +88,12 @@ dev-coach/
 │   ├── mcp/hook-tools.ts   # hook_stop / hook_prompt: api/hooks.ts's decisions as tools for a client's mcp_tool hook entries
 │   ├── mcp/server.ts       # McpServer: one tool per operation (`toolResult` = an OperationResult as a tools/call result)
 │   │                       #   + 11 resources + devcoach_instructions prompt + the stderr startup line
-│   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
-│   │                       #   install.ts (install/uninstall/doctor; doctorLines = the doctor's lines kept, not printed) + diagnostics.ts
+│   ├── cli/commands.ts     # Commander dispatcher (36 subcommands: 28 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
+│   │                       #   install.ts (install/uninstall/doctor, both setups; doctorLines = the doctor's lines kept, not printed) + diagnostics.ts
 │   │                       #   (toDiagnostics, wireDiagnostics: the doctor as get_diagnostics' report) + mcp-command.ts (resolveCommand, chooseServerCommand, checkServerCommand)
+│   │                       #   api.ts: `devcoach api`, the registry as a shell command (bin.ts loads it alone, without the human CLI)
+│   │                       #   transport.ts: the flags a hook entry names its setup with (`--transport cli`, `--command <name>`)
+│   │                       #   cli-setup.ts: the full-CLI setup's decisions (the shell-command check, the permission rule)
 │   │                       #   prompt.ts: every question goes through `ask`. Left with Ctrl+C or Ctrl+D, or when the input ends, it rejects;
 │   │                       #   the command rethrows it as `Cancelled` with what the stop left behind (`orCancelled`) and `runCli` prints that
 │   │                       #   note and exits 130, never a stack. `bin.ts` exits 0 on EPIPE (`| head`), for hooks and the MCP server too
@@ -103,6 +109,8 @@ dev-coach/
 │                           #   hooks-wire.test.ts + golden/hooks-*: the recorded stdout and trace of the 8 hooks in every state
 │                           #   skill.test.ts: the skill body names no transport, the transport slot, the two bundled skills
 │                           #   transport.test.ts + golden/cli-wording.json; golden/hooks-output.cli.json: the "cli" words
+│                           #   api-command.test.ts: `devcoach api` (envelope, exit codes, catalogue, real shells);
+│                           #   cli-setup.test.ts: install/uninstall/doctor for the setup with no MCP server
 ├── website/src/pages/lesson.tsx  # the share link's landing page (+ src/lib/shareCode.ts: browser decoder)
 ├── scripts/e2e-claude.mjs  # local-only e2e (SPENDS TOKENS): real `claude -p` sessions over a grid of installation methods
 │                           #   (plugin-tree, plugin-market, mcp-entry, homebrew) × session kinds (fresh-cue, fresh-explicit,
@@ -130,7 +138,8 @@ dev-coach/
 │                           #   hooks/hooks.json (mcp_tool hooks + the hooks module), /devcoach:setup, :doctor, :ui, :share, :import,
 │                           #   :course commands, the skill mirror (skills/ synced, never hand-edited). NOT a whole plugin: the
 │                           #   bundle (dist/bin.js + assets/) is a build product — `npm run plugin:build` → dist-plugin/devcoach/
-├── plugin-flavours/        # what a flavour lays over plugin/: codex/ (command hooks, ${PLUGIN_ROOT}); cli/ is the CLI setup's slot
+├── plugin-flavours/        # what a flavour lays over plugin/: codex/ (command hooks, ${PLUGIN_ROOT}); cli/ (command hooks in exec
+│                           #   form, `--transport cli --command devcoach-cli`, and bin/devcoach-cli (+ .cmd), the flavour's own command)
 ├── scripts/lib/plugin-commands.mjs # composeCommand: a command source written for a flavour (allowed-tools, its lines, its name)
 ├── gemini-extension/       # Gemini CLI extension's tracked files (manifest starts the bundle; AfterAgent/BeforeAgent command
 │                           #   hooks on the bundle; skill mirror) — synced; built by scripts/build-gemini-extension.mjs
@@ -179,6 +188,85 @@ update the record with `npx vitest run tests/mcp-wire.test.ts -u`.
 **A new operation** = a `defineOperation({...})` in the right domain file and its place in
 `OPERATIONS`; every transport gets it. **A new transport** = an adapter over `OPERATIONS` +
 `runOperation`, beside `mcp/` — never a second implementation of an operation.
+
+## The full-CLI setup (`--transport cli`): hooks, the skill, and `devcoach api`
+
+The second way to wire an agent, for the ones that have a shell: **no MCP server is registered or
+running**. The hooks pace the lessons (they always were commands), the skill is written with
+`assets/transports/cli.md`, and the model runs each operation in its shell tool. Claude Code,
+Gemini CLI and Codex CLI; never Claude Desktop's chat or an MCP-only client (no shell, no hooks).
+
+**`devcoach api <operation> [<json-arguments> | -]`** (`src/cli/api.ts`) is the whole transport,
+an adapter over `OPERATIONS` + `runOperation` like the MCP server: stdout carries exactly ONE
+JSON envelope (`envelope()`), exit 0 done / 1 the operation failed / 2 usage (no such operation,
+arguments that are not JSON, nothing on stdin after `-`: the envelope is printed for these too) /
+3 read-only database (`cause instanceof SchemaTooNewError`). No argument is `{}`; `-` reads the
+JSON from stdin. `devcoach api` lists names and titles, `devcoach api --json [<operation>]`
+prints the catalogue (or one entry: name, title, description, readOnly, destructive, the input's
+JSON Schema) inside an envelope, `--help` the contract. It pins the transport (`pinTransport("cli")`)
+and names itself with `devcoachCommand()`. `bin.ts` hands `api` straight to this file — one
+process per operation, so no Commander, installer or dashboard loads (about 50 ms over a bare
+`node`); the Commander entry exists so that `--help` lists it. `runApi` exits after stdout is
+written: nothing an operation started keeps a one-call process alive.
+
+**How the model passes arguments is decided by Claude Code's shell guard, not by the shell**
+(real sessions, 2.1.340). A quoted heredoc is the obvious way and the shell leaves its body
+untouched (`tests/api-command.test.ts` proves it in sh, bash and zsh), but Claude Code refuses
+the command before it runs — *"Contains brace with quote character (expansion obfuscation)"* —
+whenever a heredoc body holds a brace beside a quote, quoted delimiter or not, and an allow rule
+does not lift that. JSON always does. What passes: ONE single-quoted argument (multi-line too), a
+here-string, `- < file`. So `cli.md` prescribes the single-quoted argument with every apostrophe
+written `'\''` (a model writing `\u0027` loses it to the JSON of its own tool call: seen), and
+says "no heredoc". Do not bring the heredoc back without a session that shows the guard changed.
+
+**A hook entry names its setup with flags** (`src/cli/transport.ts`): `devcoach stop-hook
+--transport cli`, and for a wrapper with its own command `--command <name>`. `bin.ts` adopts them
+(`adoptTransport`) as `DEVCOACH_TRANSPORT` / `DEVCOACH_COMMAND` of the hook process before the
+hooks load; the flags win over inherited variables. Flags, because a hook entry has no `env`
+field in any client and Claude Code on Windows runs hooks in exec form (no shell to read a
+`VAR=value` prefix, which PowerShell would not read either). The MCP setup carries no flag, so
+every entry written before is already an `mcp` one. **The hook entries are the one record of an
+agent's setup** (`wiredTransport` in `install.ts`): nothing else is stored.
+
+**`install` / `uninstall` / `doctor`** (`install.ts`, decisions in `cli-setup.ts`):
+- `devcoach install --transport cli|mcp`; without the flag each agent keeps the setup its hooks
+  name (so "re-run `devcoach install` after an upgrade" never switches one), else
+  `DEVCOACH_TRANSPORT`, else `mcp`. A bare install includes Claude Desktop only beside an MCP
+  Claude Code; `--claude-desktop --transport cli` is refused with the reason.
+- The CLI setup first checks the command the agent's shell will run (`checkShellCommand`:
+  `devcoach` on the PATH, not in npx's cache, and answering `api --help` — an older devcoach
+  earlier on the PATH has no `api`) and changes NOTHING when that fails. Then: the MCP
+  registration an earlier install left is removed (the client's CLI, else the JSON file; Codex's
+  TOML is never edited), the hooks are written with the flag, the skill copy is written for
+  `cli` (a copy that is byte for byte the other setup's skill is rewritten without a question),
+  and for Claude Code the permission rule is offered. `--transport mcp` is the way back and
+  removes the rule. Never both setups for one agent.
+- **The permission rule** is `Bash(devcoach api *)` (`API_PERMISSION_RULE`), the narrowest that
+  works: not `Bash(devcoach *)`, which would cover `devcoach uninstall --data --yes`. Install
+  never adds it unasked: it says what it allows and asks on a terminal, adds nothing without one,
+  and `--allow-api` / `--no-allow-api` decide for a script. `uninstall` removes exactly that
+  rule. The skill's front matter carries the same rule as `allowed-tools`, which pre-approves the
+  calls for the turn that loads the skill (verified: a cued lesson with no rule in settings);
+  the settings rule is for the calls made outside one (the onboarding cue, a prime declined
+  without loading the skill, feedback on the next turn).
+- **Gemini CLI and Codex CLI read ONE skill copy** (`~/.agents/skills/devcoach`), written for one
+  setup: `install` refuses to give one of them a setup the other is not wired for
+  (`sharedSkillConflict`) unless both are named in the run; doctor says when they disagree.
+- `doctor` reads the setup from the hooks: "CLI setup", the shell command's findings, the rule
+  (or how to add it), no complaint about a missing server, a ✗ "both setups are wired" for a
+  server registered beside it (Claude Code user scope and each project's local scope in
+  `~/.claude.json`, Gemini's `settings.json`, Codex's TOML table), and each skill copy against
+  the skill of its agent's setup ("written for the MCP setup…" when it is the other one's).
+
+**The plugin's `cli` flavour** (built by the plugin pipeline from `plugin-flavours/cli/`): its
+command is **`devcoach-cli`**, not `devcoach`. Claude Code puts an enabled plugin's `bin/` on the
+shell tool's PATH **last** (verified, 2.1.340: entry 21 of 21), so a `devcoach` installed any
+other way answers first, in whatever version it is — a real session ran Homebrew's 2.12.2, which
+has no `api`. Hence a name of its own: `bin/devcoach-cli` runs the plugin's bundle and sets
+`DEVCOACH_COMMAND`, the hooks say `--transport cli --command devcoach-cli`, and the skill is
+`readSkillFiles("cli", "devcoach-cli")`, so the skill, the cues and the command's own messages
+name one command. The plugin's slash commands must be written for the flavour too: with the
+MCP-worded `/share` and `/setup` a model searched for MCP tools and gave up.
 
 ## Exposed MCP tools (31)
 
@@ -480,7 +568,10 @@ transport file may open with front matter of its own (`allowed-tools: …`): tho
 skill's. `readSkill(transport)` / `readSkillFiles(transport)` are the only readers, default
 `mcp`: the MCP prompt, `devcoach install`'s copies, and — through `scripts/sync-plugin.mjs`,
 which imports `src/skill.ts` as it is (so that file imports node built-ins only) — the plugin's
-and the Gemini extension's bundled skills. **A new transport** = one file in
+and the Gemini extension's bundled skills. `cli.md` is the other one (see *The full-CLI setup*);
+both readers take a second argument, the command's name, for a wrapper that brings its own
+(`readSkillFiles("cli", "devcoach-cli")`: `namingCommand` rewrites every `devcoach api` of the
+transport file, its `allowed-tools` rule included). **A new transport** = one file in
 `assets/transports/` and its name passed where that setup's copies are written; the skill body
 is not touched.
 
@@ -506,8 +597,9 @@ stdin form — a model fills stdin with a heredoc, and Claude Code refuses a com
 holds a brace beside a quote (seen on 2.1.340), which JSON always does. `currentTransport()` is the pinned transport, else `DEVCOACH_TRANSPORT`
 (`cli`; anything else, or nothing, is `mcp`). **A process that IS a transport pins it**
 (`pinTransport`): the MCP server does in `runStdio`, a command that answers `devcoach api` must
-too, because the shell a model runs it from carries no `DEVCOACH_TRANSPORT`. A hook process is
-neither and reads the environment: the setup that wires the hooks sets the variable. The five
+too (`answerApi` in `cli/api.ts` does), because the shell a model runs it from carries no
+`DEVCOACH_TRANSPORT`. A hook process is neither and reads the environment: the hook entry names
+its setup with a flag, which `bin.ts` turns into the variable (see *The full-CLI setup*). The five
 descriptions are getters, so `operation.description` is the wording of the moment it is read.
 The `cli` words are recorded like the `mcp` ones: `tests/golden/hooks-output.cli.json` (every hook
 in every state) and `cli-wording.json` (the five descriptions, the reply check). Add a phrase =
@@ -919,6 +1011,7 @@ npm run test:e2e                   # local-only: real `claude -p` sessions (sand
 npx @modelcontextprotocol/inspector node dist/bin.js mcp   # exercise tools/resources/prompt
 node dist/bin.js --help            # CLI
 node dist/bin.js doctor            # diagnose wiring + pacing (read-only)
+DEVCOACH_DIR=$(mktemp -d) node dist/bin.js api get_briefing   # one operation as a command (api --help)
 
 # Sandbox mutating commands so they don't touch your real ~/.devcoach:
 HOME=$(mktemp -d) node dist/bin.js stats     # or DEVCOACH_DIR=$(mktemp -d) …
