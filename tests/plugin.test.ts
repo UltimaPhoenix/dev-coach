@@ -275,6 +275,22 @@ describe("claude code plugin packaging", () => {
       // The release's plugin zip, pinned: no git ref holds the built bundle.
       source: { source: "archive", url, sha256: sha256.toLowerCase() },
     });
+    // Another flavour of the plugin is an entry of its own, beside this one.
+    update(
+      "9.9.9",
+      url.replaceAll("devcoach-plugin", "devcoach-cli-plugin"),
+      sha256,
+      file,
+      "devcoach-cli",
+    );
+    const flavours = JSON.parse(readFileSync(file, "utf8")).plugins;
+    expect(flavours.map((p: { name: string }) => p.name)).toEqual([
+      "other",
+      "devcoach",
+      "devcoach-cli",
+    ]);
+    expect(flavours[1]).toEqual(market.plugins[1]);
+    expect(flavours[2].source.url).toContain("devcoach-cli-plugin-archive-9.9.9.zip");
     // A pin that is no pin is refused, and the catalog is left as it was.
     const before = readFileSync(file, "utf8");
     expect(() => update("9.9.9", "http://example.com/x.zip", sha256, file)).toThrow();
