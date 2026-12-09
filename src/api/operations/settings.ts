@@ -10,7 +10,7 @@ import {
   UiHomeSchema,
   UiThemeSchema,
 } from "../../core/models";
-import { defineOperation, fail, type OperationResult, ok } from "../operation";
+import { defineOperation, fail, type OperationResult, ok, READ_ONLY } from "../operation";
 
 const settingsOutput = z.object({
   max_per_day: z.number().int(),
@@ -121,5 +121,25 @@ export const updateSettings = defineOperation({
       return fail("nudge_every must be between 0 and 1000");
     }
     return save(String(intVal));
+  },
+});
+
+export const getSettings = defineOperation({
+  name: "get_settings",
+  title: "Get Settings",
+  description:
+    "The user's coaching settings as they are now: the daily limit and the gap between " +
+    "lessons, how often a lesson is cued (nudge_every, 0 = off) and per what (nudge_scope), " +
+    "the lesson format and language, the dashboard's theme and home, the name used when " +
+    "sharing. update_settings changes one.",
+  input: z.object({}),
+  output: settingsOutput,
+  annotations: READ_ONLY,
+  run() {
+    try {
+      return ok({ ...db.withConnection((conn) => db.getSettings(conn)) });
+    } catch (err) {
+      return fail(`get_settings failed: ${err instanceof Error ? err.message : err}`, err);
+    }
   },
 });

@@ -33,8 +33,11 @@ import { ask, orCancelled } from "./prompt";
 import { inspectSkillCopy, removeSkillCopy, type SkillCopy, writeSkillCopy } from "./skill-copy";
 import { c, sanitizeLine } from "./term";
 
+/** Where this file's lines go: the console, unless the doctor's report is being collected. */
+let write: (line: string) => void = (line) => console.log(line);
+
 const log = (s = ""): void => {
-  console.log(s);
+  write(s);
 };
 
 interface McpConfig {
@@ -1147,6 +1150,22 @@ export function cmdDoctor(): void {
     bad(`database check failed: ${err}`);
   }
   log();
+}
+
+/**
+ * The doctor's lines as it would print them, kept instead of printed: the same run, for a caller
+ * that is not a terminal (the get_diagnostics operation, through `cli/diagnostics.ts`).
+ */
+export function doctorLines(): string[] {
+  const lines: string[] = [];
+  const toConsole = write;
+  write = (line) => lines.push(...line.split("\n"));
+  try {
+    cmdDoctor();
+  } finally {
+    write = toConsole;
+  }
+  return lines;
 }
 
 // ── Uninstall ────────────────────────────────────────────────────────────────

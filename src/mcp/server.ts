@@ -15,8 +15,16 @@ import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { detectGitContext } from "../core/git";
 import { describeRuntime, displayPath, runtimeLine } from "../core/runtime";
+import { wireDiagnostics } from "../cli/diagnostics";
 import { readSkill, readSkillReferences } from "../skill";
 import { VERSION } from "../version";
+import {
+  HOOK_TOOLS,
+  hookToolDescription,
+  hookToolInput,
+  hookToolsEnabled,
+  hookToolText,
+} from "./hook-tools";
 
 // ── An operation as an MCP tool ──────────────────────────────────────────────
 
@@ -71,6 +79,7 @@ function jsonResource(uri: URL, payload: unknown) {
 // ── Server ───────────────────────────────────────────────────────────────────
 
 export function createServer(): McpServer {
+  wireDiagnostics(); // get_diagnostics asks the doctor, which loads only when it is asked
   const server = new McpServer(
     { name: "devcoach", version: VERSION },
     {
@@ -80,7 +89,8 @@ export function createServer(): McpServer {
         "Read coaching state with the get_briefing / get_onboarding / get_profile tools; the " +
         "devcoach:// resources expose the same data for clients that browse resources. " +
         "share_lesson hands a lesson to another person (text, link or file); import_lesson stores " +
-        "one they were given.",
+        "one they were given. If you have no devcoach skill to load, get_skill returns the " +
+        "coaching rules; get_diagnostics says why a lesson does or does not arrive.",
     },
   );
 
@@ -100,6 +110,30 @@ export function createServer(): McpServer {
       },
       async (args) => toolResult(await operation.run(args)),
     );
+  }
+
+  // ── Hook tools ─────────────────────────────────────────────────────────────
+  // Not operations: a client's `mcp_tool` hook entry calls them, the model never does. Listed
+  // only where such an entry exists (the plugin sets DEVCOACH_HOOK_TOOLS=1 in its .mcp.json).
+
+  if (hookToolsEnabled()) {
+    for (const tool of HOOK_TOOLS) {
+      server.registerTool(
+        tool.name,
+        {
+          title: tool.title,
+          description: hookToolDescription(tool),
+          inputSchema: hookToolInput,
+          annotations: {
+            title: tool.title,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+          },
+        },
+        (args) => ({ content: [txt(hookToolText(tool, args))] }),
+      );
+    }
   }
 
   // ── Resources ────────────────────────────────────────────────────────────

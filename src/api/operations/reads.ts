@@ -1,6 +1,8 @@
 // State reads: the briefing, the onboarding status, the profile. Operations and not only MCP
 // resources, because an operation's name resolves in every client (see ../state.ts).
 import { z } from "zod";
+import * as coach from "../../core/coach";
+import * as db from "../../core/db";
 import { defineOperation, fail, type OperationResult, ok, READ_ONLY } from "../operation";
 import { briefingPayload, onboardingPayload, type Payload, profilePayload } from "../state";
 import { wording } from "../transport";
@@ -53,4 +55,43 @@ export const getProfile = defineOperation({
   output: profileOutput,
   annotations: READ_ONLY,
   run: () => stateResult("get_profile", profilePayload()),
+});
+
+const topicConfidence = z.object({ topic: z.string(), confidence: z.number() });
+
+export const getStats = defineOperation({
+  name: "get_stats",
+  title: "Coaching Statistics",
+  description:
+    "Coaching statistics: how many lessons in all, today and in the last 7 days (the user's " +
+    "calendar days), in the last 24 hours (what the daily limit counts), how many were shared " +
+    "with the user, the five weakest and the five strongest topics, and whether a lesson is " +
+    "allowed right now.",
+  input: z.object({}),
+  output: z.object({
+    total_lessons: z.number().int(),
+    lessons_today: z.number().int(),
+    lessons_this_week: z.number().int(),
+    lessons_last_24h: z.number().int(),
+    imported_lessons: z.number().int(),
+    weakest_topics: z.array(topicConfidence),
+    strongest_topics: z.array(topicConfidence),
+    rate_limit: z.object({ allowed: z.boolean(), reason: z.string().nullable() }),
+  }),
+  annotations: READ_ONLY,
+  run() {
+    try {
+      return db.withConnection((conn) => {
+        const stats = coach.getStats(conn);
+        if (typeof stats.error === "string") return fail(`get_stats failed: ${stats.error}`);
+        const rate = coach.checkRateLimit(conn);
+        return ok({
+          ...stats,
+          rate_limit: { allowed: rate.allowed, reason: rate.reason ?? null },
+        });
+      });
+    } catch (err) {
+      return fail(`get_stats failed: ${err instanceof Error ? err.message : err}`, err);
+    }
+  },
 });

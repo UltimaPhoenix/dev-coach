@@ -159,10 +159,17 @@ export const getLessons = defineOperation({
   name: "get_lessons",
   title: "Get Lessons",
   description:
-    "Query the coaching lesson history. All filters combine. period defaults to all; " +
+    "Query the coaching lesson history, or fetch one lesson by lesson_id. All filters " +
+    "combine. period defaults to all; " +
     "date_from/date_to override period; limit caps results newest-first (0 = all). Each " +
     "timestamp is on the user's clock, with its UTC offset: its date is the user's date.",
   input: z.object({
+    lesson_id: z
+      .string()
+      .nullish()
+      .describe(
+        "One lesson by its id: the answer holds it alone, or nothing; no other filter applies",
+      ),
     period: z
       .enum(["today", "week", "month", "year", "all"])
       .nullish()
@@ -203,6 +210,11 @@ export const getLessons = defineOperation({
   annotations: READ_ONLY,
   run(args) {
     try {
+      if (args.lesson_id) {
+        const lessonId = args.lesson_id;
+        const lesson = db.withConnection((c) => db.getLessonById(c, lessonId));
+        return ok(lesson ? [lessonForModel(lesson)] : []);
+      }
       const lessons = db.withConnection((c) =>
         db.getLessons(c, {
           period: args.period,
