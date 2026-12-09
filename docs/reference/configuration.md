@@ -190,8 +190,8 @@ devcoach set nudge_every 10
 
 ### Environment variables {/* #environment-variables */}
 
-Every variable devcoach reads, and who it is for. Five more, used only by tests and by the plugin's and
-the extension's launcher, are folded under the table.
+Every variable devcoach reads, and who it is for. Two more, one used only by tests and one the Claude
+Code plugin sets for its own server, are folded under the table.
 
 <RefTable>
 
@@ -213,17 +213,14 @@ the extension's launcher, are folded under the table.
 </RefTable>
 
 <details>
-<summary>For tests and launchers: five more variables</summary>
+<summary>For tests and the plugin: two more variables</summary>
 
 <RefTable>
 
 | Variable | What it does | For |
 |---|---|---|
 | `DEVCOACH_CLAUDE_DIR` | Where the onboarding scan reads Claude Code's history: `~/.claude` and `~/.claude.json` by default, both inside this folder when it is set. Wins over `CLAUDE_CONFIG_DIR`. | tests |
-| `DEVCOACH_RUNTIME_DIR` | For the Claude Code plugin and the Gemini CLI extension: where their launcher installs its copy of devcoach. | tests |
-| `DEVCOACH_RUNTIME_SPEC` | For the same launcher: which package it installs (by default the version they pin). | tests |
-| `CLAUDE_PLUGIN_DATA` | Set by Claude Code for the plugin: its launcher installs devcoach in this folder. | Claude Code |
-| `DEVCOACH_LAUNCHER` | Set by the plugin's or the extension's launcher; `doctor` prints it as the runtime in use. | the launcher |
+| `DEVCOACH_HOOK_TOOLS=1` | Set by the Claude Code plugin for the server it starts: the server then also offers `hook_stop` and `hook_prompt`, the two tools the plugin's hooks call. Your agent never calls them. | the plugin |
 
 </RefTable>
 

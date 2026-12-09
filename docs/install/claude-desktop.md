@@ -33,14 +33,14 @@ entry in Claude Desktop's config ([side by side](#install)). Use one of the two.
 ## What you get here
 
 <Cards columns={3}>
-  <Card label="Yes" title="All 25 tools">
+  <Card label="Yes" title="All 31 tools">
     Claude can build your profile, save and find lessons, share them and run courses.
   </Card>
   <Card label="When you ask" title="Lessons">
     devcoach has no hooks in Claude Desktop, so no lesson comes on its own after a task.
   </Card>
-  <Card label="A prompt only" title="The devcoach skill">
-    Not installed here. Its rules reach Claude through the **devcoach_instructions** prompt, if you add it.
+  <Card label="A tool or a prompt" title="The devcoach skill">
+    Not installed here. Its rules reach Claude through the `get_skill` tool, or the **devcoach_instructions** prompt if you add it.
   </Card>
 </Cards>
 
@@ -194,7 +194,8 @@ Then ask for a lesson when you want one: *teach me something from what we just d
 
 Claude Desktop adds no MCP prompt to a conversation by itself. Add the **devcoach_instructions**
 prompt, titled *devcoach coaching instructions*, where your Claude Desktop lists MCP prompts. It hands
-Claude the devcoach skill and its reference files.
+Claude the devcoach skill and its reference files. Without it, Claude can read the same rules with
+the `get_skill` tool.
 
 :::
 

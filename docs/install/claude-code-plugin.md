@@ -1,7 +1,7 @@
 ---
 title: Claude Code plugin
 sidebar_label: Claude Code plugin
-description: Install devcoach in Claude Code with two commands. The plugin brings the MCP server, two coaching hooks, the devcoach skill and five slash commands.
+description: Install devcoach in Claude Code with two commands. The plugin brings the MCP server, two coaching hooks, the devcoach skill and six slash commands.
 keywords: [devcoach claude code plugin, claude code marketplace, claude code mcp server, claude code hooks, claude code skills]
 ---
 
@@ -11,10 +11,6 @@ import Terminal from "@site/src/components/Terminal";
 import cli from "@site/src/data/cli-output.json";
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
-
-export const oldNode = "devcoach plugin: the devcoach runtime is not available.\n  reason:   Node 22.22.0 is too old: devcoach needs Node 24 or newer (it uses the built-in node:sqlite). Upgrade Node (e.g. `brew upgrade node`), then restart.\n  node:     22.22.0 (needs ≥ 24) — ~/.nvm/versions/node/v22.22.0/bin/node\n  npm:      10.9.4\n  pinned:   devcoach 2.7.1\n  runtime:  ~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1 (not installed)\n  log:      ~/.claude/plugins/data/devcoach-ultimaphoenix/install.log\n";
-export const noNpm = "devcoach plugin: the devcoach runtime is not available.\n  reason:   `npm` was not found on the PATH this session uses. Install Node with npm (e.g. `brew install node`), then restart.\n  node:     24.22.3 (needs ≥ 24) — ~/.nvm/versions/node/v24.22.3/bin/node\n  npm:      not found on PATH\n  pinned:   devcoach 2.7.1\n  runtime:  ~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1 (not installed)\n  log:      ~/.claude/plugins/data/devcoach-ultimaphoenix/install.log\n  last lines of the log:\n    [2026-11-22T01:39:59.174Z] npm install devcoach@2.7.1\n";
-export const offline = "devcoach plugin: the devcoach runtime is not available.\n  reason:   could not install devcoach 2.7.1 from npm (network needed on first use). Log: ~/.claude/plugins/data/devcoach-ultimaphoenix/install.log\n  node:     24.22.3 (needs ≥ 24) — ~/.nvm/versions/node/v24.22.3/bin/node\n  npm:      10.9.4\n  pinned:   devcoach 2.7.1\n  runtime:  ~/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1 (not installed)\n  log:      ~/.claude/plugins/data/devcoach-ultimaphoenix/install.log\n  last lines of the log:\n    [2026-11-22T01:39:59.254Z] npm install devcoach@2.7.1\n    npm error code EAI_AGAIN\n    npm error syscall getaddrinfo\n    npm error errno EAI_AGAIN\n    npm error request to https://registry.npmjs.org/devcoach failed, reason: getaddrinfo EAI_AGAIN registry.npmjs.org\n    npm error A complete log of this run can be found in: ~/.npm/_logs/2026-11-22T01_39_59_321Z-debug-0.log\n";
 
 # Claude Code plugin
 
@@ -36,9 +32,9 @@ Around each turn they check whether a lesson is due.
 The devcoach skill: how to teach you. The hook's cue loads it.
 
   </Card>
-  <Card title="Five commands" to="#the-cli-next-to-the-plugin">
+  <Card title="Six commands" to="#the-cli-next-to-the-plugin">
 
-`/devcoach:setup`, `:ui`, `:share`, `:import`, `:course`.
+`/devcoach:setup`, `:doctor`, `:ui`, `:share`, `:import`, `:course`.
 
   </Card>
 </Cards>
@@ -48,9 +44,10 @@ agents: [what each agent gets](./index.md#what-each-agent-gets).
 
 ## You need
 
-- **Node.js 24 or newer** with npm, on the PATH Claude Code uses (`node --version`).
-- **The network on the first start** and once after each update, to download devcoach from npm.
-- **Claude Code on this computer.** Cloud sessions (claude.ai/code) do not load your plugins.
+- **Node.js 24 or newer** on the PATH Claude Code is started with (`node --version`). The plugin
+  holds devcoach itself: it needs no npm and downloads nothing when it starts.
+- **Claude Code 2.1.163 or newer, on this computer.** Cloud sessions (claude.ai/code) do not load
+  your plugins.
 
 ## Install
 
@@ -120,38 +117,35 @@ Code at the folder (the zip carries its own marketplace, named `devcoach`):
 /plugin install devcoach@devcoach
 ```
 
-The zip stands in for the marketplace only. It holds the plugin's files and launcher, so on its first
-start the plugin still downloads devcoach from npm once: there is no offline install for the plugin.
+The zip holds the whole plugin, devcoach included: the plugin downloads nothing when it starts.
 Claude Code runs the plugin from that folder, so keep it. To update, unzip the next release into the
-same folder and run `/reload-plugins`. Its data folder is `~/.claude/plugins/data/devcoach-devcoach`.
+same folder and run `/reload-plugins`.
 
 </details>
 
 ## Check it worked
 
-Type **`/devcoach:setup`** in Claude Code. It checks that devcoach can run on this machine and that
-its server is connected, then sets up your profile ([First run](#first-run)). Run it again any time:
-it tells you what is already in place.
+Type **`/devcoach:setup`** in Claude Code. It checks that devcoach's server is connected, then sets
+up your profile ([First run](#first-run)). Run it again any time: it tells you what is already in
+place. **`/devcoach:doctor`** shows the whole diagnosis: the server, Node, the wiring, the database
+and the pacing.
 
-From a terminal (macOS or Linux), you can ask the plugin's [launcher](#what-it-set-up) directly:
+From a terminal (macOS or Linux), the plugin's own devcoach prints the same report:
 
 ```bash
 plugin=$(ls -d ~/.claude/plugins/cache/ultimaphoenix/devcoach/*/ | sort -V | tail -1)
-CLAUDE_PLUGIN_DATA=~/.claude/plugins/data/devcoach-ultimaphoenix \
-  node "${plugin}scripts/launch.mjs" doctor
+node "${plugin}dist/bin.js" doctor
 ```
 
 <Terminal
-  command="node …/scripts/launch.mjs doctor"
+  command="node …/dist/bin.js doctor"
   output={cli.doctorPlugin}
-  caption="Right after install, home shown as ~. Runtime names the plugin's own copy of devcoach; the hooks and the skill come from the plugin."
+  caption="Right after install, home shown as ~. The server, the hooks and the skill all come from the plugin."
 />
 
 The first line picks the newest version (Claude Code keeps the previous one for a while after an
-update). `CLAUDE_PLUGIN_DATA` names the plugin's data folder: without it, a launcher started from a
-terminal installs a second copy of devcoach inside the plugin folder. Beta channel: use
-`ultimaphoenix-beta` in place of `ultimaphoenix` in both paths. Zip install: run the
-`scripts/launch.mjs` in your unzipped `plugin/` folder, with `devcoach-devcoach` as the data folder.
+update). Beta channel: use `ultimaphoenix-beta` in place of `ultimaphoenix`. Zip install: run
+`dist/bin.js` in your unzipped `plugin/` folder.
 
 ## First run
 
@@ -164,12 +158,13 @@ on something that task touched. The pace is yours to set:
 [Coaching in your agent](../usage/coaching.md).
 
 **You're set.** The rest of this page is for later:
-[what the install changed](#what-it-set-up), [updating](#updating), [removing](#remove),
-[fixes](#troubleshooting) and [the command line](#the-cli-next-to-the-plugin).
+[what the install changed](#what-it-set-up), [what each client gets](#full-mcp),
+[updating](#updating), [removing](#remove), [fixes](#troubleshooting) and
+[the command line](#the-cli-next-to-the-plugin).
 
 ## What it set up
 
-Claude Code keeps the plugin in two folders of its own. Your lessons live apart from both:
+Claude Code keeps the plugin in a folder of its own. Your lessons live apart from it:
 
 <FileTree
   root="~/"
@@ -177,27 +172,40 @@ Claude Code keeps the plugin in two folders of its own. Your lessons live apart 
     { name: ".claude/plugins/", children: [
       { name: "cache/ultimaphoenix/devcoach/", children: [
         { name: "<version>/", note: "the plugin, one folder per version", children: [
-          { name: ".mcp.json", note: "starts the MCP server through the launcher" },
-          { name: "hooks/hooks.json", note: "the Stop and UserPromptSubmit hooks, same launcher" },
-          { name: "commands/", note: "the five slash commands" },
+          { name: ".mcp.json", note: "starts the MCP server: node dist/bin.js mcp" },
+          { name: "hooks/hooks.json", note: "the Stop and UserPromptSubmit hooks: two calls on that server" },
+          { name: "commands/", note: "the six slash commands" },
           { name: "skills/devcoach/", note: "the devcoach skill and its references" },
-          { name: "scripts/launch.mjs", note: "the launcher: installs devcoach once, then runs it" },
-          { name: "package.json", note: "pins the devcoach version it installs" },
+          { name: "dist/bin.js", note: "devcoach itself, in one file" },
+          { name: "assets/", note: "what devcoach reads when it runs: the dashboard's files, the skill" },
         ] },
-      ] },
-      { name: "data/devcoach-ultimaphoenix/", note: "the plugin's data folder, kept across updates", children: [
-        { name: "runtime/<version>/", note: "devcoach itself, downloaded from npm on the first start" },
-        { name: "install.log", note: "npm's output from that download" },
       ] },
     ] },
     { name: ".devcoach/", note: "your lessons: coaching.db, the notebook, courses/. Kept when you update, clean up or remove the plugin" },
   ]}
-  caption="Where the plugin and your data live. Deleting the data folder only removes the downloaded copy of devcoach."
+  caption="Where the plugin and your data live."
 />
 
-The plugin is configuration plus a small launcher. Every hook run and server start goes through the
-launcher, which runs the pinned devcoach with `node`, with no `npx` start each time. How the hooks
-decide: [How it works](../how-it-works.md). Your data: [Privacy & security](../reference/privacy.md).
+The plugin holds devcoach itself. Claude Code starts the server with `node` from that folder, and
+nothing is installed or downloaded when it runs. The two hooks are calls on the running server, so no
+process starts on a turn. How the hooks decide: [How it works](../how-it-works.md). Your data:
+[Privacy & security](../reference/privacy.md).
+
+## Everything through the plugin {/* #full-mcp */}
+
+The plugin is a full-MCP setup: one install brings the server, the devcoach skill, the pacing hooks,
+the dashboard and the diagnosis, and your agent reaches all of it through the server's tools. You
+need no `devcoach` command on your PATH and no `devcoach install`. Ask in words for what the command
+line would do: *open the devcoach dashboard*, *back up devcoach to ~/devcoach-backup.zip*.
+
+What each client gets from this setup:
+
+| Client | What it gets |
+|---|---|
+| **Claude Code**, in the terminal | Everything above. Claude Code in the VS Code extension and in the desktop app's Code tab is expected to behave the same; neither is verified |
+| **Gemini CLI** *(beta)* | The same devcoach, in the [extension](./gemini-cli.md). Its hooks start a command on each turn, because Gemini CLI has command hooks only |
+| **Codex CLI** *(beta)* | It can load the same plugin, but this is not verified end to end: use [`devcoach install --codex`](./codex.md) |
+| **Claude Desktop chat** (the [`.mcpb` extension](./claude-desktop.md)), **Cursor** and other MCP-only clients | The tools only. These clients have no hooks, so there is no pacing: no lesson is cued, and one comes only when you ask. The `get_skill` tool gives such a client the coaching rules |
 
 ## Update {/* #updating */}
 
@@ -216,16 +224,15 @@ release). Two ways to stay current:
 claude plugin update devcoach@ultimaphoenix
 ```
 
-After an update, the plugin's next start downloads the new devcoach version from npm once.
 Refreshing the marketplace listing alone does not update the plugin: from a shell,
 `claude plugin marketplace update` with no name leaves installed plugins at their current versions.
 
 <details>
 <summary>Installed it from <code>UltimaPhoenix/dev-coach</code> earlier?</summary>
 
-Older docs showed `/plugin marketplace add UltimaPhoenix/dev-coach`. That path still works, but it
-tracks the repository's `main` branch instead of a pinned release and only ever contains devcoach.
-Move over once:
+Older docs showed `/plugin marketplace add UltimaPhoenix/dev-coach`. That marketplace no longer
+installs or updates the plugin: the plugin is built at each release, and the repository holds its
+sources only. Move over once:
 
 ```text title="Type in Claude Code"
 /plugin uninstall devcoach@devcoach
@@ -243,8 +250,7 @@ Move over once:
 ```
 
 (From a shell: `claude plugin uninstall devcoach@ultimaphoenix`.) Claude Code removes the server,
-hooks, commands and skill, and, once devcoach is installed nowhere else, deletes the plugin's data
-folder (the shell command's `--keep-data` keeps it). The cache folder goes in a clean-up 14 days later.
+hooks, commands and skill. The cache folder goes in a clean-up 14 days later.
 
 Your lessons, profile, notebook and courses stay in `~/.devcoach/`. To delete them too (back up first
 with `npx -y devcoach backup` if you might come back), run this; it asks before deleting:
@@ -257,63 +263,36 @@ npx -y devcoach uninstall --claude-code --data
 
 ### `plugin:devcoach:devcoach` failed to connect to MCP server
 
-Claude Code could not start devcoach's server. The same causes make the hooks show a notice,
-*devcoach is not running*, at most once a day and without interrupting your work. Run
-**`/devcoach:setup`**: its first step prints the reason.
+Claude Code could not start devcoach's server. When the session starts, the plugin says so once,
+*🎓 devcoach is not running. … Run /devcoach:doctor.* (the dots stand for the reason Claude Code
+gives), and Claude Code shows a hook error of its own on each turn until the server runs. Type
+**`/devcoach:doctor`**: with no server to ask, it runs the plugin's own devcoach from the shell and
+shows what that prints.
 
-| The reason | Fix |
+| What `/devcoach:doctor` shows | Fix |
 |---|---|
-| `Node 22.x is too old` | Install Node 24 or newer, then restart Claude Code. With a version manager, make 24 the **default**: Claude Code uses the `node` on its own PATH, not your shell's current pick |
-| `` `npm` was not found `` | Install Node with npm (`brew install node`), then restart |
-| `could not install devcoach … from npm`, or `… took longer than 180 s` | The first start needs the network; `install.log` shows why (a proxy, no connection). Restart once online |
-| `devcoach … could not start` | An incomplete copy is removed and reinstalled on the next start. If the reason comes back, start over (below) |
-
-<details>
-<summary>What does the launcher's whole diagnosis look like?</summary>
-
-The [terminal check](#check-it-worked) prints it, for example:
-
-<Tabs>
-<TabItem value="node" label="Node too old" default>
-
-<Terminal command="node …/scripts/launch.mjs doctor" output={oldNode} />
-
-</TabItem>
-<TabItem value="npm" label="npm missing">
-
-<Terminal command="node …/scripts/launch.mjs doctor" output={noNpm} />
-
-</TabItem>
-<TabItem value="network" label="No network">
-
-<Terminal command="node …/scripts/launch.mjs doctor" output={offline} />
-
-</TabItem>
-</Tabs>
-
-</details>
+| `node` was not found | Install Node 24 or newer, then restart Claude Code |
+| `devcoach <version> needs Node 24 or newer … this is Node 22.x at …` | Install Node 24 or newer, then restart Claude Code. With a version manager, make 24 the **default**: Claude Code uses the `node` on its own PATH, not your shell's current pick |
+| The report, with no line about Node | Open `/mcp`, reconnect `plugin:devcoach:devcoach` and read the error shown there, or restart Claude Code |
 
 After a fix, reconnect without restarting: `/mcp` → `plugin:devcoach:devcoach` → *Reconnect*. For
 the full story of one failed start, run `claude --debug` and read `~/.claude/debug/<session-id>.txt`:
 the server's own error line is in there.
 
-Still stuck? Start over from a clean copy; `~/.devcoach/` is not touched
+Still stuck? Reinstall the plugin; `~/.devcoach/` is not touched
 ([What it set up](#what-it-set-up)):
 
-```bash
-# delete the plugin's downloaded copy of devcoach; the next start downloads it again
-rm -rf ~/.claude/plugins/data/devcoach-ultimaphoenix
+```text title="Type in Claude Code"
+/plugin uninstall devcoach@ultimaphoenix
+/plugin install devcoach@ultimaphoenix
 ```
-
-(Beta channel: `devcoach-ultimaphoenix-beta`; zip install: `devcoach-devcoach`.) Then `/mcp` →
-*Reconnect*.
 
 ### Coaching never starts
 
 Run `/devcoach:setup` first. When all is in place, the pace is quiet on purpose: by default a lesson
 is cued after about ten interactions in a chat session, at most two a day and at least four hours
-apart (each a [setting](../reference/configuration.md)). The [terminal check](#check-it-worked)
-ends with a verdict on the next stop. Anything else:
+apart (each a [setting](../reference/configuration.md)). `/devcoach:doctor` ends with a verdict on
+the next stop. Anything else:
 [Troubleshooting](../troubleshooting.md).
 
 ## The CLI next to the plugin
@@ -331,7 +310,8 @@ and `doctor` without a Claude session. The plugin does not add it to your PATH. 
 - `/devcoach:share [last | <id> | about <topic>] [as link|file]` and `/devcoach:import <code or link>`
   for [sharing lessons](../usage/sharing.md),
 - `/devcoach:course [last | a few words of the lesson's title | a concept] [continue]` for a
-  [step-by-step course](../usage/courses.md).
+  [step-by-step course](../usage/courses.md),
+- `/devcoach:doctor` for the diagnosis `devcoach doctor` prints.
 
 Claude runs them with the plugin's own copy of devcoach.
 

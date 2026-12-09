@@ -54,8 +54,7 @@ Keep PRs focused. A change that fixes a bug and adds a feature should be two PRs
 
 - `develop` is the integration branch: every PR targets it, and each merge publishes a **canary**
   (`npx -y devcoach@next`, docs at `/next/`).
-- `main` only receives releases and is always the last published version (the Claude Code
-  self-marketplace installs from it).
+- `main` only receives releases and is always the last published version.
 - A release is one click: run the **CI** workflow (*Run workflow* → patch / minor / major) on
   `develop`. CI bumps the version on `develop`, tags it, fast-forwards `main`, then publishes to npm via
   **OIDC provenance**, attaches the `.mcpb` + plugin zips to a GitHub Release, and updates the Homebrew

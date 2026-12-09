@@ -64,7 +64,7 @@ Each release, change by change, is on [What's new](./news.md).
 <Stop entry="Windows, in one line" title="Windows" to="/install/windows">A one-line installer, and Scoop (beta).</Stop>
 <Stop entry="The lesson card comes in devcoach's teal" title="Lesson card formats" to="/usage/coaching#choosing-how-the-card-looks">A quote in devcoach's teal; four formats to choose from.</Stop>
 <Stop entry="Choose the language of lessons and courses: language" title="Your language, your dates" to="/usage/coaching#choosing-the-language-of-lessons-and-courses">Lessons and courses in the language you choose; days on your calendar.</Stop>
-<Stop when="exploring" status="exploring" title="Ideas" to="#exploring">A learning path; a course when a topic keeps coming back; a 3.0 that is CLI only or MCP only.</Stop>
+<Stop when="exploring" status="exploring" title="Ideas" to="#exploring">A learning path; a course when a topic keeps coming back; devcoach as a CLI alone.</Stop>
 </Timeline>
 
 **In progress:** in the Claude Desktop chat, the lesson card drawn by devcoach itself, in the format
@@ -90,10 +90,11 @@ lesson, or starts one when you ask. The idea is to offer one by itself when the 
 getting ❌.
 
 </Card>
-<Card title="3.0: CLI only, or MCP only">
+<Card title="A CLI alone, with no MCP server">
 
-Today devcoach needs both an MCP server and a CLI. The idea for a 3.0 is to offer either one alone:
-all CLI, or all MCP for agents that support the MCP protocol's extensions.
+With the [Claude Code plugin](./install/claude-code-plugin.md#full-mcp), devcoach already runs as an
+MCP server alone, with no command line to install. The idea is the other half: all CLI, for an agent
+that runs commands and has no MCP server to start.
 
 </Card>
 </Cards>

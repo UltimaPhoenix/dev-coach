@@ -14,14 +14,14 @@ import TabItem from "@theme/TabItem";
 ## What you get here
 
 <Cards columns={3}>
-  <Card label="Yes" title="All 25 tools">
+  <Card label="Yes" title="All 31 tools">
     Your agent can build your profile, save and find lessons, share them and run courses.
   </Card>
   <Card label="When you ask" title="Lessons">
     devcoach has no hooks in these agents, so no lesson comes on its own after a task.
   </Card>
-  <Card label="A prompt only" title="The devcoach skill">
-    Not installed here. Its rules reach the agent through the **devcoach_instructions** prompt, if your agent lists MCP prompts.
+  <Card label="A tool or a prompt" title="The devcoach skill">
+    Not installed here. Its rules reach the agent through the `get_skill` tool, or the **devcoach_instructions** prompt if your agent lists MCP prompts.
   </Card>
 </Cards>
 
@@ -177,7 +177,7 @@ Without `mcp`, devcoach prints its list of commands and exits, and the client ha
 ## Check it worked
 
 Ask your agent: *which devcoach tools do you have?* It should name tools such as `get_briefing`,
-`log_lesson` and `submit_feedback` (25 in all). Then say *set up devcoach* ([First run](#first-run)).
+`log_lesson` and `submit_feedback` (31 in all). Then say *set up devcoach* ([First run](#first-run)).
 
 - **Zed** shows a dot next to devcoach in Settings → AI → MCP Servers: green, with the tooltip
   *Server is active*, when it runs.
@@ -194,7 +194,8 @@ does by default).
 
 If your agent supports MCP prompts (Cursor and Zed do), add the **devcoach_instructions** prompt,
 titled *devcoach coaching instructions*, where your agent lists MCP prompts. It hands your agent the
-devcoach skill and its reference files.
+devcoach skill and its reference files. Without it, your agent can read the same rules with the
+`get_skill` tool.
 
 :::
 

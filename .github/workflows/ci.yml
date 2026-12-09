@@ -16,8 +16,7 @@ run-name: >-
 
 # Branching model: `develop` is the integration branch (every PR, Dependabot, screenshots);
 # `main` only ever receives release commits, fast-forwarded by the bump job, so it is always the
-# last release — which matters because the self-marketplace (`/plugin marketplace add
-# UltimaPhoenix/dev-coach`) clones the default branch. Four scenarios:
+# last release. Four scenarios:
 #  1. Push to develop / pull request → lint + typecheck + test + build + sonar + the Windows job
 #     (install.ps1 end to end); a green push to develop also publishes a canary (npm dist-tag
 #     `next` + rolling GitHub prerelease `next`)
@@ -376,8 +375,8 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json mcpb/manifest.json server.json \
-            plugin/.claude-plugin/plugin.json plugin/skills/devcoach/SKILL.md plugin/package.json \
-            gemini-extension/gemini-extension.json gemini-extension/package.json \
+            plugin/.claude-plugin/plugin.json plugin/skills/devcoach/SKILL.md \
+            gemini-extension/gemini-extension.json \
             gemini-extension/skills/devcoach/SKILL.md \
             .claude-plugin/marketplace.json plugin/LICENSE gemini-extension/LICENSE
           # [skip ci] so neither the branch pushes nor the tag push (all made with a real

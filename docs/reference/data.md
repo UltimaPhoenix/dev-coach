@@ -46,10 +46,6 @@ Your coaching data lives in `~/.devcoach/`: a SQLite database (`coaching.db`), t
         </>
       ),
     },
-    {
-      name: "gemini-ext/",
-      note: "Gemini CLI extension only: the copy of devcoach it installs and runs. Not in backups.",
-    },
   ]}
 />
 

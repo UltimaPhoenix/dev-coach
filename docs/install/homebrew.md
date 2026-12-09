@@ -20,10 +20,10 @@ Code and Claude Desktop:
 
 <Cards columns={3}>
   <Card label="Automatic lessons" title="Claude Code">
-    Two hooks bring a lesson when one is due after a task, with the devcoach skill and all 25 tools.
+    Two hooks bring a lesson when one is due after a task, with the devcoach skill and all 31 tools.
   </Card>
   <Card label="Lessons on request" title="Claude Desktop">
-    All 25 tools. Say *set up devcoach* once, then ask for a lesson when you want one.
+    All 31 tools. Say *set up devcoach* once, then ask for a lesson when you want one.
   </Card>
   <Card label="In your terminal" title="The devcoach command">
     The command line, and `devcoach ui` for the web dashboard. No `npx` prefix.
