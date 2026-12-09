@@ -22,13 +22,22 @@ import { FLAVOURS } from "./lib/plugin-flavours.mjs";
 import { root, version } from "./lib/self-contained.mjs";
 import { devcoachEntry, MARKETPLACE_DESCRIPTION, MARKETPLACE_OWNER } from "./marketplace-entry.mjs";
 
-// Collect files into flat { "archive/path": Uint8Array } maps (fflate's zipSync shape).
+// A file the plugin runs by name (the cli flavour's bin/devcoach-cli) must come out of the zip
+// executable: fflate writes the Unix mode when told the entry was made on Unix (`os: 3`).
+const EXECUTABLE = { os: 3, attrs: (0o100755 << 16) >>> 0 };
+
+// Collect files into flat { "archive/path": bytes } maps (fflate's zipSync shape); a file that
+// is executable on disk is `[bytes, options]`, so that it still is after `unzip`.
 const collect = (absDir, archiveDir, into) => {
   for (const entry of readdirSync(absDir).sort()) {
     const abs = join(absDir, entry);
     const arc = archiveDir ? `${archiveDir}/${entry}` : entry;
-    if (statSync(abs).isDirectory()) collect(abs, arc, into);
-    else into[arc] = new Uint8Array(readFileSync(abs));
+    const stat = statSync(abs);
+    if (stat.isDirectory()) collect(abs, arc, into);
+    else {
+      const bytes = new Uint8Array(readFileSync(abs));
+      into[arc] = stat.mode & 0o111 ? [bytes, EXECUTABLE] : bytes;
+    }
   }
   return into;
 };

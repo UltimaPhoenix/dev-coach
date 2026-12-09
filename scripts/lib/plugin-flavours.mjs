@@ -10,8 +10,14 @@
 //          starts a stdio server lazily and a hook does not start one; and .mcp.json names the
 //          plugin's folder as Codex does, `${PLUGIN_ROOT}` (it sets CLAUDE_PLUGIN_ROOT for hook
 //          commands only), with no hook tools to list.
-//   cli    no server: the skill written for the CLI transport, command hooks, a `devcoach` shim
-//          on the PATH. Its files live in plugin-flavours/cli/ (see FLAVOURS.cli.needs).
+//   cli    no server at all: the agent runs devcoach's operations as shell commands. Its folder
+//          (plugin-flavours/cli/) brings command hooks on the bundle that name the setup
+//          (`--transport cli`), the command the model types, `bin/devcoach-cli` (Claude Code
+//          puts a plugin's bin/ on the shell tool's PATH, but LAST, so the command has a name
+//          no other devcoach answers to), and a hooks module of its own: it paints the card
+//          like the others, learns the lesson format from that command's answers, and has no
+//          watchdog, there being no server to watch. The skill is written for the CLI
+//          transport under that command's name.
 //
 // The slash commands are written per flavour from one source (assets/commands/*.md, see
 // plugin-commands.mjs): `commands` says which tools run an operation there, and in one sentence
@@ -39,6 +45,16 @@ const asMcpTools = (plugin) => ({
     "tool with the arguments given.",
 });
 
+// Where the operations are shell commands: one rule covers `<command> api` and whatever follows,
+// and no other command of the bundle (see API_PERMISSION_RULE in src/cli/cli-setup.ts).
+const asShellCommand = (command) => ({
+  tools: () => [`Bash(${command} api *)`],
+  how:
+    `Each operation named below is the shell command \`${command} api <operation>\`: run it ` +
+    "with its arguments as ONE JSON object in single quotes (an apostrophe inside is written " +
+    "`'\\''`), and read its answer in the `result` of the one JSON object it prints.",
+});
+
 export const FLAVOURS = {
   mcp: {
     name: "devcoach",
@@ -62,19 +78,19 @@ export const FLAVOURS = {
     name: "devcoach-cli",
     dir: "devcoach-cli",
     transport: "cli",
+    // The command the skill, the cues and the slash commands name (bin/devcoach-cli).
+    command: "devcoach-cli",
     overlay: "plugin-flavours/cli",
-    drop: [".mcp.json", "hooks/hooks.json"],
-    // What the flavour cannot be built without: its hooks (command hooks on the bundle), the
-    // shim that puts `devcoach` on the Bash tool's PATH, and how the skill calls an operation.
+    // No server, so nothing that needs one: the MCP entry, the hooks that call it, and the
+    // hooks module that watches it (the flavour's own module takes its place).
+    drop: [".mcp.json", "hooks/hooks.json", "skills/devcoach/hooks/register.tsx"],
     needs: [
       "plugin-flavours/cli/hooks/hooks.json",
-      "plugin-flavours/cli/bin/devcoach",
+      "plugin-flavours/cli/bin/devcoach-cli",
+      "plugin-flavours/cli/skills/devcoach/hooks/register-cli.tsx",
       "assets/transports/cli.md",
     ],
-    // To fill in with the files above: `{ tools: (operation) => [...], how: "…" }` — what a
-    // command may run without asking to reach an operation through the shell, and the one
-    // sentence that says how (see asMcpTools). Until then the flavour does not build.
-    commands: null,
+    commands: asShellCommand("devcoach-cli"),
   },
 };
 
@@ -120,7 +136,7 @@ export function assemblePlugin(flavour, bundle, out) {
   if (flavour.overlay) cpSync(join(root, flavour.overlay), out, { recursive: true });
 
   writeCommands(flavour, join(out, "commands"));
-  for (const file of readSkillFiles(flavour.transport)) {
+  for (const file of readSkillFiles(flavour.transport, flavour.command)) {
     const path = join(out, "skills", "devcoach", ...file.path.split("/"));
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, file.content);

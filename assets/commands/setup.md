@@ -1,7 +1,9 @@
 ---
 description: Check that devcoach is running and set up (or redo) your coaching profile
 argument-hint: "[redo]"
+<!-- devcoach:only mcp -->
 tools: Bash(node:*)
+<!-- devcoach:end -->
 operations: get_onboarding, complete_onboarding, preview_deep_scan, get_profile
 ---
 
@@ -21,6 +23,12 @@ Set up devcoach, in this order, stopping at the first step that fails:
    - Otherwise the runtime is fine: tell the user to run `/mcp`, reconnect
      `plugin:devcoach:devcoach` (or restart Claude Code), then run `/devcoach:setup` again;
      `/devcoach:doctor` shows the whole diagnosis. Stop.
+<!-- devcoach:end -->
+<!-- devcoach:only cli -->
+1. **Command.** Step 2 is the first devcoach command of this session. If the shell cannot start
+   it (`node` not found), or it prints one sentence saying this Node is older than 24, show the
+   user that reason, verbatim: devcoach needs Node 24 or newer on the PATH Claude Code was
+   started with. Stop. `/devcoach:doctor` shows the whole diagnosis.
 <!-- devcoach:end -->
 2. **Profile.** Run `get_onboarding`.
    - `knowledge_ready` or `notebook_ready` is false, or $ARGUMENTS is `redo`: follow the devcoach

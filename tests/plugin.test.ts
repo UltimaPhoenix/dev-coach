@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +19,7 @@ import {
   composeCommand,
   readCommandSources,
 } from "../scripts/lib/plugin-commands.mjs";
-import { FLAVOURS } from "../scripts/lib/plugin-flavours.mjs";
+import { FLAVOURS, flavourNamed } from "../scripts/lib/plugin-flavours.mjs";
 import { OPERATIONS } from "../src/api/operations";
 import { HOOK_TOOLS } from "../src/mcp/hook-tools";
 import { readSkill } from "../src/skill";
@@ -143,9 +144,57 @@ describe("claude code plugin packaging", () => {
     rmSync(dist, { recursive: true, force: true });
   });
 
+  // The cli flavour brings a command the model types by name, so its zips must give it back
+  // executable: fflate writes no Unix mode unless told the entry comes from Unix.
+  it("the cli flavour's zips keep its command executable, in both layouts", () => {
+    const dist = mkdtempSync(join(tmpdir(), "devcoach-cli-zip-"));
+    execFileSync(
+      process.execPath,
+      [join(root, "scripts", "build-plugin-zip.mjs"), "--flavour", "cli"],
+      { env: { ...process.env, DEVCOACH_DIST_PLUGIN: dist }, stdio: "pipe" },
+    );
+    const version = readJson("package.json").version;
+    /** The Unix mode each entry of a zip carries in its central directory (0 when it has none). */
+    const modes = (name: string): Map<string, number> => {
+      const zip = readFileSync(join(dist, name));
+      const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+      let at = zip.readUInt32LE(end + 16);
+      const found = new Map<string, number>();
+      for (let i = 0; i < zip.readUInt16LE(end + 10); i++) {
+        const nameLength = zip.readUInt16LE(at + 28);
+        const madeOnUnix = zip.readUInt16LE(at + 4) >> 8 === 3;
+        found.set(
+          zip.toString("utf8", at + 46, at + 46 + nameLength),
+          madeOnUnix ? zip.readUInt32LE(at + 38) >>> 16 : 0,
+        );
+        at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+      }
+      return found;
+    };
+    const archive = modes(`devcoach-cli-plugin-archive-${version}.zip`);
+    expect((archive.get("bin/devcoach-cli") ?? 0) & 0o111).toBe(0o111);
+    expect((archive.get("hooks/hooks.json") ?? 0) & 0o111).toBe(0); // a file is not a command
+    expect(archive.has(".mcp.json")).toBe(false);
+    const offline = modes(`devcoach-cli-plugin-${version}.zip`);
+    expect((offline.get("plugin/bin/devcoach-cli") ?? 0) & 0o111).toBe(0o111);
+    // …and a real `unzip` gives the command back runnable
+    if (process.platform !== "win32") {
+      const out = join(dist, "unzipped");
+      const zip = join(dist, `devcoach-cli-plugin-archive-${version}.zip`);
+      execFileSync("unzip", ["-q", zip, "-d", out], { stdio: "pipe" });
+      expect(statSync(join(out, "bin", "devcoach-cli")).mode & 0o111).not.toBe(0);
+      const listed = execFileSync(join(out, "bin", "devcoach-cli"), ["api"], {
+        env: { ...process.env, DEVCOACH_DIR: join(dist, "data") },
+        encoding: "utf8",
+      });
+      expect(listed).toContain("devcoach-cli api --json [<operation>]");
+    }
+    rmSync(dist, { recursive: true, force: true });
+  });
+
   // One bundle, several wirings (scripts/lib/plugin-flavours.mjs). `mcp` is plugin/ as it is;
-  // `codex` lays command hooks over it; `cli` waits for its files and must say so.
-  it("build-plugin.mjs builds a flavour per --flavour, and refuses one that is not filled in", () => {
+  // `codex` lays command hooks over it; `cli` has no server at all.
+  it("build-plugin.mjs builds a flavour per --flavour, and refuses one whose files are missing", () => {
     const dist = mkdtempSync(join(tmpdir(), "devcoach-flavours-"));
     const build = (...flavours: string[]) =>
       execFileSync(
@@ -181,26 +230,65 @@ describe("claude code plugin packaging", () => {
       args: ["${PLUGIN_ROOT}/dist/bin.js", "mcp"],
     });
 
-    let refusal = "";
-    try {
-      build("cli");
-    } catch (err) {
-      refusal = String((err as { stderr?: string }).stderr);
+    // The flavour with no server: nothing that needs one is in it, and what it has instead is.
+    build("cli");
+    const cli = (...p: string[]) => join(dist, "devcoach-cli", ...p);
+    expect(json("devcoach-cli", ".claude-plugin", "plugin.json")).toMatchObject({
+      name: "devcoach-cli",
+      version,
+    });
+    for (const gone of [".mcp.json", "skills/devcoach/hooks/register.tsx"])
+      expect(existsSync(cli(gone)), gone).toBe(false);
+    expect(json("devcoach-cli", "hooks", "hooks.json")).toEqual(
+      readJson("plugin-flavours", "cli", "hooks", "hooks.json"),
+    );
+    // its command, executable, and the hooks module that reads that command's answers
+    if (process.platform !== "win32")
+      expect(statSync(cli("bin", "devcoach-cli")).mode & 0o111).not.toBe(0);
+    for (const file of ["register-cli.tsx", "paint.tsx", "card.ts"])
+      expect(existsSync(cli("skills", "devcoach", "hooks", file)), file).toBe(true);
+    // the skill and every slash command name that one command, and pre-approve it alone
+    expect(readFileSync(cli("skills", "devcoach", "SKILL.md"), "utf8")).toBe(
+      readSkill("cli", "devcoach-cli"),
+    );
+    for (const file of readdirSync(cli("commands"))) {
+      const command = readFileSync(cli("commands", file), "utf8");
+      expect(command, file).toMatch(/^allowed-tools: Bash\(devcoach-cli api \*\)$/m);
+      expect(command, file).toContain("the shell command `devcoach-cli api <operation>`");
+      expect(command, file).not.toMatch(/mcp__|\bMCP\b|\/devcoach:|Bash\(node/);
     }
-    const needs = [
+    // the bundle answers under that name: the command, and a hook that is told the setup
+    const env = { ...process.env, DEVCOACH_DIR: join(dist, "data"), NO_COLOR: "1" };
+    if (process.platform !== "win32") {
+      const listed = execFileSync(cli("bin", "devcoach-cli"), ["api"], { env, encoding: "utf8" });
+      expect(listed).toContain("devcoach-cli api <operation> [<json-arguments> | -]");
+    }
+    const stop = json("devcoach-cli", "hooks", "hooks.json").hooks.Stop[0].hooks[0];
+    const cue = execFileSync(
+      process.execPath,
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: Claude Code's plugin-root placeholder
+      stop.args.map((arg: string) => arg.replace("${CLAUDE_PLUGIN_ROOT}", cli())),
+      {
+        env,
+        encoding: "utf8",
+        input: JSON.stringify({ session_id: "s", permission_mode: "default" }),
+      },
+    );
+    expect(JSON.parse(cue).hookSpecificOutput.additionalContext).toContain(
+      "run `devcoach-cli api get_onboarding`",
+    );
+
+    // A flavour whose files are not all there says which, and builds nothing.
+    const flavours = FLAVOURS as Record<string, { needs: string[] }>;
+    const needs = flavours.cli?.needs ?? [];
+    expect(needs).toEqual([
       "plugin-flavours/cli/hooks/hooks.json",
-      "plugin-flavours/cli/bin/devcoach",
+      "plugin-flavours/cli/bin/devcoach-cli",
+      "plugin-flavours/cli/skills/devcoach/hooks/register-cli.tsx",
       "assets/transports/cli.md",
-    ];
-    const missing = needs.filter((path) => !existsSync(join(root, path)));
-    if (!FLAVOURS.cli.commands) missing.push("FLAVOURS.cli.commands");
-    if (missing.length) {
-      expect(refusal).toContain("the 'cli' plugin flavour is not filled in yet");
-      for (const path of missing) expect(refusal).toContain(path);
-    } else {
-      expect(json("devcoach-cli", ".claude-plugin", "plugin.json").name).toBe("devcoach-cli");
-      expect(existsSync(join(dist, "devcoach-cli", ".mcp.json"))).toBe(false);
-    }
+    ]);
+    for (const path of needs) expect(existsSync(join(root, path)), path).toBe(true);
+    expect(() => flavourNamed("cli")).not.toThrow();
     rmSync(dist, { recursive: true, force: true });
   });
 
@@ -383,9 +471,12 @@ describe("claude code plugin packaging", () => {
       commands: { tools: (operation: string) => [`Bash(devcoach api ${operation}:*)`], how: "HOW" },
     };
     const written = composeCommand(source, shell);
+    // `node` is pre-approved only where a command runs it: the mcp writing's fallback
     expect(written).toContain(
-      "allowed-tools: Bash(node:*), Bash(devcoach api get_onboarding:*), Bash(devcoach api complete_onboarding:*)",
+      "allowed-tools: Bash(devcoach api get_onboarding:*), Bash(devcoach api complete_onboarding:*)",
     );
+    expect(written).not.toContain("Bash(node");
+    expect(written).toContain("**Command.**");
     expect(written).toContain("\nHOW\n");
     expect(written).toContain("`/devcoach-cli:setup redo`");
     // nothing of another transport, and nothing of the source's own marks

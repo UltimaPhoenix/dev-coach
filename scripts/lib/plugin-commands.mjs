@@ -6,8 +6,8 @@
 //   operations: open_ui, stop_ui      the operations the command runs → the flavour's
 //   tools: Bash(node:*)               `allowed-tools`, after any tool the command needs anyway
 //   <!-- devcoach:transport -->       → one sentence: how an operation is run on this transport
-//   <!-- devcoach:only mcp -->        lines for one transport alone (a server to reconnect, …)
-//   <!-- devcoach:end -->
+//   <!-- devcoach:only mcp -->        lines for one transport alone (a server to reconnect, …),
+//   <!-- devcoach:end -->             in the body or in the front matter (a `tools:` line)
 //   /devcoach:name                    → /<plugin name>:name
 //
 // A flavour gives `commands`: { tools(operation) → the tool names that run it, how }.
@@ -37,18 +37,19 @@ export function commandOperations(source) {
 /** One command as a flavour ships it: `flavour` is an entry of FLAVOURS (name, transport, commands). */
 export function composeCommand(source, flavour) {
   const { tools, how } = flavour.commands;
-  const always = (line("tools").exec(source)?.[1] ?? "")
+  // The other transports' lines go first, so that a `tools:` line kept for one transport (the
+  // `node` a command runs only where a server can be down) never pre-approves it for another.
+  const own = source.replace(ONLY, (_, transport, lines) =>
+    transport === flavour.transport ? lines : "",
+  );
+  const always = (line("tools").exec(own)?.[1] ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const allowed = [
-    ...always,
-    ...commandOperations(source).flatMap((operation) => tools(operation)),
-  ];
-  return source
+  const allowed = [...always, ...commandOperations(own).flatMap((operation) => tools(operation))];
+  return own
     .replace(line("tools"), "")
     .replace(line("operations"), `allowed-tools: ${[...new Set(allowed)].join(", ")}\n`)
-    .replace(ONLY, (_, transport, lines) => (transport === flavour.transport ? lines : ""))
     .replace(COMMAND_SLOT, how)
     .replaceAll("/devcoach:", `/${flavour.name}:`);
 }

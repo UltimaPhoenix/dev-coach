@@ -1,6 +1,8 @@
 ---
 description: Check why devcoach is not coaching (the server, Node, the wiring, the database, the pacing)
+<!-- devcoach:only mcp -->
 tools: Bash(node:*)
+<!-- devcoach:end -->
 operations: get_diagnostics
 ---
 
@@ -21,6 +23,13 @@ Diagnose devcoach, and do nothing else.
      that is too old and where it is.
    - Otherwise tell the user to run `/mcp`, reconnect `plugin:devcoach:devcoach` and read the
      error it shows there, or to restart Claude Code.
+<!-- devcoach:end -->
+<!-- devcoach:only cli -->
+Run `get_diagnostics` and show its `text` to the user as it is, in a code block. Then name, in
+one line each, the lines whose level is `bad` and what each one says to do. If the command does
+not start (`node` not found), or prints one sentence about the Node version, show that sentence:
+devcoach needs Node 24 or newer on the PATH Claude Code was started with, and nothing else can
+work until then.
 <!-- devcoach:end -->
 
 Do not run any other devcoach operation and do not deliver a lesson in this turn.

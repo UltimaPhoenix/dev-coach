@@ -81,12 +81,18 @@ jobs:
       # next schema drift into a red build instead of a broken install. Once per matrix is enough.
       # The plugin is validated as built (plugin/ + the self-contained bundle, dist-plugin/devcoach):
       # that folder is what users install, and what the self-marketplace's source points at.
+      # The flavour with no MCP server (dist-plugin/devcoach-cli) is validated too, but not
+      # strictly: its command is a file in bin/, and the validator warns about every plugin that
+      # has one ("claude.ai refuses a plugin with files in its bin/ folder, though Claude Code
+      # loads it"). A schema it rejects still fails the step.
       - name: Validate the built Claude Code plugin + self-marketplace
         if: matrix.node == '24'
         run: |
           npm run plugin:build
           npx -y @anthropic-ai/claude-code@latest plugin validate dist-plugin/devcoach --strict
           npx -y @anthropic-ai/claude-code@latest plugin validate .claude-plugin/marketplace.json --strict
+          node scripts/build-plugin.mjs --flavour cli
+          npx -y @anthropic-ai/claude-code@latest plugin validate dist-plugin/devcoach-cli
       # Hand the lcov report to the sonar job so it doesn't re-install + re-test.
       - uses: actions/upload-artifact@v7
         if: matrix.node == '24'
