@@ -92,23 +92,24 @@ describe("cli", () => {
         "DELETE FROM knowledge; DELETE FROM knowledge_groups; DELETE FROM knowledge_group_names;",
       ),
     );
-    // No profile → emit a {decision:block} onboarding cue on stdout, exit 0 (not an error).
+    // No profile → emit the onboarding cue on stdout (Claude Code: context added to the Stop
+    // event, which keeps the turn going), exit 0 (not an error).
     const onb = await run(["onboard-hook"]);
     expect(onb.code).toBe(0);
-    expect(onb.out).toContain('"decision":"block"');
+    expect(onb.out).toContain('"hookEventName":"Stop"');
     expect(onb.out).toContain("complete_onboarding");
     db.withConnection((c) => {
       db.upsertKnowledge(c, "python", 4);
       db.setSetting(c, "nudge_every", "1"); // every stop is eligible: pacing out of the way
     });
-    // Profile exists → silent: exit 0 with no decision payload.
+    // Profile exists → silent: exit 0 with no payload.
     const silent = await run(["onboard-hook"]);
     expect(silent.code).toBe(0);
-    expect(silent.out).not.toContain("decision");
-    // Lesson due → {decision:block} cue carrying the self-contained directive.
+    expect(silent.out).not.toContain("hookSpecificOutput");
+    // Lesson due → the cue carrying the self-contained directive.
     const lr = await run(["lesson-ready"]);
     expect(lr.code).toBe(0);
-    expect(lr.out).toContain('"decision":"block"');
+    expect(lr.out).toContain('"hookEventName":"Stop"');
     expect(lr.out).toContain("log_lesson");
     expect(lr.out).toContain("get_briefing");
     expect(lr.out).toContain("notebook");
@@ -150,9 +151,9 @@ describe("cli", () => {
       db.setSetting(c, "nudge_every", "2");
     });
     // 1st eligible stop → counter 1 < 2 → silent
-    expect((await run(["lesson-ready"])).out).not.toContain("decision");
+    expect((await run(["lesson-ready"])).out).not.toContain("hookSpecificOutput");
     // 2nd → counter 2 ≥ 2 → cue
-    expect((await run(["lesson-ready"])).out).toContain('"decision":"block"');
+    expect((await run(["lesson-ready"])).out).toContain('"hookEventName":"Stop"');
   });
 
   it("lesson-ready resets pacing on emission (no cue storm) and retries while pending", async () => {
@@ -163,17 +164,17 @@ describe("cli", () => {
       db.setSetting(c, "min_gap_minutes", "0");
       db.setSetting(c, "max_per_day", "99");
     });
-    expect((await run(["lesson-ready"])).out).not.toContain("decision");
+    expect((await run(["lesson-ready"])).out).not.toContain("hookSpecificOutput");
     const cue = await run(["lesson-ready"]);
-    expect(cue.out).toContain('"decision":"block"');
+    expect(cue.out).toContain('"hookEventName":"Stop"');
     // the new compact cue invokes the skill and offers the explicit no-op path
     expect(cue.out).toContain("devcoach` skill");
     expect(cue.out).toContain("skip_lesson");
     expect(cue.out).toContain("systemMessage");
     // the stop right after a cue is silent again (reset-on-emission)…
-    expect((await run(["lesson-ready"])).out).not.toContain("decision");
+    expect((await run(["lesson-ready"])).out).not.toContain("hookSpecificOutput");
     // …and the unresolved cue re-fires at the retry threshold
-    expect((await run(["lesson-ready"])).out).toContain('"decision":"block"');
+    expect((await run(["lesson-ready"])).out).toContain('"hookEventName":"Stop"');
   });
 
   it("prompt-hook primes only when the next stop reaches the threshold", async () => {
@@ -973,19 +974,19 @@ describe("cli", () => {
     // No 24h session window any more: an unanswered cue must fire again next stop,
     // so an interrupted onboarding is never silently suppressed.
     const first = await run(["onboard-hook"]);
-    expect(first.out).toContain('"decision":"block"');
+    expect(first.out).toContain('"hookEventName":"Stop"');
     const second = await run(["onboard-hook"]);
-    expect(second.out).toContain('"decision":"block"');
+    expect(second.out).toContain('"hookEventName":"Stop"');
   });
 
   it("hooks never create coaching.db when there is no profile", async () => {
     rmSync(db.DB_PATH, { force: true });
     // onboard-hook cues, lesson-ready stays silent — neither opens (creates) the DB.
     const onb = await run(["onboard-hook"]);
-    expect(onb.out).toContain('"decision":"block"');
+    expect(onb.out).toContain('"hookEventName":"Stop"');
     expect(existsSync(db.DB_PATH)).toBe(false);
     const lr = await run(["lesson-ready"]);
-    expect(lr.out).not.toContain("decision");
+    expect(lr.out).not.toContain("hookSpecificOutput");
     expect(existsSync(db.DB_PATH)).toBe(false);
   });
 

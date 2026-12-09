@@ -6,6 +6,16 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Changed
+- **A lesson cue in Claude Code no longer comes with "Stop hook error occurred".** When devcoach
+  asks for a lesson as a turn ends, it used to block the stop, and Claude Code labels every
+  blocked stop as a hook failure (*"Stop hook error occurred"*, in later versions *"stop hook
+  problem"*). The cue now reaches your agent as context for the turn: the turn goes on in the
+  same way, with only the line *"🎓 devcoach: checking whether a lesson is due…"* beside it. This
+  needs Claude Code 2.1.163 or newer: an older Claude Code ignores the new form, so there the
+  cue at the end of a turn is lost and a lesson arrives only when devcoach can ask for it as the
+  turn starts. Codex CLI and Gemini CLI are unchanged.
+
 ## [2.12.2] — 2026-12-09
 
 ### Documentation

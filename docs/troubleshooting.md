@@ -27,7 +27,7 @@ with [`devcoach doctor`](#doctor).
 | `🎓 devcoach is not running: …` | [Can't start](#mcp-server-not-connecting) |
 | `Failed to spawn process: No such file or directory` in Claude Desktop's log | [Can't start](#mcp-server-not-connecting) |
 | `Node.js server requires a resolvable entry point` or `Couldn't start for Cowork and Code sessions` in Claude Desktop's log | [Twice in Claude Desktop](#desktop-twice) |
-| `Stop hook error occurred` next to a lesson | [Harmless](#stop-hook-error) |
+| `Stop hook error occurred` or `stop hook problem` next to a lesson | [Harmless](#stop-hook-error) |
 | `Failed with non-blocking status code:` on every turn, with `…/bin/devcoach: not found` | [After uninstall](#uninstalling) |
 | `The coaching database was upgraded by devcoach …` and `Reads work; writes need devcoach ≥ …` | [Newer database](#database-newer) |
 | `attempt to write a readonly database`, `unable to open database file` or `EACCES: permission denied` | [Can't write](#sqlite-permission-error) |
@@ -201,15 +201,21 @@ Desktop. `devcoach install` does not add the entry while the extension is instal
 
 ## "Stop hook error occurred" next to a lesson {/* #stop-hook-error */}
 
-**Nothing to fix: it's harmless.** That notice is Claude Code's current labeling of *any* Stop hook
-that blocks, including devcoach's lesson cue. The line that comes with it tells you devcoach is
-checking for a lesson:
+**It is harmless, and this devcoach no longer causes it.** The notice (*"stop hook problem"* in
+later versions of Claude Code) is Claude Code's labeling of *any* Stop hook that blocks, and
+devcoach's lesson cue used to block. The cue now reaches your agent as context for the turn, which
+Claude Code does not label as a failure. Only this line is left:
 
-<Message where="Claude Code, with the notice" text="🎓 devcoach: checking whether a lesson is due…" />
+<Message where="Claude Code" text="🎓 devcoach: checking whether a lesson is due…" />
+
+If the notice still shows next to a lesson, an older devcoach is answering the hook: update it
+([`devcoach doctor`](#doctor) says which one runs). Claude Code older than 2.1.163 ignores
+the new form: there the cue at the end of a turn is lost, and a lesson arrives only when devcoach
+can ask for it as the turn starts.
 
 By design it's also rare: the UserPromptSubmit priming hook delivers most lessons within the turn, so
-the blocking fallback only fires when that didn't happen. In a [hook trace](#hook-trace) it is the
-`cue (…)` line.
+the cue at the end of a turn only fires when that didn't happen. In a [hook trace](#hook-trace) it is
+the `cue (…)` line.
 
 {/* The heading's id before the second pass; the FAQ links to it. */}
 <Link id="coaching-isnt-firing--no-lessons-appear" style={{ display: "block", scrollMarginTop: "calc(var(--ifm-navbar-height) + 0.5rem)" }} />

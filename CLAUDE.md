@@ -260,7 +260,8 @@ IANA name or null) — the model has no clock, and dates the notebook and "today
 user-invocable slash commands, **not** auto-injected — so coaching is driven by the hooks:
 
 - **`stop-hook`** (Stop, one spawn per stop): onboarding check + cue engine. When a lesson is due
-  it emits `{decision:"block", reason, systemMessage}` — the reason is a pure-delegation directive
+  it hands the cue back in the form its client takes (see *How a cue is delivered* below) — the cue
+  is a pure-delegation directive
   that **invokes the devcoach skill via the Skill tool** and repeats NONE of its rules (a duplicated
   copy once drifted to a flat "output NOTHING else" with no recovery clause — the card got saved but
   never printed; a test locks the cue rule-free). It carries only the notebook-checkpoint count, the
@@ -276,8 +277,8 @@ user-invocable slash commands, **not** auto-injected — so coaching is driven b
 **A hook decides in `src/api/hooks.ts`, and a process only carries the decision.** Each decision
 takes the hook's payload (`HookPayload`: `stop_hook_active`, `permission_mode`, `session_id`) and
 returns the exact object to hand back to the agent, or `null` for nothing: `decideStop(payload,
-client)` → `{ decision, reason, systemMessage? }` (`decision` is `block`, or `deny` for Gemini),
-`decidePrompt(payload, client)` → `{ hookSpecificOutput: { hookEventName, additionalContext } }`,
+client)` → a `StopCue` (below), `decidePrompt(payload, client)` →
+`{ hookSpecificOutput: { hookEventName, additionalContext } }`,
 `decideOnboard` / `decideLessonReady` for the legacy pair; `hookNamed(name)` finds one by its
 subcommand name and `HOOK_NAMES` lists the eight. They read and write the database (the counter,
 the asked mark) and the `DEVCOACH_HOOK_DEBUG` trace, and nothing else: no stdin, no stdout, no
@@ -660,8 +661,24 @@ restarts the asked rows only (`restartAnsweredCounters`); the retry window is pe
 shared retry flag. A lesson nobody was asked for (user-requested, skill-initiated) restarts no
 counter under `session` — the rate limit is what keeps it from repeating. Two sessions primed in
 the same minutes both restart on the first answer: the error is always towards fewer cues.
-Note: current Claude Code shows a generic "Stop hook error occurred" notice on ANY blocking Stop
-hook (verified empirically) — hence priming-first design; blocks are the rare fallback.
+**How a cue is delivered** is a per-client choice, made in ONE place (`CUE_DELIVERY` and
+`deliverCue` in `api/hooks.ts`), for the lesson cue and the onboarding cue alike:
+- **Claude Code**: `{ hookSpecificOutput: { hookEventName: "Stop", additionalContext: <cue> },
+  systemMessage? }` — context added to the Stop event. The turn continues exactly as with a block
+  and the next stop arrives with `stop_hook_active: true`. Accepted since Claude Code 2.1.163; an
+  older one ignores it (no cue from the Stop hook there; the prime still works).
+- **Codex CLI**: `{ decision: "block", reason: <cue>, systemMessage? }`.
+- **Gemini CLI**: `{ decision: "deny", reason: <cue>, systemMessage? }` (AfterAgent).
+Claude Code was `block` too until 2.12.x, and drew every block as a hook failure — a generic
+"Stop hook error occurred", later "stop hook problem · ctrl+o to see" (`notification`, key
+`stop-hook-error`), on ANY blocking Stop hook. Real sessions on 2.1.340 with the command hook
+(2026-12-09): the context form raises no such notice, the `systemMessage` toast is still shown
+("Stop says: 🎓 devcoach: checking whether a lesson is due…"), and a cue from the Stop hook alone
+ends in a lesson or in `skip_lesson` as before. **Priming stays the first channel** all the same:
+a primed lesson closes the turn it belongs to, while a Stop cue costs one more model call, and a
+declined one leaves an empty reply that Claude Code asks the model to fill (the answer is then
+said twice). Not checked in an interactive session: Claude Code's documentation says a Stop
+hook's added context is shown in the transcript as "Stop hook says: …".
 
 ---
 

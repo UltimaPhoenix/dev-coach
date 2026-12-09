@@ -3,6 +3,9 @@
 // changes the answer — no database, no profile, a lesson due, a notebook checkpoint, a stop that
 // must stay silent. The cue and prime texts are tuned word by word; tests/golden/hooks-output.json
 // was recorded before the decisions were pulled out of the process wrapper, and must not move.
+// It moved once since, on purpose: Claude Code's stop-stage cue became context added to the Stop
+// event instead of a `decision: "block"` (the same texts, another envelope; Codex and Gemini as
+// they were).
 // The decisions themselves (src/api/hooks.ts) are held to the same record: what a hook process
 // prints is the object its decision returns, and nothing else.
 // That record is the MCP transport's wording, today's. A setup that reaches devcoach through the
@@ -231,7 +234,7 @@ describe("what every hook writes, as recorded", () => {
       db.withConnection((c) => db.setSetting(c, "nudge_every", "1"));
       freshCounters();
       const named = runAsProcess("stop-hook", payload()).stdout;
-      expect(JSON.parse(named).reason).toContain(
+      expect(JSON.parse(named).hookSpecificOutput.additionalContext).toContain(
         '`node "/opt/dc/launch.mjs" api skip_lesson \'{"reason":"<one line: why no lesson>"}\'`',
       );
     } finally {

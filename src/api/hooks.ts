@@ -11,8 +11,8 @@
 // Gemini CLI and Codex CLI both cloned Claude Code's hook wire protocol: the stop-stage
 // payload carries the same `stop_hook_active` loop guard on all three, so one payload
 // parser and one suppression rule serve every client. What differs per client is only
-// the event names, the block decision word (gemini: "deny"), and how the model is told
-// to load the devcoach skill.
+// the event names, how a stop-stage cue is delivered (added context, a block, Gemini's
+// "deny"), and how the model is told to load the devcoach skill.
 import { appendFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -62,12 +62,21 @@ export function parseHookPayload(raw: string): HookPayload {
   }
 }
 
-/** A stop-stage answer: the stop is blocked and `reason` is what the model must do next. */
+/** A stop-stage cue as a refusal: the stop is blocked and `reason` is what the model must do. */
 export interface StopBlock {
   decision: string;
   reason: string;
   systemMessage?: string;
 }
+
+/** A stop-stage cue as added context: the turn goes on and the model reads the cue. */
+export interface StopContext {
+  hookSpecificOutput: { hookEventName: "Stop"; additionalContext: string };
+  systemMessage?: string;
+}
+
+/** A stop-stage cue, in the form the client that asked takes it (see `CUE_DELIVERY`). */
+export type StopCue = StopBlock | StopContext;
 
 /** A prompt-stage answer: context the model reads before the turn, invisible to the user. */
 export interface PromptPrime {
@@ -75,7 +84,7 @@ export interface PromptPrime {
 }
 
 /** What a hook hands back to its agent, as the one JSON object the agent reads. */
-export type HookOutput = StopBlock | PromptPrime;
+export type HookOutput = StopCue | PromptPrime;
 
 /** A Stop hook stays silent on a hook-forced continuation, or while in plan mode. */
 function shouldSuppressHook(p: HookPayload): boolean {
@@ -103,25 +112,42 @@ function hookDebugLog(hook: string, sessionId: string | null, msg: string): void
 }
 
 /**
- * Block the stop: the agent reads `{decision, reason}`, blocks the stop, and feeds `reason`
- * to the model as the reason it must keep working. Claude Code
- * and Codex use `decision:"block"` (Codex's schema is a verbatim clone of Claude's);
- * Gemini's AfterAgent uses `decision:"deny"` to force the retry that carries `reason`.
- * Current Claude Code shows a generic "Stop hook error occurred" notice on ANY blocking
- * Stop hook (verified empirically — even a minimal spec-perfect block), so blocks are
- * kept rare by design: the prompt-stage priming is the primary delivery channel and
- * the block is the fallback. The `systemMessage` line tells the user what the notice is
- * about ("🎓 devcoach: checking whether a lesson is due…" — neutral on purpose: a cue
- * legitimately resolved by a silent skip_lesson must not read as a failed lesson).
+ * How a stop-stage cue reaches the model, per client — the one place that decides.
+ *
+ * - `context` (Claude Code): the Stop event's own `hookSpecificOutput.additionalContext`,
+ *   "non-error feedback for Claude: the conversation continues so Claude can act on it"
+ *   (accepted since Claude Code 2.1.163). The turn continues exactly as with a block, the next
+ *   stop arrives with `stop_hook_active: true`, and nothing is drawn as a failure. An older
+ *   Claude Code ignores the field: no cue from the Stop hook there (the prompt-stage prime
+ *   still reaches it).
+ * - `block` (Codex): `{decision: "block", reason}` — the agent refuses the stop and feeds
+ *   `reason` to the model as the reason it must keep working. Codex's schema is a clone of
+ *   the one Claude Code had before it could add context.
+ * - `deny` (Gemini CLI): AfterAgent's `{decision: "deny", reason}` forces the retry that
+ *   carries `reason`.
+ *
+ * Claude Code used to be `block` too, and drew every block as a hook failure ("Stop hook error
+ * occurred", later "stop hook problem · ctrl+o to see") — on ANY blocking Stop hook, even a
+ * minimal spec-perfect one. That notice is why the prompt-stage priming is the primary delivery
+ * channel; it stays so, because a primed lesson closes the turn it belongs to and a Stop cue
+ * costs one more model call.
+ *
+ * The `systemMessage` line tells the user what is going on ("🎓 devcoach: checking whether a
+ * lesson is due…" — neutral on purpose: a cue legitimately resolved by a silent skip_lesson
+ * must not read as a failed lesson). Every client shows it, in either form.
  */
-const BLOCK_DECISION: Record<HookClient, string> = {
-  claude: "block",
+const CUE_DELIVERY: Record<HookClient, "context" | "block" | "deny"> = {
+  claude: "context",
   gemini: "deny",
   codex: "block",
 };
 
-function block(client: HookClient, reason: string, systemMessage?: string): StopBlock {
-  const out: StopBlock = { decision: BLOCK_DECISION[client], reason };
+function deliverCue(client: HookClient, cue: string, systemMessage?: string): StopCue {
+  const delivery = CUE_DELIVERY[client];
+  const out: StopCue =
+    delivery === "context"
+      ? { hookSpecificOutput: { hookEventName: "Stop", additionalContext: cue } }
+      : { decision: delivery, reason: cue };
   if (systemMessage) out.systemMessage = systemMessage;
   return out;
 }
@@ -146,7 +172,7 @@ export function buildOnboardCue(transport: Transport = currentTransport()): stri
 }
 
 /** The legacy `onboard-hook` (the two-entry layout): cue onboarding while no profile exists. */
-export function decideOnboard(payload: HookPayload): StopBlock | null {
+export function decideOnboard(payload: HookPayload): StopCue | null {
   if (shouldSuppressHook(payload)) return null;
   if (existsSync(db.DB_PATH)) {
     let ready: boolean;
@@ -162,7 +188,7 @@ export function decideOnboard(payload: HookPayload): StopBlock | null {
     if (ready) return null;
   }
   hookDebugLog("onboard-hook", payload.session_id, "onboarding cue");
-  return block("claude", buildOnboardCue());
+  return deliverCue("claude", buildOnboardCue());
 }
 
 // The notebook's observations are refreshed only every Nth delivered lesson, not after
@@ -278,7 +304,7 @@ function stopDecision(
   hookName: string,
   payload: HookPayload,
   opts: { onboardCue: boolean; client: HookClient },
-): StopBlock | null {
+): StopCue | null {
   let decision: StopDecision;
   try {
     decision = db.withConnection((conn) =>
@@ -291,9 +317,9 @@ function stopDecision(
   hookDebugLog(hookName, payload.session_id, decision.note);
   switch (decision.kind) {
     case "onboard":
-      return block(opts.client, buildOnboardCue());
+      return deliverCue(opts.client, buildOnboardCue());
     case "cue":
-      return block(
+      return deliverCue(
         opts.client,
         buildLessonCue(decision.nextLessonNumber, opts.client),
         "🎓 devcoach: checking whether a lesson is due…",
@@ -304,7 +330,7 @@ function stopDecision(
 }
 
 /** The legacy `lesson-ready` (the two-entry layout): the lesson cue alone, never onboarding. */
-export function decideLessonReady(payload: HookPayload): StopBlock | null {
+export function decideLessonReady(payload: HookPayload): StopCue | null {
   // No DB → no profile yet. Stay silent without creating coaching.db.
   if (!existsSync(db.DB_PATH)) return null;
   return stopDecision("lesson-ready", payload, { onboardCue: false, client: "claude" });
@@ -313,16 +339,16 @@ export function decideLessonReady(payload: HookPayload): StopBlock | null {
 /**
  * The stop-stage decision (one per stop): onboarding check first, then the
  * lesson-cue pipeline. Claude's Stop, Gemini's AfterAgent, and Codex's Stop all land
- * here — only the decision word and skill wording differ. `onboard-hook` +
+ * here — only the cue's delivery and the skill wording differ. `onboard-hook` +
  * `lesson-ready` remain for already-installed hooks; new installs wire only the
  * per-client stop hook.
  */
-export function decideStop(payload: HookPayload, client: HookClient = "claude"): StopBlock | null {
+export function decideStop(payload: HookPayload, client: HookClient = "claude"): StopCue | null {
   const hookName = client === "claude" ? "stop-hook" : `${client}-stop-hook`;
   if (!existsSync(db.DB_PATH)) {
     if (payload.stop_hook_active || payload.permission_mode === "plan") return null;
     hookDebugLog(hookName, payload.session_id, "onboarding cue (no DB)");
-    return block(client, buildOnboardCue());
+    return deliverCue(client, buildOnboardCue());
   }
   return stopDecision(hookName, payload, { onboardCue: true, client });
 }
