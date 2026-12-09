@@ -211,7 +211,12 @@ describe("the skill, written for the CLI transport", () => {
   it("says how a call is made, how it answers, where argument names are, and to stay silent", () => {
     expect(cli).toContain("**Each operation is the shell command `devcoach api <operation>`**");
     expect(cli).toContain('`devcoach api get_lessons \'{"search": "sqlite"}\'`');
-    expect(cli).toContain("write every one as `'\\''`");
+    // the one character single quotes do not carry: none bare, and how each kind is written
+    expect(cli).toContain("so\n  the JSON holds no bare `'`.**");
+    expect(cli).toContain("In prose write the typographic one (`it’s`");
+    expect(cli).toContain("one that code needs is written `'\\''`");
+    expect(cli).toContain("**A command refused or broken before `devcoach` answers**");
+    expect(cli).toContain("Never reword a lesson, or drop\n  its code, to get it through.");
     expect(cli).toContain('`{"ok":false,"error":"…"}`: the call failed');
     expect(cli).toContain("`devcoach api --json <operation>` prints its schema");
     expect(cli).toContain("**A call is silent, like the rest of the flow**");
