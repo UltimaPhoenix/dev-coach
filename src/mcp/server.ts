@@ -11,11 +11,11 @@ import type { Operation, OperationResult } from "../api/operation";
 import { OPERATIONS } from "../api/operations";
 import { briefingPayload, onboardingPayload, profilePayload } from "../api/state";
 import { pinTransport } from "../api/transport";
+import { wireDiagnostics } from "../cli/diagnostics";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { detectGitContext } from "../core/git";
 import { describeRuntime, displayPath, runtimeLine } from "../core/runtime";
-import { wireDiagnostics } from "../cli/diagnostics";
 import { readSkill, readSkillReferences } from "../skill";
 import { VERSION } from "../version";
 import {

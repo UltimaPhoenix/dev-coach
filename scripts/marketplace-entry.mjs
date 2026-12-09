@@ -2,8 +2,9 @@
 // The metadata Claude Code shows in the plugin browser (description, author, homepage, repository,
 // license, keywords) is read from plugin/.claude-plugin/plugin.json; `category` and `tags` are
 // marketplace-only fields (plugin.json's strict validation rejects them there) and live here.
-// Used by update-marketplace.mjs for the public UltimaPhoenix marketplace; tests/plugin.test.ts
-// holds the hand-maintained self-marketplace (.claude-plugin/marketplace.json) to the same shape.
+// Used by update-marketplace.mjs and update-beta-marketplace.mjs for the two public marketplaces
+// and by build-plugin-zip.mjs for the offline zip's own; tests/plugin.test.ts holds the
+// hand-maintained self-marketplace (.claude-plugin/marketplace.json) to the same shape.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +47,10 @@ export function devcoachEntry(version, source) {
     source,
   };
 }
+
+/** Whether `url` and `sha256` can pin an `archive` source: an https URL, 64 hex characters. */
+export const isArchivePin = (url, sha256) =>
+  /^https:\/\//.test(url) && /^[0-9a-f]{64}$/i.test(sha256);
 
 /** The beta entry: the canary's plugin zip (an `archive` source, pinned by URL + sha256). */
 export function devcoachBetaEntry(version, url, sha256) {

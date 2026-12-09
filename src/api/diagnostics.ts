@@ -30,8 +30,8 @@ type Provider = () => Diagnostics | Promise<Diagnostics>;
 
 let provider: Provider | null = null;
 
-/** Say who makes the report. A transport calls it once, before it offers the operations. */
-export function provideDiagnostics(make: Provider): void {
+/** Say who makes the report (null: nobody). A transport calls it once, before it offers the operations. */
+export function provideDiagnostics(make: Provider | null): void {
   provider = make;
 }
 

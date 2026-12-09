@@ -121,11 +121,19 @@ describe("the painting code ships inside the skill folder", () => {
     expect(Object.keys(hooks.hooks)).toEqual(["Stop", "UserPromptSubmit"]);
   });
 
-  it("the module only draws: it asks the engine for elements and for the theme, nothing else", () => {
+  it("the module draws and watches: elements and the theme to draw, the server's state and a toast to say it is down, nothing else", () => {
     const calls = [
       ...read("assets", "hooks", "register.tsx").matchAll(/\$\.([a-z]+\.[a-zA-Z]+)\(/g),
     ].map((m) => m[1]);
-    expect([...new Set(calls)].sort()).toEqual(["config.list", "ui.resolve"]);
+    expect([...new Set(calls)].sort()).toEqual([
+      "clock.sleep",
+      "config.list",
+      "mcp.connect",
+      "ui.resolve",
+      "ui.toast",
+    ]);
+    // The watchdog carries no pacing: it calls no tool and answers no classic hook.
+    expect(read("assets", "hooks", "register.tsx")).not.toMatch(/mcp\.call|classic\./);
     // …and it listens to devcoach's own two tools only.
     expect(read("assets", "hooks", "register.tsx")).toContain(
       'on("tool.call", { tool: FORMAT_TOOLS }',

@@ -127,6 +127,30 @@
     {
       "name": "get_courses",
       "description": "List courses with steps and progress"
+    },
+    {
+      "name": "get_settings",
+      "description": "Current coaching settings"
+    },
+    {
+      "name": "get_stats",
+      "description": "Coaching statistics and whether a lesson is allowed now"
+    },
+    {
+      "name": "get_diagnostics",
+      "description": "Why devcoach is, or is not, coaching"
+    },
+    {
+      "name": "get_skill",
+      "description": "The coaching skill, for a client with no skill folder"
+    },
+    {
+      "name": "export_backup",
+      "description": "Write a full backup zip to a path"
+    },
+    {
+      "name": "restore_backup",
+      "description": "Restore coaching data from a backup zip"
     }
   ],
   "prompts": [

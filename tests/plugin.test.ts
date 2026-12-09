@@ -1,10 +1,19 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { HOOK_TOOLS } from "../src/mcp/hook-tools";
 import { readSkill } from "../src/skill";
 
 // Repo root = tests/ → ..  (these are static repo files, not runtime code).
@@ -44,12 +53,14 @@ describe("claude code plugin packaging", () => {
     }
   });
 
-  it("self-marketplace points at ./plugin", () => {
+  // The tracked plugin/ is not a whole plugin (the bundle is a build product), so the
+  // self-marketplace points at the built one: it serves a checkout after `npm run plugin:build`.
+  it("self-marketplace points at the built plugin", () => {
     const market = readJson(".claude-plugin", "marketplace.json");
     expect(market.name).toBe("devcoach");
     const entry = market.plugins.find((p: { name: string }) => p.name === "devcoach");
     expect(entry).toBeDefined();
-    expect(entry.source).toBe("./plugin");
+    expect(entry.source).toBe("./dist-plugin/devcoach");
     // `claude plugin validate --strict` (run in CI) warns on a marketplace without one.
     expect(market.description).toEqual(expect.any(String));
   });
@@ -78,31 +89,105 @@ describe("claude code plugin packaging", () => {
       stdio: "pipe",
     });
     const version = readJson("package.json").version;
-    const entries = (name: string) => Object.keys(unzipSync(readFileSync(join(dist, name))));
-    const offline = entries(`devcoach-plugin-${version}.zip`);
+    const unzip = (name: string) => unzipSync(readFileSync(join(dist, name)));
+    const offline = Object.keys(unzip(`devcoach-plugin-${version}.zip`));
     expect(offline).toContain(".claude-plugin/marketplace.json");
     expect(offline).toContain("plugin/.claude-plugin/plugin.json");
     expect(offline).toContain("plugin/hooks/hooks.json");
     // The archive layout: the plugin root at the top, no marketplace manifest, no plugin/ prefix.
-    const archive = entries(`devcoach-plugin-archive-${version}.zip`);
+    const files = unzip(`devcoach-plugin-archive-${version}.zip`);
+    const archive = Object.keys(files);
     for (const path of [
       ".claude-plugin/plugin.json",
       ".mcp.json",
       "hooks/hooks.json",
-      "scripts/launch.mjs",
-      "scripts/launch.config.json",
+      "dist/bin.js",
+      "assets/SKILL.md",
+      "assets/formats/quote.md",
+      "assets/static/style.css",
       "skills/devcoach/SKILL.md",
       "skills/devcoach/hooks/register.tsx",
       "skills/devcoach/hooks/card.ts",
       "commands/course.md",
+      "commands/doctor.md",
       "commands/setup.md",
-      "package.json",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
     ]) {
       expect(archive, path).toContain(path);
     }
+    // No launcher, and nothing for a package manager to install: the bundle is the runtime.
+    expect(archive.filter((p) => /launch|package\.json$|node_modules/.test(p))).toEqual([]);
     expect(archive.some((p) => p.startsWith("plugin/"))).toBe(false);
     expect(archive.some((p) => p.endsWith("marketplace.json"))).toBe(false);
     expect(archive).toHaveLength(offline.length - 1);
+    // The built plugin is itself a plugin folder, with the same files as the archive.
+    expect(readdirSync(join(dist, "devcoach")).sort()).toEqual(
+      [...new Set(archive.map((p) => p.split("/")[0]))].sort(),
+    );
+    // The offline zip's marketplace installs the plugin beside it.
+    const market = JSON.parse(
+      new TextDecoder().decode(
+        unzip(`devcoach-plugin-${version}.zip`)[".claude-plugin/marketplace.json"],
+      ),
+    );
+    expect(market.plugins).toHaveLength(1);
+    expect(market.plugins[0]).toMatchObject({ name: "devcoach", version, source: "./plugin" });
+    rmSync(dist, { recursive: true, force: true });
+  });
+
+  // One bundle, several wirings (scripts/lib/plugin-flavours.mjs). `mcp` is plugin/ as it is;
+  // `codex` lays command hooks over it; `cli` waits for its files and must say so.
+  it("build-plugin.mjs builds a flavour per --flavour, and refuses one that is not filled in", () => {
+    const dist = mkdtempSync(join(tmpdir(), "devcoach-flavours-"));
+    const build = (...flavours: string[]) =>
+      execFileSync(
+        process.execPath,
+        [join(root, "scripts", "build-plugin.mjs"), ...flavours.flatMap((f) => ["--flavour", f])],
+        { env: { ...process.env, DEVCOACH_DIST_PLUGIN: dist }, stdio: "pipe", encoding: "utf8" },
+      );
+    build("mcp", "codex");
+    const json = (...p: string[]) => JSON.parse(readFileSync(join(dist, ...p), "utf8"));
+    const version = readJson("package.json").version;
+    expect(json("devcoach", ".claude-plugin", "plugin.json")).toMatchObject({
+      name: "devcoach",
+      version,
+    });
+    expect(json("devcoach", "hooks", "hooks.json")).toEqual(
+      readJson("plugin", "hooks", "hooks.json"),
+    );
+    expect(readFileSync(join(dist, "devcoach", "skills", "devcoach", "SKILL.md"), "utf8")).toBe(
+      readSkill("mcp"),
+    );
+    // Codex reads the same folder, but a hook there does not start a server: command hooks.
+    expect(json("devcoach-codex", ".claude-plugin", "plugin.json").name).toBe("devcoach");
+    const codex = json("devcoach-codex", "hooks", "hooks.json");
+    expect(codex.modules).toBeUndefined();
+    expect(codex.hooks.Stop[0].hooks[0]).toMatchObject({ type: "command", timeout: 60 });
+    expect(codex.hooks.Stop[0].hooks[0].command).toContain('dist/bin.js" codex-stop-hook');
+    expect(codex.hooks.UserPromptSubmit[0].hooks[0].command).toContain("codex-prompt-hook");
+    expect(json("devcoach-codex", ".mcp.json")).toEqual(readJson("plugin", ".mcp.json"));
+
+    let refusal = "";
+    try {
+      build("cli");
+    } catch (err) {
+      refusal = String((err as { stderr?: string }).stderr);
+    }
+    const needs = [
+      "plugin-flavours/cli/hooks/hooks.json",
+      "plugin-flavours/cli/bin/devcoach",
+      "assets/transports/cli.md",
+    ];
+    const missing = needs.filter((path) => !existsSync(join(root, path)));
+    if (missing.length) {
+      expect(refusal).toContain("the 'cli' plugin flavour is not filled in yet");
+      for (const path of missing) expect(refusal).toContain(path);
+    } else {
+      expect(json("devcoach-cli", ".claude-plugin", "plugin.json").name).toBe("devcoach-cli");
+      expect(existsSync(join(dist, "devcoach-cli", ".mcp.json"))).toBe(false);
+    }
+    rmSync(dist, { recursive: true, force: true });
   });
 
   it("update-beta-marketplace.mjs pins the canary zip (archive + sha256) in the beta catalog", () => {
@@ -156,12 +241,14 @@ describe("claude code plugin packaging", () => {
         ],
       }),
     );
-    execFileSync(process.execPath, [
-      join(root, "scripts", "update-marketplace.mjs"),
-      "9.9.9",
-      "v9.9.9",
-      file,
-    ]);
+    const url =
+      "https://github.com/UltimaPhoenix/dev-coach/releases/download/v9.9.9/devcoach-plugin-archive-9.9.9.zip";
+    const sha256 = "AB".repeat(32);
+    const update = (...args: string[]) =>
+      execFileSync(process.execPath, [join(root, "scripts", "update-marketplace.mjs"), ...args], {
+        stdio: "pipe",
+      });
+    update("9.9.9", url, sha256, file);
     const market = JSON.parse(readFileSync(file, "utf8"));
     expect(market.plugins[0]).toEqual({
       name: "other",
@@ -179,13 +266,14 @@ describe("claude code plugin packaging", () => {
       category: "learning",
       keywords: manifest.keywords,
       tags: expect.arrayContaining(["coaching"]),
-      source: {
-        source: "git-subdir",
-        url: "https://github.com/UltimaPhoenix/dev-coach.git",
-        path: "plugin",
-        ref: "v9.9.9",
-      },
+      // The release's plugin zip, pinned: no git ref holds the built bundle.
+      source: { source: "archive", url, sha256: sha256.toLowerCase() },
     });
+    // A pin that is no pin is refused, and the catalog is left as it was.
+    const before = readFileSync(file, "utf8");
+    expect(() => update("9.9.9", "http://example.com/x.zip", sha256, file)).toThrow();
+    expect(() => update("9.9.9", url, "v9.9.9", file)).toThrow();
+    expect(readFileSync(file, "utf8")).toBe(before);
     // Marketplace-level metadata is filled in when missing, never overwritten.
     expect(market.description).toEqual(expect.any(String));
     expect(market.owner).toEqual({
@@ -199,13 +287,16 @@ describe("claude code plugin packaging", () => {
     expect(read("plugin", "LICENSE")).toBe(read("LICENSE"));
   });
 
-  it("registers the devcoach MCP server over stdio via pinned node install", () => {
+  // No launcher and no install at run time: the server is the bundle the build puts beside
+  // this file, started as it is. The variable lists the two hook tools the hooks below call.
+  it("starts the devcoach MCP server straight from the plugin's own bundle", () => {
     const mcp = readJson("plugin", ".mcp.json");
     const server = mcp.mcpServers.devcoach;
     expect(server.type).toBe("stdio");
     expect(server.command).toBe("node");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: literal plugin-root placeholder, not a template
-    expect(server.args).toEqual(["${CLAUDE_PLUGIN_ROOT}/scripts/launch.mjs", "mcp"]);
+    expect(server.args).toEqual(["${CLAUDE_PLUGIN_ROOT}/dist/bin.js", "mcp"]);
+    expect(server.env).toEqual({ DEVCOACH_HOOK_TOOLS: "1" });
   });
 
   // Plugin MCP tools are namespaced mcp__plugin_<plugin>_<server>__<tool>; the bare
@@ -228,31 +319,63 @@ describe("claude code plugin packaging", () => {
     }
   });
 
-  // /devcoach:setup is the explicit way in when coaching never started: it must check the
-  // runtime FIRST (through the launcher, which can diagnose itself when devcoach cannot load),
-  // then the server, and only then run onboarding — from the skill's one flow, not a copy.
-  it("/devcoach:setup checks runtime → server → profile, in that order", () => {
+  // /devcoach:setup is the explicit way in when coaching never started: the server first (a
+  // server that is not connected is diagnosed with the bundle's own doctor, which needs only
+  // Node), and only then onboarding — from the skill's one flow, not a copy.
+  it("/devcoach:setup checks server → profile, in that order", () => {
     const cmd = read("plugin", "commands", "setup.md");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: literal plugin-root placeholder, not a template
-    expect(cmd).toContain('node "${CLAUDE_PLUGIN_ROOT}/scripts/launch.mjs" doctor');
+    expect(cmd).toContain('node "${CLAUDE_PLUGIN_ROOT}/dist/bin.js" doctor');
+    expect(cmd).not.toContain("launch.mjs");
     expect(cmd).toMatch(/^allowed-tools: Bash\(node:\*\)/m);
-    const order = ["**Runtime.**", "**Server.**", "**Profile.**"].map((s) => cmd.indexOf(s));
+    const order = ["**Server.**", "**Profile.**"].map((s) => cmd.indexOf(s));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(cmd).toContain("references/onboarding.md");
     expect(cmd).toContain("/mcp");
   });
 
-  it("ships the merged stop-hook + prompt-hook, each with a timeout", () => {
+  // /devcoach:doctor must work when the server is what failed: the tool when there is one, the
+  // bundle run by path when there is none.
+  it("/devcoach:doctor asks the server, and runs the bundle's own doctor when there is no server", () => {
+    const cmd = read("plugin", "commands", "doctor.md");
+    const allowed = cmd.match(/^allowed-tools: (.+)$/m)?.[1] ?? "";
+    expect(allowed).toContain("Bash(node:*)");
+    expect(allowed).toContain("mcp__plugin_devcoach_devcoach__get_diagnostics");
+    expect(allowed).toContain("mcp__devcoach__get_diagnostics");
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal plugin-root placeholder, not a template
+    expect(cmd).toContain('node "${CLAUDE_PLUGIN_ROOT}/dist/bin.js" doctor');
+    expect(cmd.indexOf("get_diagnostics")).toBeLessThan(cmd.indexOf("dist/bin.js"));
+  });
+
+  // The pacing hooks are calls on the plugin's own server, by the name Claude Code gives it.
+  // Short timeouts on purpose: while the server is still connecting the hook holds the turn.
+  it("ships the Stop and UserPromptSubmit hooks as mcp_tool calls on its own server", () => {
     const { hooks } = readJson("plugin", "hooks", "hooks.json");
-    type Entry = { hooks: { command: string; timeout?: number }[] };
+    type Hook = { type: string; server: string; tool: string; input: object; timeout?: number };
+    type Entry = { hooks: Hook[] };
     const stop = (hooks.Stop as Entry[]).flatMap((e) => e.hooks);
-    expect(stop).toHaveLength(1);
-    expect(stop[0].command).toContain("stop-hook");
-    expect(stop[0].timeout).toBe(60);
+    expect(stop).toEqual([
+      {
+        type: "mcp_tool",
+        server: "plugin:devcoach:devcoach",
+        tool: "hook_stop",
+        // biome-ignore-start lint/suspicious/noTemplateCurlyInString: the hook entry's placeholders
+        input: {
+          session_id: "${session_id}",
+          stop_hook_active: "${stop_hook_active}",
+          permission_mode: "${permission_mode}",
+        },
+        // biome-ignore-end lint/suspicious/noTemplateCurlyInString: the hook entry's placeholders
+        timeout: 10,
+      },
+    ]);
     const prompt = (hooks.UserPromptSubmit as Entry[]).flatMap((e) => e.hooks);
     expect(prompt).toHaveLength(1);
-    expect(prompt[0].command).toContain("prompt-hook");
-    expect(prompt[0].timeout).toBe(30);
+    expect(prompt[0]).toMatchObject({ type: "mcp_tool", tool: "hook_prompt", timeout: 5 });
+    // Only what the event carries: a prompt has no stop_hook_active.
+    expect(Object.keys(prompt[0].input)).toEqual(["session_id", "permission_mode"]);
+    // The tools the entries name are the ones the server registers for them.
+    expect([stop[0].tool, prompt[0].tool]).toEqual(HOOK_TOOLS.map((tool) => tool.name));
   });
 });

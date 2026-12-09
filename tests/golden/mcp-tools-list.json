@@ -312,11 +312,18 @@
     {
       "name": "get_lessons",
       "title": "Get Lessons",
-      "description": "Query the coaching lesson history. All filters combine. period defaults to all; date_from/date_to override period; limit caps results newest-first (0 = all). Each timestamp is on the user's clock, with its UTC offset: its date is the user's date.",
+      "description": "Query the coaching lesson history, or fetch one lesson by lesson_id. All filters combine. period defaults to all; date_from/date_to override period; limit caps results newest-first (0 = all). Each timestamp is on the user's clock, with its UTC offset: its date is the user's date.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
+          "lesson_id": {
+            "description": "One lesson by its id: the answer holds it alone, or nothing; no other filter applies",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "period": {
             "description": "Whole local calendar days, today included: today, or the last 7 / 30 / 365 days",
             "anyOf": [
@@ -2473,6 +2480,505 @@
           }
         },
         "required": [
+          "courses"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_settings",
+      "title": "Get Settings",
+      "description": "The user's coaching settings as they are now: the daily limit and the gap between lessons, how often a lesson is cued (nudge_every, 0 = off) and per what (nudge_scope), the lesson format and language, the dashboard's theme and home, the name used when sharing. update_settings changes one.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Get Settings",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "max_per_day": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "min_gap_minutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "ui_theme": {
+            "type": "string",
+            "enum": [
+              "system",
+              "dark",
+              "light"
+            ]
+          },
+          "ui_home": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "lessons",
+              "knowledge"
+            ]
+          },
+          "nudge_every": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "nudge_scope": {
+            "type": "string",
+            "enum": [
+              "session",
+              "global"
+            ]
+          },
+          "nudge_in_course": {
+            "type": "string",
+            "enum": [
+              "continue",
+              "pause"
+            ]
+          },
+          "lesson_format": {
+            "type": "string",
+            "enum": [
+              "quote-color",
+              "boxed",
+              "quote",
+              "bands"
+            ]
+          },
+          "language": {
+            "type": "string"
+          },
+          "share_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "max_per_day",
+          "min_gap_minutes",
+          "ui_theme",
+          "ui_home",
+          "nudge_every",
+          "nudge_scope",
+          "nudge_in_course",
+          "lesson_format",
+          "language",
+          "share_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_stats",
+      "title": "Coaching Statistics",
+      "description": "Coaching statistics: how many lessons in all, today and in the last 7 days (the user's calendar days), in the last 24 hours (what the daily limit counts), how many were shared with the user, the five weakest and the five strongest topics, and whether a lesson is allowed right now.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Coaching Statistics",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "total_lessons": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons_today": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons_this_week": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons_last_24h": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "imported_lessons": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "weakest_topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "topic",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "strongest_topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "topic",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rate_limit": {
+            "type": "object",
+            "properties": {
+              "allowed": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "allowed",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "total_lessons",
+          "lessons_today",
+          "lessons_this_week",
+          "lessons_last_24h",
+          "imported_lessons",
+          "weakest_topics",
+          "strongest_topics",
+          "rate_limit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_diagnostics",
+      "title": "Diagnose devcoach",
+      "description": "Why devcoach is, or is not, coaching: the runtime it runs on, how each client is wired (hooks, the skill, a second registration), the database and its schema, the pacing counters, and whether the next stop would cue a lesson and why. Reads only. Use it when the user asks why no lesson arrives, or whether devcoach is set up correctly; show `text` as it is and name the lines whose level is `bad`.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Diagnose devcoach",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "ok",
+                          "warn",
+                          "bad",
+                          "info"
+                        ]
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "title",
+                "lines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "problems": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "warnings": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "text",
+          "sections",
+          "problems",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_skill",
+      "title": "Get Coaching Skill",
+      "description": "The devcoach coaching skill, for an agent that has no devcoach skill to load: the rules for delivering a lesson, onboarding, courses and sharing. Call it with no arguments for the main instructions, then with `file` for a file those instructions name (references/onboarding.md, formats/quote.md, …). An agent that has the skill loads that and never needs this.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "file": {
+            "description": "A file the skill names, e.g. references/course.md. Omit for SKILL.md",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(references|formats)\\/[a-z-]+\\.md$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Get Coaching Skill",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "how_to_read": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "content",
+          "files",
+          "how_to_read"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_backup",
+      "title": "Export Backup",
+      "description": "Write a full backup of the user's coaching data (settings, knowledge map, lessons, notebook, courses) as one zip at `path`. Never overwrites: a path that already exists is refused. Only when the user asks for a backup; tell them the path it reports.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path of the zip to write, in a folder that exists, e.g. /Users/me/devcoach-backup.zip"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "title": "Export Backup",
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "topics": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "notebook": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "lessons",
+          "topics",
+          "notebook"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "restore_backup",
+      "title": "Restore Backup",
+      "description": "Restore the user's coaching data from a devcoach backup zip at `path`. The backup's settings, topic confidences and notebook REPLACE the current ones; its lessons and courses are added, and those already present are skipped. Nothing is deleted. Only when the user asks to restore, with the file they named.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path of the backup zip to read"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "title": "Restore Backup",
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "topics": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "groups": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "invalid": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "learning_state": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "courses": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "settings",
+          "topics",
+          "groups",
+          "lessons",
+          "skipped",
+          "invalid",
+          "learning_state",
           "courses"
         ],
         "additionalProperties": false

@@ -1,6 +1,6 @@
 {
   "name": "devcoach",
-  "description": "devcoach — learn from the code your AI writes. Straight from its repo.",
+  "description": "devcoach — learn from the code your AI writes. From a built checkout of its repo.",
   "owner": {
     "name": "UltimaPhoenix",
     "url": "https://github.com/UltimaPhoenix"
@@ -20,7 +20,7 @@
       "category": "learning",
       "keywords": ["coaching", "learning", "mentoring", "mcp", "developer-tools"],
       "tags": ["coaching", "learning", "mcp"],
-      "source": "./plugin"
+      "source": "./dist-plugin/devcoach"
     }
   ]
 }

@@ -1,12 +1,13 @@
 // Pin the devcoach entry of the BETA marketplace (UltimaPhoenix/claude-plugins-marketplace-beta) to
 // a canary build: the plugin zip of the rolling `next` prerelease, as an `archive` source with its
-// sha256 — the zip is the only artifact whose launcher pins the canary npm version (the pin is made
-// in the runner and never committed). Same surgical merge as update-marketplace.mjs.
+// sha256 — the zip holds the canary's own bundle. Same surgical merge, and the same kind of
+// source, as update-marketplace.mjs.
 // Usage: node scripts/update-beta-marketplace.mjs <version> <zip-url> <sha256> <marketplace.json>
 import {
   BETA_MARKETPLACE_DESCRIPTION,
   BETA_MARKETPLACE_NAME,
   devcoachBetaEntry,
+  isArchivePin,
   mergeMarketplaceEntry,
 } from "./marketplace-entry.mjs";
 
@@ -17,7 +18,7 @@ if (!version || !url || !sha256 || !file) {
   );
   process.exit(1);
 }
-if (!/^https:\/\//.test(url) || !/^[0-9a-f]{64}$/i.test(sha256)) {
+if (!isArchivePin(url, sha256)) {
   console.error("update-beta-marketplace: the zip URL must be https and the sha256 64 hex chars");
   process.exit(1);
 }

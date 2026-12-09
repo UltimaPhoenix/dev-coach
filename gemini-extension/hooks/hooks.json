@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${extensionPath}/scripts/launch.mjs\" gemini-stop-hook",
+            "command": "node \"${extensionPath}/dist/bin.js\" gemini-stop-hook",
             "timeout": 60000
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${extensionPath}/scripts/launch.mjs\" gemini-prompt-hook",
+            "command": "node \"${extensionPath}/dist/bin.js\" gemini-prompt-hook",
             "timeout": 30000
           }
         ]

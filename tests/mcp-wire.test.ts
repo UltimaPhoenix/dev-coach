@@ -1,6 +1,6 @@
 // The golden record of what the MCP server puts on the wire: `tools/list` whole (names, titles,
 // descriptions, input and output JSON Schemas, annotations, in order) and the raw result of a
-// scripted run of `tools/call` over the 25 tools — every shape a tool answers with, and every
+// scripted run of `tools/call` over the 31 tools — every shape a tool answers with, and every
 // kind of failure (not found, validation by the SDK and by the tool, a database newer than this
 // build, a database that throws). The snapshots in tests/golden/ were taken from the server as
 // it was before the tools moved into the operations registry: a refactor of the server passes
@@ -11,15 +11,16 @@
 // the sandbox home, the devcoach version, the share code (decoded beside it instead) and the
 // text of the lesson-format file (checked against the file here).
 import type { spawn as spawnType } from "node:child_process";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { provideDiagnostics } from "../src/api/diagnostics";
 import * as db from "../src/core/db";
 import { writtenAs } from "../src/core/models";
 import { decodeShareCode } from "../src/core/share";
 import { createServer } from "../src/mcp/server";
-import { readLessonFormat } from "../src/skill";
+import { readLessonFormat, readSkillFiles } from "../src/skill";
 import { VERSION } from "../src/version";
 
 const HOME = process.env.HOME as string;
@@ -85,6 +86,10 @@ function scrub(value: Json): Json {
   if (!isObject(value)) return value;
   const out: JsonObject = {};
   for (const [key, v] of Object.entries(value)) out[key] = scrub(v);
+  if (typeof value.file === "string" && typeof value.content === "string") {
+    const file = readSkillFiles().find((f) => f.path === value.file);
+    if (file && file.content === value.content) out.content = `<the skill's ${file.path}>`;
+  }
   if (typeof value.name === "string" && typeof value.instructions === "string") {
     const file = writtenAs(value.name as never);
     if (value.instructions !== "" && value.instructions === readLessonFormat(file)) {
@@ -207,7 +212,7 @@ describe("the MCP wire, as recorded", () => {
   it("tools/list: every tool, its schemas and its annotations", async () => {
     await client.listTools();
     const listed = lastResult();
-    expect((listed.tools as Json[]).length).toBe(25);
+    expect((listed.tools as Json[]).length).toBe(31);
     await expect(pretty(scrub(listed))).toMatchFileSnapshot(golden("mcp-tools-list.json"));
   });
 
@@ -471,11 +476,58 @@ describe("the MCP wire, as recorded", () => {
       back.close();
     }
 
+    // ── What only the CLI could read or do: settings, statistics, one lesson, the skill,
+    //    a backup and its restore, the doctor's report ──────────────────────────────────────
+    await call("get_settings");
+    await call("get_stats");
+    await call("get_lessons", { lesson_id: "n-plus-one" });
+    await call("get_lessons", { lesson_id: "no-such-lesson" });
+    await call("get_skill");
+    await call("get_skill", { file: "formats/boxed.md" });
+    await call("get_skill", { file: "references/no-such-file.md" });
+    await call("get_skill", { file: "../SKILL.md" }); // refused by the schema (the SDK answers)
+    const backup = join(HOME, "devcoach-backup.zip");
+    const saved = await call("export_backup", { path: backup });
+    // The zip's size follows what was saved a moment ago (timestamps): held here, not recorded.
+    expect(saved.structuredContent.bytes).toBe(readFileSync(backup).byteLength);
+    const exported = recorded.at(-1)?.result as { structuredContent: JsonObject };
+    exported.structuredContent.bytes = "<the size of the zip>";
+    await call("export_backup", { path: backup }); // never overwrites
+    await call("export_backup", { path: join(HOME, "no-such-folder", "backup.zip") });
+    await call("export_backup", { path: "backup.zip" }); // refused by the schema
+    await call("restore_backup", { path: backup });
+    await call("restore_backup", { path: join(HOME, "absent.zip") });
+    writeFileSync(join(HOME, "not-a-backup.zip"), "not a zip");
+    await call("restore_backup", { path: join(HOME, "not-a-backup.zip") });
+    // The report is the doctor's, and reads this machine (Node, paths, clients): a fixed one
+    // here, so the record holds how a report travels and not what this machine looks like.
+    provideDiagnostics(() => ({
+      text: "devcoach doctor v<version>\n\nEnvironment\n  ✓ Node 26\n  ✗ a problem",
+      sections: [
+        {
+          title: "Environment",
+          lines: [
+            { level: "ok", text: "Node 26" },
+            { level: "bad", text: "a problem" },
+          ],
+        },
+      ],
+      problems: 1,
+      warnings: 0,
+    }));
+    await call("get_diagnostics");
+    provideDiagnostics(null);
+    await call("get_diagnostics");
+
     // ── A database that cannot be opened at all: what each tool says ───────────
     const broken = vi.spyOn(db, "withConnection").mockImplementation(() => {
       throw new Error("boom");
     });
     try {
+      await call("get_settings");
+      await call("get_stats");
+      await call("export_backup", { path: join(HOME, "boom.zip") });
+      await call("restore_backup", { path: backup });
       await call("get_briefing");
       await call("get_onboarding");
       await call("get_profile");

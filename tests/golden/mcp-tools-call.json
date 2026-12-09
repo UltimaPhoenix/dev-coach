@@ -3690,6 +3690,461 @@
     }
   },
   {
+    "call": "get_settings",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "max_per_day": 5,
+        "min_gap_minutes": 0,
+        "ui_theme": "system",
+        "ui_home": "auto",
+        "nudge_every": 3,
+        "nudge_scope": "global",
+        "nudge_in_course": "pause",
+        "lesson_format": "quote-color",
+        "language": "auto",
+        "share_name": "Ada   Lovelace"
+      }
+    }
+  },
+  {
+    "call": "get_stats",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "total_lessons": 3,
+        "lessons_today": 3,
+        "lessons_this_week": 3,
+        "lessons_last_24h": 3,
+        "imported_lessons": 0,
+        "weakest_topics": [
+          {
+            "topic": "rust",
+            "confidence": 3
+          },
+          {
+            "topic": "elixir",
+            "confidence": 3
+          },
+          {
+            "topic": "typescript",
+            "confidence": 5
+          },
+          {
+            "topic": "go",
+            "confidence": 5
+          },
+          {
+            "topic": "sqlite",
+            "confidence": 7
+          }
+        ],
+        "strongest_topics": [
+          {
+            "topic": "sqlite",
+            "confidence": 7
+          },
+          {
+            "topic": "go",
+            "confidence": 5
+          },
+          {
+            "topic": "typescript",
+            "confidence": 5
+          },
+          {
+            "topic": "elixir",
+            "confidence": 3
+          },
+          {
+            "topic": "rust",
+            "confidence": 3
+          }
+        ],
+        "rate_limit": {
+          "allowed": true,
+          "reason": null
+        }
+      }
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {
+      "lesson_id": "n-plus-one"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text = JSON.stringify of": [
+            {
+              "id": "n-plus-one",
+              "timestamp": "2026-12-06T10:30:00+00:00",
+              "topic_id": "sqlite",
+              "categories": [
+                "sqlite",
+                "performance"
+              ],
+              "title": "One query per row is the N+1 problem",
+              "level": "mid",
+              "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
+              "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
+              "task_context": null,
+              "project": "shop",
+              "repository": "acme/shop",
+              "branch": "main",
+              "commit_hash": "0123456789abcdef0123456789abcdef01234567",
+              "folder": "<home>/workspace",
+              "repository_platform": "github",
+              "starred": true,
+              "feedback": "know",
+              "imported": false,
+              "shared_by": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "call": "get_lessons",
+    "arguments": {
+      "lesson_id": "no-such-lesson"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text = JSON.stringify of": []
+        }
+      ]
+    }
+  },
+  {
+    "call": "get_skill",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "file": "SKILL.md",
+        "content": "<the skill's SKILL.md>",
+        "files": [
+          "SKILL.md",
+          "references/calibration.md",
+          "references/course.md",
+          "references/onboarding.md",
+          "references/review.md",
+          "references/sharing.md",
+          "formats/bands.md",
+          "formats/boxed.md",
+          "formats/quote-color.md",
+          "formats/quote.md"
+        ],
+        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead."
+      }
+    }
+  },
+  {
+    "call": "get_skill",
+    "arguments": {
+      "file": "formats/boxed.md"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "file": "formats/boxed.md",
+        "content": "<the skill's formats/boxed.md>",
+        "files": [
+          "SKILL.md",
+          "references/calibration.md",
+          "references/course.md",
+          "references/onboarding.md",
+          "references/review.md",
+          "references/sharing.md",
+          "formats/bands.md",
+          "formats/boxed.md",
+          "formats/quote-color.md",
+          "formats/quote.md"
+        ],
+        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead."
+      }
+    }
+  },
+  {
+    "call": "get_skill",
+    "arguments": {
+      "file": "references/no-such-file.md"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "get_skill: no file references/no-such-file.md. The files are: SKILL.md, references/calibration.md, references/course.md, references/onboarding.md, references/review.md, references/sharing.md, formats/bands.md, formats/boxed.md, formats/quote-color.md, formats/quote.md"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_skill",
+    "arguments": {
+      "file": "../SKILL.md"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool get_skill: file: Use a path such as references/course.md"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "export_backup",
+    "arguments": {
+      "path": "<home>/devcoach-backup.zip"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "path": "<home>/devcoach-backup.zip",
+        "bytes": "<the size of the zip>",
+        "lessons": 3,
+        "topics": 5,
+        "notebook": true
+      }
+    }
+  },
+  {
+    "call": "export_backup",
+    "arguments": {
+      "path": "<home>/devcoach-backup.zip"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "export_backup: <home>/devcoach-backup.zip already exists and was left as it is. Choose a name that is not taken (add today's date to it)."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "export_backup",
+    "arguments": {
+      "path": "<home>/no-such-folder/backup.zip"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "export_backup: the folder <home>/no-such-folder does not exist. Choose a folder that exists; devcoach does not create one."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "export_backup",
+    "arguments": {
+      "path": "backup.zip"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool export_backup: path: Give an absolute path"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "restore_backup",
+    "arguments": {
+      "path": "<home>/devcoach-backup.zip"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "settings": 1,
+        "topics": 5,
+        "groups": 0,
+        "lessons": 0,
+        "skipped": 3,
+        "invalid": 0,
+        "learning_state": 1,
+        "courses": 0
+      }
+    }
+  },
+  {
+    "call": "restore_backup",
+    "arguments": {
+      "path": "<home>/absent.zip"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "restore_backup: no file at <home>/absent.zip. Ask the user where the backup is."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "restore_backup",
+    "arguments": {
+      "path": "<home>/not-a-backup.zip"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "restore_backup failed: invalid zip data. The file must be a zip that devcoach's backup wrote."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_diagnostics",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "text": "devcoach doctor v<version>\n\nEnvironment\n  ✓ Node 26\n  ✗ a problem",
+        "sections": [
+          {
+            "title": "Environment",
+            "lines": [
+              {
+                "level": "ok",
+                "text": "Node 26"
+              },
+              {
+                "level": "bad",
+                "text": "a problem"
+              }
+            ]
+          }
+        ],
+        "problems": 1,
+        "warnings": 0
+      }
+    }
+  },
+  {
+    "call": "get_diagnostics",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "get_diagnostics: this build cannot diagnose itself here."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_settings",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "get_settings failed: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "get_stats",
+    "arguments": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "get_stats failed: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "export_backup",
+    "arguments": {
+      "path": "<home>/boom.zip"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "export_backup failed: boom"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "restore_backup",
+    "arguments": {
+      "path": "<home>/devcoach-backup.zip"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "restore_backup failed: boom. The file must be a zip that devcoach's backup wrote."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
     "call": "get_briefing",
     "arguments": {},
     "result": {

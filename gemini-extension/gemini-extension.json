@@ -5,7 +5,7 @@
   "mcpServers": {
     "devcoach": {
       "command": "node",
-      "args": ["${extensionPath}/scripts/launch.mjs", "mcp"]
+      "args": ["${extensionPath}/dist/bin.js", "mcp"]
     }
   }
 }
