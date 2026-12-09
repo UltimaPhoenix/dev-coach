@@ -234,9 +234,18 @@ describe("what every hook writes, as recorded", () => {
       db.withConnection((c) => db.setSetting(c, "nudge_every", "1"));
       freshCounters();
       const named = runAsProcess("stop-hook", payload()).stdout;
-      expect(JSON.parse(named).hookSpecificOutput.additionalContext).toContain(
-        '`node "/opt/dc/launch.mjs" api skip_lesson \'{"reason":"<one line: why no lesson>"}\'`',
+      const cue = JSON.parse(named).hookSpecificOutput.additionalContext;
+      expect(cue).toContain(
+        '`node "/opt/dc/launch.mjs" api skip_lesson \'{"reason":"<one line, no apostrophe: why no lesson>"}\'`',
       );
+      // What a cue has the model TYPE is one single-quoted JSON argument, never the stdin form: a
+      // model fills stdin with a heredoc, and Claude Code refuses one that holds a brace beside a
+      // quote (2.1.340: "Contains brace with quote character"), which JSON always does.
+      expect(cue).toContain(
+        "`node \"/opt/dc/launch.mjs\" api log_lesson '<json>'` silently, with the lesson as ONE " +
+          "JSON object in single quotes (an apostrophe inside it is written `'\\''`; no heredoc)",
+      );
+      for (const text of said(cli.recorded)) expect(text).not.toMatch(/ api [a-z_]+ -\B|on stdin/);
     } finally {
       delete process.env.DEVCOACH_TRANSPORT;
       delete process.env.DEVCOACH_COMMAND;

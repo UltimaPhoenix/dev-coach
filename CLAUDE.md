@@ -404,7 +404,10 @@ descriptions (`log_lesson`, `complete_onboarding`, `get_briefing`, `get_onboardi
 wire and of the hooks do not move); `"cli"` says the same sentences for a model that reaches
 devcoach through its shell, by ONE contract — `devcoach api <operation> [<json> | -]`, one JSON
 object on stdout (`envelope()`), the command's name from `DEVCOACH_COMMAND` when set
-(`apiCommand`). `currentTransport()` is the pinned transport, else `DEVCOACH_TRANSPORT`
+(`apiCommand`). What they have the model type is narrower than what the command takes: the
+arguments as ONE JSON object in single quotes, an apostrophe inside written `'\''`, never the
+stdin form — a model fills stdin with a heredoc, and Claude Code refuses a command whose heredoc
+holds a brace beside a quote (seen on 2.1.340), which JSON always does. `currentTransport()` is the pinned transport, else `DEVCOACH_TRANSPORT`
 (`cli`; anything else, or nothing, is `mcp`). **A process that IS a transport pins it**
 (`pinTransport`): the MCP server does in `runStdio`, a command that answers `devcoach api` must
 too, because the shell a model runs it from carries no `DEVCOACH_TRANSPORT`. A hook process is

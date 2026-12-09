@@ -9,6 +9,12 @@
 //   stdout: one JSON object, `{"ok":true,"result":…}` or `{"ok":false,"error":"…"}`
 //   the command's name is DEVCOACH_COMMAND when set, else `devcoach`
 //
+// What they tell a model to TYPE is narrower than what the command takes: the arguments as ONE
+// JSON object in single quotes, an apostrophe inside written '\''. Never the stdin form, which a
+// model fills with a heredoc: Claude Code refuses a command whose heredoc holds a brace beside
+// a quote ("Contains brace with quote character (expansion obfuscation)", seen on 2.1.340), and
+// JSON always does. Inside single quotes a shell changes nothing, and only an apostrophe ends them.
+//
 // This module is on the path of every agent stop (src/api/hooks.ts reads it): no import at all.
 
 export const TRANSPORTS = ["mcp", "cli"] as const;
@@ -110,10 +116,11 @@ function cli(): Wording {
         `run \`${apiCommand("get_briefing")}\` (one command; the \`result\` of the JSON it ` +
         "prints has the profile, the taught topics and the notebook)",
       saveLesson: (body) =>
-        `run \`${apiCommand("log_lesson", "-")}\` silently, with the lesson as ONE JSON object ` +
-        "on stdin — `id` (a kebab-case slug of the title), `topic_id`, `categories` (a list), " +
+        `run \`${apiCommand("log_lesson", "'<json>'")}\` silently, with the lesson as ONE JSON ` +
+        "object in single quotes (an apostrophe inside it is written `'\\''`; no heredoc) — `id` " +
+        "(a kebab-case slug of the title), `topic_id`, `categories` (a list), " +
         `\`title\`, \`level\` (junior | mid | senior), \`summary\` and \`body\` (${body})`,
-      declineCue: `run \`${apiCommand("skip_lesson", `'{"reason":"<one line: why no lesson>"}'`)}\``,
+      declineCue: `run \`${apiCommand("skip_lesson", `'{"reason":"<one line, no apostrophe: why no lesson>"}'`)}\``,
       neverNarrate: "never narrate devcoach commands",
     },
     lessonInput: "this command's JSON input",
