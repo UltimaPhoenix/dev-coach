@@ -39,5 +39,5 @@
       }
     ]
   },
-  "modules": ["../skills/devcoach/hooks/register.tsx"]
+  "modules": ["../skills/devcoach/hooks/register-cli.tsx"]
 }

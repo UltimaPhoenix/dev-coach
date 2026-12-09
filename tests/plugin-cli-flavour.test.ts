@@ -40,6 +40,8 @@ describe("the files of the plugin's cli flavour (plugin-flavours/cli)", () => {
     const env: NodeJS.ProcessEnv = {};
     adoptTransport(entry("Stop").args.slice(2), env);
     expect(env).toEqual({ DEVCOACH_TRANSPORT: "cli", DEVCOACH_COMMAND: "devcoach-cli" });
+    // its hooks module is its own: the one that watches a server is not named here
+    expect(hooks.modules).toEqual(["../skills/devcoach/hooks/register-cli.tsx"]);
   });
 
   it("its command is one no other devcoach on the PATH can answer for, and it says its name", () => {

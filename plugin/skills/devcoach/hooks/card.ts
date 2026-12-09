@@ -101,3 +101,14 @@ export function formatIn(result: unknown): string | null {
   const name = (value as { name?: unknown } | null | undefined)?.name;
   return typeof name === "string" ? name : null;
 }
+
+/**
+ * The lesson format in what a `devcoach api` command printed: the one JSON envelope on stdout,
+ * `{"ok":true,"result":…}`, whose `result` is what the same operation answers as a tool. Null
+ * for a failed call, for text that is no envelope, and for a result that names no format.
+ */
+export function formatInAnswer(stdout: unknown): string | null {
+  if (typeof stdout !== "string") return null;
+  const envelope = asData(stdout.trim()) as { ok?: unknown; result?: unknown } | null;
+  return envelope?.ok === true ? formatIn(envelope.result ?? null) : null;
+}
