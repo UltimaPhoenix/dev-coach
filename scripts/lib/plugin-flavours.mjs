@@ -5,9 +5,11 @@
 //
 //   mcp    the MCP server started straight from the bundle (.mcp.json), the pacing hooks as
 //          `mcp_tool` entries on that server, the skill written for the MCP transport.
-//   codex  the same folder for Codex CLI, which reads Claude's plugin layout: the hooks are
-//          command hooks on the bundle (plugin-flavours/codex/), because Codex starts a stdio
-//          server lazily and a hook does not start one.
+//   codex  the same folder for Codex CLI, which reads Claude's plugin layout. Two files differ
+//          (plugin-flavours/codex/): the hooks are command hooks on the bundle, because Codex
+//          starts a stdio server lazily and a hook does not start one; and .mcp.json names the
+//          plugin's folder as Codex does, `${PLUGIN_ROOT}` (it sets CLAUDE_PLUGIN_ROOT for hook
+//          commands only), with no hook tools to list.
 //   cli    no server: the skill written for the CLI transport, command hooks, a `devcoach` shim
 //          on the PATH. Its files live in plugin-flavours/cli/ (see FLAVOURS.cli.needs).
 //
@@ -27,7 +29,7 @@ export const FLAVOURS = {
     transport: "mcp",
     overlay: "plugin-flavours/codex",
     drop: [],
-    needs: ["plugin-flavours/codex/hooks/hooks.json"],
+    needs: ["plugin-flavours/codex/hooks/hooks.json", "plugin-flavours/codex/.mcp.json"],
   },
   cli: {
     name: "devcoach-cli",

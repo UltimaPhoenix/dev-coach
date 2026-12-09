@@ -166,7 +166,13 @@ describe("claude code plugin packaging", () => {
     expect(codex.hooks.Stop[0].hooks[0]).toMatchObject({ type: "command", timeout: 60 });
     expect(codex.hooks.Stop[0].hooks[0].command).toContain('dist/bin.js" codex-stop-hook');
     expect(codex.hooks.UserPromptSubmit[0].hooks[0].command).toContain("codex-prompt-hook");
-    expect(json("devcoach-codex", ".mcp.json")).toEqual(readJson("plugin", ".mcp.json"));
+    // …and Codex names the plugin's folder its own way, with no hook tools for the model to see.
+    expect(json("devcoach-codex", ".mcp.json").mcpServers.devcoach).toEqual({
+      type: "stdio",
+      command: "node",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: Codex's plugin-root placeholder
+      args: ["${PLUGIN_ROOT}/dist/bin.js", "mcp"],
+    });
 
     let refusal = "";
     try {

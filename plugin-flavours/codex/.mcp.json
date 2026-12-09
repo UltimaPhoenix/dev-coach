@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "devcoach": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/dist/bin.js", "mcp"]
+    }
+  }
+}
