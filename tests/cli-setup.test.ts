@@ -309,13 +309,16 @@ describe("install --transport cli: Claude Code", () => {
     expect(readJson(settings()).permissions).toBeUndefined();
   });
 
-  it("the permission rule: asked on a terminal, a flag without one, and never twice", async () => {
+  it("the permission rule: asked on a terminal with No as the default, a flag without one, never twice", async () => {
     const path = devcoachOnPath();
-    const no = await run(["install", "--transport", "cli"], path, true, ["n"]);
-    expect(no.out).toContain("Left out — Claude Code will ask before a `devcoach api` call");
-    expect(readJson(settings()).permissions).toBeUndefined();
-    // Enter is yes; the setup is kept without naming it again
-    const yes = await run(["install"], path, true, [""]);
+    // a grant of permissions is not something Enter gives: the default is No
+    for (const reply of ["", "n", "maybe"]) {
+      const no = await run(["install", "--transport", "cli"], path, true, [reply]);
+      expect(no.out).toContain("Left out — Claude Code will ask before a `devcoach api` call");
+      expect(readJson(settings()).permissions).toBeUndefined();
+    }
+    // a typed y adds it; the setup is kept without naming it again
+    const yes = await run(["install"], path, true, ["y"]);
     expect(yes.out).toContain("CLI setup: no MCP server");
     expect(yes.out).toContain("✓ Added Bash(devcoach api *) to permissions.allow");
     expect(readJson(settings()).permissions).toEqual({ allow: ["Bash(devcoach api *)"] });

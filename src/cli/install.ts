@@ -465,11 +465,16 @@ function linkNote(dir: string, copy: LinkedCopy): string {
 const INSTALL_STOPPED =
   "Stopped: the steps listed above are done. Run devcoach install again for the rest.";
 
-/** A [Y/n] question of `install` on the terminal: Enter is yes; Ctrl+C stops the install there. */
-async function askYes(question: string): Promise<boolean> {
+/** Enter says yes: for a [Y/n] question, where the default is what install would do anyway. */
+const ENTER_IS_YES = /^(y(es)?)?$/i;
+/** Only a typed y says yes: for a [y/N] question, where Enter must never grant anything. */
+const TYPED_YES = /^y(es)?$/i;
+
+/** A yes/no question of `install` on the terminal; Ctrl+C stops the install there. */
+async function askYes(question: string, yes: RegExp = ENTER_IS_YES): Promise<boolean> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    return /^(y(es)?)?$/i.test((await ask(rl, question)).trim());
+    return yes.test((await ask(rl, question)).trim());
   } catch (err) {
     return orCancelled(err, INSTALL_STOPPED);
   } finally {
@@ -740,7 +745,8 @@ function codexTomlHasServer(): boolean {
 // command no rule allows; the skill pre-approves `devcoach api` only for the turn that loads it
 // (its `allowed-tools`), so the calls made outside one — onboarding, a cue declined at once, the
 // answer under a lesson — are asked about each time. A rule widens what the agent may do on its
-// own, so install never adds it unasked: a question on a terminal, a flag without one.
+// own, so install never adds it unasked: a question on a terminal whose default is No (a grant
+// of permissions is not something Enter gives: only a typed y adds it), a flag without one.
 
 const API_RULE_COMMAND = c.bold("devcoach install --allow-api");
 const API_RULE_LATER = `add it later with ${API_RULE_COMMAND}`;
@@ -768,7 +774,7 @@ async function installApiPermission(allow: boolean | null): Promise<void> {
       log(`${UNDER}${c.yellow("Not added")} (no terminal to ask) — ${API_RULE_LATER}`);
       return;
     }
-    if (!(await askYes(`${UNDER}Add it? [Y/n] `))) {
+    if (!(await askYes(`${UNDER}Add it? [y/N] `, TYPED_YES))) {
       log(`${UNDER}${leftOut}`);
       return;
     }
