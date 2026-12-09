@@ -1,0 +1,43 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/dist/bin.js",
+              "stop-hook",
+              "--transport",
+              "cli",
+              "--command",
+              "devcoach-cli"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/dist/bin.js",
+              "prompt-hook",
+              "--transport",
+              "cli",
+              "--command",
+              "devcoach-cli"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "modules": ["../skills/devcoach/hooks/register.tsx"]
+}
