@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { text as readStream } from "node:stream/consumers";
-import { Command } from "commander";
+import { Command, Option } from "commander";
+import { TRANSPORTS, type Transport } from "../api/transport";
 import { scanClaudeHistory } from "../core/claude-history";
 import * as coach from "../core/coach";
 import * as courses from "../core/courses";
@@ -1250,12 +1251,25 @@ function buildProgram(): Command {
     .command("install")
     .description(
       "Register the MCP server + hooks + skill in Claude Code / Claude Desktop " +
-        "(default), Gemini CLI (--gemini, beta), or Codex CLI (--codex, beta)",
+        "(default), Gemini CLI (--gemini, beta), or Codex CLI (--codex, beta). " +
+        "--transport cli sets an agent up with no MCP server: it runs devcoach api in its shell",
     )
     .option("--claude-code", "Target Claude Code only")
     .option("--claude-desktop", "Target Claude Desktop only")
     .option("--gemini", "Target Google Gemini CLI (beta)")
     .option("--codex", "Target OpenAI Codex CLI (beta)")
+    .addOption(
+      new Option(
+        "--transport <setup>",
+        "How the agent reaches devcoach: mcp (a registered server) or cli (no server, it runs " +
+          "devcoach api in its shell). Without it each agent keeps the setup it has (mcp at first)",
+      ).choices([...TRANSPORTS]),
+    )
+    .option(
+      "--allow-api",
+      "CLI setup, Claude Code: add the permission rule for devcoach api without asking",
+    )
+    .option("--no-allow-api", "CLI setup, Claude Code: do not add the rule, and do not ask")
     .option("--force", "Overwrite existing devcoach entry")
     .option("--skip-hook", "Register MCP server only — skip the hooks")
     .action(
@@ -1264,6 +1278,8 @@ function buildProgram(): Command {
         claudeDesktop?: boolean;
         gemini?: boolean;
         codex?: boolean;
+        transport?: Transport;
+        allowApi?: boolean;
         force?: boolean;
         skipHook?: boolean;
       }) =>
@@ -1272,6 +1288,8 @@ function buildProgram(): Command {
           claudeDesktop: Boolean(opts.claudeDesktop),
           gemini: Boolean(opts.gemini),
           codex: Boolean(opts.codex),
+          transport: opts.transport ?? null,
+          allowApi: opts.allowApi ?? null,
           force: Boolean(opts.force),
           skipHook: Boolean(opts.skipHook),
         }),
