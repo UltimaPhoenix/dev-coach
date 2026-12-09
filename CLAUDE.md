@@ -81,8 +81,8 @@ dev-coach/
 ├── website/src/pages/lesson.tsx  # the share link's landing page (+ src/lib/shareCode.ts: browser decoder)
 ├── scripts/e2e-claude.mjs  # local-only e2e (SPENDS TOKENS): real `claude -p` sessions over a grid of installation methods
 │                           #   (plugin-tree, plugin-market, mcp-entry, homebrew) × session kinds (fresh-cue, fresh-explicit,
-│                           #   lesson, skip, plan-mode, restored). `npm run test:e2e` = smoke (4 calls);
-│                           #   `-- --all` = 24 scenarios; `-- --list`, `-- --only a:b`; one sandbox per scenario
+│                           #   lesson, skip, plan-mode, restored, course). `npm run test:e2e` = smoke (4 calls);
+│                           #   `-- --all` = 28 scenarios; `-- --list`, `-- --only a:b`; one sandbox per scenario
 ├── scripts/build-standalone.mjs # devcoach-<v>-standalone.zip: the same self-contained bundle + scripts/standalone/
 │                       #   {devcoach.cmd, devcoach} launchers — what install.ps1 and the Scoop bucket download
 ├── scripts/scoop-manifest.mjs # bucket/devcoach.json for UltimaPhoenix/scoop-bucket (CI job `scoop`, twin of `homebrew`)
@@ -444,7 +444,21 @@ document self-contained (disk, artifact). Vendored licences live in `THIRD_PARTY
 from a few words of its title (`get_lessons` `search`, several matches → a pick), explores
 prerequisites one question per message as Yes / Roughly / No choices, asks pick-type checks as
 choices and typed ones as text, keeps code in the seed's language (only JS-family code gets a real
-runner; the rest get simulations / predict-the-output / spot-the-bug). **A course in progress does
+runner; the rest get simulations / predict-the-output / spot-the-bug). **A written course is handed
+over, not taught** (`references/course.md` §5, `tests/course-skill.test.ts`): when the last step is
+registered the user has not opened the document, so a check asked in chat then is about a page
+nobody has seen — the same defect as the inline elicitation `log_lesson` lost. The model asks ONE
+yes/no question, *open it now?* (the maintainer's design, 2026-12-10): yes →
+`open_ui({course_id, open: true})` starts the dashboard and opens `/courses/<id>`, which lands on
+the first `todo` step, and the reply carries the link; no → nothing opens or starts, the reply says
+the course is saved and how to reach it (*open my course*, the Courses page, the file as a link).
+What the user already asked for is done without the question. Teaching in chat (the old flow, one
+step per message, now §6) happens only on request; the artifact offer follows the question, with
+its upload disclosure. The rule has three copies that must agree: the skill, `create_course`'s `reply_check`
+(`COURSE_HAND_OVER`) and `plugin/commands/course.md`. `open_ui` opens a browser only after a
+devcoach dashboard answers on the port (`dashboardAnswers`), never another program's page; its
+answer is built by `openUiAnswer`. A course finished in the dashboard is closed by the skill the
+next time it comes up — the dashboard itself makes no closing offer. **A course in progress does
 not silence the coach** (user decision, 2026-12-04: a course lasts weeks and `hasActiveCourse` is
 global, so the old unconditional pause switched lessons off in every session): cues keep coming,
 and the skill answers one that lands on a course turn with `skip_lesson`. The pause is opt-in,

@@ -3,15 +3,21 @@
 A course is the answer to ❌ *couldn't follow*: instead of another lesson at the same
 height, a path that starts where the user actually stands. It is **user-initiated**
 ("explain this properly", "teach me X step by step", "start a course", `/devcoach:course`,
-or a *yes* to the one offer you make after a ❌) and it runs **in chat**; the dashboard is
-the viewer (Courses page, the document, the progress). The course itself is ONE rich,
+or a *yes* to the one offer you make after a ❌). The course itself is ONE rich,
 self-contained HTML document that **you write with your file tools** at the path
 `create_course` returns — never pasted into the chat.
+
+**The document is where the course is read.** You prepare it in chat (the seed, the
+prerequisite questions), write it, and then **hand it over** (§5): the user follows it there,
+at their own pace — in the dashboard, which keeps the progress — and you teach it in chat
+only when they ask for that (§6) or ask for help with a step. Finishing the document is never
+the cue to start teaching it.
 
 Never start a course inside a cued turn: resolve the cue first (`log_lesson` or
 `skip_lesson`, the hard rules), then begin on the user's next message. Lesson cues keep
 coming while a course is active — a course lasts days, and the user works on other things
-meanwhile — so one can land on a course turn (a prerequisite question, a step, a check).
+meanwhile — so one can land on a course turn (a prerequisite question, the hand-over, a step
+taught in chat).
 There the course is the teaching: answer that cue with `skip_lesson` (reason: a course turn)
 and go on with the course, never a lesson card in the middle of it. A user who wants no cue
 at all until the course is over sets `nudge_in_course` to `pause` (`update_settings`). Finish
@@ -27,7 +33,8 @@ text form with the options in parentheses.
 **The course's language.** Before the first question, read `get_briefing` once (reuse it if
 this context already has it). Its `language` set → the whole course in that language, as its
 `instructions` say: the questions, the `title` and `goal` of `create_course`, the document
-(`<html lang>` = its tag) and what you teach in chat. `null` → the language the user writes in.
+(`<html lang>` = its tag) and what you say about it in chat. `null` → the language the user
+writes in.
 
 ## 1. Seed
 
@@ -93,8 +100,8 @@ this fails silently in the viewer.
 current one highlighted) and a content pane that shows **exactly one `<section id="step-N">`**;
 under 900 px the menu becomes a strip above the content. Routing by `location.hash`
 (`#step-N`, no hash → step 1): on `hashchange` show that section, scroll to the top. Every
-section ends with *← Previous · Next →* buttons and the line *"Stuck? Ask in the chat — that's
-where the course is being taught."* Mark `:root[data-embedded] nav.steps { display: none }`:
+section ends with *← Previous · Next →* buttons and the line *"Stuck on this step? Ask your
+agent — it can explain it another way."* Mark `:root[data-embedded] nav.steps { display: none }`:
 the dashboard injects `data-embedded`, has its own step list, makes the canvas transparent,
 lifts the `max-width` of `.course`, `section` and `header.intro` to use the width it has, and
 sets `data-theme` from its own light/dark toggle — so keep those class names and the
@@ -201,7 +208,7 @@ Skeleton (adapt, keep the ids, the class names and the token names):
       <pre><code class="language-js">const total = [1, 2, 3].reduce((a, b) =&gt; a + b, 0);</code></pre>
       <div class="check">…<button>Reveal</button></div>
       <div class="pager"><a href="#step-1">← Previous</a><a href="#step-2">Next →</a></div>
-      <p class="ask">Stuck? Ask in the chat — that's where the course is being taught.</p></section>
+      <p class="ask">Stuck on this step? Ask your agent — it can explain it another way.</p></section>
     <section id="step-2">…</section>
   </main>
 </div>
@@ -235,36 +242,77 @@ Skeleton (adapt, keep the ids, the class names and the token names):
 </script></body></html>
 ```
 
-### 4b. Share as an artifact — an offer, with the disclosure
+## 5. Hand over — open it now, or not
+
+When the last `add_course_step` returns, the course is ready and the user has not seen a line
+of it. **Do not start teaching on your own**: no summary of step 1, no check question, no
+"let's begin". The document already holds every step in full — the idea, the worked example,
+the live *Try it*, the check with its reveal — and a question asked in chat at this point is
+about a page nobody has opened.
+
+**The user already said what they want** — in the request that started the course, or since
+("…and open it when it is ready", "not now, I'll read it tonight", "then take me through it
+here") → no question: do that at once (open it → *Yes* below; not now → *No* below; the chat →
+step 1 now, as in §6).
+
+**Otherwise ask ONE question**, as a Yes / No choice (the text form without a question UI):
+*"**<title>** is ready — N steps. Open it now?"*
+
+- **Yes** → `open_ui({course_id, open: true})`: it starts the dashboard when none is running,
+  opens the course's page in the browser on the first step still to do, and returns its `url`
+  (no `url` in the answer = an older server: the link is `<its address>/courses/<course id>`).
+  Reply with that link — always: the browser may not have come up — and say that a step is
+  ticked off there with *✓ Mark done*.
+- **No** → open nothing and start nothing. Say the course is saved, and how to reach it: *"say
+  **open my course** and I open it"*, the dashboard's **Courses** page, and the file itself as
+  a link (`file://` + `document_path`: it opens on its own in any browser, without progress).
+
+Give a link wherever one exists, in either answer. End with *"Stuck on a step? Tell me which
+one."* and stop there. The whole closing is a few lines — the title, how many steps, the link or
+the way in: no recap of the prerequisites or of what each step holds, **never the answer to a
+check**, no step, no lesson.
+
+**Coming back** ("continue the course", "open my course", `/devcoach:course continue`):
+`get_courses({status: "active"})`, say where it stands in one line (*"**<title>** · 2 of 5
+done · next: 3 · Powers"*) and open it as in *Yes* — they asked for it. "Continue here", "in
+the chat" → §6.
+
+### 5b. A copy as an artifact — an offer, with the disclosure
 
 Publishing is the one moment course content **leaves the machine**: the Artifact tool uploads
 a copy of the document to claude.ai, under the user's account. The offer must say so — a
 "private" link describes who can open it, not where the file lives.
 
-After the last `add_course_step`, **if the Artifact tool is available**, offer ONCE, as a
-choice, in these terms:
+**Only when this session has an Artifact tool you can call** (not sure → it has none, and you
+say nothing about artifacts), offer ONCE, as the last line of the hand-over's closing message,
+in these terms:
 
 > *Publish this course as a Claude artifact too? That **uploads a copy to claude.ai** — it
 > leaves this machine. Only you can open it until you share the link.*
 
 - A course usually carries the user's own work (examples come from `seed_context`: project and
   repository names, file paths, snippets, the bug that started it). When this one does, name
-  what it contains **in the same question** — *"It mentions lolcoach and the hang you
+  what it contains **in the same line** — *"It mentions lolcoach and the hang you
   debugged."* — so the yes is an informed one. Never publish without that yes.
 - **Yes** → publish `document_path` as it is (`icon: "course"`, `description` = the goal) and
-  reply with the link in one line. **No**, or no Artifact tool → nothing, and do not ask again.
+  reply with the link in one line. An artifact keeps no progress. **No**, no answer, or no
+  Artifact tool → nothing, and do not ask again.
 - The local file stays the course; the artifact is a copy for sharing. The user can ask for it
   any time ("publish the course as an artifact") — the same disclosure applies each time, and
   to every republish after an edit. devcoach stores nothing about the artifact, so it cannot
   delete it either: if asked to take it down, use the Artifact tool or point the user to their
   artifacts on claude.ai.
 
-## 5. Teach — one step per message
+## 6. In the chat — one step per message, when the user asks for it
 
-For each step, in chat: 4–8 lines of the idea in your own words, the pointer *"Step N is on
-the dashboard → Courses"*, then the step's check question. Then wait. A course stays in the
-language it was written in: if the `language` setting changed since, teach the remaining steps in
-the document's language.
+Teach in chat only when the user asks for it: before the course was written ("…then take me
+through it here") or later ("take me through it here", "teach me step 3"). Before each step read the progress (`get_courses({course_id})`): steps
+may have been ticked off in the dashboard since your last message. Teach the first `todo` one.
+
+For each step: 4–8 lines of the idea in your own words, the pointer *"The whole step, with its
+live example, is step N of the document"*, then the step's check question. Then wait. A course
+stays in the language it was written in: if the `language` setting changed since, teach the
+remaining steps in the document's language.
 
 Classify the check before asking: a **pick** (the order of N lines, yes/no, which of 3–4
 candidates, spot the bug) is offered as choices with a last *"Not sure"*; a **typed** answer
@@ -278,12 +326,24 @@ follows the same rule.
   the document right after the current one (update the nav and the pagers) and register it
   with `add_course_step({…, after: <current position>})` so the order matches.
 - "skip" → `status: "skipped"` and move on. "stop" / "later" → leave it `active`; it
-  resumes with `get_courses({status: "active"})` ("continue the course").
+  resumes as in §5, *Coming back*.
 
-## 6. Finish
+**A question about a step** — the user follows the course in the document and gets stuck ("I
+don't get step 3", a pasted output, "why does the example print that?"): answer that question,
+from another angle or with a smaller example, and stop there; they go back to the document. It
+does not switch the course to the chat, and it marks nothing: a step is done when the user
+says so or ticks it off. A second question on the same step → offer to split it, as above.
 
-When every step is done or skipped the course completes itself. Close with two lines: what
-the user can now do, and where the document lives. If the course grew from a ❌ lesson,
-offer ONCE, as a **Yes / No** choice: *"Want me to mark that lesson as understood now?"* →
-`submit_feedback(lesson_id, "understood")` only on a yes. Offer nothing else — no star, no
-share, no new lesson.
+**In a new session you no longer hold the document.** Read only the section you need: search
+the file for `<section id="<anchor>"` and read from that line. Never the whole file — the
+filled highlighter block is about 120 KB on a few lines.
+
+## 7. Finish
+
+A course completes itself when its last step is done or skipped — marked by you in chat, or by
+the user in the dashboard, where you are not there to see it. Close it when you do see it: at
+once in the chat, otherwise the next time the course comes up and `get_courses` shows it
+`completed`. Two lines: what the user can now do, and where the document lives. If the course
+grew from a ❌ lesson that is still marked couldn't-follow, offer ONCE, as a **Yes / No**
+choice: *"Want me to mark that lesson as understood now?"* → `submit_feedback(lesson_id,
+"understood")` only on a yes. Offer nothing else — no star, no share, no new lesson.

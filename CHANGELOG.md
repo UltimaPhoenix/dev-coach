@@ -6,6 +6,30 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Changed
+- **A course opens where it is read.** Once the coach had written a course it went straight on in
+  the chat: a few lines on step 1 and that step's check question, about a page you had not opened
+  yet. The dashboard was not running, and nothing took you to the course. Now the coach stops
+  when the document is written and asks one thing: **open it now?** On a yes it starts the
+  dashboard, opens the course in your browser on its first step and gives you the link; you tick
+  each step off there. On a no it opens nothing, says the course is saved and how to reach it:
+  say *open my course*, the dashboard's Courses page, or the file, given as a link. Say what you
+  want when you ask for the course and it does that without asking. The coach still teaches a
+  course in the chat, one step per message, when you ask for that, and it stays your tutor
+  wherever you read: say which step you are stuck on and it explains it another way. *Continue
+  the course* now opens the course on its next step. The offer to publish a copy as a Claude
+  artifact comes after the question, with the same notice that it is an upload. A course you
+  finish in the dashboard gets its closing offer (mark the lesson as understood) the next time
+  you bring the course up.
+- **`open_ui` can lead to a course, and open the browser.** The tool takes `course_id`, and answers
+  with that course's page; with `open: true` it also opens the page in your default browser, once
+  a devcoach dashboard answers on the port. It returns `url`, `dashboard` and `opened` as data.
+  Without the new arguments it does what it did.
+
+### Documentation
+- **The FAQ said lesson cues pause during a course.** They have kept coming since 2.9.0, unless
+  you set `nudge_in_course` to `pause`.
+
 ## [2.12.2] — 2026-12-09
 
 ### Documentation

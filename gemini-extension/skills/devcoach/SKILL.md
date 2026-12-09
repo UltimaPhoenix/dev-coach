@@ -73,7 +73,8 @@ a course on X", "teach me from the basics", "continue the course", `/devcoach:co
 says *yes* to the one offer you make after a ❌ *couldn't follow* — read
 `references/course.md` in this skill's directory and follow it. A course is user-initiated,
 never starts inside a cued turn, explores what the user already knows one question at a
-time, and lives in ONE HTML document you write yourself.
+time, and lives in ONE HTML document you write yourself. That document is where the course is
+read: once it is written you hand it over, and teach it in chat only when the user asks.
 
 ## Before delivering a lesson
 
@@ -225,7 +226,8 @@ checkpoints, never touch the notebook.
 - "Coaching log" → `get_lessons({period: "all"})`
 - "Lessons to revisit" / "the ones I couldn't follow" → `get_lessons({feedback: "dont_know"})`
 - "My courses" → `get_courses` · "Continue the course" → `get_courses({status: "active"})`
-  then `references/course.md` §5 · "Start a course on X" → `references/course.md`
+  then `references/course.md` §5 · "Start a course on X" → `references/course.md` · "Open my
+  course" → `open_ui({course_id, open: true})`; report the `url`
 - "Share this / the last lesson" / "share the lesson about X" → `get_lessons` then
   `share_lesson({lesson_id})` (see Sharing)
 - "Import this lesson" / a pasted `devcoach:lesson:` code, link or URL →

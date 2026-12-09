@@ -91,7 +91,9 @@ devcoach passes none of them your coaching data:
 - Your clipboard tool, when you run `devcoach import` with nothing after it.
 - Your agents' own CLIs (`claude mcp add`, `gemini mcp add`, `codex mcp add`, and `remove`), during
   `devcoach install` and `devcoach uninstall`.
-- Your browser, for `devcoach ui --open`, and the dashboard itself, when your agent calls `open_ui`.
+- Your browser, for `devcoach ui --open` and when your agent calls `open_ui` with `open` (you asked
+  to see the dashboard, or said yes to opening a course); and the dashboard itself, when your
+  agent calls `open_ui`.
 - The server command your agent is configured with, and its Node, which `devcoach doctor` runs with
   `--version`.
 - `npm install` of the pinned devcoach version, once per version, for the Claude Code plugin and the

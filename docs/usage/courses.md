@@ -22,7 +22,8 @@ session, another lesson at the same level doesn't help. A course is a step-by-st
 where you actually stand, and devcoach finds that starting point by asking.
 
 Courses run where the devcoach skill runs: Claude Code, Gemini CLI (beta) and Codex CLI (beta). The
-coach writes the course with your agent's own file tools.
+coach writes the course with your agent's own file tools, and you follow it in the dashboard, at
+your own pace.
 
 ## From ❌ to a course
 
@@ -86,13 +87,40 @@ course that conversation produced. It is the real document, and it runs here:
 Every step has the idea, a worked example (drawn from the work that triggered the lesson when it
 can), a *Try it* box and a *Check yourself* question with a reveal.
 
-### 4 · It teaches one step per message
+### 4 · It asks whether to open it
 
-Back in the chat, each step gets one message: the idea in a few lines, a pointer to the step in the
-dashboard, then the check question.
+When the document is written the coach stops and asks one thing: open it now? It does not start
+teaching, because you have not opened the course yet.
+
+<Chat label="The course is ready">
+  <Say who="coach">**From a cache miss to a stampede** is ready: 5 steps. Open it now?</Say>
+  <Choices options={["Yes", "No"]} picked="Yes" />
+  <Say who="coach">It is open in your browser: `http://localhost:7860/courses/from-a-cache-miss-to-a-stampede`. Tick each step off there with *✓ Mark done*. Stuck on a step? Tell me which one.</Say>
+</Chat>
+
+- **Yes.** The coach starts the dashboard if it is not running and opens the course's page in your
+  browser, on the first step you have not done. It also gives you the link. You read the step,
+  try its example, answer its check and press *✓ Mark done*: see [the dashboard](#the-dashboard).
+- **No.** Nothing opens and nothing starts. The coach says the course is saved and how to get to
+  it: say *open my course* whenever you like, look under **Courses** in the dashboard, or open the
+  file, which it gives you as a link. The file opens in any browser without the dashboard, with
+  its own step menu and theme switch; it keeps no progress.
+
+Say what you want when you ask for the course (*…and open it when it is ready*) and the coach
+does that without asking.
+
+**The coach stays your tutor, wherever you read.** Say *I'm stuck on step 3*, or paste what an
+example printed, and it explains that step another way. That answers your question and nothing
+more: the course stays where you were following it.
+
+### In the chat {/* #in-the-chat */}
+
+The coach also teaches a course in the chat, when you ask it to: *take me through it here*. Each
+step gets one message: the idea in a few lines, a pointer to the step in the document, then
+the check question.
 
 <Chat label="Step 1 of 5">
-  <Say who="coach">**One key, many readers.** A cache key with a TTL is a promise with a deadline: until the deadline every reader gets the copy; after it, the first reader finds nothing and goes to the origin. With a hot key the first reader is not alone. The step is open in your dashboard.</Say>
+  <Say who="coach">**One key, many readers.** A cache key with a TTL is a promise with a deadline: until the deadline every reader gets the copy; after it, the first reader finds nothing and goes to the origin. With a hot key the first reader is not alone. The whole step, with its live example, is step 1 of the document.</Say>
   <Say who="coach">A hot key expires and the rebuild takes 300 ms. Who calls the origin?</Say>
   <Choices
     stacked
@@ -111,17 +139,19 @@ A correct answer marks the step done and moves on. A wrong one gets a fresh angl
 skip; after two misses the coach offers to split the step in two, right there in the document.
 Check questions come as choices when the answer is a pick (an order, a yes/no, one of a few
 candidates), with *Not sure* last, and as free text when you have to write an output or an
-explanation.
+explanation. Say *skip* to skip a step and *later* to pause. Steps you ticked off in the dashboard
+count: the coach reads the progress before each step.
 
 <Link id="what-happens-next" />
 
-- Say *skip* to skip a step, *later* to pause; `/devcoach:course continue` resumes (or say
-  *continue the course*).
-- A course in progress does not silence the coach: it can last weeks, and lesson cues keep coming
-  for the rest of your work. They never land on a course turn, where the course is the teaching.
-  To hold every cue until the course is over: `devcoach set nudge_in_course pause`.
-- At the end, if the course grew from a lesson you couldn't follow, it offers once to mark that
-  lesson as understood.
+- **Coming back.** *Continue the course* (or `/devcoach:course continue`) says where the course
+  stands and opens it on the next step. *Continue here* goes on in the chat.
+- **A course in progress does not silence the coach**: it can last weeks, and lesson cues keep
+  coming for the rest of your work. They never land on a course turn, where the course is the
+  teaching. To hold every cue until the course is over: `devcoach set nudge_in_course pause`.
+- **At the end**, if the course grew from a lesson you couldn't follow, the coach offers once to
+  mark that lesson as understood: at once in the chat, or the next time you bring the course up
+  if you finished it in the dashboard.
 
 ## Other ways to start
 
@@ -156,9 +186,9 @@ write in, or in the one you chose for [lessons and courses](./coaching.md#choosi
 page. A Java, Rust, Go, Python or Swift course keeps its snippets read-only and makes you predict
 the output, fill a blank, spot the bug, or drive a simulation of the concept instead.
 
-**An optional copy as a Claude artifact.** Right after writing the document, and only in a client
-that has the Artifact tool, the coach offers once to publish the same file as a Claude artifact: a
-copy you can share by link.
+**An optional copy as a Claude artifact.** Right after that question, and only in a client that
+has the Artifact tool, the coach offers once to publish the same file as a Claude artifact: a copy
+you can read anywhere and share by link. It keeps no progress.
 
 <Chat label="The offer, in the devcoach skill's words">
   <Say who="coach">*Publish this course as a Claude artifact too? That **uploads a copy to claude.ai** — it leaves this machine. Only you can open it until you share the link.* *It mentions lolcoach and the hang you debugged.*</Say>
@@ -205,7 +235,7 @@ Backups include both, and `devcoach restore` puts them back.
 />
 
 **Courses** in the top nav lists every course with its progress and the lesson it grew from. A
-course page shows the prerequisite chain (✓ known, ✗ unknown), the step list with *Mark done* /
+course page opens on the first step you have not done and shows the prerequisite chain (✓ known, ✗ unknown), the step list with *Mark done* /
 *Skip* / *Reopen* (click a step and the document switches to it) and the document itself, one
 step at a time. The frame grows to fit the document, so you scroll the page, not a box. The lesson
 page links to its course with the current progress. Deleting a course (⋯ → Delete course…) removes
