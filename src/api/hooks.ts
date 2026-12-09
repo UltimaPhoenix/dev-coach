@@ -62,6 +62,35 @@ export function parseHookPayload(raw: string): HookPayload {
   }
 }
 
+const UNFILLED = /^\$\{[^}]*\}$/;
+
+/** A string argument that says something: not empty, not a placeholder nobody filled in. */
+function said(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text === "" || UNFILLED.test(text) ? null : text;
+}
+
+/**
+ * The payload out of a hook's arguments when they arrive as a tool call's input instead of JSON
+ * on stdin. An `mcp_tool` hook entry fills its `input` map from the hook's JSON by substitution,
+ * so every value is a STRING (`"true"`, `"false"`, `"default"`), one the event does not carry
+ * is empty, and a path nobody filled may arrive as the literal `${…}` it was written as. Real
+ * booleans are read too (a hooks module passes them). Whatever else comes — nothing, a list, a
+ * number — reads as a fresh, non-plan stop of an unknown session: a hook never fails on its input.
+ */
+export function readHookArguments(input: unknown): HookPayload {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return { ...EMPTY_PAYLOAD };
+  }
+  const { stop_hook_active, permission_mode, session_id } = input as Record<string, unknown>;
+  return {
+    stop_hook_active: stop_hook_active === true || said(stop_hook_active)?.toLowerCase() === "true",
+    permission_mode: said(permission_mode),
+    session_id: said(session_id),
+  };
+}
+
 /** A stop-stage cue as a refusal: the stop is blocked and `reason` is what the model must do. */
 export interface StopBlock {
   decision: string;

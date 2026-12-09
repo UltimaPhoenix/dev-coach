@@ -280,7 +280,10 @@ returns the exact object to hand back to the agent, or `null` for nothing: `deci
 client)` → a `StopCue` (below), `decidePrompt(payload, client)` →
 `{ hookSpecificOutput: { hookEventName, additionalContext } }`,
 `decideOnboard` / `decideLessonReady` for the legacy pair; `hookNamed(name)` finds one by its
-subcommand name and `HOOK_NAMES` lists the eight. They read and write the database (the counter,
+subcommand name and `HOOK_NAMES` lists the eight. The payload has two readers: `parseHookPayload`
+for the JSON a command hook gets on stdin, and `readHookArguments` for a hook that is a tool call
+(an `mcp_tool` entry delivers every value as a string — `"true"`, `"default"` — an absent one
+empty or as the unfilled `${…}`; anything odd reads as a fresh stop, never a throw). They read and write the database (the counter,
 the asked mark) and the `DEVCOACH_HOOK_DEBUG` trace, and nothing else: no stdin, no stdout, no
 `process.exit`, no throw. `src/cli/hooks.ts` is the process around them — `readHookPayload` (stdin
 when it is piped), `JSON.stringify` of the object on one line, exit 0 — and any other carrier

@@ -4,6 +4,7 @@
 // this file makes the hook module's branches count. Runs against the per-file sandbox HOME.
 import { mkdirSync, rmSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { decidePrompt, decideStop, readHookArguments } from "../src/api/hooks";
 import {
   cmdOnboardHook,
   cmdPromptHook,
@@ -237,5 +238,77 @@ describe("hooks in-process (runHook dispatcher + payload-injected entrypoints)",
     } finally {
       rmSync(db.DB_PATH, { recursive: true, force: true });
     }
+  });
+});
+
+describe("hook arguments that arrive as a tool call's input (every value a string)", () => {
+  const fresh = { stop_hook_active: false, permission_mode: null, session_id: null };
+
+  it("reads the strings an mcp_tool hook entry substitutes", () => {
+    expect(
+      readHookArguments({
+        session_id: "0b1c2d3e-aaaa-bbbb-cccc-000000000001",
+        stop_hook_active: "false",
+        permission_mode: "default",
+      }),
+    ).toEqual({
+      stop_hook_active: false,
+      permission_mode: "default",
+      session_id: "0b1c2d3e-aaaa-bbbb-cccc-000000000001",
+    });
+    expect(readHookArguments({ stop_hook_active: "true" }).stop_hook_active).toBe(true);
+    expect(readHookArguments({ stop_hook_active: " True " }).stop_hook_active).toBe(true);
+    expect(readHookArguments({ permission_mode: " plan " }).permission_mode).toBe("plan");
+    // real values are read as they are (a hooks module passes booleans)
+    expect(readHookArguments({ stop_hook_active: true, session_id: "s" })).toEqual({
+      ...fresh,
+      stop_hook_active: true,
+      session_id: "s",
+    });
+  });
+
+  it("a value the event did not carry is absent: empty, or the placeholder nobody filled", () => {
+    expect(
+      readHookArguments({
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: the literal an unfilled entry sends
+        session_id: "${session_id}",
+        stop_hook_active: "",
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: the literal an unfilled entry sends
+        permission_mode: " ${permission_mode} ",
+      }),
+    ).toEqual(fresh);
+    expect(readHookArguments({ session_id: "   ", permission_mode: "" })).toEqual(fresh);
+    // only the exact word is a yes: nothing else forces the silence of a continuation
+    for (const no of ["false", "1", "yes", "truthy", 1, null, undefined, {}, ["true"]]) {
+      expect(readHookArguments({ stop_hook_active: no }).stop_hook_active, String(no)).toBe(false);
+    }
+    expect(readHookArguments({ session_id: 42, permission_mode: true })).toEqual(fresh);
+  });
+
+  it("never fails on its input: anything that is no object is a fresh stop", () => {
+    for (const odd of [undefined, null, "", "{}", '{"stop_hook_active":"true"}', 7, true, []]) {
+      expect(readHookArguments(odd), JSON.stringify(odd)).toEqual(fresh);
+    }
+    // and each answer is a payload of its own, safe to change
+    expect(readHookArguments(null)).not.toBe(readHookArguments(null));
+  });
+
+  it("the payload it reads decides like the same payload piped as JSON", () => {
+    seedProfile();
+    const cue = decideStop(readHookArguments({ session_id: "tool", permission_mode: "default" }));
+    expect(JSON.stringify(cue)).toContain("a lesson is due");
+    expect(
+      decideStop(readHookArguments({ session_id: "tool", stop_hook_active: "true" })),
+    ).toBeNull();
+    expect(
+      decideStop(readHookArguments({ session_id: "tool", permission_mode: "plan" })),
+    ).toBeNull();
+    expect(
+      decidePrompt(readHookArguments({ session_id: "tool", permission_mode: "plan" })),
+    ).toBeNull();
+    expect(
+      decidePrompt(readHookArguments({ session_id: "tool", permission_mode: "default" }))
+        ?.hookSpecificOutput.hookEventName,
+    ).toBe("UserPromptSubmit");
   });
 });
