@@ -64,6 +64,19 @@ describe("devcoach api: one call, one envelope", () => {
     expect(envelopeOf(bom.stdout).result.map((l: { id: string }) => l.id)).toEqual(["piped"]);
   });
 
+  it("runs the operations that used to need the human CLI, the doctor's report among them", async () => {
+    const settings = await answerApi(["get_settings"], noStdin);
+    expect(envelopeOf(settings.stdout).result).toMatchObject({ max_per_day: 2 });
+    const one = await answerApi(["get_lessons", '{"lesson_id":"inline"}'], noStdin);
+    expect(envelopeOf(one.stdout).result.map((l: { id: string }) => l.id)).toEqual(["inline"]);
+    // get_diagnostics is the doctor itself: the command wires it, as every transport must
+    const report = await answerApi(["get_diagnostics"], noStdin);
+    expect(report.code).toBe(0);
+    const diagnostics = envelopeOf(report.stdout).result;
+    expect(diagnostics.text).toContain("devcoach doctor");
+    expect(diagnostics.sections.map((s: { title: string }) => s.title)).toContain("Environment");
+  });
+
   it("a call through the command is the CLI setup: its texts name commands, not tools", async () => {
     expect(currentTransport()).toBe("mcp");
     const saved = await answerApi(["log_lesson", JSON.stringify(lesson("worded"))], noStdin);
@@ -134,6 +147,7 @@ describe("devcoach api documents itself", () => {
     const listed = await answerApi([], noStdin);
     expect(listed.code).toBe(0);
     const lines = listed.stdout.split("\n");
+    expect(OPERATIONS).toHaveLength(31);
     expect(lines.slice(0, OPERATIONS.length).map((line) => line.split(/\s+/)[0])).toEqual(
       OPERATIONS.map((operation) => operation.name),
     );
@@ -261,9 +275,14 @@ describe("devcoach api as a process", () => {
       "../api/operations",
       "../api/transport",
       "../core/db",
+      "./diagnostics",
       "node:stream/consumers",
       "zod",
     ]);
+    // the doctor behind get_diagnostics is loaded on demand, never with the command
+    const diagnostics = readFileSync(join(root, "src", "cli", "diagnostics.ts"), "utf8");
+    expect(diagnostics).toContain('await import("./install")');
+    expect(diagnostics).not.toMatch(/^import .* from "\.\/install"/m);
   });
 });
 

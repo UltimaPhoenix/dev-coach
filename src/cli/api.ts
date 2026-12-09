@@ -15,6 +15,7 @@ import { type Envelope, envelope, type Operation, runOperation } from "../api/op
 import { findOperation, OPERATIONS } from "../api/operations";
 import { devcoachCommand, pinTransport } from "../api/transport";
 import { SchemaTooNewError } from "../core/db";
+import { wireDiagnostics } from "./diagnostics";
 
 /** What the process exits with: a script reads this, a model reads the envelope. */
 export const API_EXIT = { done: 0, failed: 1, usage: 2, readOnly: 3 } as const;
@@ -118,6 +119,8 @@ export async function answerApi(
   readStdin: () => Promise<string> = () => text(process.stdin),
 ): Promise<ApiAnswer> {
   pinTransport("cli");
+  // get_diagnostics asks the doctor, which loads only when that one operation runs.
+  wireDiagnostics();
   const cmd = devcoachCommand();
   if (argv.includes("--help") || argv.includes("-h")) {
     return { stdout: usage(), code: API_EXIT.done };
