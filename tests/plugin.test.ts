@@ -233,10 +233,17 @@ describe("claude code plugin packaging", () => {
     // The flavour with no server: nothing that needs one is in it, and what it has instead is.
     build("cli");
     const cli = (...p: string[]) => join(dist, "devcoach-cli", ...p);
-    expect(json("devcoach-cli", ".claude-plugin", "plugin.json")).toMatchObject({
-      name: "devcoach-cli",
-      version,
-    });
+    const cliManifest = json("devcoach-cli", ".claude-plugin", "plugin.json");
+    expect(cliManifest).toMatchObject({ name: "devcoach-cli", version });
+    // it describes itself, not the plugin it is built from: no server, and its own command
+    expect(cliManifest.description).toContain("No MCP server");
+    expect(cliManifest.description).not.toContain("Bundles the devcoach MCP server");
+    expect(cliManifest.keywords).not.toContain("mcp");
+    expect(cliManifest.author).toEqual(readJson("plugin", ".claude-plugin", "plugin.json").author);
+    const readme = readFileSync(join(dist, "devcoach-cli", "README.md"), "utf8");
+    expect(readme).toContain("`devcoach-cli api <operation>`");
+    expect(readme).toContain("`/devcoach-cli:setup`");
+    expect(readme).not.toMatch(/\/devcoach:|devcoach@ultimaphoenix/);
     for (const gone of [".mcp.json", "skills/devcoach/hooks/register.tsx"])
       expect(existsSync(cli(gone)), gone).toBe(false);
     expect(json("devcoach-cli", "hooks", "hooks.json")).toEqual(

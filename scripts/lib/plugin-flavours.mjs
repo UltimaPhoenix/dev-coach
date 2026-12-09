@@ -80,6 +80,15 @@ export const FLAVOURS = {
     transport: "cli",
     // The command the skill, the cues and the slash commands name (bin/devcoach-cli).
     command: "devcoach-cli",
+    // What its manifest says of itself: the tracked one describes the plugin with the server.
+    manifest: {
+      description:
+        "Learn from the code your AI writes: one short lesson at a time on what you don't know " +
+        "yet, drawn from what Claude Code just built. Knowledge map, coaching notebook, web " +
+        "dashboard, all local. No MCP server: the hooks pace the lessons and Claude Code runs " +
+        "devcoach's operations as shell commands (devcoach-cli api).",
+      keywords: ["coaching", "learning", "mentoring", "cli", "developer-tools"],
+    },
     overlay: "plugin-flavours/cli",
     // No server, so nothing that needs one: the MCP entry, the hooks that call it, and the
     // hooks module that watches it (the flavour's own module takes its place).
@@ -146,7 +155,7 @@ export function assemblePlugin(flavour, bundle, out) {
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   writeFileSync(
     manifestPath,
-    `${JSON.stringify({ ...manifest, name: flavour.name, version }, null, 2)}\n`,
+    `${JSON.stringify({ ...manifest, ...flavour.manifest, name: flavour.name, version }, null, 2)}\n`,
   );
   return out;
 }
