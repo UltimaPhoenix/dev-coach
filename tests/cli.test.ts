@@ -208,10 +208,10 @@ describe("cli", () => {
     expect(r.out).toContain("onboarding complete");
     expect(r.out).toContain("nudge_every=2");
     expect(r.out).toContain("Verdict");
-    expect(r.out).not.toContain("Runtime:"); // only when a plugin/extension launcher started us
+    // No launcher any more: nothing starts devcoach but the client, and no line names one.
     process.env.DEVCOACH_LAUNCHER = "devcoach plugin · devcoach 9.9.9 · /tmp/runtime/9.9.9";
     try {
-      expect((await run(["doctor"])).out).toContain("Runtime: devcoach plugin · devcoach 9.9.9");
+      expect((await run(["doctor"])).out).not.toContain("Runtime:");
     } finally {
       delete process.env.DEVCOACH_LAUNCHER;
     }
@@ -1597,6 +1597,90 @@ describe("skill copies", () => {
     },
   );
 
+  // The plugin is the whole install: the server is its own bundle and the hooks are calls on
+  // it. What can still be beside it is what an earlier `devcoach install` left: doctor names
+  // each leftover and how to remove it without a devcoach command.
+  it("doctor tells how the plugin is wired, and names a plain MCP entry or a settings hook left beside it", async () => {
+    const settings = cleanClaudeSettings();
+    const plugins = join(home(), ".claude", "plugins");
+    const installPath = join(plugins, "cache", "ultimaphoenix", "devcoach", "9.9.9");
+    const installed = (...files: string[]) => {
+      rmSync(installPath, { recursive: true, force: true });
+      mkdirSync(join(installPath, ".claude-plugin"), { recursive: true });
+      writeFileSync(
+        join(installPath, ".claude-plugin", "plugin.json"),
+        JSON.stringify({ name: "devcoach", version: "9.9.9" }),
+      );
+      for (const file of files) {
+        mkdirSync(join(installPath, file, ".."), { recursive: true });
+        writeFileSync(join(installPath, file), "");
+      }
+      writeFileSync(
+        join(plugins, "installed_plugins.json"),
+        JSON.stringify({
+          version: 2,
+          plugins: { "devcoach@ultimaphoenix": [{ scope: "user", installPath, version: "9.9.9" }] },
+        }),
+      );
+    };
+    const enabled = { enabledPlugins: { "devcoach@ultimaphoenix": true } };
+    const doctor = async () => (await run(["doctor"])).out;
+    writeFileSync(settings, JSON.stringify(enabled));
+    try {
+      installed("dist/bin.js");
+      const bundled = await doctor();
+      expect(bundled).toContain(
+        "✓ devcoach@ultimaphoenix 9.9.9: its own bundle is the server, and its hooks are calls " +
+          "on that server (mcp_tool)",
+      );
+      expect(bundled).not.toContain("devcoach install");
+
+      // a plugin from before 3.0: it still works, through its launcher
+      installed("scripts/launch.mjs");
+      expect(await doctor()).toContain(
+        "→ devcoach@ultimaphoenix 9.9.9 starts devcoach through a launcher that installs it from npm",
+      );
+      // neither: the plugin cannot start a server
+      installed();
+      expect(await doctor()).toContain("✗ devcoach@ultimaphoenix 9.9.9 has no devcoach bundle");
+
+      // a plain MCP entry beside the plugin: a second devcoach server
+      installed("dist/bin.js");
+      const claudeJson = join(home(), ".claude.json");
+      writeFileSync(
+        claudeJson,
+        JSON.stringify({
+          mcpServers: { devcoach: { command: "npx", args: ["-y", "devcoach", "mcp"] } },
+        }),
+      );
+      const twice = await doctor();
+      expect(twice).toContain("✗ devcoach is registered TWICE as an MCP server");
+      expect(twice).toContain("claude mcp remove devcoach");
+      expect(twice).not.toContain("MCP server registered (user scope)");
+      rmSync(claudeJson);
+
+      // settings hooks an earlier install left: which entries, and where
+      const hook = (name: string) => ({
+        hooks: [{ type: "command", command: `devcoach ${name}` }],
+      });
+      writeFileSync(
+        settings,
+        JSON.stringify({
+          ...enabled,
+          hooks: { Stop: [hook("stop-hook")], UserPromptSubmit: [hook("prompt-hook")] },
+        }),
+      );
+      const hooked = await doctor();
+      expect(hooked).toContain("devcoach hooks are registered TWICE (plugin + settings.json)");
+      expect(hooked).toContain(
+        `remove the 2 devcoach entries under "hooks" in ${displayPath(settings)} (Stop, UserPromptSubmit)`,
+      );
+    } finally {
+      rmSync(plugins, { recursive: true, force: true });
+      cleanClaudeSettings();
+    }
+  });
+
   it("beside the plugin: install writes no second skill, leaves one already there without a terminal; doctor names both", async () => {
     const settings = cleanClaudeSettings();
     writeFileSync(settings, JSON.stringify({ enabledPlugins: { "devcoach@ultimaphoenix": true } }));
@@ -1632,7 +1716,8 @@ describe("skill copies", () => {
       writeFileSync(join(dir, ".devcoach-version"), "2.10.0\n");
       expect((await run(["doctor"])).out).toContain(
         `→ two devcoach skills in Claude Code: devcoach from ${displayPath(dir)} (written by 2.10.0) ` +
-          "and devcoach:devcoach from the plugin — run devcoach install --claude-code to remove the copy",
+          "and devcoach:devcoach from the plugin — delete that folder (with devcoach on the PATH, " +
+          "devcoach install --claude-code removes it)",
       );
       expect((await run([])).out).toContain("Claude Code loads two devcoach skills");
       const left = await scripted(["install", "--claude-code"]);

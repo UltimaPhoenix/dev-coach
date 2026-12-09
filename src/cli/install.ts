@@ -880,16 +880,57 @@ interface PluginInstall {
   version?: unknown;
 }
 
+/** Where Claude Code installed an enabled plugin: its installed_plugins.json record, user scope first. */
+function installedPlugin(id: string): PluginInstall | undefined {
+  const read = readJsonFile<{ plugins?: Record<string, unknown> }>(CLAUDE_INSTALLED_PLUGINS);
+  const record = read.ok ? read.data.plugins?.[id] : undefined;
+  const installs = (Array.isArray(record) ? record : [record]) as (PluginInstall | undefined)[];
+  return installs.find((i) => i?.scope === "user") ?? installs[0];
+}
+
+/**
+ * How an enabled devcoach plugin is wired, told from the folder Claude Code installed: its own
+ * bundle started directly with the hooks as calls on that server (3.0 and later), or the
+ * launcher of the plugins before it, which installed devcoach from npm on first use.
+ */
+function doctorPluginWiring(r: Reporter, plugins: string[], fromPlugin: boolean): void {
+  if (!plugins.length) {
+    // No enabled plugin in settings.json, yet this code runs from a plugin's folder: a session
+    // started with --plugin-dir, or a Claude Code configuration kept somewhere else.
+    if (fromPlugin) r.ok("hooks provided by this plugin: calls on its own MCP server (mcp_tool)");
+    return;
+  }
+  for (const id of plugins) {
+    const path = installedPlugin(id)?.installPath;
+    const version = installedPluginVersion(id);
+    const named = `${id}${version ? ` ${version}` : ""}`;
+    if (typeof path !== "string") {
+      r.ok(`hooks provided by the devcoach plugin (${named})`);
+    } else if (existsSync(join(path, "dist", "bin.js"))) {
+      r.ok(
+        `${named}: its own bundle is the server, and its hooks are calls on that server (mcp_tool)`,
+      );
+    } else if (existsSync(join(path, "scripts", "launch.mjs"))) {
+      r.warn(
+        `${named} starts devcoach through a launcher that installs it from npm on first use — ` +
+          `update the plugin (${c.bold("/plugin")}): newer ones run their own bundle`,
+      );
+    } else {
+      r.bad(
+        `${named} has no devcoach bundle in ${displayPath(path)} (dist/bin.js) — its server ` +
+          `cannot start. Reinstall the plugin (${c.bold("/plugin")}).`,
+      );
+    }
+  }
+}
+
 /**
  * The version of an enabled Claude Code plugin, read from where Claude Code installed it: the
  * `installPath` its installed_plugins.json records (user scope first), then that record. Only
  * that folder is read — the older versions Claude Code keeps in its cache are not devcoach's.
  */
 function installedPluginVersion(id: string): string | null {
-  const read = readJsonFile<{ plugins?: Record<string, unknown> }>(CLAUDE_INSTALLED_PLUGINS);
-  const record = read.ok ? read.data.plugins?.[id] : undefined;
-  const installs = (Array.isArray(record) ? record : [record]) as (PluginInstall | undefined)[];
-  const install = installs.find((i) => i?.scope === "user") ?? installs[0];
+  const install = installedPlugin(id);
   if (typeof install?.installPath !== "string") return null;
   const manifest = readJsonFile<{ version?: unknown }>(
     join(install.installPath, ".claude-plugin", "plugin.json"),
@@ -938,7 +979,7 @@ function secondSkillLine(copy: Exclude<SkillCopy, { state: "missing" }>): SkillL
   const remedy =
     copy.state === "unmanaged"
       ? `${linkNote(CLAUDE_CODE_SKILL_DIR, copy)}: remove the link`
-      : `run ${c.bold("devcoach install --claude-code")} to remove the copy`;
+      : `delete that folder (with devcoach on the PATH, ${c.bold("devcoach install --claude-code")} removes it)`;
   return {
     mark: "warn",
     text:
@@ -1020,16 +1061,16 @@ export function cmdDoctor(): void {
   if (nodeMajor >= 24) ok(`Node ${process.versions.node} via ${runtime.nodeManager} (≥ 24)`);
   else bad(`Node ${process.versions.node} — devcoach needs Node ≥ 24 (embedded node:sqlite)`);
   ok(`this devcoach: ${describeWhere(runtime.where)} (${runtime.entry})`);
-  // Set by the plugin / extension launcher (assets/launcher/launch.mjs): which host started this
-  // process and where its pinned runtime lives. Reaching this line at all means it loaded.
-  if (process.env.DEVCOACH_LAUNCHER) ok(`Runtime: ${process.env.DEVCOACH_LAUNCHER}`);
 
   log(c.bold("\nClaude Code wiring"));
   const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
   if (!read.ok) {
     bad(`${CLAUDE_CODE_SETTINGS} is not valid JSON — hooks cannot run`);
   } else {
-    const pluginOn = pluginHooksActive(read.data);
+    // The plugin is on when settings.json enables one, or when this very code runs from a
+    // plugin's folder (a --plugin-dir session, a configuration kept outside ~/.claude).
+    const fromPlugin = runtime.where.channel === "claude-plugin";
+    const pluginOn = pluginHooksActive(read.data) || fromPlugin;
     const ours = collectDevcoachHooks(read.data);
     const plugins = enabledDevcoachPlugins(read.data);
     if (plugins.length > 1) {
@@ -1042,10 +1083,13 @@ export function cmdDoctor(): void {
     if (pluginOn && ours.length) {
       bad(
         "devcoach hooks are registered TWICE (plugin + settings.json) — interactions are " +
-          "double-counted. Disable the plugin or remove the settings.json entries.",
+          `double-counted. Keep the plugin and remove the ${ours.length} devcoach ` +
+          `${ours.length === 1 ? "entry" : "entries"} under "hooks" in ${displayPath(CLAUDE_CODE_SETTINGS)} ` +
+          `(${[...new Set(ours.map((o) => o.event))].join(", ")}), or disable the plugin.`,
       );
+      doctorPluginWiring(r, plugins, fromPlugin);
     } else if (pluginOn) {
-      ok("hooks provided by the devcoach plugin");
+      doctorPluginWiring(r, plugins, fromPlugin);
     } else if (!ours.length) {
       bad(`no devcoach hooks in ${CLAUDE_CODE_SETTINGS} — run ${c.bold("devcoach install")}`);
     } else {
@@ -1073,7 +1117,14 @@ export function cmdDoctor(): void {
 
     const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
     const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
-    if (codeEntry) {
+    if (codeEntry && pluginOn) {
+      // The plugin brings its own server: a plain entry beside it is a second devcoach, and
+      // the model is offered every tool twice.
+      bad(
+        `devcoach is registered TWICE as an MCP server (the plugin's own + "devcoach" in ` +
+          `~/.claude.json) — every tool is offered twice. Remove the entry: ${c.bold("claude mcp remove devcoach")}`,
+      );
+    } else if (codeEntry) {
       ok("MCP server registered (user scope)");
       report(r, checkServerCommand(codeEntry, { pathSource: "this shell's PATH" }));
     } else if (!pluginOn)
