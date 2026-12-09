@@ -1,8 +1,9 @@
 // The coaching skill as an operation: for an agent that has devcoach's operations and no skill
 // folder to load (a chat client with the server alone), the text of the skill on request.
 import { z } from "zod";
-import { DEFAULT_TRANSPORT, readSkillFiles } from "../../skill";
+import { readSkillFiles } from "../../skill";
 import { defineOperation, fail, ok, READ_ONLY } from "../operation";
+import { currentTransport } from "../transport";
 
 const MAIN = "SKILL.md";
 
@@ -30,7 +31,8 @@ export const getSkill = defineOperation({
   }),
   annotations: READ_ONLY,
   run(args) {
-    const files = readSkillFiles(DEFAULT_TRANSPORT);
+    // The skill as this transport's copies hold it: how an operation is called is written in.
+    const files = readSkillFiles(currentTransport());
     const wanted = files.find((file) => file.path === (args.file ?? MAIN));
     const names = files.map((file) => file.path);
     if (!wanted) return fail(`get_skill: no file ${args.file}. The files are: ${names.join(", ")}`);

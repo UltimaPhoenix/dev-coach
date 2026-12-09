@@ -205,15 +205,12 @@ a sentence.
 **Two tools are not operations**: `hook_stop` and `hook_prompt` (`src/mcp/hook-tools.ts`), listed
 only when the server starts with `DEVCOACH_HOOK_TOOLS=1` (the plugin's `.mcp.json` sets it). A
 client's `mcp_tool` hook entry calls them; the model never does (their descriptions say so). Each
-answers ONE text block: the JSON object `api/hooks.ts` decides (`hookNamed("stop-hook")` /
-`"prompt-hook"`), `{}` for nothing — never `isError`, never a throw. `tests/hook-tools.test.ts`
-holds that text to what the `stop-hook` / `prompt-hook` processes print for the same payload
-and state. The file has **two seams to delete when the base lands its own**: `hookArguments`
-(an `mcp_tool` entry substitutes every `${path}` as a STRING — `"true"`, and an unfilled
-placeholder or an empty value reads as absent) and `asAddedContext` (the Stop cue as
-`hookSpecificOutput.additionalContext` instead of `decision: "block"`: Claude Code ≥ 2.1.163
-continues the turn on it "without being labeled a hook error"; a block draws
-`stop hook problem · ctrl+o to see` every time — verified in real sessions).
+answers ONE text block: `JSON.stringify` of what `api/hooks.ts` decides (`hookNamed("stop-hook")`
+/ `"prompt-hook"`, the arguments read by `readHookArguments`), `{}` for nothing — never
+`isError`, never a throw. The file decides nothing and delivers nothing of its own: the form of
+a cue (`CUE_DELIVERY`) and the reading of an entry's string arguments are the base's.
+`tests/hook-tools.test.ts` holds the tool's text to what the `stop-hook` / `prompt-hook`
+processes print for the same payload and state.
 
 **Feedback** (`submit_feedback`) has three answers: `know` = already knew it (the only one that moves
 confidence: +1 entering, −1 leaving), `understood` = new and clear (no change), `dont_know` = couldn't

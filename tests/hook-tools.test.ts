@@ -7,13 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPERATIONS } from "../src/api/operations";
 import { type HookPayload, runHook } from "../src/cli/hooks";
 import * as db from "../src/core/db";
-import {
-  asAddedContext,
-  HOOK_TOOLS,
-  type HookTool,
-  hookArguments,
-  hookToolText,
-} from "../src/mcp/hook-tools";
+import { HOOK_TOOLS, hookToolText } from "../src/mcp/hook-tools";
 import { createServer } from "../src/mcp/server";
 
 const [STOP, PROMPT] = HOOK_TOOLS;
@@ -46,15 +40,8 @@ const asHookEntry = (payload: HookPayload) => ({
   permission_mode: payload.permission_mode ?? "",
 });
 
-/**
- * The text a tool must answer, given what its process printed: that object on one line, `{}`
- * for nothing. The Stop cue goes through `asAddedContext` (seam 2 of hook-tools.ts): once the
- * base's decideStop answers that shape itself, this function is `stdout.trim() || "{}"`.
- */
-function expectedText(tool: HookTool, stdout: string): string {
-  const printed = stdout.trim() ? JSON.parse(stdout) : null;
-  return JSON.stringify((tool.event === "Stop" ? asAddedContext(printed) : printed) ?? {});
-}
+/** The text a tool must answer, given what its process printed: that line, or `{}` for nothing. */
+const expectedText = (stdout: string): string => stdout.trim() || "{}";
 
 const payload = (over: Partial<HookPayload> = {}): HookPayload => ({
   stop_hook_active: false,
@@ -75,7 +62,7 @@ function sameAsTheProcess(state: string, input: HookPayload, reset: () => void =
     const printed = printedBy(tool.decision, input);
     reset();
     expect(hookToolText(tool, asHookEntry(input)), `${state} / ${tool.name}`).toBe(
-      expectedText(tool, printed),
+      expectedText(printed),
     );
   }
 }
@@ -118,7 +105,7 @@ describe("the hook tools", () => {
     sameAsTheProcess("cues off", payload(), freshCounters);
   });
 
-  it("deliver a Stop cue as the Stop event's added context, and a prime as the prompt's", () => {
+  it("hand a cue back in the form Claude Code takes: added context, for a stop as for a prompt", () => {
     db.withConnection((c) => {
       db.upsertKnowledge(c, "typescript", 5);
       db.setSetting(c, "nudge_every", "1");
@@ -130,36 +117,31 @@ describe("the hook tools", () => {
     expect(prime.hookSpecificOutput.additionalContext).toContain("devcoach");
     freshCounters();
     const cue = JSON.parse(hookToolText(STOP, asHookEntry(payload())));
-    expect(Object.keys(cue)).toEqual(["hookSpecificOutput"]);
     expect(cue.hookSpecificOutput.hookEventName).toBe("Stop");
     expect(cue.hookSpecificOutput.additionalContext).toContain("a lesson is due");
-    // The same words a block would carry as its reason.
-    expect(asAddedContext({ decision: "block", reason: "why", systemMessage: "toast" })).toEqual({
-      hookSpecificOutput: { hookEventName: "Stop", additionalContext: "why" },
-    });
-    expect(asAddedContext(null)).toBeNull();
+    // Never the refusal that Claude Code draws as a hook failure.
+    expect(cue.decision).toBeUndefined();
   });
 
-  it("read a hook entry's arguments: strings, and a field the event did not carry", () => {
-    expect(
-      hookArguments({ session_id: "s", stop_hook_active: "true", permission_mode: "plan" }),
-    ).toEqual({ session_id: "s", stop_hook_active: true, permission_mode: "plan" });
-    expect(hookArguments({ stop_hook_active: true })).toMatchObject({ stop_hook_active: true });
-    // Left empty, or the placeholder left as it was written: absent, a fresh stop.
-    // biome-ignore-start lint/suspicious/noTemplateCurlyInString: the hook entry's placeholders
-    const unfilled = {
-      session_id: "${session_id}",
-      stop_hook_active: "${stop_hook_active}",
-      permission_mode: "",
-    };
-    // biome-ignore-end lint/suspicious/noTemplateCurlyInString: the hook entry's placeholders
-    expect(hookArguments(unfilled)).toEqual({
-      session_id: null,
-      stop_hook_active: false,
-      permission_mode: null,
+  it("read a hook entry's arguments as the entry sends them: strings, an unfilled placeholder, nothing", () => {
+    db.withConnection((c) => {
+      db.upsertKnowledge(c, "typescript", 5);
+      db.setSetting(c, "nudge_every", "1");
+      db.setSetting(c, "min_gap_minutes", "0");
     });
-    expect(hookArguments(null)).toEqual(hookArguments({}));
-    expect(hookArguments({ stop_hook_active: "false" }).stop_hook_active).toBe(false);
+    // "true" as a string is a forced continuation: silent, whatever the counters say.
+    freshCounters();
+    expect(hookToolText(STOP, { session_id: "s", stop_hook_active: "true" })).toBe("{}");
+    // biome-ignore-start lint/suspicious/noTemplateCurlyInString: the hook entry's placeholders
+    const unfilled = { session_id: "${session_id}", stop_hook_active: "${stop_hook_active}" };
+    // biome-ignore-end lint/suspicious/noTemplateCurlyInString: the hook entry's placeholders
+    // A placeholder nobody filled is absent: a fresh stop, which cues here.
+    freshCounters();
+    expect(JSON.parse(hookToolText(STOP, unfilled)).hookSpecificOutput.hookEventName).toBe("Stop");
+    for (const odd of [null, undefined, "text", 7, []]) {
+      freshCounters();
+      expect(hookToolText(STOP, odd), String(odd)).not.toBe("{}");
+    }
   });
 
   it("never fail a turn: a decision that throws is the silent {}", () => {
