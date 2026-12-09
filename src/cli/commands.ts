@@ -1354,6 +1354,23 @@ function buildProgram(): Command {
     .description("First-run wizard: import backup or build your knowledge profile")
     .action(cmdSetup);
 
+  // What an agent's shell calls in the full-CLI setup. src/bin.ts hands `api` to ./api before
+  // Commander ever loads; this entry is why `devcoach --help` lists it, and it passes every
+  // word through untouched (./api reads its own flags, and answers its own --help).
+  program
+    .command("api")
+    .description(
+      "Run one coaching operation and print its answer as JSON: what an agent calls from " +
+        "its shell when no MCP server is set up (devcoach api --help)",
+    )
+    .argument("[arguments...]", "<operation> [<json-arguments> | -], or --json [<operation>]")
+    .helpOption(false)
+    .allowUnknownOption()
+    .action(async (_given: string[], _opts: unknown, command: Command) => {
+      const { runApi } = await import("./api");
+      await runApi(command.args);
+    });
+
   // Hooks — hidden from help; exit 0 always (silent, or a JSON directive on stdout).
   // Wrapped in arrows: Commander passes (options, command) to actions, which would
   // otherwise clobber the HookPayload default parameter.
