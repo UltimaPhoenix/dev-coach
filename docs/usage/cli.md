@@ -275,8 +275,8 @@ are the same, on the same data.
   skill pre-approves `devcoach api` for the turn that loads it. For the other calls (the first setup,
   a lesson declined at once, your answer under a lesson) `install` offers one rule,
   `Bash(devcoach api *)`, and says what it allows: every coaching operation, deleting a lesson
-  included, and no other command. It adds the rule only when you say yes, or with `--allow-api`;
-  `uninstall` removes it.
+  included, and no other command. It adds the rule only when you type `y` (Enter leaves it
+  out), or with `--allow-api`; `uninstall` removes it.
 
 ## Environment variables
 

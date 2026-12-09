@@ -125,6 +125,9 @@ dev-coach/
 ├── scripts/build-plugin.mjs # the plugin as users get it: the self-contained bundle + a flavour's wiring → dist-plugin/<dir>/
 │                           #   (`npm run plugin:build`; `--flavour mcp|codex|cli`, repeatable). scripts/lib/plugin-flavours.mjs is the table
 ├── scripts/build-plugin-zip.mjs # two zips per flavour: the offline marketplace and the plugin-root archive both marketplaces pin
+│                           #   (a file that is executable on disk is marked so in the zip: the cli flavour's command)
+├── scripts/test-plugin-mods.mjs # local only: builds a flavour and runs tests/mods/<flavour>-*.modtest.tsx against its hooks
+│                           #   module with Claude Code's own kit (`claude plugin test`; no model call). vitest skips those files
 ├── scripts/build-gemini-extension.mjs # the Gemini extension around the same bundle → dist-gemini/devcoach/ + its zip
 ├── scripts/marketplace-entry.mjs # the devcoach marketplace entry, derived from plugin.json (+ category/tags); used by update-marketplace.mjs
 ├── scripts/screenshots.mjs # Playwright capture of docs/screenshots from scripts/screenshots/fixture.zip (5 lessons + 1 shared
@@ -139,7 +142,8 @@ dev-coach/
 │                           #   :course commands, the skill mirror (skills/ synced, never hand-edited). NOT a whole plugin: the
 │                           #   bundle (dist/bin.js + assets/) is a build product — `npm run plugin:build` → dist-plugin/devcoach/
 ├── plugin-flavours/        # what a flavour lays over plugin/: codex/ (command hooks, ${PLUGIN_ROOT}); cli/ (command hooks in exec
-│                           #   form, `--transport cli --command devcoach-cli`, and bin/devcoach-cli (+ .cmd), the flavour's own command)
+│                           #   form, `--transport cli --command devcoach-cli`; bin/devcoach-cli (+ .cmd), the flavour's own command;
+│                           #   skills/devcoach/hooks/register-cli.tsx, its own hooks module: the paint, no watchdog)
 ├── scripts/lib/plugin-commands.mjs # composeCommand: a command source written for a flavour (allowed-tools, its lines, its name)
 ├── gemini-extension/       # Gemini CLI extension's tracked files (manifest starts the bundle; AfterAgent/BeforeAgent command
 │                           #   hooks on the bundle; skill mirror) — synced; built by scripts/build-gemini-extension.mjs
@@ -203,8 +207,9 @@ arguments that are not JSON, nothing on stdin after `-`: the envelope is printed
 3 read-only database (`cause instanceof SchemaTooNewError`). No argument is `{}`; `-` reads the
 JSON from stdin. `devcoach api` lists names and titles, `devcoach api --json [<operation>]`
 prints the catalogue (or one entry: name, title, description, readOnly, destructive, the input's
-JSON Schema) inside an envelope, `--help` the contract. It pins the transport (`pinTransport("cli")`)
-and names itself with `devcoachCommand()`. `bin.ts` hands `api` straight to this file — one
+JSON Schema) inside an envelope, `--help` the contract. It pins the transport (`pinTransport("cli")`),
+names itself with `devcoachCommand()`, and wires the doctor's report like every transport
+(`wireDiagnostics()`: `get_diagnostics` loads `cli/install.ts` only when it is asked). `bin.ts` hands `api` straight to this file — one
 process per operation, so no Commander, installer or dashboard loads (about 50 ms over a bare
 `node`); the Commander entry exists so that `--help` lists it. `runApi` exits after stdout is
 written: nothing an operation started keeps a one-call process alive.
@@ -215,9 +220,20 @@ untouched (`tests/api-command.test.ts` proves it in sh, bash and zsh), but Claud
 the command before it runs — *"Contains brace with quote character (expansion obfuscation)"* —
 whenever a heredoc body holds a brace beside a quote, quoted delimiter or not, and an allow rule
 does not lift that. JSON always does. What passes: ONE single-quoted argument (multi-line too), a
-here-string, `- < file`. So `cli.md` prescribes the single-quoted argument with every apostrophe
-written `'\''` (a model writing `\u0027` loses it to the JSON of its own tool call: seen), and
-says "no heredoc". Do not bring the heredoc back without a session that shows the guard changed.
+here-string, `- < file`. So `cli.md` prescribes the single-quoted argument and says "no heredoc".
+Do not bring the heredoc back without a session that shows the guard changed.
+**The apostrophe is the one weak point of single quotes, and a model forgets it.** Told only
+"write every apostrophe as `'\''`", Haiku sent a lesson with three bare ones ("the query's
+shape"): the quotes ended early, Claude Code refused the command with a message about
+something else (*"backtick substitution scan could not be trusted"*), and the model got it
+through by rewording the lesson without apostrophes or inline code. Hence the three things
+`cli.md` says now: prose takes the typographic apostrophe (`it’s`), which no shell reads; one
+that code needs is written `'\''`; and a command refused before `devcoach` answers had a bare
+apostrophe — fix that character, never reword the lesson. With that text the same task was
+saved at the first call twice, four code apostrophes escaped in one, a fenced block with both
+kinds of quotes in the other. (`\u0027` is no way out: a model writing it loses it to the JSON
+of its own tool call, seen.) The cue's no-skill fallback (`api/transport.ts`) says the short
+form: one single-quoted argument, `'\''` for an apostrophe, no heredoc.
 
 **A hook entry names its setup with flags** (`src/cli/transport.ts`): `devcoach stop-hook
 --transport cli`, and for a wrapper with its own command `--command <name>`. `bin.ts` adopts them
@@ -243,12 +259,16 @@ agent's setup** (`wiredTransport` in `install.ts`): nothing else is stored.
   removes the rule. Never both setups for one agent.
 - **The permission rule** is `Bash(devcoach api *)` (`API_PERMISSION_RULE`), the narrowest that
   works: not `Bash(devcoach *)`, which would cover `devcoach uninstall --data --yes`. Install
-  never adds it unasked: it says what it allows and asks on a terminal, adds nothing without one,
-  and `--allow-api` / `--no-allow-api` decide for a script. `uninstall` removes exactly that
-  rule. The skill's front matter carries the same rule as `allowed-tools`, which pre-approves the
+  never adds it unasked: it says what it allows and asks `Add it? [y/N]` on a terminal — **No
+  is the default: a grant of permissions is not something Enter gives**, only a typed `y` —
+  adds nothing without a terminal, and `--allow-api` / `--no-allow-api` decide for a script.
+  `uninstall` removes exactly that rule. The skill's front matter carries the same rule as `allowed-tools`, which pre-approves the
   calls for the turn that loads the skill (verified: a cued lesson with no rule in settings);
   the settings rule is for the calls made outside one (the onboarding cue, a prime declined
-  without loading the skill, feedback on the next turn).
+  without loading the skill, feedback on the next turn). What that costs without the rule,
+  under `-p`: a primed non-technical turn ran `skip_lesson` at once, was refused ("This command
+  requires approval"), and the model told the user so; the cue stayed pending. In a terminal
+  the same call is a permission prompt.
 - **Gemini CLI and Codex CLI read ONE skill copy** (`~/.agents/skills/devcoach`), written for one
   setup: `install` refuses to give one of them a setup the other is not wired for
   (`sharedSkillConflict`) unless both are named in the run; doctor says when they disagree.
@@ -258,15 +278,38 @@ agent's setup** (`wiredTransport` in `install.ts`): nothing else is stored.
   `~/.claude.json`, Gemini's `settings.json`, Codex's TOML table), and each skill copy against
   the skill of its agent's setup ("written for the MCP setup…" when it is the other one's).
 
-**The plugin's `cli` flavour** (built by the plugin pipeline from `plugin-flavours/cli/`): its
-command is **`devcoach-cli`**, not `devcoach`. Claude Code puts an enabled plugin's `bin/` on the
-shell tool's PATH **last** (verified, 2.1.340: entry 21 of 21), so a `devcoach` installed any
-other way answers first, in whatever version it is — a real session ran Homebrew's 2.12.2, which
-has no `api`. Hence a name of its own: `bin/devcoach-cli` runs the plugin's bundle and sets
-`DEVCOACH_COMMAND`, the hooks say `--transport cli --command devcoach-cli`, and the skill is
-`readSkillFiles("cli", "devcoach-cli")`, so the skill, the cues and the command's own messages
-name one command. The plugin's slash commands must be written for the flavour too: with the
-MCP-worded `/share` and `/setup` a model searched for MCP tools and gave up.
+**The plugin's `cli` flavour** (`node scripts/build-plugin.mjs --flavour cli` →
+`dist-plugin/devcoach-cli/`, see *Flavours*): the same bundle, no `.mcp.json`, and four things of
+its own.
+- **Its command is `devcoach-cli`, not `devcoach`.** Claude Code puts an enabled plugin's `bin/`
+  on the shell tool's PATH **last** (verified, 2.1.340: entry 21 of 21), so a `devcoach`
+  installed any other way answers first, in whatever version it is — a real session ran
+  Homebrew's 2.12.2, which has no `api`. `bin/devcoach-cli` runs the plugin's bundle and sets
+  `DEVCOACH_COMMAND`; the hooks say `--transport cli --command devcoach-cli`; the skill is
+  `readSkillFiles("cli", "devcoach-cli")`. The skill, the cues, the slash commands and the
+  command's own messages name one command. The zips mark the file executable (fflate writes no
+  Unix mode unless told), or `unzip` would hand back a command the shell refuses to run.
+- **Its hooks are commands on the bundle, in exec form** (`plugin-flavours/cli/hooks/hooks.json`):
+  the one form that runs the same on every system, the flags being how a hook with no shell
+  around it names its setup and its command.
+- **Its slash commands are the same sources written for it** (`FLAVOURS.cli.commands`): an
+  operation is `devcoach-cli api <operation>` with ONE single-quoted JSON argument, and a command
+  pre-approves `Bash(devcoach-cli api *)` and nothing else (no `node`). With the MCP writing of
+  `/share` and `/setup` a model searched for MCP tools and gave up; with this one both ran, and
+  `/devcoach-cli:doctor` typed as a `-p` prompt runs too.
+- **Its hooks module is its own** (`register-cli.tsx`, see *The paint*): the card's paint, the
+  format read from the command's answers, no watchdog.
+`claude plugin validate --strict` cannot pass for it: the validator warns about any plugin
+with a `bin/` folder (*"claude.ai refuses a plugin with files in its bin/ folder, though Claude
+Code loads it"*), and this flavour's command is that file; CI validates it without `--strict`.
+**install and doctor know it** (`enabledDevcoachPlugins`: `devcoach@…` and `devcoach-cli@…`):
+beside either plugin install writes no hooks and no skill copy; the doctor reads the flavour's
+wiring from the folder Claude Code installed (the bundle, `bin/devcoach-cli`), calls a server
+registered beside it "both setups are wired" (it brings none of its own, so it is not "TWICE"),
+checks the rule under its own command's name (`Bash(devcoach-cli api *)`, which nothing adds
+for the user: the skill pre-approves its own turn, and Claude Code's "don't ask again" writes
+it), and names both flavours enabled at once: two sets of hooks count every turn twice, and
+the agent is told two ways to reach devcoach.
 
 ## Exposed MCP tools (31)
 
@@ -425,7 +468,9 @@ the operations registry), and `bin.ts`'s own list of hook names equals `HOOK_NAM
 **The paint** (`assets/hooks/`, mirrored into `plugin/skills/devcoach/hooks/` by `plugin:sync`):
 Claude Code draws any quote with a grey rail and italics, and no markdown a model writes can
 carry a colour. `register.tsx` is a Claude Code *mod* (a hooks module, named under `modules` in
-`plugin/hooks/hooks.json` beside the classic hooks): its `ui.render` hook on `AssistantMessage`
+`plugin/hooks/hooks.json` beside the classic hooks). The drawing is `paint.tsx`
+(`paintCards(on, format)`), one file that every flavour's module calls with the lesson format
+it knows: its `ui.render` hook on `AssistantMessage`
 finds the quoted card (`card.ts` `splitCard`: the `🎓 devcoach` header outside any code fence),
 and draws it itself — a rail of heavy line characters (`┃`) in the teal `accentFor(theme)` picks (the site's
 `#5eead4` / `#0f766e`, the terminal's cyan on the ANSI themes), the label in the same teal, the
@@ -455,7 +500,16 @@ devcoach PAINTS (`paintFor` in `assets/hooks/card.ts`: rail, box, none). The pai
 format from devcoach's own tool results — `log_lesson` answers `lesson_format: <name>`,
 `get_briefing` the object — through a `tool.call` hook on those two tools under both server
 names; a `tool.call` hook receives an MCP tool's structured result as JSON TEXT (verified,
-2.1.337), hence `formatIn` parses. Until a result arrives (a resumed session, a shared lesson
+2.1.337), hence `formatIn` parses. **Where there is no server, the format is in what the
+command printed**: the cli flavour has a module of its own (`plugin-flavours/cli/skills/devcoach/
+hooks/register-cli.tsx`), whose `tool.call` hook sits on Bash — the engine hands a hook the
+command's text as `e.command` and, after `next(e)`, Bash's record, `stdout` included (read in
+the engine's types, 2.1.340) — and reads the JSON envelope of `devcoach-cli api log_lesson` and
+`devcoach-cli api get_briefing` alone (`formatInAnswer`). A hook on Bash exists only there: the
+module of the plugin with the server still listens to devcoach's own two tools and nothing
+else. `node scripts/test-plugin-mods.mjs` runs both facts through Claude Code's own test kit
+against the built flavour (rail, frame, no paint, other commands ignored, no call about a
+server). Until a result arrives (a resumed session, a shared lesson
 shown) the card gets the default rail. `devcoach share` and the hook's no-skill fallback always
 write the quote. Adding a format = a file in `assets/formats/`, a name in `LESSON_FORMATS`, a
 line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
@@ -479,10 +533,12 @@ server, and a server that did not start can say nothing; this module runs inside
 so it can. At `session.start` it asks `$.mcp.connect("devcoach")` (the server's key in the
 plugin's `.mcp.json`; the engine answers the name it runs under) and, when the answer is
 `failed`, toasts once: `🎓 devcoach is not running. <the engine's sentence> Run /devcoach:doctor.`
-A server the user turned off, or a flavour with no server (`unlisted`), is as they want it and
-gets no word. The wait is bounded (`$.clock.sleep`, 2 s) so a slow start never holds the
+A server the user turned off is as they want it and gets no word. **The flavour with no server
+has no watchdog at all**: its module is another file, and the one that watches is dropped from
+it. The wait is bounded (`$.clock.sleep`, 2 s) so a slow start never holds the
 session. **It carries no pacing and answers no classic hook** (`tests/card-paint.test.ts` holds
-its calls to `clock.sleep`, `config.list`, `mcp.connect`, `ui.resolve`, `ui.toast`): a hooks
+each file's calls on the engine: `clock.sleep`, `mcp.connect`, `ui.toast` here, `config.list`
+and `ui.resolve` in `paint.tsx`, none in the cli flavour's module): a hooks
 module as the carrier was tried and works, but a break in an API only Claude Code has would
 then be silent — no cue, ever.
 
@@ -518,14 +574,16 @@ layout as it is: command hooks on the bundle (`node "${CLAUDE_PLUGIN_ROOT}/dist/
 codex-stop-hook` — Codex starts a stdio server lazily and "hooks use an existing MCP
 connection", so an `mcp_tool` hook could find no server) and a `.mcp.json` with `${PLUGIN_ROOT}`
 (the placeholder Codex expands in a plugin's MCP configuration; it sets `CLAUDE_PLUGIN_ROOT` for
-hook commands only). `cli` is the CLI setup's slot: it drops `.mcp.json` and the hooks, is named
-`devcoach-cli`, writes the skill for the `cli` transport, and refuses to build until its `needs`
-exist (`plugin-flavours/cli/hooks/hooks.json`, `plugin-flavours/cli/bin/devcoach`,
-`assets/transports/cli.md`) and its `commands` entry is filled. A flavour = one entry in
-`FLAVOURS` + its folder.
+hook commands only). `cli` is the plugin with no server (see *The full-CLI setup*): named
+`devcoach-cli`, it drops `.mcp.json`, the `mcp_tool` hooks and the module that watches the
+server, lays `plugin-flavours/cli/` over the rest, and writes the skill for the `cli` transport
+under its own command's name (`FLAVOURS.cli.command`). A flavour whose `needs` are not all
+there refuses to build and names them. A flavour = one entry in `FLAVOURS` + its folder.
 **The slash commands have one source** (`assets/commands/*.md`), written per flavour like the
 skill: a source lists the operations it runs (`operations: open_ui, stop_ui`, plus `tools:` for
-what it needs anyway), has the `<!-- devcoach:transport -->` slot for the one sentence that says
+what it needs anyway — inside an `only mcp` mark where one transport alone needs it: `Bash(node:*)`
+is pre-approved only where a command runs the bundle because the server is down), has the
+`<!-- devcoach:transport -->` slot for the one sentence that says
 how an operation is run, keeps lines for one transport between `<!-- devcoach:only mcp -->` and
 `<!-- devcoach:end -->` (a server to reconnect), and says `/devcoach:` for its plugin's name.
 `composeCommand(source, flavour)` (`scripts/lib/plugin-commands.mjs`) turns that into the
@@ -604,8 +662,9 @@ descriptions are getters, so `operation.description` is the wording of the momen
 The `cli` words are recorded like the `mcp` ones: `tests/golden/hooks-output.cli.json` (every hook
 in every state) and `cli-wording.json` (the five descriptions, the reply check). Add a phrase =
 a field of `Wording` with both values; never an `if (transport)` at the place that says it.
-Still worded for today's setup, on purpose: the plugin's `commands/*.md` (they are per-flavour
-files) and onboarding's "three surfaces" list and "call `restore` (CLI)".
+Still worded for one setup, on purpose: onboarding's "three surfaces" list, which names the
+human CLI (`devcoach profile`, `devcoach ui`) — commands a plugin user has under the plugin's
+own name or not at all.
 
 The **skill copies**: `devcoach install` copies the skill folder (`readSkillFiles` in `src/skill.ts`:
 `SKILL.md` — written for the transport — + `references/` + `formats/` — that list IS the folder) into the two folders devcoach owns,
