@@ -12,15 +12,22 @@ import type { Finding } from "./mcp-command";
  */
 export const API_PERMISSION_RULE = "Bash(devcoach api *)";
 
+/** The command of the plugin's CLI flavour: its own name, so no other devcoach answers for it. */
+export const CLI_PLUGIN_COMMAND = "devcoach-cli";
+
+/** The same rule for a command that goes by another name (`Bash(devcoach-cli api *)`). */
+export const apiPermissionRule = (command: string): string => `Bash(${command} api *)`;
+
 /** Rules a user may already have that allow the same calls: nothing to add beside one of them. */
-const COVERING_RULES = new Set([
-  API_PERMISSION_RULE,
-  "Bash(devcoach api:*)",
-  "Bash(devcoach *)",
-  "Bash(devcoach:*)",
-  "Bash(*)",
-  "Bash",
-]);
+const coveringRules = (command: string): Set<string> =>
+  new Set([
+    apiPermissionRule(command),
+    `Bash(${command} api:*)`,
+    `Bash(${command} *)`,
+    `Bash(${command}:*)`,
+    "Bash(*)",
+    "Bash",
+  ]);
 
 interface PermissionSettings {
   permissions?: { allow?: unknown; [k: string]: unknown };
@@ -32,9 +39,10 @@ const allowList = (settings: PermissionSettings): string[] => {
   return Array.isArray(allow) ? allow.filter((r): r is string => typeof r === "string") : [];
 };
 
-/** The rule in `settings` that already lets Claude Code run `devcoach api`, or null. */
-export function apiPermissionIn(settings: PermissionSettings): string | null {
-  return allowList(settings).find((rule) => COVERING_RULES.has(rule)) ?? null;
+/** The rule in `settings` that already lets Claude Code run `<command> api`, or null. */
+export function apiPermissionIn(settings: PermissionSettings, command = "devcoach"): string | null {
+  const covering = coveringRules(command);
+  return allowList(settings).find((rule) => covering.has(rule)) ?? null;
 }
 
 /** Add devcoach's rule to `settings.permissions.allow`; every other rule and key stays. */

@@ -30,6 +30,8 @@ import {
   API_PERMISSION_RULE,
   addApiPermission,
   apiPermissionIn,
+  apiPermissionRule,
+  CLI_PLUGIN_COMMAND,
   checkShellCommand,
   removeApiPermission,
 } from "./cli-setup";
@@ -294,11 +296,29 @@ function desiredCodexHooks(transport: Transport): Record<string, HookEntry> {
   };
 }
 
-/** The enabled devcoach Claude Code plugins (`devcoach@<marketplace>`), release and beta alike. */
+// The Claude Code plugin comes in two flavours that can be installed: `devcoach`, which starts
+// its own MCP server, and `devcoach-cli`, which has none (command hooks, and the agent runs
+// `devcoach-cli api` in its shell). Both bring the pacing hooks and the skill.
+const CLI_PLUGIN = "devcoach-cli";
+const DEVCOACH_PLUGINS = new Set(["devcoach", CLI_PLUGIN]);
+
+/** The plugin's name in an `enabledPlugins` id: `devcoach-cli@ultimaphoenix` → `devcoach-cli`. */
+function pluginNameOf(id: string): string {
+  const at = id.lastIndexOf("@");
+  return at < 0 ? id : id.slice(0, at);
+}
+
+/** True for the flavour with no MCP server. */
+const isCliPlugin = (id: string): boolean => pluginNameOf(id) === CLI_PLUGIN;
+
+/**
+ * The enabled devcoach Claude Code plugins (`devcoach@<marketplace>`, `devcoach-cli@<marketplace>`),
+ * release and beta alike.
+ */
 function enabledDevcoachPlugins(data: HooksFile): string[] {
   return Object.entries(data.enabledPlugins ?? {})
-    .filter(([name, enabled]) => enabled && name.startsWith("devcoach@"))
-    .map(([name]) => name);
+    .filter(([id, enabled]) => enabled && DEVCOACH_PLUGINS.has(pluginNameOf(id)))
+    .map(([id]) => id);
 }
 
 /** True when a devcoach Claude Code plugin is enabled — it ships the same hooks. */
@@ -535,9 +555,12 @@ async function installClaudeCodeSkill(run: SkillRun, transport: Transport): Prom
   const copy = inspectSkillCopy(CLAUDE_CODE_SKILL_DIR);
   if (copy.state === "missing") return;
   const shown = displayPath(CLAUDE_CODE_SKILL_DIR);
+  const theirs = [...new Set(enabledDevcoachPlugins(settings.data).map(pluginNameOf))]
+    .map((name) => `${name}:devcoach`)
+    .join(" and ");
   log(
     `${UNDER}${c.yellow("→")} ${shown} is a second devcoach skill: Claude Code loads both ` +
-      "devcoach and the plugin's devcoach:devcoach",
+      `devcoach and the plugin's ${theirs}`,
   );
   if (copy.state === "unmanaged") {
     log(
@@ -1131,17 +1154,14 @@ function localMcpRegistrations(config: McpConfig): string[] {
     .map(([folder]) => folder);
 }
 
-/** Claude Code in the CLI setup: the shell command, a server left beside it, the permission rule. */
-function doctorClaudeCodeCli(r: Reporter, ours: OwnedHook[], settings: HooksFile): void {
-  doctorCliSetup(r, ours, "devcoach install");
+/**
+ * A devcoach MCP server registered in Claude Code beside a setup that has none: user scope, and
+ * each project's own (local) scope. `remedy` is how the user-scope one goes.
+ */
+function doctorServerBesideCli(r: Reporter, remedy: string): void {
   const config = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
   if (config.ok && asServerEntry(config.data.mcpServers?.devcoach))
-    r.bad(
-      bothWired(
-        "user scope, ~/.claude.json",
-        `run ${c.bold("devcoach install")} to remove it (or: claude mcp remove --scope user devcoach)`,
-      ),
-    );
+    r.bad(bothWired("user scope, ~/.claude.json", remedy));
   const local = config.ok ? localMcpRegistrations(config.data) : [];
   if (local.length)
     r.bad(
@@ -1151,12 +1171,40 @@ function doctorClaudeCodeCli(r: Reporter, ours: OwnedHook[], settings: HooksFile
         "in each: claude mcp remove --scope local devcoach",
       ),
     );
+}
+
+/** Claude Code in the CLI setup: the shell command, a server left beside it, the permission rule. */
+function doctorClaudeCodeCli(r: Reporter, ours: OwnedHook[], settings: HooksFile): void {
+  doctorCliSetup(r, ours, "devcoach install");
+  doctorServerBesideCli(
+    r,
+    `run ${c.bold("devcoach install")} to remove it (or: claude mcp remove --scope user devcoach)`,
+  );
   const rule = apiPermissionIn(settings);
   if (rule) r.ok(`permission rule ${rule}: Claude Code runs \`devcoach api\` without asking`);
   else
     r.warn(
       "no permission rule for `devcoach api`: Claude Code asks before a call made outside the " +
         `skill's turn — add it with ${API_RULE_COMMAND}`,
+    );
+}
+
+/**
+ * Claude Code with the plugin's CLI flavour: it has no server, so one registered beside it is
+ * the other setup; and its command has a permission rule of its own name. No `devcoach` need be
+ * on the PATH here, so the remedies name Claude Code's own commands.
+ */
+function doctorCliPlugin(r: Reporter, settings: HooksFile): void {
+  doctorServerBesideCli(r, `remove it: ${c.bold("claude mcp remove --scope user devcoach")}`);
+  const rule = apiPermissionIn(settings, CLI_PLUGIN_COMMAND);
+  if (rule)
+    r.ok(`permission rule ${rule}: Claude Code runs \`${CLI_PLUGIN_COMMAND} api\` without asking`);
+  else
+    r.warn(
+      `no permission rule for \`${CLI_PLUGIN_COMMAND} api\`: Claude Code asks before a call made ` +
+        `outside the skill's turn — answer "Yes, and don't ask again" once, or add ` +
+        `"${apiPermissionRule(CLI_PLUGIN_COMMAND)}" to permissions.allow in ` +
+        displayPath(CLAUDE_CODE_SETTINGS),
     );
 }
 
@@ -1324,22 +1372,58 @@ function installedPlugin(id: string): PluginInstall | undefined {
 }
 
 /**
+ * The plugin's CLI flavour, told from the folder Claude Code installed: its bundle runs the hooks
+ * as commands and answers `devcoach-cli api`, the command in its bin/ folder. No server to start.
+ */
+function doctorCliPluginWiring(r: Reporter, named: string, path: unknown): void {
+  const setup = `no MCP server, the agent runs \`${CLI_PLUGIN_COMMAND} api\` in its shell`;
+  if (typeof path !== "string") {
+    r.ok(`hooks provided by the devcoach CLI plugin (${named}): ${setup}`);
+  } else if (!existsSync(join(path, "dist", "bin.js"))) {
+    r.bad(
+      `${named} has no devcoach bundle in ${displayPath(path)} (dist/bin.js) — its hooks and ` +
+        `its command cannot run. Reinstall the plugin (${c.bold("/plugin")}).`,
+    );
+  } else if (!existsSync(join(path, "bin", CLI_PLUGIN_COMMAND))) {
+    r.bad(
+      `${named} has no bin/${CLI_PLUGIN_COMMAND} in ${displayPath(path)} — the agent's shell ` +
+        `cannot find the command its skill names. Reinstall the plugin (${c.bold("/plugin")}).`,
+    );
+  } else {
+    r.ok(`${named}: its own bundle runs the hooks as commands; ${setup}`);
+  }
+}
+
+/**
  * How an enabled devcoach plugin is wired, told from the folder Claude Code installed: its own
  * bundle started directly with the hooks as calls on that server (3.0 and later), or the
  * launcher of the plugins before it, which installed devcoach from npm on first use.
  */
-function doctorPluginWiring(r: Reporter, plugins: string[], fromPlugin: boolean): void {
+function doctorPluginWiring(
+  r: Reporter,
+  plugins: string[],
+  fromPlugin: boolean,
+  fromCliPlugin: boolean,
+): void {
   if (!plugins.length) {
     // No enabled plugin in settings.json, yet this code runs from a plugin's folder: a session
     // started with --plugin-dir, or a Claude Code configuration kept somewhere else.
-    if (fromPlugin) r.ok("hooks provided by this plugin: calls on its own MCP server (mcp_tool)");
+    if (fromCliPlugin)
+      r.ok(
+        "hooks provided by this plugin: commands on its own bundle, and no MCP server " +
+          `(the agent runs \`${CLI_PLUGIN_COMMAND} api\` in its shell)`,
+      );
+    else if (fromPlugin)
+      r.ok("hooks provided by this plugin: calls on its own MCP server (mcp_tool)");
     return;
   }
   for (const id of plugins) {
     const path = installedPlugin(id)?.installPath;
     const version = installedPluginVersion(id);
     const named = `${id}${version ? ` ${version}` : ""}`;
-    if (typeof path !== "string") {
+    if (isCliPlugin(id)) {
+      doctorCliPluginWiring(r, named, path);
+    } else if (typeof path !== "string") {
       r.ok(`hooks provided by the devcoach plugin (${named})`);
     } else if (existsSync(join(path, "dist", "bin.js"))) {
       r.ok(
@@ -1440,7 +1524,11 @@ function sharedSkillDisagreement(): SkillLine | null {
 }
 
 /** The Claude Code copy beside an enabled devcoach plugin: Claude Code loads both skills. */
-function secondSkillLine(copy: Exclude<SkillCopy, { state: "missing" }>): SkillLine {
+function secondSkillLine(
+  copy: Exclude<SkillCopy, { state: "missing" }>,
+  plugins: string[],
+): SkillLine {
+  const theirs = [...new Set(plugins.map((id) => `${pluginNameOf(id)}:devcoach`))].join(" and ");
   const shown = displayPath(CLAUDE_CODE_SKILL_DIR);
   const remedy =
     copy.state === "unmanaged"
@@ -1450,7 +1538,7 @@ function secondSkillLine(copy: Exclude<SkillCopy, { state: "missing" }>): SkillL
     mark: "warn",
     text:
       `two devcoach skills in Claude Code: devcoach from ${shown}` +
-      `${copy.state === "unmanaged" ? "" : writtenBy(copy.stamp)} and devcoach:devcoach from the ` +
+      `${copy.state === "unmanaged" ? "" : writtenBy(copy.stamp)} and ${theirs} from the ` +
       `plugin — ${remedy}`,
   };
 }
@@ -1464,7 +1552,7 @@ function doctorSkills(r: Reporter, plugins: string[]): void {
   const claude = inspectSkillCopy(CLAUDE_CODE_SKILL_DIR);
   const lines: (SkillLine | null)[] = [
     plugins.length && claude.state !== "missing"
-      ? secondSkillLine(claude)
+      ? secondSkillLine(claude, plugins)
       : copyLine(
           CLAUDE_CODE_SKILL_DIR,
           wiredTransport(CLAUDE_CODE_SETTINGS) ?? DEFAULT_TRANSPORT,
@@ -1477,7 +1565,7 @@ function doctorSkills(r: Reporter, plugins: string[]): void {
       const version = installedPluginVersion(plugin);
       return {
         mark: "info",
-        text: `devcoach:devcoach — the plugin's skill (${plugin}${version ? ` ${version}` : ""}), updated with the plugin`,
+        text: `${pluginNameOf(plugin)}:devcoach — the plugin's skill (${plugin}${version ? ` ${version}` : ""}), updated with the plugin`,
       };
     }),
   ];
@@ -1532,14 +1620,25 @@ export function cmdDoctor(): void {
     // The plugin is on when settings.json enables one, or when this very code runs from a
     // plugin's folder (a --plugin-dir session, a configuration kept outside ~/.claude).
     const fromPlugin = runtime.where.channel === "claude-plugin";
+    // …and that plugin is the flavour with no server when it carries that flavour's command.
+    const fromCliPlugin = fromPlugin && existsSync(join(runtime.entry, "bin", CLI_PLUGIN_COMMAND));
     const pluginOn = pluginHooksActive(read.data) || fromPlugin;
     const ours = collectDevcoachHooks(read.data);
     const plugins = enabledDevcoachPlugins(read.data);
+    // Only the CLI flavour is on: no server is expected, and one registered is the other setup.
+    const cliPluginOnly = plugins.length ? plugins.every(isCliPlugin) : fromCliPlugin;
     if (plugins.length > 1) {
-      // Release + beta channel both on: each ships the Stop hooks, so every stop counts twice.
+      // Release + beta channel both on, or both flavours: each ships the pacing hooks, so every
+      // stop counts twice — and with both flavours the agent is also told two ways to call.
+      const bothFlavours = plugins.some(isCliPlugin) && !plugins.every(isCliPlugin);
       bad(
         `${plugins.length} devcoach plugins enabled (${plugins.join(", ")}) — their hooks fire ` +
-          "twice and interactions are double-counted. Keep one enabled (/plugin).",
+          "twice and interactions are double-counted. " +
+          (bothFlavours
+            ? "They are the two setups at once (one starts an MCP server, the other has the " +
+              "agent run commands), so the agent is told two ways to reach devcoach. "
+            : "") +
+          "Keep one enabled (/plugin).",
       );
     }
     if (pluginOn && ours.length) {
@@ -1549,9 +1648,9 @@ export function cmdDoctor(): void {
           `${ours.length === 1 ? "entry" : "entries"} under "hooks" in ${displayPath(CLAUDE_CODE_SETTINGS)} ` +
           `(${[...new Set(ours.map((o) => o.event))].join(", ")}), or disable the plugin.`,
       );
-      doctorPluginWiring(r, plugins, fromPlugin);
+      doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
     } else if (pluginOn) {
-      doctorPluginWiring(r, plugins, fromPlugin);
+      doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
     } else if (!ours.length) {
       bad(`no devcoach hooks in ${CLAUDE_CODE_SETTINGS} — run ${c.bold("devcoach install")}`);
     } else {
@@ -1579,7 +1678,9 @@ export function cmdDoctor(): void {
 
     const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
     const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
-    if (codeEntry && pluginOn) {
+    if (pluginOn && cliPluginOnly) {
+      doctorCliPlugin(r, read.data);
+    } else if (codeEntry && pluginOn) {
       // The plugin brings its own server: a plain entry beside it is a second devcoach, and
       // the model is offered every tool twice.
       bad(
@@ -1788,10 +1889,16 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
   if (doCode) {
     log(c.bold("Claude Code"));
     const settings = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
-    if (settings.ok && pluginHooksActive(settings.data)) {
+    const plugins = settings.ok ? enabledDevcoachPlugins(settings.data) : [];
+    if (plugins.length) {
+      // What a plugin brought leaves with the plugin: name it as Claude Code knows it.
+      const names = [...new Set(plugins.map(pluginNameOf))];
+      const brought = plugins.every(isCliPlugin)
+        ? "hooks and skill"
+        : "hooks, skill and MCP server";
       log(
-        `  ${c.yellow("→")} The devcoach plugin is enabled — its hooks, skill and MCP server go away with ` +
-          "/plugin uninstall devcoach; only user-level entries are removed here.",
+        `  ${c.yellow("→")} The devcoach plugin is enabled — its ${brought} go away with ` +
+          `${names.map((name) => `/plugin uninstall ${name}`).join(" and ")}; only user-level entries are removed here.`,
       );
     }
     let msg = removeViaClientCli("claude", ["mcp", "remove", "--scope", "user", "devcoach"]);

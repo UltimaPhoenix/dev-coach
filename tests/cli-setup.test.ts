@@ -518,6 +518,122 @@ describe("install --transport cli: Claude Code", () => {
   });
 });
 
+// The plugin's CLI flavour (`devcoach-cli@<marketplace>`): the same hooks and skill as the
+// other plugin, no server, and a command of its own name. Install stays out of its way and the
+// doctor reads it for what it is.
+describe("the plugin's CLI flavour, as install and doctor see it", () => {
+  const ID = "devcoach-cli@ultimaphoenix";
+  const installPath = (): string =>
+    at(".claude", "plugins", "cache", "ultimaphoenix", "devcoach-cli", "9.9.9");
+  /** The flavour as Claude Code installs it: a manifest, the bundle, the command. */
+  function installCliPlugin(extra: Record<string, boolean> = {}): void {
+    writeJson(join(installPath(), ".claude-plugin", "plugin.json"), {
+      name: "devcoach-cli",
+      version: "9.9.9",
+    });
+    for (const file of ["dist/bin.js", "bin/devcoach-cli"]) {
+      mkdirSync(dirname(join(installPath(), file)), { recursive: true });
+      writeFileSync(join(installPath(), file), "");
+    }
+    writeJson(at(".claude", "plugins", "installed_plugins.json"), {
+      version: 2,
+      plugins: { [ID]: [{ scope: "user", installPath: installPath(), version: "9.9.9" }] },
+    });
+    writeJson(settings(), { enabledPlugins: { [ID]: true, ...extra } });
+  }
+
+  it("doctor: its wiring, its skill, its permission rule — and no server expected", async () => {
+    const path = devcoachOnPath();
+    installCliPlugin();
+    const plain = (await run(["doctor"], path)).out;
+    expect(plain).toContain(
+      `✓ ${ID} 9.9.9: its own bundle runs the hooks as commands; no MCP server, the agent runs ` +
+        "`devcoach-cli api` in its shell",
+    );
+    expect(plain).toContain("→ no permission rule for `devcoach-cli api`");
+    expect(plain).toContain(
+      '"Bash(devcoach-cli api *)" to permissions.allow in ~/.claude/settings.json',
+    );
+    expect(plain).toContain(`devcoach-cli:devcoach — the plugin's skill (${ID} 9.9.9)`);
+    expect(plain).not.toContain("MCP server not found");
+    expect(plain).not.toContain("mcp_tool");
+
+    // the rule under the plugin's own command name is the one that counts
+    writeJson(settings(), {
+      enabledPlugins: { [ID]: true },
+      permissions: { allow: ["Bash(devcoach api *)", "Bash(devcoach-cli api *)"] },
+    });
+    expect((await run(["doctor"], path)).out).toContain(
+      "✓ permission rule Bash(devcoach-cli api *): Claude Code runs `devcoach-cli api` without asking",
+    );
+    writeJson(settings(), {
+      enabledPlugins: { [ID]: true },
+      permissions: { allow: ["Bash(devcoach api *)"] },
+    });
+    expect((await run(["doctor"], path)).out).toContain(
+      "→ no permission rule for `devcoach-cli api`",
+    );
+  });
+
+  it("doctor: a server registered beside it is the other setup, not a second server", async () => {
+    const path = devcoachOnPath();
+    installCliPlugin();
+    writeJson(claudeJson(), { mcpServers: { devcoach: { command: "devcoach", args: ["mcp"] } } });
+    const both = (await run(["doctor"], path)).out;
+    expect(both).toContain(
+      "✗ both setups are wired: a devcoach MCP server is registered too (user scope, ~/.claude.json)",
+    );
+    expect(both).toContain("remove it: claude mcp remove --scope user devcoach");
+    expect(both).not.toContain("registered TWICE as an MCP server");
+  });
+
+  it("doctor: a folder without the bundle or without the command is said", async () => {
+    const path = devcoachOnPath();
+    installCliPlugin();
+    rmSync(join(installPath(), "bin"), { recursive: true });
+    expect((await run(["doctor"], path)).out).toContain(`✗ ${ID} 9.9.9 has no bin/devcoach-cli`);
+    rmSync(join(installPath(), "dist"), { recursive: true });
+    expect((await run(["doctor"], path)).out).toContain(`✗ ${ID} 9.9.9 has no devcoach bundle`);
+    // a plugin Claude Code has no install record for is still named for what it is
+    rmSync(at(".claude", "plugins", "installed_plugins.json"));
+    expect((await run(["doctor"], path)).out).toContain(
+      `✓ hooks provided by the devcoach CLI plugin (${ID}): no MCP server`,
+    );
+  });
+
+  it("doctor: both flavours enabled are the two setups at once, counted twice", async () => {
+    const path = devcoachOnPath();
+    installCliPlugin({ "devcoach@ultimaphoenix": true });
+    const both = (await run(["doctor"], path)).out;
+    expect(both).toContain(`2 devcoach plugins enabled (${ID}, devcoach@ultimaphoenix)`);
+    expect(both).toContain("interactions are double-counted. They are the two setups at once");
+    expect(both).toContain("Keep one enabled (/plugin).");
+    // two channels of ONE flavour keep the line they had
+    writeJson(settings(), {
+      enabledPlugins: { "devcoach@ultimaphoenix": true, "devcoach@ultimaphoenix-beta": true },
+    });
+    const twice = (await run(["doctor"], path)).out;
+    expect(twice).toContain("2 devcoach plugins enabled");
+    expect(twice).not.toContain("two setups at once");
+  });
+
+  it("install and uninstall leave what the plugin brings to the plugin", async () => {
+    const path = devcoachOnPath();
+    installCliPlugin();
+    const cli = await run(["install", "--transport", "cli"], path);
+    expect(cli.out).toContain("Skipped — the devcoach plugin is enabled: it brings its own hooks");
+    const mcp = await run(["install", "--claude-code", "--skip-hook"], path);
+    expect(mcp.out).toContain("Skipped — bundled with the devcoach plugin");
+    expect(readJson(settings()).hooks).toBeUndefined();
+    expect(existsSync(claudeSkill())).toBe(false);
+    const gone = await run(["uninstall", "--claude-code"], path);
+    expect(gone.out).toContain(
+      "its hooks and skill go away with /plugin uninstall devcoach-cli; only user-level entries",
+    );
+    expect(readJson(settings()).enabledPlugins).toEqual({ [ID]: true });
+  });
+});
+
 describe("install --transport cli: Gemini CLI and Codex CLI", () => {
   it("Gemini: flagged hooks, the shared CLI skill, and an earlier server entry removed", async () => {
     const path = devcoachOnPath();
