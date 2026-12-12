@@ -6,6 +6,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [2.13.0] — 2026-12-12
+
 ### Changed
 - **A course opens where it is read.** Once the coach had written a course it went straight on in
   the chat: a few lines on step 1 and that step's check question, about a page you had not opened
@@ -20,15 +22,15 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   without asking. The coach still teaches a course in the chat, one step per message, when you
   ask for that. It tells you so when it hands the course over, and that it does not recommend
   it: the examples you can run are only in the page. It stays your tutor wherever you read: say
-  which step you are stuck on and it explains it another way. *Continue
-  the course* now opens the course on its next step. The offer to publish a copy as a Claude
-  artifact comes after the question, with the same notice that it is an upload. A course you
-  finish in the dashboard gets its closing offer (mark the lesson as understood) the next time
-  you bring the course up.
+  which step you are stuck on and it explains it another way. *Continue the course* now opens
+  the course on its next step. The offer to publish a copy as a Claude artifact comes after the
+  question, with the same notice that it is an upload. A course you finish in the dashboard
+  gets its closing offer (mark the lesson as understood) the next time you bring the course up.
 - **`open_ui` can lead to a course, and open the browser.** The tool takes `course_id`, and answers
   with that course's page; with `open: true` it also opens the page in your default browser, once
   a devcoach dashboard answers on the port. It returns `url`, `dashboard` and `opened` as data.
-  Without the new arguments it does what it did.
+  Without the new arguments it does what it did. `create_course` returns `how_to_open`: the ways
+  into the course, as data.
 
 ### Documentation
 - **The FAQ said lesson cues pause during a course.** They have kept coming since 2.9.0, unless
