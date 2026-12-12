@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
 import { openInBrowser } from "../src/cli/open";
@@ -7,6 +8,7 @@ import * as db from "../src/core/db";
 import { ShareInputError } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
 import {
+  courseHowToOpen,
   createServer,
   dashboardAnswers,
   languagePayload,
@@ -993,6 +995,29 @@ describe("mcp open_ui", () => {
 });
 
 // A course is read in its document, so the tool that starts the dashboard can also lead there.
+describe("courseHowToOpen — the hand-over's tip, in this install's words", () => {
+  it("the plugin has its own command, and no `devcoach` on the PATH", () => {
+    const ways = courseHowToOpen("js-closures", "claude-plugin");
+    expect(ways.prompt).toBe("open my course");
+    expect(ways.slash_command).toBe("/devcoach:course continue");
+    expect(ways.terminal).toBe("npx -y devcoach ui --open");
+    expect(ways.page).toBe("http://localhost:7860/courses/js-closures");
+  });
+
+  it("an install with the command names it, and has no slash command", () => {
+    const ways = courseHowToOpen("js-closures", "homebrew");
+    expect(ways.slash_command).toBeNull();
+    expect(ways.terminal).toBe("devcoach ui --open");
+  });
+
+  it("the file is a link a browser opens: a real file URL of the document", () => {
+    const { file } = courseHowToOpen("js-closures", "source");
+    expect(file.startsWith("file:///")).toBe(true);
+    expect(file.endsWith("/courses/js-closures/index.html")).toBe(true);
+    expect(file).not.toContain(" ");
+  });
+});
+
 describe("mcp open_ui on a course", () => {
   async function runningDashboard() {
     const { startUi } = await import("../src/web/app");
@@ -1189,6 +1214,19 @@ describe("mcp courses", () => {
     expect(sc.reply_check).toContain("Did the user already say what they want next");
     expect(sc.reply_check).toContain("never the answer to a check");
     expect(sc.reply_check).not.toContain("Teach one step per message");
+    // The tip that closes the hand-over travels as data: the commands depend on the install
+    // (here a checkout: no `devcoach` on the PATH, no plugin command) and the path is a real URL.
+    expect(sc.how_to_open).toEqual({
+      prompt: "open my course",
+      slash_command: null,
+      terminal: "npx -y devcoach ui --open",
+      page: "http://localhost:7860/courses/from-powers-to-logarithms",
+      file: pathToFileURL(sc.document_path).href,
+    });
+    expect(sc.reply_check).toContain("with how_to_open exactly as returned");
+    // the chat is named as possible, and as the second choice
+    expect(sc.reply_check).toContain("can also be taken here in the chat if they ask for it");
+    expect(sc.reply_check).toContain("you do not recommend it");
     // auto (the default): no language forced, and the reply_check names none
     expect(sc.language).toBeNull();
     expect(sc.reply_check).not.toContain("the language the user set");

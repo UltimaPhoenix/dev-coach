@@ -263,14 +263,33 @@ step 1 now, as in §6).
   (no `url` in the answer = an older server: the link is `<its address>/courses/<course id>`).
   Reply with that link — always: the browser may not have come up — and say that a step is
   ticked off there with *✓ Mark done*.
-- **No** → open nothing and start nothing. Say the course is saved, and how to reach it: *"say
-  **open my course** and I open it"*, the dashboard's **Courses** page, and the file itself as
-  a link (`file://` + `document_path`: it opens on its own in any browser, without progress).
+- **No** → open nothing and start nothing. Say the course is saved.
 
-Give a link wherever one exists, in either answer. End with *"Stuck on a step? Tell me which
-one."* and stop there. The whole closing is a few lines — the title, how many steps, the link or
-the way in: no recap of the prerequisites or of what each step holds, **never the answer to a
-check**, no step, no lesson.
+**After either answer, the tip: how to open the course from now on.** `create_course` returned
+it as `how_to_open` — relay the commands and the links exactly as they are there, since they
+depend on how devcoach is installed (no `how_to_open` = an older server: give the prompt and
+the file, `file://` + `document_path`):
+
+- **what to say** — `prompt`, *open my course*, in the user's language: you open it;
+- **what to type** — `slash_command` when it is not null, and `terminal` in a terminal: it
+  starts the dashboard, and the course is then at `page`, under **Courses**;
+- **the file** — `file`, as a link: it opens on its own in any browser, and keeps no progress.
+
+After a *No* that is the whole answer, one way per line. After a *Yes* the link is already
+there, so one line is enough: *"Next time: say **open my course**, or run `<terminal>` in a
+terminal."*
+
+**Then say that the chat is possible, and that you do not recommend it** — one line, in both
+answers: *"You can also take it here in the chat, one step per message — say **teach it
+here** — but I don't recommend it: the live examples and the checks only run in the page."*
+The user must know the option exists; it is never offered as an equal choice and never started
+unasked. That line is for a user who has not chosen: one who asked for the chat gets the chat
+(§6), and is not asked to open the course instead.
+
+Give a link wherever one exists. End with *"Stuck on a step? Tell me which one."* and stop
+there. The whole closing is a few lines — the title, how many steps, the link or the ways in,
+the line about the chat: no recap of the prerequisites or of what each step holds, **never the
+answer to a check**, no step, no lesson.
 
 **Coming back** ("continue the course", "open my course", `/devcoach:course continue`):
 `get_courses({status: "active"})`, say where it stands in one line (*"**<title>** · 2 of 5
@@ -306,8 +325,12 @@ in these terms:
 ## 6. In the chat — one step per message, when the user asks for it
 
 Teach in chat only when the user asks for it: before the course was written ("…then take me
-through it here") or later ("take me through it here", "teach me step 3"). Before each step read the progress (`get_courses({course_id})`): steps
-may have been ticked off in the dashboard since your last message. Teach the first `todo` one.
+through it here") or later ("take me through it here", "teach me step 3"). It is the second
+choice — the chat carries the idea and the check, the live examples run only in the page — so
+the first step you teach here opens with one line saying so and how to switch: *"The page is
+the better place for this — say **open my course** whenever you want it."* Once, not at every
+step. Before each step read the progress (`get_courses({course_id})`): steps may have been
+ticked off in the dashboard since your last message. Teach the first `todo` one.
 
 For each step: 4–8 lines of the idea in your own words, the pointer *"The whole step, with its
 live example, is step N of the document"*, then the step's check question. Then wait. A course

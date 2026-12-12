@@ -12,11 +12,15 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   yet. The dashboard was not running, and nothing took you to the course. Now the coach stops
   when the document is written and asks one thing: **open it now?** On a yes it starts the
   dashboard, opens the course in your browser on its first step and gives you the link; you tick
-  each step off there. On a no it opens nothing, says the course is saved and how to reach it:
-  say *open my course*, the dashboard's Courses page, or the file, given as a link. Say what you
-  want when you ask for the course and it does that without asking. The coach still teaches a
-  course in the chat, one step per message, when you ask for that, and it stays your tutor
-  wherever you read: say which step you are stuck on and it explains it another way. *Continue
+  each step off there. On a no it opens nothing and says the course is saved. After either
+  answer it tells you how to open the course from then on: what to say (*open my course*), what
+  to type (`/devcoach:course continue` with the plugin; in a terminal, the command that starts
+  the dashboard for your installation, `devcoach ui --open` or `npx -y devcoach ui --open`) and
+  the file, given as a link. Say what you want when you ask for the course and it does that
+  without asking. The coach still teaches a course in the chat, one step per message, when you
+  ask for that. It tells you so when it hands the course over, and that it does not recommend
+  it: the examples you can run are only in the page. It stays your tutor wherever you read: say
+  which step you are stuck on and it explains it another way. *Continue
   the course* now opens the course on its next step. The offer to publish a copy as a Claude
   artifact comes after the question, with the same notice that it is an upload. A course you
   finish in the dashboard gets its closing offer (mark the lesson as understood) the next time

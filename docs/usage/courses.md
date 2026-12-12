@@ -95,16 +95,28 @@ teaching, because you have not opened the course yet.
 <Chat label="The course is ready">
   <Say who="coach">**From a cache miss to a stampede** is ready: 5 steps. Open it now?</Say>
   <Choices options={["Yes", "No"]} picked="Yes" />
-  <Say who="coach">It is open in your browser: `http://localhost:7860/courses/from-a-cache-miss-to-a-stampede`. Tick each step off there with *✓ Mark done*. Stuck on a step? Tell me which one.</Say>
+  <Say who="coach">It is open in your browser: `http://localhost:7860/courses/from-a-cache-miss-to-a-stampede`. Tick each step off there with *✓ Mark done*.</Say>
+  <Say who="coach">Next time: say *open my course*, or run `devcoach ui --open` in a terminal. You can also take it here in the chat (say *teach it here*), but I don't recommend it: the live examples and the checks only run in the page. Stuck on a step? Tell me which one.</Say>
 </Chat>
 
 - **Yes.** The coach starts the dashboard if it is not running and opens the course's page in your
   browser, on the first step you have not done. It also gives you the link. You read the step,
   try its example, answer its check and press *✓ Mark done*: see [the dashboard](#the-dashboard).
-- **No.** Nothing opens and nothing starts. The coach says the course is saved and how to get to
-  it: say *open my course* whenever you like, look under **Courses** in the dashboard, or open the
-  file, which it gives you as a link. The file opens in any browser without the dashboard, with
-  its own step menu and theme switch; it keeps no progress.
+- **No.** Nothing opens and nothing starts. The coach says the course is saved.
+
+After either answer the coach tells you how to open the course from then on:
+
+| Way | What happens |
+|---|---|
+| **Say it** | *open my course*, to your agent. It opens the course on the first step you have not done. |
+| **Type it** | `/devcoach:course continue` in Claude Code with the plugin. In a terminal, `devcoach ui --open` starts the dashboard and shows it: the course is under **Courses**. |
+| **Open the file** | The coach gives it as a link. It opens in any browser without the dashboard, with its own step menu and theme switch. It keeps no progress. |
+
+The coach names the terminal command that fits your installation: `npx -y devcoach ui --open` when
+`devcoach` is not a command on your machine.
+
+It also tells you that you can take the course [in the chat](#in-the-chat), and that it does not
+recommend it.
 
 Say what you want when you ask for the course (*…and open it when it is ready*) and the coach
 does that without asking.
@@ -115,9 +127,10 @@ more: the course stays where you were following it.
 
 ### In the chat {/* #in-the-chat */}
 
-The coach also teaches a course in the chat, when you ask it to: *take me through it here*. Each
-step gets one message: the idea in a few lines, a pointer to the step in the document, then
-the check question.
+The coach also teaches a course in the chat, when you ask it to: *take me through it here*. It
+is the second choice, and the coach says so: the chat carries each step's idea and its check,
+while the example you can edit and run is only in the page. Each step gets one message: the idea
+in a few lines, a pointer to the step in the document, then the check question.
 
 <Chat label="Step 1 of 5">
   <Say who="coach">**One key, many readers.** A cache key with a TTL is a promise with a deadline: until the deadline every reader gets the copy; after it, the first reader finds nothing and goes to the origin. With a hot key the first reader is not alone. The whole step, with its live example, is step 1 of the document.</Say>

@@ -370,6 +370,10 @@ on a clash); an unknown `lesson_id` fails. Returns:
 - `document_path`: where the model writes the single HTML document itself
 - `seed_context`: the seed lesson's task, project, repository and branch
 - `language`: as in [`get_briefing`](#get_briefing), the language the course is written in
+- `how_to_open`: how you open the course from then on, which the model relays when it hands the
+  course over. `prompt` is what to say, `slash_command` the plugin's command (`null` elsewhere),
+  `terminal` the command that starts the dashboard for this installation, `page` the course's
+  address in the dashboard and `file` the document as a `file://` link
 - a `reply_check`, which names that language when one is set
 
 #### `add_course_step` <Tag>write</Tag> {/* #add_course_step */}

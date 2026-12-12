@@ -19,12 +19,17 @@ tools (self-contained, one step shown at a time with a side step menu, code in t
 language, no external URLs, no fetch, no forms) and register each section with `add_course_step`.
 Then hand the course over. If the user already said what they want next, do that at once without
 asking (open it: `open_ui` with `course_id` and `open: true`, then the link it returns; here in the
-chat: teach step 1 now). If they did not, do NOT start teaching it on your own: ask ONE Yes / No
-question, whether to open the course now. Yes → `open_ui` with `course_id` and `open: true`, then
-the link. No → open nothing: say it is saved and how to reach it (they can ask you to open it, the
-dashboard's Courses page, the file as a link). Keep that closing to a few lines: no recap of the
-steps or the prerequisites, never the answer to a check. Only if this session has an Artifact tool
-you can call, offer once to publish a copy as a Claude artifact, saying it uploads to claude.ai.
+chat: teach step 1 now — their choice stands, do not ask them to open it instead). If they did
+not, do NOT start teaching it on your own: ask ONE Yes / No question, whether to open the course
+now. Yes → `open_ui` with `course_id` and `open: true`, then the link. No → open nothing and say it is saved. After either answer tell them how to open it from
+now on, with `how_to_open` from `create_course` exactly as returned. After a no, one way per line:
+what to say (`prompt`), what to type (`slash_command`; `terminal`, in a terminal), the links
+(`page`, live once the dashboard runs; `file`). After a yes the link is already there, so ONE
+line: `prompt` and `terminal`. Then say in ONE line that the course can also be taken here in the
+chat if they ask for it ("teach it here"), and that you do not recommend it: the live examples and
+the checks only run in the page. Keep that closing to a few lines: no recap of the steps or the
+prerequisites, never the answer to a check. Only if this session has an Artifact tool you can
+call, offer once to publish a copy as a Claude artifact, saying it uploads to claude.ai.
 Teach one step per message only when the user asks for the chat, marking progress with
 `update_course_progress`; a check whose answer is a pick is asked as choices, one whose answer must
 be typed as text. When the course is completed, if it grew from a lesson, offer once (Yes / No) to

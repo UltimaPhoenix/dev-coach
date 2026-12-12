@@ -6,6 +6,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { pathToFileURL } from "node:url";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
@@ -39,7 +40,13 @@ import {
   writtenAs,
 } from "../core/models";
 import { stripCardChrome } from "../core/prompts";
-import { describeRuntime, displayPath, runtimeLine } from "../core/runtime";
+import {
+  type Channel,
+  dashboardCommand,
+  describeRuntime,
+  displayPath,
+  runtimeLine,
+} from "../core/runtime";
 import {
   buildSharePayload,
   encodeShareCode,
@@ -72,6 +79,25 @@ function readCourse(id: string): ReturnType<typeof courses.getCourse> {
   } catch {
     return null;
   }
+}
+
+/** The port `devcoach ui` listens on when none is given. */
+const DEFAULT_UI_PORT = 7860;
+
+/**
+ * The ways back into a course, for the hand-over: what to say, what to type, what to click.
+ * Data and not prose, because none of it can be guessed: the terminal command depends on how
+ * this devcoach was installed, the slash command exists only in the Claude Code plugin, and a
+ * path becomes a link only as a real file URL.
+ */
+export function courseHowToOpen(courseId: string, channel: Channel) {
+  return {
+    prompt: "open my course",
+    slash_command: channel === "claude-plugin" ? "/devcoach:course continue" : null,
+    terminal: dashboardCommand(channel),
+    page: `http://localhost:${DEFAULT_UI_PORT}/courses/${encodeURIComponent(courseId)}`,
+    file: pathToFileURL(courses.documentPath(courseId)).href,
+  };
 }
 
 const DASHBOARD_START_MS = 5000;
@@ -1448,11 +1474,17 @@ export function createServer(): McpServer {
     "When the last step is registered, hand the course over. Did the user already say what " +
     "they want next? Then do that at once, without asking: open it = open_ui with course_id " +
     "and open: true, then give them the url it returns; here in the chat = teach step 1 now, " +
-    "one step per message. If they did not say, they have not opened the course yet: do NOT " +
+    "one step per message — their choice stands: do not ask them to open it instead. If they " +
+    "did not say, they have not opened the course yet: do NOT " +
     "start teaching it on your own and ask no check question — ask ONE yes/no question, " +
     "whether to open the course now. Yes: open_ui with course_id and open: true, then the url " +
-    "as a link. No: open nothing; say it is saved and how to reach it (they can ask you to " +
-    "open it, the dashboard's Courses page, the file at document_path as a link). End the " +
+    "as a link. No: open nothing and say it is saved. After either answer tell them how to " +
+    "open it from now on, with how_to_open exactly as returned. After a no, one way per line: " +
+    "what to say (prompt), what to type (slash_command when it is not null; terminal, in a " +
+    "terminal), the links (page, live once the dashboard runs; file). After a yes the link " +
+    "is already there, so ONE line: prompt and terminal. Then say in ONE line that the course " +
+    'can also be taken here in the chat if they ask for it ("teach it here"), and that you ' +
+    "do not recommend it: the live examples and the checks only run in the page. End the " +
     "turn there, in a few lines: no recap of the steps or the prerequisites, and never the " +
     "answer to a check.";
   /** What create_course asks of the model next; it names the course's language when one is set. */
@@ -1507,6 +1539,14 @@ export function createServer(): McpServer {
           .nullable(),
         // The language the course is written in (the language setting): null = the user's.
         language: languageOutput,
+        // How the user opens the course from now on: the hand-over's tip, in this install's words.
+        how_to_open: z.object({
+          prompt: z.string(),
+          slash_command: z.string().nullable(),
+          terminal: z.string(),
+          page: z.string(),
+          file: z.string(),
+        }),
         reply_check: z.string(),
       }),
       annotations: {
@@ -1548,6 +1588,7 @@ export function createServer(): McpServer {
               }
             : null,
           language,
+          how_to_open: courseHowToOpen(created.course.id, describeRuntime().where.channel),
           reply_check: courseReplyCheck(language),
         });
       } catch (err) {

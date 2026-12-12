@@ -38,10 +38,21 @@ describe("course skill: where a written course is followed", () => {
     // yes: the tool takes the user to the course itself, and the link is always given
     expect(handOver).toContain("**Yes** → `open_ui({course_id, open: true})`");
     expect(handOver).toContain("Reply with that link — always");
-    // no: nothing opens and nothing starts, the way in is told
+    // no: nothing opens and nothing starts
     expect(handOver).toContain("**No** → open nothing and start nothing");
+    // either answer ends with how to open it from now on: the prompt, the commands, the links —
+    // taken from create_course's data, because the command depends on the install
+    expect(handOver).toContain("**After either answer, the tip: how to open the course from now");
+    expect(handOver).toContain("`how_to_open`");
+    for (const way of ["`prompt`", "`slash_command`", "`terminal`", "`page`", "`file`"]) {
+      expect(handOver, way).toContain(way);
+    }
     expect(handOver).toContain("`file://` + `document_path`");
     expect(handOver).toContain("Give a link wherever one exists");
+    // the chat is named, as the second choice
+    expect(handOver).toContain("**Then say that the chat is possible, and that you do not");
+    expect(handOver).toContain("but I don't recommend it");
+    expect(handOver).toContain("never offered as an equal choice and never started unasked");
     // the closing is short, and a check's answer never leaks into it
     expect(handOver).toContain("**never the answer to a check**");
     // no artifact talk in a session that cannot publish one
@@ -51,6 +62,9 @@ describe("course skill: where a written course is followed", () => {
   it("teaches in chat only when the user asks for it", () => {
     const chat = section(6);
     expect(chat).toContain("## 6. In the chat — one step per message, when the user asks for it");
+    // asked for, it still says once that the page is the better place
+    expect(chat).toContain("It is the second choice");
+    expect(chat).toContain("Once, not at every step");
     // the dashboard may have moved the progress since the last message
     expect(chat).toContain("`get_courses({course_id})`");
     // a question about a step is answered, and does not turn the course into a chat course
@@ -65,6 +79,10 @@ describe("course skill: where a written course is followed", () => {
     expect(body).toContain("If the user already said what they want next, do that at once");
     expect(body).toContain("ask ONE Yes / No question, whether to open the course now");
     expect(body).toContain("Teach one step per message only when the user asks for the chat");
+    // the closing tip and the line about the chat travel with the command too
+    expect(body).toContain("with `how_to_open` from `create_course` exactly as returned");
+    expect(body).toContain("can also be taken here in the chat if they ask for it");
+    expect(body).toContain("you do not recommend it");
     expect(body).not.toMatch(/and teach one step per message, marking progress/);
   });
 

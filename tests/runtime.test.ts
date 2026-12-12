@@ -22,6 +22,7 @@ import {
 } from "../src/cli/mcp-command";
 import {
   classifyPath,
+  dashboardCommand,
   describeRuntime,
   displayPath,
   doctorHint,
@@ -233,6 +234,23 @@ describe("doctorHint — the one diagnostic a page can point at", () => {
       "darwin",
     );
     expect(doctorHint(brew.channel).command).toBe("devcoach doctor");
+  });
+});
+
+describe("dashboardCommand — what starts the dashboard from a terminal", () => {
+  it.each([
+    ["homebrew", "devcoach ui --open"],
+    ["npm-global", "devcoach ui --open"],
+    ["scoop", "devcoach ui --open"],
+    ["windows-installer", "devcoach ui --open"],
+    ["claude-plugin", "npx -y devcoach ui --open"],
+    ["claude-desktop-extension", "npx -y devcoach ui --open"],
+    ["gemini-extension", "npx -y devcoach ui --open"],
+    ["npx", "npx -y devcoach ui --open"],
+    ["source", "npx -y devcoach ui --open"],
+    ["unknown", "npx -y devcoach ui --open"],
+  ] as const)("%s → %s", (channel, command) => {
+    expect(dashboardCommand(channel)).toBe(command);
   });
 });
 
