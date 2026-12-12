@@ -11,7 +11,9 @@ import { describe, expect, it } from "vitest";
 // and the declaration lacks fails for every user. scripts/app-harness.mjs runs the template in
 // a browser against a real devcoach; these are the checks that need no browser.
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const read = (...parts: string[]) => readFileSync(join(root, ...parts), "utf8");
+// Line endings are the checkout's (a Windows runner converts LF to CRLF): read as LF.
+const read = (...parts: string[]) =>
+  readFileSync(join(root, ...parts), "utf8").replace(/\r\n/g, "\n");
 const flat = (text: string) => text.replace(/\s+/g, " ");
 
 const template = read("assets", "app", "index.html");

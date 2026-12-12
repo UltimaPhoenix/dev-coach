@@ -221,7 +221,7 @@ describe("claude code plugin packaging", () => {
     ["app", ["get_skill"]],
   ])("ships the /devcoach:%s command wired to its tools", (name, tools) => {
     const cmd = read("plugin", "commands", `${name}.md`);
-    expect(cmd).toMatch(/^---\ndescription: .+/);
+    expect(cmd).toMatch(/^---\r?\ndescription: .+/);
     const allowed = cmd.match(/^allowed-tools: (.+)$/m)?.[1] ?? "";
     for (const tool of tools) {
       expect(allowed).toContain(`mcp__plugin_devcoach_devcoach__${tool}`);

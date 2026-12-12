@@ -30,7 +30,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 
 // ── What the page is allowed: the skill's own declaration ───────────────────────────────────
 const reference = readFileSync(join(root, "assets", "references", "app.md"), "utf8");
-const declaration = JSON.parse(/```json\n([\s\S]*?)```/.exec(reference)[1]);
+const declaration = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(reference)[1]);
 const { server: SERVER, tools: DECLARED } = declaration.mcp.servers[0];
 
 // ── A real devcoach, on demo data ───────────────────────────────────────────────────────────
