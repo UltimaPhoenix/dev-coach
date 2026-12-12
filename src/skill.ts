@@ -70,7 +70,7 @@ export function readSkillApp(): SkillFile[] {
   try {
     return readdirSync(join(base, "app"))
       .filter((f) => f.endsWith(".html"))
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map((f) => ({ path: `app/${f}`, content: readFileSync(join(base, "app", f), "utf8") }));
   } catch {
     return [];
