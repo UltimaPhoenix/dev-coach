@@ -142,7 +142,8 @@ all: you get a lesson when you ask for one.
 
 A step-by-step path through one topic, for a lesson you couldn't follow or whenever you ask. The
 coach asks what you already know, writes the course as one HTML document in `~/.devcoach/courses/`
-and teaches it one step per message. Courses run where the devcoach skill runs.
+and asks whether to open it: you follow it in the dashboard at your own pace, or in the chat when
+you ask for that. Courses run where the devcoach skill runs.
 [Courses →](./usage/courses.md)
 
 ### Seed lesson {/* #seed-lesson */}

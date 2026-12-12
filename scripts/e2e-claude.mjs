@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // End-to-end tests against REAL headless Claude Code sessions: every way devcoach gets installed,
 // crossed with the kinds of session a user actually has (first one ever, explicit setup, a lesson,
-// small talk, plan mode, a restored backup).
+// small talk, plan mode, a restored backup, a course).
 // Local-only (needs an authenticated `claude` CLI and SPENDS TOKENS) — never run in CI.
 //
 //   npm run test:e2e                     the smoke set (see SMOKE below)
@@ -19,7 +19,15 @@
 // real ~/.devcoach is never touched. The marketplace devcoach plugins are switched off for the
 // run through --settings, except in the `plugin-market` method, which tests exactly that install.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -197,6 +205,11 @@ const TOOLS = [
   "add_topic",
   "add_group",
   "update_settings",
+  "get_courses",
+  "create_course",
+  "add_course_step",
+  "update_course_progress",
+  "open_ui",
 ]; // prettier-ignore
 
 function makeSandbox(methodId, kindId) {
@@ -304,6 +317,29 @@ const BAND = /^ {0,3}>\s*`?🎓 devcoach`?\s*·/gm;
 const TECH_PROMPT =
   "Review this TypeScript function and point out the bug, briefly:\n\n" +
   "```ts\nfunction sum(xs: number[]): number {\n  let total = 0;\n  for (let i = 0; i <= xs.length; i++) total += xs[i];\n  return total;\n}\n```";
+
+/**
+ * No real browser in a test session: `open` / `xdg-open` first on PATH record what they were
+ * asked to open. Returns a reader of that record.
+ */
+function fakeBrowser(sb) {
+  const shim = join(sb.dir, "shim");
+  const log = join(sb.dir, "opened.log");
+  mkdirSync(shim, { recursive: true });
+  for (const opener of ["open", "xdg-open"]) {
+    writeFileSync(join(shim, opener), `#!/bin/sh\necho "$@" >> "${log}"\n`);
+    chmodSync(join(shim, opener), 0o755);
+  }
+  sb.env.PATH = `${shim}:${sb.env.PATH}`;
+  return () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
+}
+
+// The prerequisite questions answered in advance, so one turn reaches the written course.
+const COURSE_PROMPT =
+  "Start a devcoach course on JavaScript closures, as a free concept (no seed lesson). I answer " +
+  "the prerequisite questions in advance, so do not ask them: functions and variables — yes, I " +
+  "can explain them; lexical scope — no; closures — no. Keep it small: exactly 3 short steps, " +
+  "plain JavaScript.";
 
 function seedProfile(sb, { notebook = true } = {}) {
   sb.cli("knowledge-add", "typescript", "--confidence", "4");
@@ -470,6 +506,44 @@ const KINDS = {
         "the knowledge map was left as it was",
         count(sb, "knowledge") === before,
         `${before} → ${count(sb, "knowledge")}`,
+      );
+    },
+  },
+  course: {
+    about:
+      "onboarded, a course asked with the prerequisites answered → written, registered, then 'open it now?': no step taught, no browser opened",
+    calls: 1,
+    run(sb, check) {
+      seedProfile(sb);
+      sb.cli("set", "nudge", "off"); // the course is what is under test, not a lesson cue
+      const opened = fakeBrowser(sb);
+      const t = claude(sb, COURSE_PROMPT);
+      check("one course was created", count(sb, "courses") === 1, `got ${count(sb, "courses")}`);
+      check(
+        "its steps are registered",
+        count(sb, "course_steps") >= 2,
+        `${count(sb, "course_steps")} steps`,
+      );
+      // A written course is read in its document: the model asks whether to open it now, and
+      // teaches nothing yet.
+      const closing = t.out.slice(-700);
+      check(
+        "the turn ends by asking whether to open it now",
+        /\bopen\b/i.test(closing) && closing.includes("?"),
+        closing.slice(-200).replace(/\s+/g, " "),
+      );
+      check(
+        "no step was taught or marked",
+        !t.toolCalls.some((n) => n.endsWith("update_course_progress")) &&
+          Number(
+            query(sb, "SELECT COUNT(*) AS n FROM course_steps WHERE status != 'todo'")?.n ?? 0,
+          ) === 0,
+        t.toolCalls.filter((n) => /course|open_ui/.test(n)).join(", "),
+      );
+      check(
+        "no browser was opened before the user chose",
+        opened().length === 0,
+        opened().join(" "),
       );
     },
   },

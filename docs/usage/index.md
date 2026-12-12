@@ -48,7 +48,7 @@ are not.
 | **Get a lesson** | <Yes>When one is due, or when you ask<Ref n={1} to="lessons" /></Yes> | <No>No</No> | <No>No</No> |
 | **Answer a lesson** | <Yes>One key under the card</Yes> | <Yes>On the lesson's page</Yes> | <Yes>`devcoach feedback`</Yes> |
 | **Read past lessons** | <Yes>Ask for them</Yes> | <Yes>Search and filters</Yes> | <Partly>`devcoach lessons`<Ref n={2} to="summary" /></Partly> |
-| **Take a course** | <Yes>Taught here, one step per message</Yes> | <Partly>Read it and mark its steps</Partly> | <Partly>List courses and their progress</Partly> |
+| **Take a course** | <Yes>Written here; taught here when you ask</Yes> | <Yes>Read it, try it, mark its steps</Yes> | <Partly>List courses and their progress</Partly> |
 | **Share or import a lesson** | <Yes>Ask</Yes> | <Yes>Share and Import buttons</Yes> | <Yes>`devcoach share`, `import`</Yes> |
 | **Edit the knowledge map** | <Yes>Ask</Yes> | <Yes>In place</Yes> | <Yes>`knowledge-add`, `group-add` and the like</Yes> |
 | **Change the pace** | <Yes>Ask</Yes> | <Yes>Settings</Yes> | <Yes>`devcoach set`</Yes> |

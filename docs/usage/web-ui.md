@@ -262,7 +262,9 @@ Address: `/courses`
 **Courses** lists every step-by-step [course](./courses.md) with its status, its progress and the
 lesson it grew from. A course page shows its document one step at a time, under a bar that stays in
 view. On the bar: back, title, status, progress and **⋯ → Delete course…**, which removes the course
-and its folder and keeps the lesson.
+and its folder and keeps the lesson. It opens on the first step you have not done, and your agent
+can take you there: say yes when it asks whether to open a course it has just written, or say
+*open my course* at any time.
 
 - **The step list:** **Mark done**, **Skip** or **Reopen** a step, or click one to show it without a
   reload. *About this course* opens the goal, the lesson it grew from and the ✓/✗ prerequisites.

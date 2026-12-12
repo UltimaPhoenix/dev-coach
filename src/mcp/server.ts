@@ -6,6 +6,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { pathToFileURL } from "node:url";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
@@ -39,7 +40,13 @@ import {
   writtenAs,
 } from "../core/models";
 import { stripCardChrome } from "../core/prompts";
-import { describeRuntime, displayPath, runtimeLine } from "../core/runtime";
+import {
+  type Channel,
+  dashboardCommand,
+  describeRuntime,
+  displayPath,
+  runtimeLine,
+} from "../core/runtime";
 import {
   buildSharePayload,
   encodeShareCode,
@@ -64,6 +71,86 @@ const structured = (v: Record<string, unknown>) => ({
   content: [txt(JSON.stringify(v))],
   structuredContent: v,
 });
+
+/** A course by id, or null: an unknown id, an id that is not one, a database that cannot be read. */
+function readCourse(id: string): ReturnType<typeof courses.getCourse> {
+  try {
+    return db.withConnection((c) => courses.getCourse(c, id));
+  } catch {
+    return null;
+  }
+}
+
+/** The port `devcoach ui` listens on when none is given. */
+const DEFAULT_UI_PORT = 7860;
+
+/**
+ * The ways back into a course, for the hand-over: what to say, what to type, what to click.
+ * Data and not prose, because none of it can be guessed: the terminal command depends on how
+ * this devcoach was installed, the slash command exists only in the Claude Code plugin, and a
+ * path becomes a link only as a real file URL.
+ */
+export function courseHowToOpen(courseId: string, channel: Channel) {
+  return {
+    prompt: "open my course",
+    slash_command: channel === "claude-plugin" ? "/devcoach:course continue" : null,
+    terminal: dashboardCommand(channel),
+    page: `http://localhost:${DEFAULT_UI_PORT}/courses/${encodeURIComponent(courseId)}`,
+    file: pathToFileURL(courses.documentPath(courseId)).href,
+  };
+}
+
+const DASHBOARD_START_MS = 5000;
+const DASHBOARD_POLL_MS = 150;
+
+/** Whether the dashboard just started on `port` answers before the wait runs out. */
+export async function dashboardAnswers(
+  port: number,
+  ping: (port: number) => Promise<unknown>,
+  waitMs = DASHBOARD_START_MS,
+): Promise<boolean> {
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    if (await ping(port)) return true;
+    await new Promise((resolve) => setTimeout(resolve, DASHBOARD_POLL_MS));
+  }
+  return false;
+}
+
+/**
+ * What open_ui answers: a sentence for the clients that read text, fields for those that read
+ * data. Asked to open and not opened means no devcoach dashboard answered on the port — it is
+ * another program's, or the start failed — and the answer says so in both forms.
+ */
+export function openUiAnswer(o: {
+  port: number;
+  page: string;
+  running: boolean;
+  openAsked: boolean;
+  opened: boolean;
+}) {
+  const home = `http://localhost:${o.port}`;
+  const silent = o.openAsked && !o.opened;
+  const note = silent
+    ? `No devcoach dashboard answered on port ${o.port}, so nothing was opened: the port may ` +
+      "belong to another program. Try another port."
+    : null;
+  const said = [
+    o.running ? `devcoach UI is already running at ${home}` : `devcoach UI starting at ${home}`,
+    ...(o.page === home ? [] : [`Course page: ${o.page}`]),
+    ...(o.opened ? ["Opened in the browser."] : []),
+    ...(note ? [note] : []),
+  ].join("\n");
+  return {
+    content: [txt(said)],
+    structuredContent: {
+      url: o.page,
+      dashboard: o.running ? "running" : silent ? "not answering" : "started",
+      opened: o.opened,
+      ...(note ? { note } : {}),
+    },
+  };
+}
 
 // ── Output schemas (z.object, no transforms — they describe the JSON Claude sees) ─
 
@@ -982,9 +1069,21 @@ export function createServer(): McpServer {
     "open_ui",
     {
       title: "Open UI",
-      description: "Launch the devcoach web dashboard in the background. port must be 1024-65535.",
+      description:
+        "Launch the devcoach web dashboard in the background. port must be 1024-65535. With " +
+        "course_id the address is that course's page (it shows the first step still to do); " +
+        "with open: true the page is also opened in the user's default browser — pass it only " +
+        "when the user asked to see the page.",
       inputSchema: z.object({
         port: z.number().int().default(7860).describe("Port (default 7860)"),
+        course_id: z
+          .string()
+          .nullish()
+          .describe("A course id: answer with (and open) that course's page, not the home page"),
+        open: z
+          .boolean()
+          .default(false)
+          .describe("Also open the page in the user's default browser (default false)"),
       }),
       annotations: {
         title: "Open UI",
@@ -998,18 +1097,39 @@ export function createServer(): McpServer {
       if (!(port >= 1024 && port <= 65535)) {
         return { content: [txt(`error: port ${port} is out of valid range (1024-65535)`)] };
       }
+      const home = `http://localhost:${port}`;
+      let page = home;
+      if (args.course_id) {
+        const course = readCourse(args.course_id);
+        if (!course) {
+          return errResult(`open_ui: course '${args.course_id}' not found — call get_courses`);
+        }
+        page = `${home}/courses/${encodeURIComponent(course.id)}`;
+      }
       // A detached child on a busy port would just die unseen (stdio is ignored) — say so instead.
       const { pingUi } = await import("../web/app");
-      if (await pingUi(port)) {
-        return { content: [txt(`devcoach UI is already running at http://localhost:${port}`)] };
+      const running = Boolean(await pingUi(port));
+      if (!running) {
+        const child = spawn(
+          process.execPath,
+          [process.argv[1] ?? "", "ui", "--port", String(port)],
+          {
+            detached: true,
+            stdio: "ignore",
+            windowsHide: true, // a detached child would open its own console window on Windows
+          },
+        );
+        child.unref();
       }
-      const child = spawn(process.execPath, [process.argv[1] ?? "", "ui", "--port", String(port)], {
-        detached: true,
-        stdio: "ignore",
-        windowsHide: true, // a detached child would open its own console window on Windows
-      });
-      child.unref();
-      return { content: [txt(`devcoach UI starting at http://localhost:${port}`)] };
+      // A browser pointed at a port nothing answers on shows an error page, and one pointed at
+      // another program's port shows that program: open only what a devcoach dashboard serves.
+      let opened = false;
+      if (args.open && (running || (await dashboardAnswers(port, pingUi)))) {
+        const { openInBrowser } = await import("../cli/open");
+        openInBrowser(page);
+        opened = true;
+      }
+      return openUiAnswer({ port, page, running, openAsked: args.open, opened });
     },
   );
 
@@ -1347,6 +1467,26 @@ export function createServer(): McpServer {
     completed_at: z.string().nullable(),
     steps: z.array(courseStepOutput),
   });
+  // A written course is read, not recited: the document holds each step in full (the live
+  // example, the check with its reveal) and the user has not opened it when the last step is
+  // registered. A check asked in chat at that moment is a question about a page nobody has seen.
+  const COURSE_HAND_OVER =
+    "When the last step is registered, hand the course over. Did the user already say what " +
+    "they want next? Then do that at once, without asking: open it = open_ui with course_id " +
+    "and open: true, then give them the url it returns; here in the chat = teach step 1 now, " +
+    "one step per message — their choice stands: do not ask them to open it instead. If they " +
+    "did not say, they have not opened the course yet: do NOT " +
+    "start teaching it on your own and ask no check question — ask ONE yes/no question, " +
+    "whether to open the course now. Yes: open_ui with course_id and open: true, then the url " +
+    "as a link. No: open nothing and say it is saved. After either answer tell them how to " +
+    "open it from now on, with how_to_open exactly as returned. After a no, one way per line: " +
+    "what to say (prompt), what to type (slash_command when it is not null; terminal, in a " +
+    "terminal), the links (page, live once the dashboard runs; file). After a yes the link " +
+    "is already there, so ONE line: prompt and terminal. Then say in ONE line that the course " +
+    'can also be taken here in the chat if they ask for it ("teach it here"), and that you ' +
+    "do not recommend it: the live examples and the checks only run in the page. End the " +
+    "turn there, in a few lines: no recap of the steps or the prerequisites, and never the " +
+    "answer to a check.";
   /** What create_course asks of the model next; it names the course's language when one is set. */
   const courseReplyCheck = (language: Language | null): string =>
     "Write ONE self-contained HTML document at document_path (inline CSS + JS, no external URLs, " +
@@ -1354,15 +1494,15 @@ export function createServer(): McpServer {
     "your file tools — never paste HTML into the chat. " +
     (language
       ? `Write it in ${language.name} (${language.tag}), the language the user set for lessons ` +
-        `and courses — step titles, text, checks, <html lang="${language.tag}"> — and teach it ` +
-        `in ${language.name} in chat; code and identifiers stay as they are. `
+        `and courses — step titles, text, checks, <html lang="${language.tag}"> — and talk about ` +
+        `it in ${language.name} in chat; code and identifiers stay as they are. `
       : "") +
     'Code goes in <pre><code class="language-…"> ' +
     'and the document carries ONE <script data-devcoach="highlighter"></script> placeholder: ' +
     "devcoach fills it with the highlighter when you register steps (never write one yourself, " +
     "never re-read the whole file afterwards). Then register every section with " +
-    "add_course_step (position order, anchor = the section id). Teach one step per message and " +
-    "tell the user the course is on the dashboard under Courses (/devcoach:ui).";
+    "add_course_step (position order, anchor = the section id). " +
+    COURSE_HAND_OVER;
 
   server.registerTool(
     "create_course",
@@ -1399,6 +1539,14 @@ export function createServer(): McpServer {
           .nullable(),
         // The language the course is written in (the language setting): null = the user's.
         language: languageOutput,
+        // How the user opens the course from now on: the hand-over's tip, in this install's words.
+        how_to_open: z.object({
+          prompt: z.string(),
+          slash_command: z.string().nullable(),
+          terminal: z.string(),
+          page: z.string(),
+          file: z.string(),
+        }),
         reply_check: z.string(),
       }),
       annotations: {
@@ -1440,6 +1588,7 @@ export function createServer(): McpServer {
               }
             : null,
           language,
+          how_to_open: courseHowToOpen(created.course.id, describeRuntime().where.channel),
           reply_check: courseReplyCheck(language),
         });
       } catch (err) {

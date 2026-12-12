@@ -1,11 +1,26 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
+import { openInBrowser } from "../src/cli/open";
 import * as db from "../src/core/db";
 import { ShareInputError } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
-import { createServer, languagePayload, onboardingNextStep } from "../src/mcp/server";
+import {
+  courseHowToOpen,
+  createServer,
+  dashboardAnswers,
+  languagePayload,
+  onboardingNextStep,
+  openUiAnswer,
+} from "../src/mcp/server";
+
+// open_ui with `open: true` must never reach a real browser from the test suite.
+vi.mock("../src/cli/open", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/cli/open")>();
+  return { ...actual, openInBrowser: vi.fn() };
+});
 
 vi.mock("../src/core/share-fetch", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/core/share-fetch")>();
@@ -979,6 +994,147 @@ describe("mcp open_ui", () => {
   });
 });
 
+// A course is read in its document, so the tool that starts the dashboard can also lead there.
+describe("courseHowToOpen — the hand-over's tip, in this install's words", () => {
+  it("the plugin has its own command, and no `devcoach` on the PATH", () => {
+    const ways = courseHowToOpen("js-closures", "claude-plugin");
+    expect(ways.prompt).toBe("open my course");
+    expect(ways.slash_command).toBe("/devcoach:course continue");
+    expect(ways.terminal).toBe("npx -y devcoach ui --open");
+    expect(ways.page).toBe("http://localhost:7860/courses/js-closures");
+  });
+
+  it("an install with the command names it, and has no slash command", () => {
+    const ways = courseHowToOpen("js-closures", "homebrew");
+    expect(ways.slash_command).toBeNull();
+    expect(ways.terminal).toBe("devcoach ui --open");
+  });
+
+  it("the file is a link a browser opens: a real file URL of the document", () => {
+    const { file } = courseHowToOpen("js-closures", "source");
+    expect(file.startsWith("file:///")).toBe(true);
+    expect(file.endsWith("/courses/js-closures/index.html")).toBe(true);
+    expect(file).not.toContain(" ");
+  });
+});
+
+describe("mcp open_ui on a course", () => {
+  async function runningDashboard() {
+    const { startUi } = await import("../src/web/app");
+    const server = startUi(0, { handleSignals: false });
+    const port = await new Promise<number>((resolve) =>
+      server.once("listening", () => resolve((server.address() as { port: number }).port)),
+    );
+    return { server, port };
+  }
+
+  it("answers with the course's page, and opens it only when asked", async () => {
+    const { server, port } = await runningDashboard();
+    const { client, server: mcp } = await connect();
+    vi.mocked(openInBrowser).mockClear();
+    try {
+      const created: any = await client.callTool({
+        name: "create_course",
+        arguments: { title: "Reading a flame graph", topic_id: "performance" },
+      });
+      const id = created.structuredContent.id;
+      const page = `http://localhost:${port}/courses/${id}`;
+
+      const shown: any = await client.callTool({
+        name: "open_ui",
+        arguments: { port, course_id: id },
+      });
+      expect(shown.isError).toBeFalsy();
+      expect(shown.structuredContent).toEqual({ url: page, dashboard: "running", opened: false });
+      expect(text(shown)).toBe(
+        `devcoach UI is already running at http://localhost:${port}\nCourse page: ${page}`,
+      );
+      expect(openInBrowser).not.toHaveBeenCalled();
+
+      const opened: any = await client.callTool({
+        name: "open_ui",
+        arguments: { port, course_id: id, open: true },
+      });
+      expect(opened.structuredContent).toEqual({ url: page, dashboard: "running", opened: true });
+      expect(text(opened)).toContain("Opened in the browser.");
+      expect(openInBrowser).toHaveBeenCalledExactlyOnceWith(page);
+
+      // without a course the page is the dashboard's home, opened the same way
+      const home: any = await client.callTool({ name: "open_ui", arguments: { port, open: true } });
+      expect(home.structuredContent.url).toBe(`http://localhost:${port}`);
+      expect(openInBrowser).toHaveBeenLastCalledWith(`http://localhost:${port}`);
+
+      await client.callTool({
+        name: "update_course_progress",
+        arguments: { course_id: id, status: "abandoned" },
+      });
+    } finally {
+      await client.close();
+      await mcp.close();
+      server.close();
+    }
+  });
+
+  it("refuses a course that does not exist, before starting anything", async () => {
+    const { client, server: mcp } = await connect();
+    vi.mocked(openInBrowser).mockClear();
+    try {
+      for (const course_id of ["no-such-course", "../../etc/passwd"]) {
+        const r: any = await client.callTool({
+          name: "open_ui",
+          arguments: { port: 7999, course_id, open: true },
+        });
+        expect(r.isError).toBe(true);
+        expect(text(r)).toContain("get_courses");
+      }
+      expect(openInBrowser).not.toHaveBeenCalled();
+    } finally {
+      await client.close();
+      await mcp.close();
+    }
+  });
+
+  it("says when it was asked to open and no dashboard answered", () => {
+    const silent = openUiAnswer({
+      port: 7860,
+      page: "http://localhost:7860/courses/x",
+      running: false,
+      openAsked: true,
+      opened: false,
+    });
+    expect(silent.structuredContent.dashboard).toBe("not answering");
+    expect(silent.structuredContent.opened).toBe(false);
+    expect(silent.structuredContent.note).toContain("Try another port");
+    expect(silent.content[0].text).toContain("nothing was opened");
+
+    // a plain start keeps the sentence it always had, and carries no note
+    const started = openUiAnswer({
+      port: 7860,
+      page: "http://localhost:7860",
+      running: false,
+      openAsked: false,
+      opened: false,
+    });
+    expect(started.content[0].text).toBe("devcoach UI starting at http://localhost:7860");
+    expect(started.structuredContent).toEqual({
+      url: "http://localhost:7860",
+      dashboard: "started",
+      opened: false,
+    });
+  });
+
+  it("waits for a dashboard that is starting, and gives up when none answers", async () => {
+    let calls = 0;
+    const slow = async () => {
+      calls += 1;
+      return calls >= 3 ? { version: "x" } : null;
+    };
+    expect(await dashboardAnswers(7860, slow, 2000)).toBe(true);
+    expect(calls).toBe(3);
+    expect(await dashboardAnswers(7860, async () => null, 200)).toBe(false);
+  });
+});
+
 describe("mcp stop_ui", () => {
   it("stops a running dashboard (graceful) and reports when nothing listens", async () => {
     const { startUi } = await import("../src/web/app");
@@ -1050,6 +1206,27 @@ describe("mcp courses", () => {
     expect(sc.document_path.endsWith("/courses/from-powers-to-logarithms/index.html")).toBe(true);
     expect(sc.seed_context.task_context).toBe("computing dB");
     expect(sc.reply_check).toContain("add_course_step");
+    // The course is handed over, never taught by default: when the last step is registered the
+    // user has not opened the document, and a check asked in chat is about a page nobody saw.
+    expect(sc.reply_check).toContain("do NOT start teaching it on your own");
+    expect(sc.reply_check).toContain("ask ONE yes/no question, whether to open the course now");
+    expect(sc.reply_check).toContain("open_ui with course_id and open: true");
+    expect(sc.reply_check).toContain("Did the user already say what they want next");
+    expect(sc.reply_check).toContain("never the answer to a check");
+    expect(sc.reply_check).not.toContain("Teach one step per message");
+    // The tip that closes the hand-over travels as data: the commands depend on the install
+    // (here a checkout: no `devcoach` on the PATH, no plugin command) and the path is a real URL.
+    expect(sc.how_to_open).toEqual({
+      prompt: "open my course",
+      slash_command: null,
+      terminal: "npx -y devcoach ui --open",
+      page: "http://localhost:7860/courses/from-powers-to-logarithms",
+      file: pathToFileURL(sc.document_path).href,
+    });
+    expect(sc.reply_check).toContain("with how_to_open exactly as returned");
+    // the chat is named as possible, and as the second choice
+    expect(sc.reply_check).toContain("can also be taken here in the chat if they ask for it");
+    expect(sc.reply_check).toContain("you do not recommend it");
     // auto (the default): no language forced, and the reply_check names none
     expect(sc.language).toBeNull();
     expect(sc.reply_check).not.toContain("the language the user set");
@@ -1129,7 +1306,7 @@ describe("mcp courses", () => {
       expect(sc.language).toEqual(languagePayload("it"));
       expect(sc.reply_check).toContain(
         "Write it in Italian (it), the language the user set for lessons and courses — step " +
-          'titles, text, checks, <html lang="it"> — and teach it in Italian in chat',
+          'titles, text, checks, <html lang="it"> — and talk about it in Italian in chat',
       );
       await client.callTool({
         name: "update_course_progress",

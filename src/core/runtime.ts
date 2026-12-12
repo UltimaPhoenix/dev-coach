@@ -232,6 +232,19 @@ export function doctorHint(channel: Channel): DoctorHint {
   return { command: "npx -y devcoach doctor", where: "terminal" };
 }
 
+/** The installs that put a `devcoach` command on the PATH; every other one is reached with npx. */
+const HAS_COMMAND: ReadonlySet<Channel> = new Set<Channel>([
+  "homebrew",
+  "npm-global",
+  "scoop",
+  "windows-installer",
+]);
+
+/** What a user of this install types in a terminal to start the dashboard and see it. */
+export function dashboardCommand(channel: Channel): string {
+  return `${HAS_COMMAND.has(channel) ? "devcoach" : "npx -y devcoach"} ui --open`;
+}
+
 /** `npm-global, bound to Node v26.5.0 (nvm)` — the install, and what it depends on. */
 export function describeWhere(where: PathClass): string {
   const parts: string[] = [where.channel];

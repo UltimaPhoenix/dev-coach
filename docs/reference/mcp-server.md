@@ -370,6 +370,10 @@ on a clash); an unknown `lesson_id` fails. Returns:
 - `document_path`: where the model writes the single HTML document itself
 - `seed_context`: the seed lesson's task, project, repository and branch
 - `language`: as in [`get_briefing`](#get_briefing), the language the course is written in
+- `how_to_open`: how you open the course from then on, which the model relays when it hands the
+  course over. `prompt` is what to say, `slash_command` the plugin's command (`null` elsewhere),
+  `terminal` the command that starts the dashboard for this installation, `page` the course's
+  address in the dashboard and `file` the document as a `file://` link
 - a `reply_check`, which names that language when one is set
 
 #### `add_course_step` <Tag>write</Tag> {/* #add_course_step */}
@@ -398,8 +402,15 @@ Courses with their steps and `course_dir`, filtered by `course_id`, seed `lesson
 #### `open_ui` <Tag>write · open-world</Tag> {/* #open_ui */}
 
 Start the [web dashboard](../usage/web-ui.md) in the background on `port` (1024–65535, default 7860).
-It listens on `127.0.0.1` only. Replies with the address and opens no browser; says so when a
-dashboard already runs on that port.
+It listens on `127.0.0.1` only. Returns the address as `url` and whether a dashboard already ran on
+that port (`dashboard`: `running` or `started`).
+
+- `course_id`: the address is that [course](../usage/courses.md)'s page, which shows the first step
+  still to do. A course that does not exist is an error, and nothing is started.
+- `open` (default `false`): also open the page in your default browser. The tool first waits, up to
+  five seconds, for a devcoach dashboard to answer on the port. When none does it opens nothing and
+  says so (`opened: false`, `dashboard: not answering` and a `note`): the port may belong to another
+  program.
 
 #### `stop_ui` <Tag>write · open-world</Tag> {/* #stop_ui */}
 
