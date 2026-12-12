@@ -33,7 +33,7 @@ entry in Claude Desktop's config ([side by side](#install)). Use one of the two.
 ## What you get here
 
 <Cards columns={3}>
-  <Card label="Yes" title="All 25 tools">
+  <Card label="Yes" title="All 29 tools">
     Claude can build your profile, save and find lessons, share them and run courses.
   </Card>
   <Card label="When you ask" title="Lessons">

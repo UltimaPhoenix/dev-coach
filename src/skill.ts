@@ -60,15 +60,43 @@ export interface SkillFile {
 }
 
 /**
- * Every file a copy of the skill folder holds (`devcoach install`): SKILL.md, references/ and
- * formats/. This list is the whole folder: a file a copy holds beyond it is no longer shipped.
+ * The app template of the skill (assets/app/*.html): the page a user's own devcoach app starts
+ * from (references/app.md). Shipped whole and never retyped: a model copies it and sets its
+ * configuration.
+ */
+export function readSkillApp(): SkillFile[] {
+  const base = findAssets();
+  if (base === null) return [];
+  try {
+    return readdirSync(join(base, "app"))
+      .filter((f) => f.endsWith(".html"))
+      .sort()
+      .map((f) => ({ path: `app/${f}`, content: readFileSync(join(base, "app", f), "utf8") }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Every file a copy of the skill folder holds (`devcoach install`): SKILL.md, references/,
+ * formats/ and app/. This list is the whole folder: a file a copy holds beyond it is no longer
+ * shipped.
  */
 export function readSkillFiles(): SkillFile[] {
   return [
     { path: "SKILL.md", content: readSkill() },
     ...readSkillReferences().map((r) => ({ path: `references/${r.name}`, content: r.content })),
     ...readSkillFormats().map((f) => ({ path: `formats/${f.name}`, content: f.content })),
+    ...readSkillApp(),
   ];
+}
+
+/** Where the skill's files are on this machine, for a caller that can copy one; null if absent. */
+export function skillFilePath(path: string): string | null {
+  const base = findAssets();
+  if (base === null) return null;
+  const full = join(base, ...path.split("/"));
+  return existsSync(full) ? full : null;
 }
 
 /** The markdown files of one folder of the skill, by name; none when the folder is missing. */

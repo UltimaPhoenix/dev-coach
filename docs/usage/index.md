@@ -31,6 +31,9 @@ devcoach works from three places: your agent's chat, a web dashboard in your bro
   <Card label="In a browser" title="Open the dashboard" to="/usage/web-ui">
     Your lessons, knowledge map, courses and settings, served from your own computer.
   </Card>
+  <Card label="On your desktop · experimental" title="Build your own app" to="/usage/app">
+    Your lessons and courses in a window of their own, with Claude inside. It is yours to reshape.
+  </Card>
   <Card label="In a terminal" title="Use the command line" to="/usage/cli">
     Lessons, stats, settings, backups and `devcoach doctor`.
   </Card>

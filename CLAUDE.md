@@ -49,7 +49,8 @@ dev-coach/
 ├── tsconfig.json  biome.json  vitest.config.ts  tsup.config.ts  tsup.mcpb.config.ts  .node-version (26)
 ├── assets/                 # tracked single source of truth
 │   ├── SKILL.md            # coaching instructions (slim body; served as the MCP prompt)
-│   ├── references/         # skill progressive disclosure: onboarding.md, calibration.md, review.md, sharing.md, course.md
+│   ├── references/         # skill progressive disclosure: onboarding.md, calibration.md, review.md, sharing.md, course.md, app.md
+│   ├── app/index.html      # the template of the user's own app (see "The user's own app"); mirrored into the skill folders
 │   └── static/             # vendored web bundle (tailwind.js, alpinejs, htmx, flatpickr, …)
 ├── src/
 │   ├── bin.ts              # #!/usr/bin/env node → runCli(); Node < 24 → one sentence and exit (hooks: silent exit 0)
@@ -66,7 +67,7 @@ dev-coach/
 │   │   │                   #   doctorHint (channel → the diagnostic the dashboard's first-run / empty states show)
 │   │   ├── text.ts         # stripControlChars(+Inline/Deep): escape sequences + control chars out of someone else's text
 │   │   ├── time.ts         # the local clock: localDate/localDateTime/localIso, startOfLocalDay, lastLocalDays, rangeStart/rangeEnd, localClock
-│   ├── mcp/server.ts       # McpServer: 25 tools + 11 resources + devcoach_instructions prompt
+│   ├── mcp/server.ts       # McpServer: 29 tools + 11 resources + devcoach_instructions prompt
 │   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
 │   │                       #   install.ts (install/uninstall/doctor) + mcp-command.ts (resolveCommand, chooseServerCommand, checkServerCommand)
 │   │                       #   prompt.ts: every question goes through `ask`. Left with Ctrl+C or Ctrl+D, or when the input ends, it rejects;
@@ -83,6 +84,7 @@ dev-coach/
 │                           #   (plugin-tree, plugin-market, mcp-entry, homebrew) × session kinds (fresh-cue, fresh-explicit,
 │                           #   lesson, skip, plan-mode, restored, course). `npm run test:e2e` = smoke (4 calls);
 │                           #   `-- --all` = 28 scenarios; `-- --list`, `-- --only a:b`; one sandbox per scenario
+├── scripts/app-harness.mjs # the app template outside Claude: a stand-in runtime over a real `devcoach mcp` (--check, --shots)
 ├── scripts/build-standalone.mjs # devcoach-<v>-standalone.zip: the same self-contained bundle + scripts/standalone/
 │                       #   {devcoach.cmd, devcoach} launchers — what install.ps1 and the Scoop bucket download
 ├── scripts/scoop-manifest.mjs # bucket/devcoach.json for UltimaPhoenix/scoop-bucket (CI job `scoop`, twin of `homebrew`)
@@ -97,7 +99,7 @@ dev-coach/
 ├── mcpb/                   # Claude Desktop Extension: manifest.json (v0.4, server.type node) + icon.png/svg
 ├── scripts/build-mcpb.mjs  # stages scripts/lib/self-contained.mjs (tsup.mcpb.config.ts, deps inlined; guards: no bare imports,
 │                           #   CLI + MCP initialize from outside the repo) → validate → pack via @anthropic-ai/mcpb
-├── plugin/                 # Claude Code plugin (launcher + hooks + /devcoach:setup, :ui, :share, :import, :course commands + skill
+├── plugin/                 # Claude Code plugin (launcher + hooks + /devcoach:setup, :ui, :share, :import, :course, :app commands + skill
 │                           #   mirror — skills/ and scripts/launch.mjs synced, never hand-edited; scripts/launch.config.json is its own)
 ├── gemini-extension/       # Gemini CLI extension (same launcher, AfterAgent/BeforeAgent hooks) — synced
 ├── server.json             # MCP Registry manifest (io.github.UltimaPhoenix/devcoach) — version pinned by sync
@@ -106,13 +108,14 @@ dev-coach/
 
 ---
 
-## Exposed MCP tools (25)
+## Exposed MCP tools (29)
 
 `log_lesson`, `skip_lesson`, `update_knowledge`, `get_lessons`, `star_lesson`, `delete_lesson`,
 `submit_feedback`, `add_topic`, `remove_topic`, `add_group`, `remove_group`, `update_settings`,
 `open_ui`, `complete_onboarding`, `preview_deep_scan`, `get_briefing`, `get_onboarding`, `get_profile`,
 `share_lesson`, `import_lesson`, `stop_ui`, `create_course`, `add_course_step`,
-`update_course_progress`, `get_courses`.
+`update_course_progress`, `get_courses`, `get_stats`, `get_settings`, `get_skill`,
+`save_course_document`.
 
 **Feedback** (`submit_feedback`) has three answers: `know` = already knew it (the only one that moves
 confidence: +1 entering, −1 leaving), `understood` = new and clear (no change), `dont_know` = couldn't
@@ -481,6 +484,58 @@ the dashboard's CSP header travels as a `<meta>` (GitHub Pages sends none of our
 `sandbox="allow-scripts allow-forms"`. The Tour is the docs-side twin of `course-viewer.js` (same
 `devcoach:course` / `devcoach:theme` messages), so a change to that protocol, to the bridge or to
 the highlighter block changes the docs site too.
+
+## The user's own app (`references/app.md`, `assets/app/index.html`)
+
+**Experimental**, with the AI embedded: a user can ask and have courses generated from inside the app.
+A user's devcoach app is a Claude artifact in THEIR account, installed from the Claude desktop
+app ("Install as app"), that calls devcoach's MCP tools as `host:devcoach`. What shapes the design
+comes from the artifact platform (runtime contract 0.2.110 when this was written, pre-1.0: re-read
+it before changing anything here, `describe_capabilities` for `desktop`, `mcp`, `sample`):
+
+- A page reaches a local MCP server only inside the Claude app and **only for the artifact's
+  owner**; `full-access` is refused outside the owner's organization. So one app published by us
+  cannot work for anyone else: each user owns theirs, and **a skill that builds it is the only
+  distribution**. Artifact types are Anthropic's own; there is none to ship.
+- A page cannot fetch another host: it never talks to the dashboard. Do not add CORS to the
+  dashboard for it (`refusal` in `web/app.ts` stays as it is).
+- The app calls **tools only**: no resource, no skill folder, no file. Hence the four tools added
+  for clients: `get_stats` and `get_settings` (twins of the resources), `get_skill` (a file of the
+  skill by path: SKILL.md, `references/*.md`, `formats/*.md`, `app/*.html`; it also returns the
+  file's `path` so a model copies the template instead of retyping it; same name and shape as the
+  3.0 base's operation) and `save_course_document` (`courses.saveDocument`: the document of a course
+  just created, written once with an exclusive create, so nothing is ever replaced from a tool; it
+  is the one tool that carries HTML, for a caller that has no file tools).
+- The Claude app asks the user to confirm a call that is not annotated read-only: every `get_*`
+  tool is (a test holds it).
+- The platform enforces the declared tool list. Three files must agree on it and
+  `tests/app.test.ts` holds them together: the tools the template names, the declaration in
+  `references/app.md` (one JSON block, which `scripts/app-harness.mjs` also reads) and the server.
+  **Never from an app**: `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`
+  (the coach's own: pacing, profile) and everything that deletes. The template asks for the
+  `menu-bar` permission only; no `full-access`.
+
+**The template is shipped, not generated**: `assets/app/index.html` (one file, vanilla JS, mirrored
+by `plugin:sync` into both skill folders, copied by `devcoach install`; Biome lints the mirrors, so
+buttons carry a `type` and the CSS has no `!important`). The skill has a model copy it and change
+only its `devcoach-app-config` JSON block, then publish and declare; a user's later changes are
+edits to their own page. Views: Today, Lessons, Knowledge, Courses, an Ask panel and a new-course
+form. Rules it embodies: everything from devcoach or Claude goes in as text, lesson markdown only
+through DOMPurify (an imported lesson is someone else's text); Claude (`sample`) is asked only on a
+click; the chat's tools read, and `propose_course` only opens the form; a course's document is
+written by Claude to §4 of `references/course.md` (the template cuts that section out of
+`get_skill`'s answer, so the `## 4.` / `## 5.` headings are its API) and stored through
+`create_course` → `save_course_document` → `add_course_step`, after which the app asks the
+hand-over question; **a course is never rendered in the app** (model-written HTML next to an app's
+permissions): it opens in the dashboard with `open_ui`. The menu bar item shows what is there and
+reminds of nothing (the pacing philosophy applies to apps too).
+
+`scripts/app-harness.mjs` runs the template outside Claude: a stand-in `window.claude` whose `mcp`
+forwards to a real `devcoach mcp` on the screenshot fixture and allows exactly the declared tools;
+`--check` drives it in a browser (18 assertions, incl. a course stored end to end), `--shots`
+takes the docs' pictures (the screenshots workflow runs it). Its Claude and its desktop are
+scripted: **nothing here has run on the real platform** (the `host:` bridge, the consent prompts,
+`sample`, an installed window) until a user installs the app; say so wherever it matters.
 
 ## Rate-limit logic (`core/coach.ts`)
 

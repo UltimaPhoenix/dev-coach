@@ -127,6 +127,22 @@
     {
       "name": "get_courses",
       "description": "List courses with steps and progress"
+    },
+    {
+      "name": "get_stats",
+      "description": "Lesson counts and the weakest and strongest topics"
+    },
+    {
+      "name": "get_settings",
+      "description": "The coaching settings as they are now"
+    },
+    {
+      "name": "get_skill",
+      "description": "A file of the devcoach skill, for a caller with no skill folder"
+    },
+    {
+      "name": "save_course_document",
+      "description": "Store a course's document, for a caller with no file tools"
     }
   ],
   "prompts": [

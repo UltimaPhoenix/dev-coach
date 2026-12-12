@@ -59,11 +59,11 @@ Each release, change by change, is on [What's new](./news.md).
   label="devcoach releases with their dates, then what comes next"
   caption={<>Release dates from the <a href="https://github.com/UltimaPhoenix/dev-coach/blob/main/CHANGELOG.md">changelog</a>.</>}
 >
-<Stop version="2.5.0" date="2026-09-28" title="Courses" to="/usage/courses">Step by step, from a lesson you couldn't follow.</Stop>
 <Stop version="2.7.0" date="2026-10-06" title="Guided setup" to="/install/claude-code-plugin">`/devcoach:setup`; `doctor` checks Claude Desktop.</Stop>
 <Stop entry="Windows, in one line" title="Windows" to="/install/windows">A one-line installer, and Scoop (beta).</Stop>
 <Stop entry="The lesson card comes in devcoach's teal" title="Lesson card formats" to="/usage/coaching#choosing-how-the-card-looks">A quote in devcoach's teal; four formats to choose from.</Stop>
 <Stop entry="Choose the language of lessons and courses: language" title="Your language, your dates" to="/usage/coaching#choosing-the-language-of-lessons-and-courses">Lessons and courses in the language you choose; days on your calendar.</Stop>
+<Stop entry="Your own devcoach app" title="Your own app" to="/usage/app">Your lessons and courses in a desktop app you shape, with Claude inside (experimental).</Stop>
 <Stop when="exploring" status="exploring" title="Ideas" to="#exploring">A learning path; a course when a topic keeps coming back; a 3.0 that is CLI only or MCP only.</Stop>
 </Timeline>
 

@@ -1,7 +1,7 @@
 // Keep the Claude Code plugin (plugin/) and the Gemini CLI extension (gemini-extension/)
 // in sync with the repo's single sources of truth:
 //   • plugin/.claude-plugin/plugin.json  version  ←  package.json version
-//   • plugin/skills/devcoach/            ←  assets/SKILL.md + assets/references/
+//   • plugin/skills/devcoach/            ←  assets/SKILL.md + assets/references/ + formats/ + app/
 //   • gemini-extension/gemini-extension.json  version  ←  package.json version
 //   • gemini-extension/skills/devcoach/  ←  assets/SKILL.md + assets/references/
 //   • both package.json pins             ←  package.json version
@@ -33,6 +33,9 @@ rmSync(join(skillDir, "references"), { recursive: true, force: true });
 cpSync(join(root, "assets", "references"), join(skillDir, "references"), { recursive: true });
 rmSync(join(skillDir, "formats"), { recursive: true, force: true });
 cpSync(join(root, "assets", "formats"), join(skillDir, "formats"), { recursive: true });
+// The app template (assets/app): references/app.md has a model copy it, never retype it.
+rmSync(join(skillDir, "app"), { recursive: true, force: true });
+cpSync(join(root, "assets", "app"), join(skillDir, "app"), { recursive: true });
 // The code that paints the card (assets/hooks): the plugin's hooks.json names it from here.
 rmSync(join(skillDir, "hooks"), { recursive: true, force: true });
 cpSync(join(root, "assets", "hooks"), join(skillDir, "hooks"), { recursive: true });
@@ -57,6 +60,8 @@ rmSync(join(extSkillDir, "references"), { recursive: true, force: true });
 cpSync(join(root, "assets", "references"), join(extSkillDir, "references"), { recursive: true });
 rmSync(join(extSkillDir, "formats"), { recursive: true, force: true });
 cpSync(join(root, "assets", "formats"), join(extSkillDir, "formats"), { recursive: true });
+rmSync(join(extSkillDir, "app"), { recursive: true, force: true });
+cpSync(join(root, "assets", "app"), join(extSkillDir, "app"), { recursive: true });
 const extPkgPath = join(root, "gemini-extension", "package.json");
 const extPkg = readFileSync(extPkgPath, "utf8");
 writeFileSync(extPkgPath, extPkg.replace(/"devcoach": "[^"]+"/, `"devcoach": "${version}"`));

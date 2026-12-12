@@ -17,7 +17,7 @@ explains why devcoach stays local.
 
 <Cards columns={3}>
   <Card label="No" title="devcoach's tools">
-    claude.ai cannot reach the server, so none of its 25 tools.
+    claude.ai cannot reach the server, so none of its 29 tools.
   </Card>
   <Card label="No" title="Lessons">
     Without the tools there is no profile, no memory of past lessons and no pacing.
@@ -31,7 +31,7 @@ explains why devcoach stays local.
 
 <Cards columns={2}>
   <Card label="No terminal" title="Claude Desktop" to="/install/claude-desktop">
-    The extension *(beta)* adds all 25 tools. You ask for a lesson when you want one.
+    The extension *(beta)* adds all 29 tools. You ask for a lesson when you want one.
   </Card>
   <Card label="Automatic lessons" title="Claude Code" to="/install/claude-code-plugin">
     The plugin: when a task ends and a lesson is due, Claude teaches it.

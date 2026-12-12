@@ -1,5 +1,5 @@
 ---
-description: The 25 tools, 11 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
+description: The 29 tools, 11 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
 ---
 
 import { Card, Cards } from "@site/src/components/Cards";
@@ -14,7 +14,7 @@ devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach
 [Model Context Protocol](https://modelcontextprotocol.io).
 
 <Cards columns={3}>
-  <Card title="25 tools" label="Actions" to="#tools-25">
+  <Card title="29 tools" label="Actions" to="#tools-29">
     Lessons, feedback and the knowledge map, onboarding, sharing, courses and the dashboard.
   </Card>
   <Card title="11 resources" label="Read-only data" to="#resources-11">
@@ -25,7 +25,7 @@ devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach
   </Card>
 </Cards>
 
-## Tools (25)
+## Tools (29)
 
 Each tool declares a title and MCP annotations and checks its arguments with a Zod schema. A result
 that is an object also comes back as `structuredContent`; `get_lessons` returns its list as JSON text.
@@ -92,6 +92,7 @@ and what it returns.
 | [`get_briefing`](#get_briefing) | Everything the skill reads before a lesson, in one call | *read-only* |
 | [`get_onboarding`](#get_onboarding) | What onboarding needs: status, detected stack and next step | *read-only* |
 | [`get_profile`](#get_profile) | The knowledge map: topics, confidence and groups | *read-only* |
+| [`get_stats`](#get_stats) | Lesson counts and the weakest and strongest topics | *read-only* |
 | [`preview_deep_scan`](#preview_deep_scan) | Metadata-only pre-check for Automatic (Deep) onboarding | *read-only* |
 | [`complete_onboarding`](#complete_onboarding) | Replace the whole knowledge map with new topics and groups | **destructive** |
 
@@ -115,6 +116,7 @@ and what it returns.
 | Tool | Purpose | Annotation |
 |---|---|---|
 | [`create_course`](#create_course) | Start a course from a seed lesson or from a concept | write |
+| [`save_course_document`](#save_course_document) | Store a course's document, for a caller with no file tools | write |
 | [`add_course_step`](#add_course_step) | Register a section of the course document as a step | write |
 | [`update_course_progress`](#update_course_progress) | Set the status of a step, or of the whole course | write |
 | [`get_courses`](#get_courses) | List courses with their steps | *read-only* |
@@ -129,9 +131,39 @@ and what it returns.
 |---|---|---|
 | [`open_ui`](#open_ui) | Start the web dashboard in the background | write · open-world |
 | [`stop_ui`](#stop_ui) | Stop the dashboard, whoever started it | write · open-world |
+| [`get_settings`](#get_settings) | The settings as they are now | *read-only* |
 | [`update_settings`](#update_settings) | Set one setting by key | write |
 
 </RefTable>
+
+### The skill
+
+<RefTable>
+
+| Tool | Purpose | Annotation |
+|---|---|---|
+| [`get_skill`](#get_skill) | A file of the devcoach skill, for a caller with no skill folder | *read-only* |
+
+</RefTable>
+
+### Tools for an app {/* #tools-for-an-app */}
+
+[Your own app](../usage/app.md) is a page that calls these tools, and the Claude desktop app lets
+it call only the ones its declaration lists. The split below is the contract for any client that is
+not the coach itself.
+
+<RefTable>
+
+| | Tools |
+|---|---|
+| **The app's template calls** | `get_lessons`, `get_profile`, `get_courses`, `get_stats`, `get_settings`, `get_skill`; on a click: `star_lesson`, `submit_feedback`, `open_ui`, `create_course`, `save_course_document`, `add_course_step` |
+| **An app may add** | `update_course_progress`, `update_settings`, `add_topic` |
+| **Never from an app** | `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`: they move the lesson pacing or rewrite the profile. `delete_lesson`, `remove_topic`, `remove_group`, `import_lesson`, `stop_ui`: the dashboard and the chat do these. |
+
+</RefTable>
+
+Every read is annotated read-only. A client that is not a model can then keep it current without
+asking the user to confirm each call.
 
 ### Tool details
 
@@ -295,6 +327,12 @@ Same payload as `devcoach://onboarding`.
 
 </details>
 
+#### `get_stats` <Tag kind="calm">read-only</Tag> {/* #get_stats */}
+
+Counts of lessons (`total_lessons`, `lessons_today`, `lessons_this_week`, `lessons_last_24h`,
+`imported_lessons`) and the five `weakest_topics` and `strongest_topics`, each with its
+`confidence`. Same payload as `devcoach://stats`.
+
 #### `get_profile` <Tag kind="calm">read-only</Tag> {/* #get_profile */}
 
 The knowledge map: `knowledge` (`topic`, `confidence`), `groups` (`name`, `topics`) and `compat`. Same
@@ -395,6 +433,18 @@ when the document has code.
 
 Returns the course with its steps.
 
+#### `save_course_document` <Tag>write</Tag> {/* #save_course_document */}
+
+Store the HTML document of a course just created (`course_id`, `html`), for a caller that has no
+file tools, such as [an app](../usage/app.md). An agent with file tools writes `document_path`
+itself.
+
+- The document is written once. A course that already has a file at its document path is refused,
+  whatever that file is: nothing is replaced from here.
+- It needs at least one `<section id="…">` and stays within the 2 MB limit of a course document.
+- Returns `document_path`, `bytes` and `sections`: the section ids found, to register with
+  [`add_course_step`](#add_course_step).
+
 #### `get_courses` <Tag kind="calm">read-only</Tag> {/* #get_courses */}
 
 Courses with their steps and `course_dir`, filtered by `course_id`, seed `lesson_id` or `status`.
@@ -416,6 +466,20 @@ that port (`dashboard`: `running` or `started`).
 
 Stop the dashboard on `port` (default 7860), whoever started it. Requests in flight finish first.
 Returns `stopped: false` when nothing runs there.
+
+#### `get_settings` <Tag kind="calm">read-only</Tag> {/* #get_settings */}
+
+All ten settings as they are now. Same payload as `devcoach://settings`.
+
+#### `get_skill` <Tag kind="calm">read-only</Tag> {/* #get_skill */}
+
+A file of the devcoach skill, for a caller that has no skill folder to read: an agent in a chat
+client, or [an app](../usage/app.md). With no argument, the main instructions; with `file`, a file
+they name: `references/course.md`, `references/app.md`, `formats/quote.md`, `app/index.html` (the
+app's template). Any other path is refused.
+
+Returns `file`, `content`, `files` (every path it serves) and `path`: where the file is on this
+computer, so that a caller with file tools copies it instead of retyping its content.
 
 #### `update_settings` <Tag>write</Tag> {/* #update_settings */}
 

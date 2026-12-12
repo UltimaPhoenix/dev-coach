@@ -1477,10 +1477,13 @@ describe("skill copies", () => {
       stale: ["notes/mine.txt", "references/old.md"],
     });
     expect(inspectSkillCopy(join(dir, "elsewhere"))).toEqual({ state: "missing" });
-    // the shipped set is the whole folder: SKILL.md, references/, formats/
+    // the shipped set is the whole folder: SKILL.md, references/, formats/, the app template
     expect(readSkillFiles().map((f) => f.path)).toContain("SKILL.md");
+    expect(readSkillFiles().map((f) => f.path)).toContain("app/index.html");
     expect(
-      readSkillFiles().every((f) => /^(SKILL\.md|(references|formats)\/[^/]+\.md)$/.test(f.path)),
+      readSkillFiles().every((f) =>
+        /^(SKILL\.md|(references|formats)\/[^/]+\.md|app\/[^/]+\.html)$/.test(f.path),
+      ),
     ).toBe(true);
   });
 

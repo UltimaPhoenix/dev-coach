@@ -1,5 +1,5 @@
 // MCP server on the official MCP TypeScript SDK v2 (@modelcontextprotocol/server).
-// 25 tools, 11 resources, and the devcoach_instructions prompt. Tools follow the build-mcp-server
+// 29 tools, 11 resources, and the devcoach_instructions prompt. Tools follow the build-mcp-server
 // review: title + hint annotations, tight Zod schemas with .describe(), outputSchema/structuredContent
 // for model returns, isError on failure. log_lesson is a pure save (never elicits);
 // feedback arrives next turn via submit_feedback.
@@ -59,7 +59,13 @@ import {
 } from "../core/share";
 import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
 import { isDateBound, localClock, localIso } from "../core/time";
-import { readLessonFormat, readSkill, readSkillReferences } from "../skill";
+import {
+  readLessonFormat,
+  readSkill,
+  readSkillFiles,
+  readSkillReferences,
+  skillFilePath,
+} from "../skill";
 import { VERSION } from "../version";
 
 // ── Result helpers ───────────────────────────────────────────────────────────
@@ -266,6 +272,30 @@ const settingsOutput = z.object({
   lesson_format: LessonFormatSchema,
   language: z.string(),
   share_name: z.string().nullable(),
+});
+
+const topicConfidenceOutput = z.object({ topic: z.string(), confidence: z.number().int() });
+
+const statsOutput = z.object({
+  total_lessons: z.number().int(),
+  lessons_today: z.number().int(),
+  lessons_this_week: z.number().int(),
+  lessons_last_24h: z.number().int(),
+  imported_lessons: z.number().int(),
+  weakest_topics: z.array(topicConfidenceOutput),
+  strongest_topics: z.array(topicConfidenceOutput),
+});
+
+/** The skill's files a caller may ask for by path: markdown, and the app template. */
+const SKILL_FILE_RE = /^(references|formats)\/[a-z-]+\.md$|^app\/[a-z-]+\.html$/;
+
+const skillOutput = z.object({
+  file: z.string(),
+  content: z.string(),
+  // Where the file is on this machine: a caller with file tools copies it instead of retyping.
+  path: z.string().nullable(),
+  files: z.array(z.string()),
+  how_to_read: z.string(),
 });
 
 const shareOutput = z.object({
@@ -1328,6 +1358,97 @@ export function createServer(): McpServer {
     () => stateResult("get_profile", profilePayload()),
   );
 
+  // ── For clients ──────────────────────────────────────────────────────────
+  // An app a user builds on devcoach (references/app.md) reaches the server the way a page
+  // does: tools only. It reads no resource, has no skill folder and writes no file. These are
+  // the reads the resources had and the tools did not, and the skill's own files on request.
+
+  server.registerTool(
+    "get_stats",
+    {
+      title: "Coaching Stats",
+      description:
+        "Counts of lessons (all, today, the last 7 days, the last 24 hours, shared with the " +
+        "user) and the five weakest and strongest topics. Same data as the devcoach://stats " +
+        "resource.",
+      inputSchema: z.object({}),
+      outputSchema: statsOutput,
+      annotations: readOnly("Coaching Stats"),
+    },
+    () => {
+      try {
+        return stateResult(
+          "get_stats",
+          db.withConnection((c) => coach.getStats(c)),
+        );
+      } catch (err) {
+        return errResult(`get_stats failed: ${err}`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_settings",
+    {
+      title: "Get Settings",
+      description:
+        "The coaching settings as they are now: pacing, lesson format, language, dashboard " +
+        "theme, share name. Same data as the devcoach://settings resource; update_settings " +
+        "changes one.",
+      inputSchema: z.object({}),
+      outputSchema: settingsOutput,
+      annotations: readOnly("Get Settings"),
+    },
+    () => {
+      try {
+        return structured(db.withConnection((c) => db.getSettings(c)));
+      } catch (err) {
+        return errResult(`get_settings failed: ${err}`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_skill",
+    {
+      title: "Get Coaching Skill",
+      description:
+        "A file of the devcoach skill, for a caller that has no devcoach skill folder to read: " +
+        "an agent in a chat client, or an app built on devcoach. No arguments: the main " +
+        "instructions. `file`: a file they name — references/course.md, references/app.md, " +
+        "formats/quote.md, app/index.html (the app template). An agent that has the skill " +
+        "loads that and does not need this.",
+      inputSchema: z.object({
+        file: z
+          .string()
+          .regex(SKILL_FILE_RE, "Use a path such as references/course.md or app/index.html")
+          .nullish()
+          .describe("A file the skill names, e.g. references/app.md. Omit for SKILL.md"),
+      }),
+      outputSchema: skillOutput,
+      annotations: readOnly("Get Coaching Skill"),
+    },
+    (args) => {
+      const files = readSkillFiles();
+      const names = files.map((file) => file.path);
+      const wanted = files.find((file) => file.path === (args.file ?? "SKILL.md"));
+      if (!wanted) {
+        return errResult(`get_skill: no file ${args.file}. The files are: ${names.join(", ")}`);
+      }
+      return structured({
+        file: wanted.path,
+        content: wanted.content,
+        path: skillFilePath(wanted.path),
+        files: names,
+        how_to_read:
+          "Follow `content` as your instructions. Where it says to read a file in this " +
+          "skill's directory, call get_skill with that file. A file to publish or copy " +
+          "(app/index.html) is at `path`: copy it with your file tools when you have them, " +
+          "instead of retyping `content`.",
+      });
+    },
+  );
+
   // ── Lesson sharing ───────────────────────────────────────────────────────
 
   server.registerTool(
@@ -1593,6 +1714,51 @@ export function createServer(): McpServer {
         });
       } catch (err) {
         return errResult(`create_course failed: ${err}`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "save_course_document",
+    {
+      title: "Save Course Document",
+      description:
+        "Store the HTML document of a course just created, for a caller that has no file " +
+        "tools (an app built on devcoach). Written once: a course that already has its " +
+        "document is refused, never replaced. Returns the section ids found, to register " +
+        "with add_course_step. An agent with file tools writes document_path itself and does " +
+        "not need this.",
+      inputSchema: z.object({
+        course_id: z.string().describe("Course id (from create_course)"),
+        html: z
+          .string()
+          .min(1)
+          .describe('The whole document: one <section id="step-N"> per step, self-contained'),
+      }),
+      outputSchema: z.object({
+        course_id: z.string(),
+        document_path: z.string(),
+        bytes: z.number().int(),
+        sections: z.array(z.string()),
+      }),
+      annotations: {
+        title: "Save Course Document",
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    (args) => {
+      try {
+        const saved = db.withConnection((c) => courses.saveDocument(c, args.course_id, args.html));
+        return structured({
+          course_id: args.course_id,
+          document_path: saved.path,
+          bytes: saved.bytes,
+          sections: saved.anchors,
+        });
+      } catch (err) {
+        return errResult(`save_course_document failed: ${err}`);
       }
     },
   );
