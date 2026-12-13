@@ -31,11 +31,10 @@ agent runs.
 
 - **Your coaching data lives in `~/.devcoach/`**: the database `coaching.db`, the coaching notebook
   `learning-state.md`, your [courses](../usage/courses.md) under `courses/`, and `hook.log` if you turn
-  on hook tracing. With the Gemini CLI extension, the folder also holds the extension's copy of
-  devcoach (`gemini-ext/`).
+  on hook tracing.
 - **devcoach writes elsewhere only when you ask:** its entries and the devcoach skill in your agents'
-  folders (`devcoach install`; `devcoach uninstall` removes them), the Claude Code plugin's copy of
-  devcoach in the plugin's data folder, a backup, a shared `.devcoach.md` file.
+  folders (`devcoach install`; `devcoach uninstall` removes them), a backup, a shared
+  `.devcoach.md` file.
 - **No account, no telemetry, no update check.** Installing or updating devcoach uses the network like
   any install.
 - **Nothing listens on the network.** devcoach talks to your agent over stdio. The optional dashboard
@@ -96,8 +95,6 @@ devcoach passes none of them your coaching data:
   agent calls `open_ui`.
 - The server command your agent is configured with, and its Node, which `devcoach doctor` runs with
   `--version`.
-- `npm install` of the pinned devcoach version, once per version, for the Claude Code plugin and the
-  Gemini CLI extension. This is the install step, and it uses the network.
 
 </details>
 

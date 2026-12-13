@@ -6,6 +6,87 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **The Claude Code plugin is the whole install.** One `/plugin install` brings the server, the
+  skill, the hooks that pace lessons, the dashboard and the diagnosis. There is no `devcoach`
+  command to put on your PATH and no `devcoach install` to run: the plugin holds devcoach itself
+  and starts it directly.
+- **`/devcoach:doctor`.** It shows why a lesson does or does not arrive: the server, Node, how
+  the plugin is wired, the database, the pacing. It works when the server is what failed.
+- **devcoach says when its server did not start.** With the plugin, Claude Code shows one line as
+  the session starts: *"🎓 devcoach is not running."*, the reason, and `/devcoach:doctor`.
+- **Six tools for what only the command line could do**: `get_settings`, `get_stats`,
+  `get_diagnostics` (the doctor's report), `get_skill` (the coaching rules, for a client with no
+  skill folder), `export_backup` and `restore_backup`. Ask your agent in words: *back up
+  devcoach to ~/devcoach-backup.zip*. A backup never overwrites a file. A restore replaces your
+  settings, your topics' confidence and your notebook with the backup's, adds its lessons and
+  courses, and deletes nothing. `get_lessons` also finds one lesson by its id.
+- **`devcoach doctor` knows the plugin.** It says how each enabled plugin is wired and names
+  what an earlier `devcoach install` left beside it: hooks in `settings.json`, a second server
+  in `~/.claude.json`, a second copy of the skill. Each comes with how to remove it.
+- **A setup with no MCP server: your agent runs devcoach in its shell.**
+  `devcoach install --transport cli` connects Claude Code, Gemini CLI (`--gemini`) or Codex CLI
+  (`--codex`) with hooks and the devcoach skill only. The hooks pace the lessons as before, and
+  the agent runs each coaching operation as a command, `devcoach api <operation>`, which prints
+  one JSON object. Nothing has to start or stay connected, and Codex CLI needs no
+  `[mcp_servers.devcoach]` block. It needs the `devcoach` command on your `PATH`; Claude Desktop's
+  chat and agents that only speak MCP keep the setup with the server. An agent has one setup at a
+  time: `install` removes what the other one left, keeps the setup an agent already has when you
+  run it again, and `--transport mcp` goes back. In Claude Code, `install` offers the one
+  permission rule that lets the agent run `devcoach api` without asking,
+  `Bash(devcoach api *)`; it adds it only when you type `y` (Enter leaves it out) or pass
+  `--allow-api`, and `uninstall` removes it. `devcoach doctor` says which setup each agent has, checks that the
+  agent's shell finds a `devcoach` with the `api` command, and names the case where both setups
+  are wired at once.
+- **`devcoach api`: every coaching operation as a command.** `devcoach api` lists the operations,
+  `devcoach api --json` prints the schema of what each one takes, and
+  `devcoach api <operation> '<json>'` runs one (`-` reads the JSON from stdin). The answer is one
+  JSON object on stdout, `{"ok":true,"result":…}` or `{"ok":false,"error":"…"}`, and the exit
+  status says the same to a script: 0 done, 1 failed, 2 a wrong call, 3 a database that a newer
+  devcoach upgraded.
+
+### Changed
+- **The plugin no longer downloads devcoach when it first starts.** It used to install devcoach
+  from npm into its data folder on first use, which needed npm and the network, could take a
+  minute, and was behind most "failed to connect" reports. The plugin now ships devcoach in one
+  file and starts in about a tenth of a second. It still needs Node 24 or newer on the PATH
+  Claude Code was started with.
+- **The plugin's hooks no longer start a process on every turn.** They are two calls on
+  devcoach's own server, which is already running. If the server is down, Claude Code shows a
+  hook error on each turn until it is fixed; if it is slow to start, your prompt waits for it for
+  5 seconds at most.
+- **The Gemini CLI extension holds devcoach too.** It starts devcoach directly and its hooks run
+  the same file, with nothing installed at run time.
+- **Both plugin marketplaces install the release's zip, checked against its SHA-256.** The
+  stable one used to install the `plugin/` folder at the release's git tag. The commands you
+  type are the same.
+- **A lesson cue in Claude Code no longer comes with "Stop hook error occurred".** When devcoach
+  asks for a lesson as a turn ends, it used to block the stop, and Claude Code labels every
+  blocked stop as a hook failure (*"Stop hook error occurred"*, in later versions *"stop hook
+  problem"*). The cue now reaches your agent as context for the turn: the turn goes on in the
+  same way, with only the line *"🎓 devcoach: checking whether a lesson is due…"* beside it. This
+  needs Claude Code 2.1.163 or newer: an older Claude Code ignores the new form, so there the
+  cue at the end of a turn is lost and a lesson arrives only when devcoach can ask for it as the
+  turn starts. Codex CLI and Gemini CLI are unchanged.
+
+### Removed
+- **The plugin's and the extension's launcher**, and everything it brought: the download on
+  first use, the `runtime` folder in the plugin's data folder and in `~/.devcoach/gemini-ext/`,
+  the notice shown once a day when the download failed, the `Runtime:` line of `devcoach
+  doctor`, and the `DEVCOACH_RUNTIME_DIR` and `DEVCOACH_RUNTIME_SPEC` variables. You can delete
+  those two folders after updating.
+- **Installing the plugin straight from this repository.** `/plugin marketplace add
+  UltimaPhoenix/dev-coach` no longer gives a plugin that runs: the repository does not hold the
+  built file. Use `UltimaPhoenix/claude-plugins-marketplace`, as the install page says, or the
+  offline zip of a release.
+
+### Fixed
+- **The devcoach skill's description fits the 1,024 characters a skill is allowed.** It was 1,323
+  long. An agent that holds a skill to the limit lost its end: cut at 1,024, the description
+  stopped in the middle of the last case (being taught something step by step, courses) and
+  never reached the rule that keeps the skill out of ordinary work on code that merely contains
+  words like profile, lessons or notebook. It now says the same six cases and that rule in 1,009.
+
 ## [2.13.0] — 2026-12-12
 
 ### Changed

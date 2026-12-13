@@ -158,9 +158,8 @@ The quote is only how the lesson looks in the chat. What devcoach saves, and wha
 feedback line are never part of it.
 
 Each lesson is saved with where it happened: project folder, repository, branch and commit. Now and
-then Claude Code also shows *🎓 devcoach: checking whether a lesson is due…* next to a generic *Stop
-hook error occurred*: that is devcoach asking for the lesson, and it is harmless
-([Troubleshooting](../troubleshooting.md)).
+then Claude Code also shows *🎓 devcoach: checking whether a lesson is due…*: that is devcoach asking
+for the lesson as the turn ends ([Troubleshooting](../troubleshooting.md#stop-hook-error)).
 
 ### Choosing how the card looks
 

@@ -12,8 +12,11 @@
 //   … --keep                             keep the sandboxes for inspection
 //
 // Isolation: every scenario gets its own sandbox — DEVCOACH_DIR (database, notebook),
-// DEVCOACH_CLAUDE_DIR (an empty history for the onboarding scan), DEVCOACH_RUNTIME_DIR (the
-// plugin launcher's install) and a neutral cwd. Claude itself runs with the user's real auth
+// DEVCOACH_CLAUDE_DIR (an empty history for the onboarding scan) and a neutral cwd. The
+// `plugin-tree` method loads the plugin as built from the working tree: `npm run plugin:build`
+// runs once, before the first scenario that needs it, and the session gets
+// `--plugin-dir dist-plugin/devcoach` (the plugin's own bundle as the server, its hooks as calls
+// on that server; nothing is installed at run time). Claude itself runs with the user's real auth
 // ("attached"; macOS Keychain auth does not survive a HOME override) unless
 // CLAUDE_CODE_OAUTH_TOKEN is set, in which case HOME is sandboxed too ("hermetic"). The user's
 // real ~/.devcoach is never touched. The marketplace devcoach plugins are switched off for the
@@ -59,20 +62,17 @@ const MARKET_PLUGINS = [
 const pluginsOff = Object.fromEntries(MARKET_PLUGINS.map((p) => [p, false]));
 const hookEntry = (command, timeout) => ({ hooks: [{ type: "command", command, timeout }] });
 
-let tarball; // the working tree, packed once, for the plugin launcher to install
-function workingTreeTarball() {
-  if (!tarball) {
-    const dir = mkdtempSync(join(tmpdir(), "dc-e2e-pack-"));
-    const name = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], {
-      cwd: root,
-      encoding: "utf8",
-    })
-      .trim()
-      .split("\n")
-      .at(-1);
-    tarball = join(dir, name);
+let pluginDir; // the plugin built from the working tree, once per run
+function builtPlugin() {
+  if (!pluginDir) {
+    console.log("building the plugin from the working tree (npm run plugin:build)…");
+    execFileSync("npm", ["run", "--silent", "plugin:build"], { cwd: root, stdio: "inherit" });
+    const dir = join(root, "dist-plugin", "devcoach");
+    if (!existsSync(join(dir, "dist", "bin.js")))
+      fatal(`npm run plugin:build left no bundle in ${dir}`);
+    pluginDir = dir;
   }
-  return tarball;
+  return pluginDir;
 }
 
 function installedMarketPlugin() {
@@ -92,22 +92,19 @@ function installedMarketPlugin() {
 const METHODS = {
   "plugin-tree": {
     about:
-      "--plugin-dir plugin/, the launcher installing a tarball of the working tree (real first-run install)",
+      "--plugin-dir dist-plugin/devcoach, the plugin built from the working tree (its own bundle, mcp_tool hooks)",
     prefix: "mcp__plugin_devcoach_devcoach__",
     setup(sb) {
       const settings = join(sb.dir, "settings.json");
       writeFileSync(settings, JSON.stringify({ enabledPlugins: pluginsOff }));
       return {
         // No --strict-mcp-config here: it would drop the plugin's own server too.
-        args: ["--plugin-dir", join(root, "plugin"), "--settings", settings],
-        env: {
-          DEVCOACH_RUNTIME_DIR: join(sb.dir, "runtime"),
-          DEVCOACH_RUNTIME_SPEC: `file:${workingTreeTarball()}`,
-        },
+        args: ["--plugin-dir", builtPlugin(), "--settings", settings],
+        env: {},
       };
     },
-    // The CLI for seeding goes through the same launcher the session uses.
-    cli: () => ["node", [join(root, "plugin", "scripts", "launch.mjs")]],
+    // Seeding uses the working tree's build: the same code as the plugin's bundle.
+    cli: () => ["node", [bin]],
   },
   "plugin-market": {
     about:
@@ -601,6 +598,7 @@ if (smoke.status !== 0 || /not logged in/i.test(smoke.out)) {
 }
 if (!keep) rmSync(probe.dir, { recursive: true, force: true });
 console.log("preflight ok\n");
+if (selected.some((id) => id.startsWith("plugin-tree:"))) builtPlugin();
 
 // ── Run ───────────────────────────────────────────────────────────────────────
 const results = [];
@@ -646,5 +644,4 @@ for (const id of selected) {
   for (const r of mine.filter((x) => !x.pass)) console.log(`           ❌ ${r.name}`);
 }
 console.log(`\n${checks.length - failed.length}/${checks.length} checks passed`);
-if (tarball && !keep) rmSync(dirname(tarball), { recursive: true, force: true });
 process.exit(failed.length ? 1 : 0);

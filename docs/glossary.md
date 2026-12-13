@@ -21,20 +21,21 @@ profile and lessons. [What each agent gets →](./install/index.md#what-each-ag
 ### MCP server {/* #mcp-server */}
 
 MCP is the Model Context Protocol, the open standard an AI agent uses to call tools from other
-programs. The devcoach MCP server runs on your computer and gives your agent 25 tools, 11 resources
+programs. The devcoach MCP server runs on your computer and gives your agent 31 tools, 11 resources
 and 1 prompt. [MCP server reference →](./reference/mcp-server.md)
 
 ### Plugin and extension {/* #plugin */}
 
 devcoach packaged for one agent and installed by that agent, in place of `devcoach install`. The
-Claude Code plugin bundles the MCP server, two hooks, the devcoach skill and five slash commands.
+Claude Code plugin bundles the MCP server, two hooks, the devcoach skill and six slash commands.
 [Claude Desktop](./install/claude-desktop.md) and [Gemini CLI](./install/gemini-cli.md) each have an
 extension, both in beta. [Claude Code plugin →](./install/claude-code-plugin.md)
 
 ### Hook {/* #hook */}
 
-A command your agent runs by itself at a set moment of a turn. Two belong to devcoach: the prompt
-hook runs when you send a message, the stop hook when your agent finishes. They check whether a
+Something your agent runs by itself at a set moment of a turn: a command or, with the Claude Code
+plugin, a call on devcoach's server. Two belong to devcoach: the prompt hook runs when you send a
+message, the stop hook when your agent finishes. They check whether a
 lesson is due, and devcoach wires them only into Claude Code, Gemini CLI (beta) and Codex CLI
 (beta). Codex CLI runs them once you trust them. [One coached turn →](./how-it-works.md#coaching-loop)
 
@@ -42,8 +43,8 @@ lesson is due, and devcoach wires them only into Claude Code, Gemini CLI (beta) 
 
 The rules your agent follows to teach you: which lesson to choose, how deep to go, how to run
 onboarding, courses and sharing. Claude Code, Gemini CLI (beta) and Codex CLI (beta) load it, and an
-agent that follows it is *the coach* in these docs. In other agents its rules reach the model only
-through the `devcoach_instructions` prompt, if you attach it.
+agent that follows it is *the coach* in these docs. In other agents its rules reach the model
+through the `get_skill` tool, or the `devcoach_instructions` prompt if you attach it.
 [What each agent gets →](./install/index.md#what-each-agent-gets)
 
 ## Lessons {/* #lessons */}

@@ -1,0 +1,8 @@
+#!/bin/sh
+# The plugin's own devcoach, for the agent's shell. Claude Code puts the bin/ folder of an
+# enabled plugin on the PATH of its shell tool — LAST, so a `devcoach` installed any other way
+# (Homebrew, npm) would answer first, in whatever version it is. Hence a name of its own: the
+# skill and the hook cues of this plugin say `devcoach-cli api <operation>`, and this file runs
+# the plugin's bundle (no MCP server, nothing installed). DEVCOACH_COMMAND is that name, for
+# every text the command itself hands back to the model.
+DEVCOACH_COMMAND=devcoach-cli exec node "$(dirname "$0")/../dist/bin.js" "$@"

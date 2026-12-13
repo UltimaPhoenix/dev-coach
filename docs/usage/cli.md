@@ -229,6 +229,8 @@ These commands exist only in the CLI. Everything above is also in the [web dashb
 | Command | What it does |
 |---|---|
 | `install` `--claude-code` `--claude-desktop` `--gemini` `--codex` `--force` `--skip-hook` | Connect devcoach to your agents: the MCP server (user scope: all your projects), the hooks and the devcoach skill. With no flag: Claude Code and Claude Desktop. The agent flags pick agents and combine; Gemini CLI and Codex CLI are beta. Running it again repairs older hook entries, and compares each copy of the devcoach skill with this version: when one differs it lists what (changed, missing, no longer shipped) and asks to update it, Enter for yes; without a terminal, or with `--force`, it updates without asking. An update leaves exactly this version's files; a skill folder that is a symbolic link is left alone. Next to the devcoach plugin it writes no copy and offers to remove one already there. `--force` rewrites an existing entry; `--skip-hook` leaves out the hooks. |
+| `install` `--transport cli` `--allow-api` `--no-allow-api` | The same, [without an MCP server](#full-cli-setup): the agent runs `devcoach api` in its shell. `--transport mcp` goes back. Without `--transport`, each agent keeps the setup it has. |
+| `api <operation> [<json> \| -]` `--json` | Run one coaching operation and print its answer as one JSON object. It is what an agent calls in the setup without an MCP server; `devcoach api` lists the operations, `devcoach api --help` says the rest. |
 | `uninstall` `--all` `--data` `--yes` | Undo `install`: the MCP server, devcoach's hook entries and the devcoach skill go, your own hooks stay. It takes the same agent flags, or `--all` for every agent. Your data stays unless you add `--data`, which asks first unless you add `--yes`. Run it before `brew uninstall` or `npm uninstall -g`. |
 | `doctor` | Check the wiring, every copy of the devcoach skill (up to date, or what differs) and the pacing, and say why the next reply would or would not bring a lesson. It changes nothing. |
 | `setup` | The onboarding in your terminal, in four steps: a backup to restore, your topics (detected or typed), groups, and the two limits. A backup at step 1 is restored and ends the wizard; otherwise the wizard replaces your knowledge map and groups. |
@@ -251,6 +253,31 @@ Eight more commands are hidden from `--help`: `stop-hook`, `prompt-hook` and the
 and legacy versions. Your agent's hooks run them on each turn; see
 [How it works](../how-it-works.md#coaching-loop).
 
+### Without an MCP server {/* #full-cli-setup */}
+
+`devcoach install --transport cli` sets an agent up with no MCP server. The hooks pace the lessons
+as they do in the other setup, the devcoach skill tells the agent what to do, and the agent runs each
+operation as a shell command, `devcoach api <operation>`. Lessons, courses, sharing and the dashboard
+are the same, on the same data.
+
+- **What it needs:** the `devcoach` command on your `PATH` ([Homebrew](../install/homebrew.md),
+  `npm install -g devcoach`, or the Windows installer). `npx` alone is not enough: the agent's shell
+  must find the command. `install` checks this first and changes nothing when it fails.
+- **Which agents:** the ones with a shell and hooks. Claude Code, and in beta Gemini CLI (`--gemini`)
+  and Codex CLI (`--codex`, with no `[mcp_servers.devcoach]` block to add by hand).
+- **What it does not have:** Claude Desktop's chat, and every agent that reaches devcoach through MCP
+  alone (Cursor, Windsurf and the like). They have no shell for the command or no hooks, so they keep
+  the setup with the MCP server.
+- **One setup per agent.** `install --transport cli` removes the MCP registration an earlier install
+  left for that agent, and `--transport mcp` puts it back and removes the rest. `devcoach doctor` says
+  which setup an agent has, and names it when both are wired.
+- **Permission in Claude Code.** Claude Code asks before it runs a shell command no rule allows. The
+  skill pre-approves `devcoach api` for the turn that loads it. For the other calls (the first setup,
+  a lesson declined at once, your answer under a lesson) `install` offers one rule,
+  `Bash(devcoach api *)`, and says what it allows: every coaching operation, deleting a lesson
+  included, and no other command. It adds the rule only when you type `y` (Enter leaves it
+  out), or with `--allow-api`; `uninstall` removes it.
+
 ## Environment variables
 
 <details>
@@ -262,6 +289,7 @@ and legacy versions. Your agent's hooks run them on each turn; see
 |---|---|
 | `DEVCOACH_DIR` | Moves the data folder (database, notebook, courses, `hook.log`) away from `~/.devcoach`, where every command reads and writes. `DEVCOACH_DIR=$(mktemp -d) devcoach …` runs one on throwaway data. |
 | `DEVCOACH_HOOK_DEBUG=1` | Each hook run adds one line with its decision to `hook.log` in the data folder, emptied once it passes 256 KB. |
+| `DEVCOACH_TRANSPORT` | `cli` makes a first `devcoach install` choose the [setup without an MCP server](#full-cli-setup), as `--transport cli` does. An agent that is already set up keeps its setup. |
 | `NO_COLOR` | No colours, and no clickable links unless `FORCE_HYPERLINK` is set. It wins over `FORCE_COLOR`. |
 | `FORCE_COLOR` | Colours even when the output goes to a pipe or a file; `0` or `false` turn them off. `TERM=dumb` turns them off unless forced. |
 | `FORCE_HYPERLINK=1` | Clickable links on a terminal devcoach does not recognise, even with `NO_COLOR` or a pipe. |

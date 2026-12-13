@@ -4,6 +4,8 @@ argument-hint: "[last | a few words of the lesson's title | a concept] [continue
 allowed-tools: mcp__plugin_devcoach_devcoach__create_course, mcp__devcoach__create_course, mcp__plugin_devcoach_devcoach__add_course_step, mcp__devcoach__add_course_step, mcp__plugin_devcoach_devcoach__update_course_progress, mcp__devcoach__update_course_progress, mcp__plugin_devcoach_devcoach__get_courses, mcp__devcoach__get_courses, mcp__plugin_devcoach_devcoach__get_lessons, mcp__devcoach__get_lessons, mcp__plugin_devcoach_devcoach__get_briefing, mcp__devcoach__get_briefing, mcp__plugin_devcoach_devcoach__submit_feedback, mcp__devcoach__submit_feedback, mcp__plugin_devcoach_devcoach__open_ui, mcp__devcoach__open_ui
 ---
 
+Each operation named below is the devcoach tool of the same name: run it by calling that tool with the arguments given.
+
 Run a devcoach course, following the devcoach skill's `references/course.md` exactly. Resolve the
 seed from $ARGUMENTS: `continue` → `get_courses` with `status: "active"`, say where it stands and
 open it (`open_ui` with `course_id` and `open: true`, then the link); empty or `last` → the newest
@@ -13,7 +15,7 @@ specific words, `limit: 5`): one match is the seed, several are offered as choic
 free concept", none means a free concept with no seed lesson; if a course already exists for that
 seed (`get_courses`), ask first whether to continue, redo or keep both. Read `get_briefing` once,
 then explore the prerequisites ONE question per message — offered as Yes / Roughly / No choices
-when the client has a question UI — until you reach something the user knows, call `create_course`
+when the client has a question UI — until you reach something the user knows, run `create_course`
 with the chain, write the single HTML document at the returned `document_path` with your file
 tools (self-contained, one step shown at a time with a side step menu, code in the seed's
 language, no external URLs, no fetch, no forms) and register each section with `add_course_step`.

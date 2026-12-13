@@ -129,9 +129,10 @@ your agent does neither, the cue stays open and comes back after 3 more turns in
 
 :::note[In Claude Code]
 
-A stop hook that asks for more work shows the notice *"Stop hook error occurred"*. For a lesson it
-comes with the line *"🎓 devcoach: checking whether a lesson is due…"*. Nothing is broken
-([Troubleshooting](./troubleshooting.md)).
+When the stop hook asks for a lesson, Claude Code shows the line *"🎓 devcoach: checking whether a
+lesson is due…"* and the turn goes on. Claude Code older than 2.1.163 does not hand the request to
+your agent: there a lesson arrives only when devcoach can ask for it as the turn starts
+([Troubleshooting](./troubleshooting.md#stop-hook-error)).
 
 :::
 

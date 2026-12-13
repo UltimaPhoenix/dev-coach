@@ -149,8 +149,51 @@ describe("classifyPath — where an install lives", () => {
     ],
     [
       "darwin",
-      "/Users/a/.devcoach/gemini-ext/node_modules/devcoach/dist/bin.js",
+      "/Users/a/.gemini/extensions/devcoach/dist/bin.js",
       "gemini-extension",
+      null,
+      null,
+      false,
+    ],
+    // The plugin holds its own bundle, wherever Claude Code keeps its plugins (CLAUDE_CONFIG_DIR).
+    [
+      "darwin",
+      "/Users/a/.claude/plugins/cache/ultimaphoenix/devcoach/3.0.0/dist/bin.js",
+      "claude-plugin",
+      null,
+      null,
+      false,
+    ],
+    [
+      "linux",
+      "/srv/claude-config/plugins/cache/ultimaphoenix-beta/devcoach/3.1.0-next.7/dist/bin.js",
+      "claude-plugin",
+      null,
+      null,
+      false,
+    ],
+    // The same folder, installed by Codex CLI.
+    [
+      "darwin",
+      "/Users/a/.codex/plugins/cache/ultimaphoenix/devcoach/3.0.0/dist/bin.js",
+      "codex-plugin",
+      null,
+      null,
+      false,
+    ],
+    // A checkout's own build is still the source, plugin build included.
+    [
+      "darwin",
+      "/Users/a/dev/dev-coach/dist-plugin/devcoach/dist/bin.js",
+      "source",
+      null,
+      null,
+      false,
+    ],
+    [
+      "win32",
+      "C:\\Users\\A\\.claude\\plugins\\cache\\ultimaphoenix\\devcoach\\3.0.0\\dist\\bin.js",
+      "claude-plugin",
       null,
       null,
       false,
@@ -311,7 +354,15 @@ describe("the startup line", () => {
     );
   });
 
-  it("describes the devcoach that runs, not the launcher that imported it (argv[1] is the launcher)", () => {
+  it("describes the devcoach that runs from the file it was loaded from, a plugin's bundle included", () => {
+    const bundle = describeRuntime({
+      codePath: "/Users/a/.claude/plugins/cache/ultimaphoenix/devcoach/3.0.0/dist/bin.js",
+      execPath: "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+      nodeVersion: "26.10.0",
+      platform: "darwin",
+    });
+    expect(bundle.where.channel).toBe("claude-plugin");
+    expect(bundle.entry).toBe("/Users/a/.claude/plugins/cache/ultimaphoenix/devcoach/3.0.0");
     const info = describeRuntime({
       codePath:
         "/Users/a/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.0/node_modules/devcoach/dist/chunk-9XY.js",

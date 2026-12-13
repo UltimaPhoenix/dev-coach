@@ -260,14 +260,14 @@ step 1 now, as in §6).
 
 - **Yes** → `open_ui({course_id, open: true})`: it starts the dashboard when none is running,
   opens the course's page in the browser on the first step still to do, and returns its `url`
-  (no `url` in the answer = an older server: the link is `<its address>/courses/<course id>`).
+  (no `url` in the answer = an older devcoach: the link is `<its address>/courses/<course id>`).
   Reply with that link — always: the browser may not have come up — and say that a step is
   ticked off there with *✓ Mark done*.
 - **No** → open nothing and start nothing. Say the course is saved.
 
 **After either answer, the tip: how to open the course from now on.** `create_course` returned
 it as `how_to_open` — relay the commands and the links exactly as they are there, since they
-depend on how devcoach is installed (no `how_to_open` = an older server: give the prompt and
+depend on how devcoach is installed (no `how_to_open` = an older devcoach: give the prompt and
 the file, `file://` + `document_path`):
 
 - **what to say** — `prompt`, *open my course*, in the user's language: you open it;
@@ -368,5 +368,5 @@ the user in the dashboard, where you are not there to see it. Close it when you 
 once in the chat, otherwise the next time the course comes up and `get_courses` shows it
 `completed`. Two lines: what the user can now do, and where the document lives. If the course
 grew from a ❌ lesson that is still marked couldn't-follow, offer ONCE, as a **Yes / No**
-choice: *"Want me to mark that lesson as understood now?"* → `submit_feedback(lesson_id,
-"understood")` only on a yes. Offer nothing else — no star, no share, no new lesson.
+choice: *"Want me to mark that lesson as understood now?"* → `submit_feedback({lesson_id, feedback:
+"understood"})` only on a yes. Offer nothing else — no star, no share, no new lesson.

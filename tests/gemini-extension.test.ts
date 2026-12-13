@@ -1,7 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { readSkill } from "../src/skill";
 
 // Repo root = tests/ → ..  (these are static repo files, not runtime code).
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -16,10 +20,9 @@ describe("gemini cli extension packaging (beta)", () => {
     expect(manifest.version).toBe(pkg.version);
   });
 
-  it("bundled skill dir is identical to assets/ (single source of truth)", () => {
-    expect(read("gemini-extension", "skills", "devcoach", "SKILL.md")).toBe(
-      read("assets", "SKILL.md"),
-    );
+  it("bundled skill dir is the skill of assets/, written for the MCP transport (single source of truth)", () => {
+    // SKILL.md carries assets/transports/mcp.md in its slot (see tests/skill.test.ts).
+    expect(read("gemini-extension", "skills", "devcoach", "SKILL.md")).toBe(readSkill("mcp"));
     for (const ref of readdirSync(join(root, "assets", "references"))) {
       expect(read("gemini-extension", "skills", "devcoach", "references", ref)).toBe(
         read("assets", "references", ref),
@@ -27,12 +30,12 @@ describe("gemini cli extension packaging (beta)", () => {
     }
   });
 
-  it("registers the devcoach MCP server via the pinned node install", () => {
+  it("starts the devcoach MCP server straight from the extension's own bundle", () => {
     const manifest = readJson("gemini-extension", "gemini-extension.json");
     const server = manifest.mcpServers.devcoach;
     expect(server.command).toBe("node");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: literal Gemini placeholder, not a template
-    expect(server.args).toEqual(["${extensionPath}/scripts/launch.mjs", "mcp"]);
+    expect(server.args).toEqual(["${extensionPath}/dist/bin.js", "mcp"]);
   });
 
   it("ships the AfterAgent + BeforeAgent hooks with Gemini's millisecond timeouts", () => {
@@ -48,17 +51,44 @@ describe("gemini cli extension packaging (beta)", () => {
     expect(prime[0].timeout).toBe(30000);
   });
 
-  it("pins the launcher to the released devcoach version", () => {
-    const pkg = readJson("package.json");
-    const pin = readJson("gemini-extension", "package.json");
-    expect(pin.dependencies.devcoach).toBe(pkg.version);
-    // The launcher must install OUTSIDE the extension dir (updates replace it): its config
-    // names a directory under the home, and the launcher resolves `dataHome` from there.
-    const config = readJson("gemini-extension", "scripts", "launch.config.json");
-    expect(config.dataHome).toEqual([".devcoach", "gemini-ext"]);
-    expect(read("gemini-extension", "scripts", "launch.mjs")).toContain(
-      "join(homedir(), ...config.dataHome)",
+  // Gemini CLI has command hooks only, so its hooks are the bundle's own hook subcommands:
+  // the same file the server runs from, with no launcher and nothing installed at run time.
+  it("runs its hooks on the bundle, and holds no launcher and no package to install", () => {
+    const { hooks } = readJson("gemini-extension", "hooks", "hooks.json");
+    for (const event of ["AfterAgent", "BeforeAgent"]) {
+      const [hook] = hooks[event][0].hooks;
+      expect(hook.type).toBe("command");
+      expect(hook.command).toMatch(
+        /^node "\$\{extensionPath\}\/dist\/bin\.js" gemini-(stop|prompt)-hook$/,
+      );
+    }
+    expect(existsSync(join(root, "gemini-extension", "scripts"))).toBe(false);
+    expect(existsSync(join(root, "gemini-extension", "package.json"))).toBe(false);
+  });
+
+  it("build-gemini-extension.mjs packs the bundle with the manifest at the root of the zip", () => {
+    const dist = mkdtempSync(join(tmpdir(), "devcoach-gemini-"));
+    execFileSync(process.execPath, [join(root, "scripts", "build-gemini-extension.mjs")], {
+      env: { ...process.env, DEVCOACH_DIST_GEMINI: dist },
+      stdio: "pipe",
+    });
+    const version = readJson("package.json").version;
+    const entries = Object.keys(
+      unzipSync(readFileSync(join(dist, `devcoach-gemini-extension-${version}.zip`))),
     );
+    for (const path of [
+      "gemini-extension.json",
+      "hooks/hooks.json",
+      "dist/bin.js",
+      "assets/SKILL.md",
+      "assets/static/style.css",
+      "skills/devcoach/SKILL.md",
+      "LICENSE",
+    ]) {
+      expect(entries, path).toContain(path);
+    }
+    expect(entries.filter((p) => /launch|package\.json$|node_modules/.test(p))).toEqual([]);
+    rmSync(dist, { recursive: true, force: true });
   });
 
   it("ships the AGPL license text with the extension (synced from LICENSE)", () => {

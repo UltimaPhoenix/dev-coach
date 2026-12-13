@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { accentFor, formatIn, paintFor, splitCard, TEAL } from "../assets/hooks/card";
+import {
+  accentFor,
+  formatIn,
+  formatInAnswer,
+  paintFor,
+  splitCard,
+  TEAL,
+} from "../assets/hooks/card";
 import { formatLessonForDisplay } from "../src/core/prompts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -88,6 +95,27 @@ describe("the format the painter follows", () => {
     expect(formatIn({ lesson_format: { name: "quote-color" } })).toBe("quote-color");
   });
 
+  it("reads it from what a `devcoach api` command printed: the envelope's result", () => {
+    const printed = (value: unknown): string => `${JSON.stringify(value)}\n`;
+    expect(formatInAnswer(printed({ ok: true, result: { id: "x", lesson_format: "boxed" } }))).toBe(
+      "boxed",
+    );
+    expect(
+      formatInAnswer(
+        printed({ ok: true, result: { lesson_format: { name: "quote", instructions: "…" } } }),
+      ),
+    ).toBe("quote");
+    // a failed call, a result that names none, text that is no envelope, no text at all
+    expect(
+      formatInAnswer(printed({ ok: false, error: "x", result: { lesson_format: "boxed" } })),
+    ).toBeNull();
+    expect(formatInAnswer(printed({ ok: true, result: [] }))).toBeNull();
+    expect(formatInAnswer(printed({ ok: true, result: "Cue skipped" }))).toBeNull();
+    expect(formatInAnswer(printed({ lesson_format: "boxed" }))).toBeNull();
+    expect(formatInAnswer("error: unknown command 'api'")).toBeNull();
+    expect(formatInAnswer(undefined)).toBeNull();
+  });
+
   it("answers null for a result that names none, so the last known format stays", () => {
     for (const nothing of [undefined, null, "", "not json", "{}", { lesson_format: 3 }, 42]) {
       expect(formatIn(nothing)).toBeNull();
@@ -108,7 +136,7 @@ describe("the painting code ships inside the skill folder", () => {
   const read = (...p: string[]) => readFileSync(join(root, ...p), "utf8");
 
   it("the plugin's copy is identical to assets/hooks (run `npm run plugin:sync`)", () => {
-    for (const file of ["card.ts", "register.tsx"]) {
+    for (const file of ["card.ts", "paint.tsx", "register.tsx"]) {
       expect(read("plugin", "skills", "devcoach", "hooks", file)).toBe(
         read("assets", "hooks", file),
       );
@@ -121,19 +149,45 @@ describe("the painting code ships inside the skill folder", () => {
     expect(Object.keys(hooks.hooks)).toEqual(["Stop", "UserPromptSubmit"]);
   });
 
-  it("the module only draws: it asks the engine for elements and for the theme, nothing else", () => {
-    const calls = [
-      ...read("assets", "hooks", "register.tsx").matchAll(/\$\.([a-z]+\.[a-zA-Z]+)\(/g),
-    ].map((m) => m[1]);
-    expect([...new Set(calls)].sort()).toEqual(["config.list", "ui.resolve"]);
+  /** Every call on the engine a module file makes, by noun and method. */
+  const engineCalls = (...file: string[]): string[] =>
+    [...new Set([...read(...file).matchAll(/\$\.([a-z]+\.[a-zA-Z]+)\(/g)].map((m) => m[1]))].sort();
+
+  it("the module draws and watches: elements and the theme to draw, the server's state and a toast to say it is down, nothing else", () => {
+    // the drawing is one file, shared by every flavour's module…
+    expect(engineCalls("assets", "hooks", "paint.tsx")).toEqual(["config.list", "ui.resolve"]);
+    // …and what this module adds to it is the watch on its server
+    expect(engineCalls("assets", "hooks", "register.tsx")).toEqual([
+      "clock.sleep",
+      "mcp.connect",
+      "ui.toast",
+    ]);
+    expect(read("assets", "hooks", "register.tsx")).toContain("paintCards(on, () => format);");
+    // The watchdog carries no pacing: it calls no tool and answers no classic hook.
+    expect(read("assets", "hooks", "register.tsx")).not.toMatch(/mcp\.call|classic\./);
     // …and it listens to devcoach's own two tools only.
     expect(read("assets", "hooks", "register.tsx")).toContain(
       'on("tool.call", { tool: FORMAT_TOOLS }',
     );
     // the terminal rail is the heavy line, cut at the lesson's height; other surfaces keep a border
-    const module = read("assets", "hooks", "register.tsx");
+    const module = read("assets", "hooks", "paint.tsx");
     expect(module).toContain('const RAIL = "┃\\n".repeat(400);');
     expect(module).toContain('e.surface === "terminal"');
     expect(module).toContain('overflow="hidden"');
+  });
+
+  // The flavour with no MCP server has a module of its own, in its own folder: the same
+  // drawing, the format read from what the command printed, and nothing that watches a server.
+  it("the cli flavour's module draws with the same file, listens to Bash for devcoach's two commands, and is no watchdog", () => {
+    const cli = ["plugin-flavours", "cli", "skills", "devcoach", "hooks", "register-cli.tsx"];
+    const module = read(...cli);
+    expect(engineCalls(...cli)).toEqual([]); // every call on the engine is the shared drawing's
+    expect(module).toContain('import { paintCards } from "./paint";');
+    expect(module).toContain("paintCards(on, () => format);");
+    expect(module).toContain('on("tool.call", { tool: "Bash" }');
+    expect(module).toContain("/^\\s*devcoach-cli api (log_lesson|get_briefing)\\b/");
+    expect(module).not.toMatch(/session\.start|mcp\.|ui\.toast|clock\.|classic\./);
+    const hooks = JSON.parse(read("plugin-flavours", "cli", "hooks", "hooks.json"));
+    expect(hooks.modules).toEqual(["../skills/devcoach/hooks/register-cli.tsx"]);
   });
 });

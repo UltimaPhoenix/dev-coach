@@ -3,3 +3,8 @@
 scripts/standalone/devcoach.cmd text eol=crlf
 scripts/standalone/devcoach text eol=lf
 website/static/install.ps1 text eol=lf
+# The golden records are compared byte for byte with what the tests write (LF), on every checkout.
+tests/golden/* text eol=lf
+# The cli plugin flavour's `devcoach` shims: the same rule, for the same two shells.
+plugin-flavours/cli/bin/devcoach-cli.cmd text eol=crlf
+plugin-flavours/cli/bin/devcoach-cli text eol=lf

@@ -3,22 +3,18 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
-import { openInBrowser } from "../src/cli/open";
+import { courseHowToOpen } from "../src/api/operations/courses";
+import { dashboardAnswers, openUiAnswer } from "../src/api/operations/dashboard";
+import { languagePayload, onboardingNextStep } from "../src/api/state";
 import * as db from "../src/core/db";
+import { openInBrowser } from "../src/core/open";
 import { ShareInputError } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
-import {
-  courseHowToOpen,
-  createServer,
-  dashboardAnswers,
-  languagePayload,
-  onboardingNextStep,
-  openUiAnswer,
-} from "../src/mcp/server";
+import { createServer } from "../src/mcp/server";
 
 // open_ui with `open: true` must never reach a real browser from the test suite.
-vi.mock("../src/cli/open", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/cli/open")>();
+vi.mock("../src/core/open", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/core/open")>();
   return { ...actual, openInBrowser: vi.fn() };
 });
 
@@ -38,10 +34,10 @@ async function connect() {
 const text = (r: any): string => r.content[0].text;
 
 describe("mcp server", () => {
-  it("lists 25 tools, 10 resources + 1 template, 1 prompt", async () => {
+  it("lists 31 tools, 10 resources + 1 template, 1 prompt", async () => {
     const { client, server } = await connect();
     const tools = (await client.listTools()).tools;
-    expect(tools).toHaveLength(25);
+    expect(tools).toHaveLength(31);
     const names = tools.map((t: any) => t.name);
     expect(names).toContain("preview_deep_scan");
     // State reads are tools: tool names resolve in every client, resource reads need the
@@ -1102,10 +1098,10 @@ describe("mcp open_ui on a course", () => {
       openAsked: true,
       opened: false,
     });
-    expect(silent.structuredContent.dashboard).toBe("not answering");
-    expect(silent.structuredContent.opened).toBe(false);
-    expect(silent.structuredContent.note).toContain("Try another port");
-    expect(silent.content[0].text).toContain("nothing was opened");
+    expect((silent.result as any).dashboard).toBe("not answering");
+    expect((silent.result as any).opened).toBe(false);
+    expect((silent.result as any).note).toContain("Try another port");
+    expect(silent.text?.[0]).toContain("nothing was opened");
 
     // a plain start keeps the sentence it always had, and carries no note
     const started = openUiAnswer({
@@ -1115,8 +1111,8 @@ describe("mcp open_ui on a course", () => {
       openAsked: false,
       opened: false,
     });
-    expect(started.content[0].text).toBe("devcoach UI starting at http://localhost:7860");
-    expect(started.structuredContent).toEqual({
+    expect(started.text?.[0]).toBe("devcoach UI starting at http://localhost:7860");
+    expect(started.result).toEqual({
       url: "http://localhost:7860",
       dashboard: "started",
       opened: false,

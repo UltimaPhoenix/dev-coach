@@ -190,8 +190,8 @@ devcoach set nudge_every 10
 
 ### Environment variables {/* #environment-variables */}
 
-Every variable devcoach reads, and who it is for. Five more, used only by tests and by the plugin's and
-the extension's launcher, are folded under the table.
+Every variable devcoach reads, and who it is for. Two more, one used only by tests and one the Claude
+Code plugin sets for its own server, are folded under the table.
 
 <RefTable>
 
@@ -202,6 +202,8 @@ the extension's launcher, are folded under the table.
 | `FORCE_COLOR` | Colours even when the output goes to a pipe or a file. `0` or `false` turn colours off. `NO_COLOR` wins over it. | *you* |
 | `FORCE_HYPERLINK=1` | Clickable links on a terminal devcoach does not recognise, even with `NO_COLOR` or a pipe. | *you* |
 | `COLUMNS` | When the output is not a terminal: the width of the `── title ──` lines in `devcoach lesson`, `course` and `setup` (otherwise 80, at most 100). Tables always fit their content. | *you* |
+| `DEVCOACH_TRANSPORT` | Which setup a devcoach process speaks for: `cli` (the agent runs `devcoach api` in its shell, no MCP server) or `mcp`, the default. `devcoach install` reads it for an agent it sets up for the first time; a hook that `install --transport cli` wrote names its setup itself, with `--transport cli` after the command. See [Without an MCP server](../usage/cli.md#full-cli-setup). | *you*, wrappers |
+| `DEVCOACH_COMMAND` | The name devcoach gives its own command in what it tells the agent, `devcoach` when not set. For a wrapper that brings the command under another name. | wrappers |
 | `DEVCOACH_DIR` | Moves the data folder (database, notebook, courses, `hook.log`) away from `~/.devcoach`. `DEVCOACH_DIR=$(mktemp -d) devcoach stats` leaves your real data untouched. | tests, sandboxes |
 | `CLAUDE_CONFIG_DIR` | Claude Code's own variable. When it is set, the onboarding scan reads Claude Code's history inside this folder (`~/.claude` and `~/.claude.json` by default). `devcoach install` writes its hooks and skill to `~/.claude` either way. | Claude Code |
 | `HOME` | Where `~` is: the data folder and every agent config devcoach reads or writes (`USERPROFILE` on Windows). `HOME=$(mktemp -d) devcoach …` is a full sandbox. | your system |
@@ -213,17 +215,14 @@ the extension's launcher, are folded under the table.
 </RefTable>
 
 <details>
-<summary>For tests and launchers: five more variables</summary>
+<summary>For tests and the plugin: two more variables</summary>
 
 <RefTable>
 
 | Variable | What it does | For |
 |---|---|---|
 | `DEVCOACH_CLAUDE_DIR` | Where the onboarding scan reads Claude Code's history: `~/.claude` and `~/.claude.json` by default, both inside this folder when it is set. Wins over `CLAUDE_CONFIG_DIR`. | tests |
-| `DEVCOACH_RUNTIME_DIR` | For the Claude Code plugin and the Gemini CLI extension: where their launcher installs its copy of devcoach. | tests |
-| `DEVCOACH_RUNTIME_SPEC` | For the same launcher: which package it installs (by default the version they pin). | tests |
-| `CLAUDE_PLUGIN_DATA` | Set by Claude Code for the plugin: its launcher installs devcoach in this folder. | Claude Code |
-| `DEVCOACH_LAUNCHER` | Set by the plugin's or the extension's launcher; `doctor` prints it as the runtime in use. | the launcher |
+| `DEVCOACH_HOOK_TOOLS=1` | Set by the Claude Code plugin for the server it starts: the server then also offers `hook_stop` and `hook_prompt`, the two tools the plugin's hooks call. Your agent never calls them. | the plugin |
 
 </RefTable>
 

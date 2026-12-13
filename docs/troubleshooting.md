@@ -22,12 +22,11 @@ with [`devcoach doctor`](#doctor).
 | You see | Go to |
 |---|---|
 | `devcoach <version> needs Node 24 or newer` | [Node too old](#node-version-error) |
-| `Node 22.22.0 is too old: devcoach needs Node 24 or newer` | [Node too old](#node-version-error) |
 | `plugin:devcoach:devcoach` failed to connect | [Can't start](#mcp-server-not-connecting) |
-| `🎓 devcoach is not running: …` | [Can't start](#mcp-server-not-connecting) |
+| `🎓 devcoach is not running. …`, then a hook error on every turn | [Can't start](#mcp-server-not-connecting) |
 | `Failed to spawn process: No such file or directory` in Claude Desktop's log | [Can't start](#mcp-server-not-connecting) |
 | `Node.js server requires a resolvable entry point` or `Couldn't start for Cowork and Code sessions` in Claude Desktop's log | [Twice in Claude Desktop](#desktop-twice) |
-| `Stop hook error occurred` next to a lesson | [Harmless](#stop-hook-error) |
+| `Stop hook error occurred` or `stop hook problem` next to a lesson | [Harmless](#stop-hook-error) |
 | `Failed with non-blocking status code:` on every turn, with `…/bin/devcoach: not found` | [After uninstall](#uninstalling) |
 | `The coaching database was upgraded by devcoach …` and `Reads work; writes need devcoach ≥ …` | [Newer database](#database-newer) |
 | `attempt to write a readonly database`, `unable to open database file` or `EACCES: permission denied` | [Can't write](#sqlite-permission-error) |
@@ -43,8 +42,8 @@ with [`devcoach doctor`](#doctor).
 
 `devcoach doctor` checks the whole wiring, changes nothing, and ends with a **Verdict**: would the
 next turn bring a lesson, and why. Without a `devcoach` command, run `npx -y devcoach doctor`. With
-the Claude Code plugin, type **`/devcoach:setup`**, which runs the plugin's own check (or run it from
-a terminal: [plugin page](./install/claude-code-plugin.md#troubleshooting)).
+the Claude Code plugin, type **`/devcoach:doctor`**, which shows the same report (or run it from a
+terminal: [plugin page](./install/claude-code-plugin.md#check-it-worked)).
 
 <Tabs>
 <TabItem value="wired" label="Wired" default>
@@ -69,10 +68,10 @@ a terminal: [plugin page](./install/claude-code-plugin.md#troubleshooting)).
 <TabItem value="plugin" label="With the plugin">
 
 <Terminal
-  command="node …/scripts/launch.mjs doctor"
+  command="node …/dist/bin.js doctor"
   output={cli.doctorPlugin}
   maxLines={11}
-  caption="The Claude Code plugin, through its launcher. It adds a Runtime line; the hooks and the skill come from the plugin, and its server needs no entry of its own."
+  caption="The Claude Code plugin's own devcoach, the report /devcoach:doctor shows. The hooks and the skill come from the plugin, and its server needs no entry of its own."
 />
 
 </TabItem>
@@ -108,13 +107,8 @@ a terminal: [plugin page](./install/claude-code-plugin.md#troubleshooting)).
 ## Node is too old {/* #node-version-error */}
 
 <Message
-  where="A devcoach command, or Claude Desktop's log"
+  where="A devcoach command, /devcoach:doctor with the Claude Code plugin, or Claude Desktop's log"
   text="devcoach 2.7.1 needs Node 24 or newer (it uses the built-in node:sqlite); this is Node 22.22.0 at /opt/node22/bin/node. Upgrade Node, then restart."
-/>
-
-<Message
-  where="The Claude Code plugin: /devcoach:setup, or the hooks' notice"
-  text="Node 22.22.0 is too old: devcoach needs Node 24 or newer (it uses the built-in node:sqlite). Upgrade Node (e.g. `brew upgrade node`), then restart."
 />
 
 devcoach requires Node.js ≥ 24: it uses the SQLite built into Node (`node:sqlite`). Your agent starts
@@ -128,8 +122,9 @@ nvm install 24        # nvm
 nvm alias default 24
 ```
 
-On an older Node the hooks stay silent (the plugin shows its notice once a day), so this can also look
-like [no lesson](#no-lessons). Then, depending on how you installed devcoach:
+On an older Node the hooks stay silent, so this can also look like [no lesson](#no-lessons); the
+Claude Code plugin says instead that [devcoach is not running](#mcp-server-not-connecting). Then,
+depending on how you installed devcoach:
 
 | Installed with | After upgrading Node |
 |---|---|
@@ -142,21 +137,21 @@ like [no lesson](#no-lessons). Then, depending on how you installed devcoach:
 <Tabs>
 <TabItem value="plugin" label="Claude Code plugin" default>
 
-Claude Code shows `plugin:devcoach:devcoach` failed to connect, or the hooks show a notice like this
-one, at most once a day:
+Claude Code shows `plugin:devcoach:devcoach` failed to connect. The plugin says so once, when the
+session starts, and Claude Code shows a hook error of its own on each turn until the server runs:
 
 <Message
-  where="Claude Code, from the plugin's hooks"
-  text="🎓 devcoach is not running: could not install devcoach 2.7.1 from npm (network needed on first use). Log: ~/.claude/plugins/data/devcoach-ultimaphoenix/install.log Run /devcoach:setup for details."
+  where="Claude Code, when a session starts. The dots stand for the reason Claude Code gives"
+  text="🎓 devcoach is not running. … Run /devcoach:doctor."
 />
 
-1. Type **`/devcoach:setup`**. Its first step prints the reason and the fix:
+1. Type **`/devcoach:doctor`**. With no server to ask, it runs the plugin's own devcoach from the
+   shell and shows the reason:
+   - no `node` on the PATH Claude Code was started with
    - Node older than 24
-   - `npm` not on the PATH
-   - no network on the first run
 2. Apply the fix, then reconnect from `/mcp`.
 
-Each reason, with the plugin's full diagnosis: [plugin troubleshooting](./install/claude-code-plugin.md#troubleshooting).
+Each reason and its fix: [plugin troubleshooting](./install/claude-code-plugin.md#troubleshooting).
 Do **not** run `devcoach install` for a plugin.
 
 </TabItem>
@@ -201,15 +196,21 @@ Desktop. `devcoach install` does not add the entry while the extension is instal
 
 ## "Stop hook error occurred" next to a lesson {/* #stop-hook-error */}
 
-**Nothing to fix: it's harmless.** That notice is Claude Code's current labeling of *any* Stop hook
-that blocks, including devcoach's lesson cue. The line that comes with it tells you devcoach is
-checking for a lesson:
+**It is harmless, and this devcoach no longer causes it.** The notice (*"stop hook problem"* in
+later versions of Claude Code) is Claude Code's labeling of *any* Stop hook that blocks, and
+devcoach's lesson cue used to block. The cue now reaches your agent as context for the turn, which
+Claude Code does not label as a failure. Only this line is left:
 
-<Message where="Claude Code, with the notice" text="🎓 devcoach: checking whether a lesson is due…" />
+<Message where="Claude Code" text="🎓 devcoach: checking whether a lesson is due…" />
+
+If the notice still shows next to a lesson, an older devcoach is answering the hook: update it
+([`devcoach doctor`](#doctor) says which one runs). Claude Code older than 2.1.163 ignores
+the new form: there the cue at the end of a turn is lost, and a lesson arrives only when devcoach
+can ask for it as the turn starts.
 
 By design it's also rare: the UserPromptSubmit priming hook delivers most lessons within the turn, so
-the blocking fallback only fires when that didn't happen. In a [hook trace](#hook-trace) it is the
-`cue (…)` line.
+the cue at the end of a turn only fires when that didn't happen. In a [hook trace](#hook-trace) it is
+the `cue (…)` line.
 
 {/* The heading's id before the second pass; the FAQ links to it. */}
 <Link id="coaching-isnt-firing--no-lessons-appear" style={{ display: "block", scrollMarginTop: "calc(var(--ifm-navbar-height) + 0.5rem)" }} />

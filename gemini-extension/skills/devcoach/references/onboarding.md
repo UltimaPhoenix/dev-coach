@@ -23,12 +23,11 @@ always re-runs Steps 1–4 regardless of `knowledge_ready`.
 
 ## Step 1 — Ask how to set up (strongly recommend Automatic; never pick for the user)
 
-Call `get_onboarding` FIRST (older server without the tool: read the `devcoach://onboarding`
-resource) — its `detected_stack`, `detected_projects`,
+Call `get_onboarding` FIRST — its `detected_stack`, `detected_projects`,
 `scanned_projects`, and `notebook_path` come from a scan of the user's **full Claude
 Code history** (every project Claude has worked in, ranked by recent activity), not
 just the current folder. Keep `notebook_path` in scope — Step 4 needs it and there is
-no reason to re-read this resource later in the same flow.
+no reason to call `get_onboarding` again later in the same flow.
 
 Then present a single choice using the client's question UI (e.g. AskUserQuestion in
 Claude Code). Offer exactly four options, in this order:
@@ -57,9 +56,9 @@ project's files (Automatic (Deep) stays available regardless — its value doesn
 depend on `scanClaudeHistory`'s metadata scan). Do **not** default to Automatic
 silently — surface the choice and wait for the user's answer before proceeding.
 
-**If Import backup:** ask for the file path and call `restore` (CLI) with it. Restore
-brings back knowledge entries automatically — no further DB steps needed. Call
-`get_onboarding` again after restore; if `knowledge_ready` is now true, skip to the
+**If Import backup:** ask for the backup's file path and call `restore_backup({path})` with
+its absolute path. Restore brings back knowledge entries automatically — no further DB steps
+needed. Call `get_onboarding` again after restore; if `knowledge_ready` is now true, skip to the
 notebook-composition part of Step 4. If `notebook_ready` is also true, proceed normally.
 
 ## Step 2 — Build the topic list for the chosen mode
@@ -106,7 +105,7 @@ subagent already decides groups and composes the notebook — don't redo Step 3 
    multiple-choice UI).
 4. Spawn a subagent (the `Agent` tool, a general-purpose subagent) with the confirmed
    project paths. Give it a fully self-contained prompt — it has its own Bash/Read/Glob
-   tools and does not inherit devcoach's MCP tools, so instruct it explicitly:
+   tools and knows nothing of devcoach or of this skill, so instruct it explicitly:
    - For each project path, compute its escaped directory name
      (`path.replace(/[^a-zA-Z0-9]/g, "-")` — the same rule devcoach uses for its own
      memory index) and Glob `~/.claude/projects/<escaped>/*.jsonl` for that project's
@@ -156,7 +155,7 @@ propose them only after all topics are known.
 For **all three modes**, once topics and groups are decided (immediately for both
 Automatic tiers; after the user confirms in Guided mode):
 
-1. Call the MCP tool `complete_onboarding` with `topics` and `groups` only — there is no
+1. Call `complete_onboarding` with `topics` and `groups` only — there is no
    `notebook` argument. It guarantees `learning-state.md` exists and is non-empty (a
    placeholder if needed) the instant it saves the profile.
    ```json
@@ -219,9 +218,9 @@ Topics with no group go under a trailing `### Other` heading, same bullet shape.
 Then tell the user **how to change any of it later**, across all three surfaces:
 - **In chat** — just ask, e.g. *"set my Python confidence to 7"*, *"add Rust at 4"*,
   or *"redo onboarding"*. (Backed by the `update_knowledge`, `add_topic`, and
-  `add_group` tools.)
+  `add_group` operations.)
 - **CLI** — `devcoach profile` to view; `devcoach knowledge-add <topic> <0-10>
   [--group <Group>]` to add/update; `devcoach knowledge-remove <topic>` to remove;
   `devcoach group-add` / `devcoach group-assign` to organise groups.
 - **UI** — `devcoach ui` (web dashboard at http://localhost:7860), or ask me to open
-  it (the `open_ui` tool; plugin installs also get the `/devcoach:ui` command).
+  it (`open_ui`; plugin installs also get the `/devcoach:ui` command).

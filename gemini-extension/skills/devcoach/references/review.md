@@ -17,8 +17,7 @@ redo onboarding / reset topics    →  references/onboarding.md, Steps 1–4 (co
 
 ## Review
 
-1. Call `get_briefing` (older server without the tool: read the `devcoach://briefing`
-   resource) — one silent call returns the profile, the taught
+1. Call `get_briefing` — one silent call returns the profile, the taught
    topics, the notebook, and its `notebook_path`.
 2. Walk the user through the profile **grouped, not topic-by-topic**: show each
    group with its topics and confidences, and ask what looks wrong. Apply

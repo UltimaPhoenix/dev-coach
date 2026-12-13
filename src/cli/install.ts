@@ -4,11 +4,17 @@
 // [{hooks: [{type:"command", …}]}]}}), so one self-healing upsert serves every config
 // file; what differs per client is only the file path, the event names, and the
 // timeout unit (Claude/Codex: seconds, Gemini: milliseconds).
+//
+// Two setups per client, never both: `mcp` (a registered server carries the operations) and
+// `cli` (no server: the agent runs `devcoach api` in its shell — the CLI clients only). A
+// client's setup is what its hook entries say (`… stop-hook --transport cli`): install keeps
+// it unless `--transport` asks for the other, and takes the other one's wiring away.
 import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { currentTransport, type Transport } from "../api/transport";
 import {
   claudeDesktopConfigPath,
   devcoachDesktopExtension,
@@ -18,7 +24,17 @@ import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { classifyPath, describeRuntime, describeWhere, displayPath } from "../core/runtime";
 import { localDateTime } from "../core/time";
+import { DEFAULT_TRANSPORT, readSkillFiles, type SkillFile } from "../skill";
 import { VERSION } from "../version";
+import {
+  API_PERMISSION_RULE,
+  addApiPermission,
+  apiPermissionIn,
+  apiPermissionRule,
+  CLI_PLUGIN_COMMAND,
+  checkShellCommand,
+  removeApiPermission,
+} from "./cli-setup";
 import {
   checkServerCommand,
   chooseServerCommand,
@@ -32,9 +48,13 @@ import {
 import { ask, orCancelled } from "./prompt";
 import { inspectSkillCopy, removeSkillCopy, type SkillCopy, writeSkillCopy } from "./skill-copy";
 import { c, sanitizeLine } from "./term";
+import { hookFlags, transportNamedIn } from "./transport";
+
+/** Where this file's lines go: the console, unless the doctor's report is being collected. */
+let write: (line: string) => void = (line) => console.log(line);
 
 const log = (s = ""): void => {
-  console.log(s);
+  write(s);
 };
 
 interface McpConfig {
@@ -52,7 +72,7 @@ interface HookCmd {
 /** A hook as one string, both forms — what the text-based ownership check reads. */
 const hookText = (h: HookCmd): string => [h.command, ...(h.args ?? [])].join(" ");
 
-/** The subcommands a devcoach hook runs, past and present (the last argument of an exec form). */
+/** The subcommands a devcoach hook runs, past and present (in an exec form, right after the script). */
 const HOOK_SUBCOMMANDS =
   /^(?:stop-hook|prompt-hook|gemini-stop-hook|gemini-prompt-hook|codex-stop-hook|codex-prompt-hook|onboard-hook|lesson-ready)$/;
 interface HookEntry {
@@ -62,6 +82,7 @@ interface HooksFile {
   hooks?: Record<string, HookEntry[] | undefined>;
   mcpServers?: Record<string, unknown>;
   enabledPlugins?: Record<string, boolean>;
+  permissions?: { allow?: unknown; [k: string]: unknown };
   [k: string]: unknown;
 }
 
@@ -225,49 +246,79 @@ function installTo(path: string, entry: object, force: boolean): string {
   return `${c.green("✓")} Installed into ${path}`;
 }
 
+/**
+ * A hook's shell form for one setup: `<devcoach> <subcommand>`, and for the CLI setup the flag
+ * that says so after it (`… stop-hook --transport cli`, see `hookFlags`).
+ */
+function shellHook(subcommand: string, transport: Transport): string {
+  return [hookPrefix(), subcommand, ...hookFlags(transport)].join(" ");
+}
+
 /** One Claude Code hook: shell form, or the exec form on Windows (see `hookCommandFor`). */
-function claudeHook(method: ServerCommand, subcommand: string, timeout: number): HookCmd {
-  const form = hookCommandFor(method, subcommand, `${hookPrefix()} ${subcommand}`);
+function claudeHook(
+  method: ServerCommand,
+  subcommand: string,
+  timeout: number,
+  transport: Transport,
+): HookCmd {
+  const form = hookCommandFor(method, subcommand, shellHook(subcommand, transport));
+  if (form.args) form.args.push(...hookFlags(transport));
   return { type: "command", ...form, timeout };
 }
 
 /** The exact hook layout devcoach owns in Claude Code: one merged Stop entry + the priming hook. */
-function desiredHooks(method: ServerCommand): Record<string, HookEntry> {
+function desiredHooks(method: ServerCommand, transport: Transport): Record<string, HookEntry> {
   return {
-    Stop: { hooks: [claudeHook(method, "stop-hook", 60)] },
-    UserPromptSubmit: { hooks: [claudeHook(method, "prompt-hook", 30)] },
+    Stop: { hooks: [claudeHook(method, "stop-hook", 60, transport)] },
+    UserPromptSubmit: { hooks: [claudeHook(method, "prompt-hook", 30, transport)] },
   };
 }
 
 /** Gemini CLI's stop/prompt pair (AfterAgent/BeforeAgent) — timeouts in milliseconds. */
-function desiredGeminiHooks(): Record<string, HookEntry> {
-  const prefix = hookPrefix();
+function desiredGeminiHooks(transport: Transport): Record<string, HookEntry> {
+  const hook = (subcommand: string, timeout: number): HookEntry => ({
+    hooks: [{ type: "command", command: shellHook(subcommand, transport), timeout }],
+  });
   return {
-    AfterAgent: {
-      hooks: [{ type: "command", command: `${prefix} gemini-stop-hook`, timeout: 60000 }],
-    },
-    BeforeAgent: {
-      hooks: [{ type: "command", command: `${prefix} gemini-prompt-hook`, timeout: 30000 }],
-    },
+    AfterAgent: hook("gemini-stop-hook", 60000),
+    BeforeAgent: hook("gemini-prompt-hook", 30000),
   };
 }
 
 /** Codex CLI cloned Claude Code's hook schema: same event names, timeouts in seconds. */
-function desiredCodexHooks(): Record<string, HookEntry> {
-  const prefix = hookPrefix();
+function desiredCodexHooks(transport: Transport): Record<string, HookEntry> {
+  const hook = (subcommand: string, timeout: number): HookEntry => ({
+    hooks: [{ type: "command", command: shellHook(subcommand, transport), timeout }],
+  });
   return {
-    Stop: { hooks: [{ type: "command", command: `${prefix} codex-stop-hook`, timeout: 60 }] },
-    UserPromptSubmit: {
-      hooks: [{ type: "command", command: `${prefix} codex-prompt-hook`, timeout: 30 }],
-    },
+    Stop: hook("codex-stop-hook", 60),
+    UserPromptSubmit: hook("codex-prompt-hook", 30),
   };
 }
 
-/** The enabled devcoach Claude Code plugins (`devcoach@<marketplace>`), release and beta alike. */
+// The Claude Code plugin comes in two flavours that can be installed: `devcoach`, which starts
+// its own MCP server, and `devcoach-cli`, which has none (command hooks, and the agent runs
+// `devcoach-cli api` in its shell). Both bring the pacing hooks and the skill.
+const CLI_PLUGIN = "devcoach-cli";
+const DEVCOACH_PLUGINS = new Set(["devcoach", CLI_PLUGIN]);
+
+/** The plugin's name in an `enabledPlugins` id: `devcoach-cli@ultimaphoenix` → `devcoach-cli`. */
+function pluginNameOf(id: string): string {
+  const at = id.lastIndexOf("@");
+  return at < 0 ? id : id.slice(0, at);
+}
+
+/** True for the flavour with no MCP server. */
+const isCliPlugin = (id: string): boolean => pluginNameOf(id) === CLI_PLUGIN;
+
+/**
+ * The enabled devcoach Claude Code plugins (`devcoach@<marketplace>`, `devcoach-cli@<marketplace>`),
+ * release and beta alike.
+ */
 function enabledDevcoachPlugins(data: HooksFile): string[] {
   return Object.entries(data.enabledPlugins ?? {})
-    .filter(([name, enabled]) => enabled && name.startsWith("devcoach@"))
-    .map(([name]) => name);
+    .filter(([id, enabled]) => enabled && DEVCOACH_PLUGINS.has(pluginNameOf(id)))
+    .map(([id]) => id);
 }
 
 /** True when a devcoach Claude Code plugin is enabled — it ships the same hooks. */
@@ -304,11 +355,7 @@ function isDevcoachHookCommand(cmd: string): boolean {
 function isDevcoachHook(h: HookCmd): boolean {
   if (isDevcoachHookCommand(hookText(h))) return true;
   const args = h.args ?? [];
-  return (
-    args.length >= 2 &&
-    /[\\/]bin\.js$/i.test(args[0] ?? "") &&
-    HOOK_SUBCOMMANDS.test(args[args.length - 1] ?? "")
-  );
+  return /[\\/]bin\.js$/i.test(args[0] ?? "") && HOOK_SUBCOMMANDS.test(args[1] ?? "");
 }
 
 /**
@@ -348,7 +395,7 @@ function upsertOwnedHooks(path: string, desired: Record<string, HookEntry>): str
   return `${c.green("✓")} Hooks installed into ${path} (${Object.keys(desired).join(" + ")})`;
 }
 
-function installHook(method: ServerCommand): string {
+function installHook(method: ServerCommand, transport: Transport): string {
   const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
   if (!read.ok) return read.error;
   if (pluginHooksActive(read.data)) {
@@ -357,17 +404,17 @@ function installHook(method: ServerCommand): string {
       "(installing both would double-count interactions)"
     );
   }
-  return upsertOwnedHooks(CLAUDE_CODE_SETTINGS, desiredHooks(method));
+  return upsertOwnedHooks(CLAUDE_CODE_SETTINGS, desiredHooks(method, transport));
 }
 
-function installGeminiHook(): string {
+function installGeminiHook(transport: Transport): string {
   if (geminiExtensionActive()) {
     return (
       `${c.yellow("Skipped")} — the devcoach Gemini extension already provides the hooks ` +
       "(installing both would double-count interactions)"
     );
   }
-  return upsertOwnedHooks(GEMINI_SETTINGS, desiredGeminiHooks());
+  return upsertOwnedHooks(GEMINI_SETTINGS, desiredGeminiHooks(transport));
 }
 
 // ── Skill ────────────────────────────────────────────────────────────────────
@@ -388,6 +435,20 @@ type LinkedCopy = Extract<SkillCopy, { state: "unmanaged" }>;
 interface SkillRun {
   force: boolean;
   declined: Set<string>;
+}
+
+const SETUP_NAME: Record<Transport, string> = { mcp: "MCP", cli: "CLI" };
+const otherTransport = (transport: Transport): Transport => (transport === "cli" ? "mcp" : "cli");
+
+/** The skill files a copy holds in one setup: SKILL.md says how an operation is called there. */
+const shippedFor = (transport: Transport): SkillFile[] => readSkillFiles(transport);
+
+/**
+ * True when the copy in `dir` is, byte for byte, the skill of the OTHER setup: devcoach's own
+ * text, written before the client changed setup. Nothing of the user's is in it.
+ */
+function writtenForOtherSetup(dir: string, transport: Transport): boolean {
+  return inspectSkillCopy(dir, shippedFor(otherTransport(transport))).state === "current";
 }
 
 /** " (written by 2.10.0)", or nothing when the copy has no stamp. */
@@ -424,11 +485,16 @@ function linkNote(dir: string, copy: LinkedCopy): string {
 const INSTALL_STOPPED =
   "Stopped: the steps listed above are done. Run devcoach install again for the rest.";
 
-/** A [Y/n] question of `install` on the terminal: Enter is yes; Ctrl+C stops the install there. */
-async function askYes(question: string): Promise<boolean> {
+/** Enter says yes: for a [Y/n] question, where the default is what install would do anyway. */
+const ENTER_IS_YES = /^(y(es)?)?$/i;
+/** Only a typed y says yes: for a [y/N] question, where Enter must never grant anything. */
+const TYPED_YES = /^y(es)?$/i;
+
+/** A yes/no question of `install` on the terminal; Ctrl+C stops the install there. */
+async function askYes(question: string, yes: RegExp = ENTER_IS_YES): Promise<boolean> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    return /^(y(es)?)?$/i.test((await ask(rl, question)).trim());
+    return yes.test((await ask(rl, question)).trim());
   } catch (err) {
     return orCancelled(err, INSTALL_STOPPED);
   } finally {
@@ -437,25 +503,35 @@ async function askYes(question: string): Promise<boolean> {
 }
 
 /** Write the copy in `dir`; `done` on success, the reason on a failure (the old copy stays). */
-function writeCopy(dir: string, done: string): string {
+function writeCopy(dir: string, done: string, transport: Transport): string {
   try {
-    writeSkillCopy(dir);
+    writeSkillCopy(dir, shippedFor(transport));
     return done;
   } catch (err) {
     return `${c.red("✗")} Could not write ${displayPath(dir)}: ${(err as Error).message}`;
   }
 }
 
-/** The `Skill…` step for the copy in `dir`. */
-async function installSkillCopy(dir: string, run: SkillRun): Promise<void> {
+/** The `Skill…` step for the copy in `dir`, written for `transport`. */
+async function installSkillCopy(
+  dir: string,
+  run: SkillRun,
+  transport: Transport = DEFAULT_TRANSPORT,
+): Promise<void> {
   const shown = displayPath(dir);
-  const copy = inspectSkillCopy(dir);
+  const copy = inspectSkillCopy(dir, shippedFor(transport));
   const step = (s: string): void => log(`  Skill…       ${s}`);
   if (copy.state === "current") return step(`${c.green("✓")} Up to date in ${shown}`);
   if (copy.state === "missing")
-    return step(writeCopy(dir, `${c.green("✓")} Installed into ${shown}`));
+    return step(writeCopy(dir, `${c.green("✓")} Installed into ${shown}`, transport));
   if (copy.state === "unmanaged")
     return step(`${c.yellow("Skipped")} — ${shown}: ${linkNote(dir, copy)}, left as it is`);
+  // The client changes setup: the copy is devcoach's own skill for the other one, so there is
+  // nothing of the user's to ask about.
+  if (writtenForOtherSetup(dir, transport)) {
+    const done = `${c.green("✓")} Rewritten for the ${SETUP_NAME[transport]} setup in ${shown}`;
+    return step(writeCopy(dir, done, transport));
+  }
   step(`${c.yellow("Out of date")} in ${shown}${writtenBy(copy.stamp)}`);
   for (const line of differences(copy)) log(`${UNDER}${line}`);
   const asked = !run.force && Boolean(process.stdin.isTTY);
@@ -464,24 +540,27 @@ async function installSkillCopy(dir: string, run: SkillRun): Promise<void> {
     log(`${UNDER}${c.yellow("Kept")} as it is — devcoach doctor will keep showing it out of date`);
     return;
   }
-  log(`${UNDER}${writeCopy(dir, `${c.green("✓")} Updated ${shown}`)}`);
+  log(`${UNDER}${writeCopy(dir, `${c.green("✓")} Updated ${shown}`, transport)}`);
 }
 
 /**
  * The Claude Code `Skill…` step. With a devcoach plugin enabled the plugin brings the skill:
  * a copy in ~/.claude/skills would be a second one, so it is offered for removal on a terminal.
  */
-async function installClaudeCodeSkill(run: SkillRun): Promise<void> {
+async function installClaudeCodeSkill(run: SkillRun, transport: Transport): Promise<void> {
   const settings = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
   if (!settings.ok || !pluginHooksActive(settings.data))
-    return installSkillCopy(CLAUDE_CODE_SKILL_DIR, run);
+    return installSkillCopy(CLAUDE_CODE_SKILL_DIR, run, transport);
   log(`  Skill…       ${c.yellow("Skipped")} — bundled with the devcoach plugin`);
   const copy = inspectSkillCopy(CLAUDE_CODE_SKILL_DIR);
   if (copy.state === "missing") return;
   const shown = displayPath(CLAUDE_CODE_SKILL_DIR);
+  const theirs = [...new Set(enabledDevcoachPlugins(settings.data).map(pluginNameOf))]
+    .map((name) => `${name}:devcoach`)
+    .join(" and ");
   log(
     `${UNDER}${c.yellow("→")} ${shown} is a second devcoach skill: Claude Code loads both ` +
-      "devcoach and the plugin's devcoach:devcoach",
+      `devcoach and the plugin's ${theirs}`,
   );
   if (copy.state === "unmanaged") {
     log(
@@ -503,12 +582,12 @@ async function installClaudeCodeSkill(run: SkillRun): Promise<void> {
   log(`${UNDER}${removeSkillDir(CLAUDE_CODE_SKILL_DIR)}`);
 }
 
-async function installGeminiSkill(run: SkillRun): Promise<void> {
+async function installGeminiSkill(run: SkillRun, transport: Transport): Promise<void> {
   if (geminiExtensionActive()) {
     log(`  Skill…       ${c.yellow("Skipped")} — bundled with the devcoach Gemini extension`);
     return;
   }
-  await installSkillCopy(AGENTS_SKILL_DIR, run);
+  await installSkillCopy(AGENTS_SKILL_DIR, run, transport);
 }
 
 /** True when a devcoach hook is wired for `event` in the JSON hooks file at `path`. */
@@ -518,6 +597,29 @@ function hasDevcoachHooks(path: string, event: string): boolean {
     read.ok &&
     (read.data.hooks?.[event] ?? []).some((e) => (e.hooks ?? []).some((h) => isDevcoachHook(h)))
   );
+}
+
+/** The setup one devcoach hook entry names: its flag, or the default when it carries none. */
+function transportOfHook(hook: HookCmd): Transport {
+  return transportNamedIn(hookText(hook).split(/\s+/)) ?? DEFAULT_TRANSPORT;
+}
+
+/**
+ * The setup a client is wired with: what its devcoach hook entries say, in the JSON hooks file
+ * at `path`. Null when it has none (never installed there, or a plugin / extension brings the
+ * hooks). The hooks are the one record of it — nothing else is stored.
+ */
+function wiredTransport(path: string): Transport | null {
+  const read = readJsonFile<HooksFile>(path);
+  const ours = read.ok ? collectDevcoachHooks(read.data) : [];
+  if (!ours.length) return null;
+  const named = ours.map(({ cmd }) => transportOfHook(cmd));
+  return named.find((transport) => transport !== DEFAULT_TRANSPORT) ?? DEFAULT_TRANSPORT;
+}
+
+/** The setup the shared ~/.agents skill copy is read in: Gemini CLI's, else Codex CLI's. */
+function agentsTransport(): Transport {
+  return wiredTransport(GEMINI_SETTINGS) ?? wiredTransport(CODEX_HOOKS_JSON) ?? DEFAULT_TRANSPORT;
 }
 
 /** True when Gemini CLI or Codex CLI has devcoach hooks in its own config: they read ~/.agents. */
@@ -544,7 +646,10 @@ function claudePluginEnabled(): boolean {
 
 /** One-line upgrade hint for the welcome screen and `stats` — empty string when nothing to say. */
 export function skillHint(): string {
-  const claude = inspectSkillCopy(CLAUDE_CODE_SKILL_DIR);
+  const claude = inspectSkillCopy(
+    CLAUDE_CODE_SKILL_DIR,
+    shippedFor(wiredTransport(CLAUDE_CODE_SETTINGS) ?? DEFAULT_TRANSPORT),
+  );
   if ((claude.state === "current" || claude.state === "outdated") && claudePluginEnabled()) {
     return `${c.yellow("→")} Claude Code loads two devcoach skills (the plugin's and ${displayPath(CLAUDE_CODE_SKILL_DIR)}) — run ${c.bold("devcoach install --claude-code")} to remove the copy.`;
   }
@@ -553,7 +658,12 @@ export function skillHint(): string {
       hasDevcoachHooks(CLAUDE_CODE_SETTINGS, "Stop"),
     ) ||
     // Gemini and Codex read the same ~/.agents/skills copy — one hint covers both.
-    copyHint("Gemini/Codex", inspectSkillCopy(AGENTS_SKILL_DIR), agentsSkillFix(), agentsSkillWired)
+    copyHint(
+      "Gemini/Codex",
+      inspectSkillCopy(AGENTS_SKILL_DIR, shippedFor(agentsTransport())),
+      agentsSkillFix(),
+      agentsSkillWired,
+    )
   );
 }
 
@@ -577,6 +687,229 @@ export interface InstallOpts {
   codex: boolean;
   force: boolean;
   skipHook: boolean;
+  /** `--transport`: the setup asked for. Absent, each client keeps the one it is wired with. */
+  transport?: Transport | null;
+  /**
+   * `--allow-api` / `--no-allow-api`: Claude Code's permission rule for `devcoach api` (the CLI
+   * setup). Absent, install asks on a terminal and adds nothing without one.
+   */
+  allowApi?: boolean | null;
+}
+
+/** The setup install gives a client: the one asked for, else the one it has, else this process's. */
+function setupFor(asked: Transport | null | undefined, hooksFile: string): Transport {
+  return asked ?? wiredTransport(hooksFile) ?? currentTransport();
+}
+
+const CLI_SETUP_NOTE = "  — CLI setup: no MCP server, the agent runs `devcoach api` in its shell";
+
+const FINDING_MARK = { ok: c.green("✓"), warn: c.yellow("→"), bad: c.red("✗") } as const;
+
+/**
+ * The `Command…` step of the CLI setup: the agent's shell must be able to run `devcoach api`.
+ * False when it could not — the client is then left exactly as it was.
+ */
+function shellCommandStep(): boolean {
+  const check = checkShellCommand(findOnPath("devcoach"));
+  check.findings.forEach((finding, i) => {
+    const said = `${FINDING_MARK[finding.level]} ${finding.text}`;
+    log(i === 0 ? `  Command…     ${said}` : `${UNDER}${said}`);
+  });
+  if (!check.ok) log(`${UNDER}Nothing was changed for this client.`);
+  return check.ok;
+}
+
+/** Gemini CLI or Codex CLI, as the other reader of the shared ~/.agents skill copy. */
+interface SkillSharer {
+  name: string;
+  hooksFile: string;
+  /** It is being set up in this very run, for the same setup. */
+  inRun: boolean;
+}
+
+/**
+ * Gemini CLI and Codex CLI read ONE skill copy, and a copy is written for one setup. Null when
+ * `transport` suits the other client too (no devcoach hooks there, the same setup, or it changes
+ * in this run); else what to tell the user — and this client is then left as it was.
+ */
+function sharedSkillConflict(transport: Transport, other: SkillSharer): string | null {
+  const theirs = wiredTransport(other.hooksFile);
+  if (other.inRun || theirs === null || theirs === transport) return null;
+  return (
+    `${c.red("✗")} ${other.name} is wired for the ${SETUP_NAME[theirs]} setup, and both read one ` +
+    `skill copy (${displayPath(AGENTS_SKILL_DIR)}), which is written for one setup. Switch both ` +
+    `in one run: ${c.bold(`devcoach install --gemini --codex --transport ${transport}`)}. ` +
+    "Nothing was changed for this client."
+  );
+}
+
+/** True when the JSON config at `path` registers an MCP server named devcoach. */
+function hasMcpEntry(path: string): boolean {
+  const read = readJsonFile<McpConfig>(path);
+  return read.ok && read.data.mcpServers?.devcoach !== undefined;
+}
+
+/**
+ * The `MCP server…` step of the CLI setup: this setup runs no server, so a registration an
+ * earlier install left goes — through the client's own CLI, else `fallback`. Nothing is run
+ * when the client's config shows none (its CLI answers "removed" either way).
+ */
+function dropMcpRegistration(registered: boolean, remove: () => string): string {
+  return registered ? remove() : `${c.green("✓")} None registered`;
+}
+
+/** True when ~/.codex/config.toml has devcoach's server table (a text scan: TOML is never parsed). */
+function codexTomlHasServer(): boolean {
+  const toml = existsSync(CODEX_CONFIG_TOML) ? readFileSync(CODEX_CONFIG_TOML, "utf8") : "";
+  return /\[mcp_servers\.devcoach\]/.test(toml);
+}
+
+// The Claude Code permission rule of the CLI setup. Claude Code asks before it runs a shell
+// command no rule allows; the skill pre-approves `devcoach api` only for the turn that loads it
+// (its `allowed-tools`), so the calls made outside one — onboarding, a cue declined at once, the
+// answer under a lesson — are asked about each time. A rule widens what the agent may do on its
+// own, so install never adds it unasked: a question on a terminal whose default is No (a grant
+// of permissions is not something Enter gives: only a typed y adds it), a flag without one.
+
+const API_RULE_COMMAND = c.bold("devcoach install --allow-api");
+const API_RULE_LATER = `add it later with ${API_RULE_COMMAND}`;
+
+/** The `Permission…` step: offer the rule, or follow `--allow-api` / `--no-allow-api`. */
+async function installApiPermission(allow: boolean | null): Promise<void> {
+  const step = (said: string): void => log(`  Permission…  ${said}`);
+  const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
+  if (!read.ok) return step(read.error);
+  const shown = displayPath(CLAUDE_CODE_SETTINGS);
+  const covering = apiPermissionIn(read.data);
+  if (covering) return step(`${c.green("✓")} Already allowed by ${covering} in ${shown}`);
+  const leftOut =
+    `${c.yellow("Left out")} — Claude Code will ask before a \`devcoach api\` call made ` +
+    `outside the skill's turn; ${API_RULE_LATER}`;
+  if (allow === false) return step(leftOut);
+  if (allow === null) {
+    step("Claude Code asks before it runs a shell command no rule allows. The skill pre-approves");
+    log(`${UNDER}\`devcoach api\` for the turn that loads it; a rule covers the other calls`);
+    log(`${UNDER}(onboarding, a cue declined at once, your answer under a lesson):`);
+    log(`${UNDER}  ${c.bold(API_PERMISSION_RULE)}  in permissions.allow of ${shown}`);
+    log(`${UNDER}It lets the agent run \`devcoach api …\` unasked — every coaching operation,`);
+    log(`${UNDER}deleting a lesson or a topic included — and no other command.`);
+    if (!process.stdin.isTTY) {
+      log(`${UNDER}${c.yellow("Not added")} (no terminal to ask) — ${API_RULE_LATER}`);
+      return;
+    }
+    if (!(await askYes(`${UNDER}Add it? [y/N] `, TYPED_YES))) {
+      log(`${UNDER}${leftOut}`);
+      return;
+    }
+  }
+  addApiPermission(read.data);
+  mkdirSync(dirname(CLAUDE_CODE_SETTINGS), { recursive: true });
+  writeFileSync(CLAUDE_CODE_SETTINGS, `${JSON.stringify(read.data, null, 2)}\n`);
+  const added = `${c.green("✓")} Added ${API_PERMISSION_RULE} to permissions.allow in ${shown}`;
+  if (allow === null) log(`${UNDER}${added}`);
+  else step(added);
+}
+
+/** Take devcoach's permission rule out of Claude Code's settings; null when it was not there. */
+function dropApiPermission(): string | null {
+  const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
+  if (!read.ok || !existsSync(CLAUDE_CODE_SETTINGS) || !removeApiPermission(read.data)) return null;
+  writeFileSync(CLAUDE_CODE_SETTINGS, `${JSON.stringify(read.data, null, 2)}\n`);
+  return (
+    `${c.green("✓")} Removed ${API_PERMISSION_RULE} from permissions.allow in ` +
+    displayPath(CLAUDE_CODE_SETTINGS)
+  );
+}
+
+/** Claude Code in the CLI setup: no server (one an earlier install left goes), hooks, skill, rule. */
+async function installClaudeCodeCli(
+  o: InstallOpts,
+  method: ServerCommand,
+  skills: SkillRun,
+): Promise<void> {
+  log(c.bold("Claude Code") + c.dim(CLI_SETUP_NOTE));
+  const settings = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
+  if (settings.ok && pluginHooksActive(settings.data)) {
+    log(
+      `  ${c.yellow("Skipped")} — the devcoach plugin is enabled: it brings its own hooks, skill ` +
+        "and way to reach devcoach. Disable it (/plugin) to use this setup.",
+    );
+    return;
+  }
+  if (!shellCommandStep()) return;
+  const config = join(homedir(), ".claude.json");
+  const dropped = dropMcpRegistration(
+    hasMcpEntry(config),
+    () =>
+      removeViaClientCli("claude", ["mcp", "remove", "--scope", "user", "devcoach"]) ||
+      removeMcpEntry(config),
+  );
+  log(`  MCP server…  ${dropped}`);
+  if (!o.skipHook) log(`  Hooks…       ${installHook(method, "cli")}`);
+  await installSkillCopy(CLAUDE_CODE_SKILL_DIR, skills, "cli");
+  await installApiPermission(o.allowApi ?? null);
+}
+
+/** Gemini CLI in the CLI setup: the same hooks with the flag, the shared skill, no server. */
+async function installGeminiCli(o: InstallOpts, skills: SkillRun): Promise<void> {
+  log(c.bold("Gemini CLI (beta)") + c.dim(CLI_SETUP_NOTE));
+  if (geminiExtensionActive()) {
+    log(
+      `  ${c.yellow("Skipped")} — the devcoach Gemini extension is installed: it brings its own ` +
+        "hooks, skill and MCP server. Remove it (gemini extensions uninstall devcoach) to use " +
+        "this setup.",
+    );
+    return;
+  }
+  const conflict = sharedSkillConflict("cli", {
+    name: "Codex CLI",
+    hooksFile: CODEX_HOOKS_JSON,
+    inRun: o.codex,
+  });
+  if (conflict) return log(`  ${conflict}`);
+  if (!shellCommandStep()) return;
+  const dropped = dropMcpRegistration(
+    hasMcpEntry(GEMINI_SETTINGS),
+    () =>
+      removeViaClientCli("gemini", ["mcp", "remove", "-s", "user", "devcoach"]) ||
+      removeMcpEntry(GEMINI_SETTINGS),
+  );
+  log(`  MCP server…  ${dropped}`);
+  if (!o.skipHook) log(`  Hooks…       ${installGeminiHook("cli")}`);
+  await installSkillCopy(AGENTS_SKILL_DIR, skills, "cli");
+  log(
+    `  ${c.yellow("→")} Gemini CLI asks before it runs a shell command: allow \`devcoach api\` ` +
+      "when it does.",
+  );
+}
+
+/** Codex CLI in the CLI setup: hooks.json and the shared skill — and no TOML to write by hand. */
+async function installCodexCli(o: InstallOpts, skills: SkillRun): Promise<void> {
+  log(c.bold("Codex CLI (beta)") + c.dim(CLI_SETUP_NOTE));
+  const conflict = sharedSkillConflict("cli", {
+    name: "Gemini CLI",
+    hooksFile: GEMINI_SETTINGS,
+    inRun: o.gemini,
+  });
+  if (conflict) return log(`  ${conflict}`);
+  if (!shellCommandStep()) return;
+  // devcoach never writes Codex's TOML, so it never edits it either: without the codex CLI the
+  // table an MCP install had the user add is theirs to delete.
+  const dropped = dropMcpRegistration(
+    codexTomlHasServer(),
+    () =>
+      removeViaClientCli("codex", ["mcp", "remove", "devcoach"]) ||
+      `${c.yellow("Manual step")} — codex CLI not found. Delete the [mcp_servers.devcoach] table from ${CODEX_CONFIG_TOML}`,
+  );
+  log(`  MCP server…  ${dropped}`);
+  if (!o.skipHook)
+    log(`  Hooks…       ${upsertOwnedHooks(CODEX_HOOKS_JSON, desiredCodexHooks("cli"))}`);
+  await installSkillCopy(AGENTS_SKILL_DIR, skills, "cli");
+  log(`  ${c.yellow("→")} Codex asks once to trust new hooks — approve devcoach on the next run.`);
+  log(
+    `  ${c.yellow("→")} Codex asks before it runs a shell command it has no rule for: allow ` +
+      "`devcoach api` when it does.",
+  );
 }
 
 export async function cmdInstall(o: InstallOpts): Promise<void> {
@@ -584,17 +917,33 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
   // targets (--gemini, --codex) are opt-in and can be combined with any other flag.
   const anyExplicit = o.claudeCode || o.claudeDesktop || o.gemini || o.codex;
   const doCode = o.claudeCode || !anyExplicit;
-  const doDesktop = o.claudeDesktop || !anyExplicit;
+  const codeSetup = setupFor(o.transport, CLAUDE_CODE_SETTINGS);
+  const geminiSetup = setupFor(o.transport, GEMINI_SETTINGS);
+  const codexSetup = setupFor(o.transport, CODEX_HOOKS_JSON);
+  // Claude Desktop's chat has no shell and no hooks: an MCP server is its only way to devcoach,
+  // so a bare install includes it only beside a Claude Code that is set up that way too.
+  const doDesktop = o.claudeDesktop ? o.transport !== "cli" : !anyExplicit && codeSetup === "mcp";
+  const viaServer =
+    doDesktop ||
+    (doCode && codeSetup === "mcp") ||
+    (o.gemini && geminiSetup === "mcp") ||
+    (o.codex && codexSetup === "mcp");
   const method = detectInstallMethod();
   const m = { command: method.command, args: method.args };
   const skills: SkillRun = { force: o.force, declined: new Set() };
   let needsRestart = false;
 
-  log(c.bold("Setting up devcoach") + c.dim(`  (${m.command} ${m.args.join(" ")})`));
+  log(
+    c.bold("Setting up devcoach") +
+      c.dim(viaServer ? `  (${m.command} ${m.args.join(" ")})` : "  (CLI setup: no MCP server)"),
+  );
   if (method.note) log(c.yellow(`  ${method.note}`));
   log();
 
-  if (doCode) {
+  if (doCode && codeSetup === "cli") {
+    await installClaudeCodeCli(o, method, skills);
+    log();
+  } else if (doCode) {
     log(c.bold("Claude Code"));
     // "user" scope = all projects — matches the user-level Stop hooks (~/.claude/settings.json).
     let msg = installViaClaudeCli("user", o.force);
@@ -604,8 +953,16 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
       needsRestart = true;
     }
     log(`  MCP server…  ${msg}`);
-    if (!o.skipHook) log(`  Hooks…       ${installHook(method)}`);
-    await installClaudeCodeSkill(skills);
+    if (!o.skipHook) log(`  Hooks…       ${installHook(method, "mcp")}`);
+    await installClaudeCodeSkill(skills, "mcp");
+    // Back from the CLI setup: the rule that let the agent run `devcoach api` unasked goes too.
+    const dropped = dropApiPermission();
+    if (dropped) log(`  Permission…  ${dropped}`);
+    else if (o.allowApi)
+      log(
+        `  Permission…  ${c.yellow("Skipped")} — --allow-api belongs to the CLI setup ` +
+          `(${c.bold("devcoach install --transport cli --allow-api")})`,
+      );
     log();
   }
 
@@ -626,45 +983,75 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
       needsRestart = true;
     }
     log();
-  }
-
-  if (o.gemini) {
-    log(c.bold("Gemini CLI (beta)"));
-    let msg = installViaClientCli(
-      "gemini",
-      ["mcp", "add", "-s", "user", "devcoach", m.command, ...m.args],
-      o.force ? ["mcp", "remove", "-s", "user", "devcoach"] : null,
+  } else if (o.claudeDesktop) {
+    log(c.bold("Claude Desktop"));
+    log(
+      `  ${c.yellow("Skipped")} — the CLI setup is for agents with a shell. Claude Desktop's chat ` +
+        "has none: it reaches devcoach through an MCP server only " +
+        `(${c.bold("devcoach install --claude-desktop --transport mcp")}, or the extension).`,
     );
-    if (!msg) msg = installTo(GEMINI_SETTINGS, m, o.force);
-    log(`  MCP server…  ${msg}`);
-    if (!o.skipHook) log(`  Hooks…       ${installGeminiHook()}`);
-    await installGeminiSkill(skills);
     log();
   }
 
-  if (o.codex) {
-    log(c.bold("Codex CLI (beta)"));
-    let msg = installViaClientCli(
-      "codex",
-      ["mcp", "add", "devcoach", "--", m.command, ...m.args],
-      o.force ? ["mcp", "remove", "devcoach"] : null,
-    );
-    if (!msg) {
-      // Codex stores MCP servers in TOML, which devcoach deliberately does not write —
-      // hand the user the exact snippet instead of risking their config.
-      msg =
-        `${c.yellow("Manual step")} — codex CLI not found. Add to ${CODEX_CONFIG_TOML}:\n` +
-        `                 [mcp_servers.devcoach]\n` +
-        `                 command = "${m.command}"\n` +
-        `                 args = [${m.args.map((a) => `"${a}"`).join(", ")}]`;
+  if (o.gemini && geminiSetup === "cli") {
+    await installGeminiCli(o, skills);
+    log();
+  } else if (o.gemini) {
+    log(c.bold("Gemini CLI (beta)"));
+    const conflict = sharedSkillConflict("mcp", {
+      name: "Codex CLI",
+      hooksFile: CODEX_HOOKS_JSON,
+      inRun: o.codex,
+    });
+    if (conflict) log(`  ${conflict}`);
+    else {
+      let msg = installViaClientCli(
+        "gemini",
+        ["mcp", "add", "-s", "user", "devcoach", m.command, ...m.args],
+        o.force ? ["mcp", "remove", "-s", "user", "devcoach"] : null,
+      );
+      if (!msg) msg = installTo(GEMINI_SETTINGS, m, o.force);
+      log(`  MCP server…  ${msg}`);
+      if (!o.skipHook) log(`  Hooks…       ${installGeminiHook("mcp")}`);
+      await installGeminiSkill(skills, "mcp");
     }
-    log(`  MCP server…  ${msg}`);
-    if (!o.skipHook)
-      log(`  Hooks…       ${upsertOwnedHooks(CODEX_HOOKS_JSON, desiredCodexHooks())}`);
-    await installSkillCopy(AGENTS_SKILL_DIR, skills);
-    log(
-      `  ${c.yellow("→")} Codex asks once to trust new hooks — approve devcoach on the next run.`,
-    );
+    log();
+  }
+
+  if (o.codex && codexSetup === "cli") {
+    await installCodexCli(o, skills);
+    log();
+  } else if (o.codex) {
+    log(c.bold("Codex CLI (beta)"));
+    const conflict = sharedSkillConflict("mcp", {
+      name: "Gemini CLI",
+      hooksFile: GEMINI_SETTINGS,
+      inRun: o.gemini,
+    });
+    if (conflict) log(`  ${conflict}`);
+    else {
+      let msg = installViaClientCli(
+        "codex",
+        ["mcp", "add", "devcoach", "--", m.command, ...m.args],
+        o.force ? ["mcp", "remove", "devcoach"] : null,
+      );
+      if (!msg) {
+        // Codex stores MCP servers in TOML, which devcoach deliberately does not write —
+        // hand the user the exact snippet instead of risking their config.
+        msg =
+          `${c.yellow("Manual step")} — codex CLI not found. Add to ${CODEX_CONFIG_TOML}:\n` +
+          `                 [mcp_servers.devcoach]\n` +
+          `                 command = "${m.command}"\n` +
+          `                 args = [${m.args.map((a) => `"${a}"`).join(", ")}]`;
+      }
+      log(`  MCP server…  ${msg}`);
+      if (!o.skipHook)
+        log(`  Hooks…       ${upsertOwnedHooks(CODEX_HOOKS_JSON, desiredCodexHooks("mcp"))}`);
+      await installSkillCopy(AGENTS_SKILL_DIR, skills, "mcp");
+      log(
+        `  ${c.yellow("→")} Codex asks once to trust new hooks — approve devcoach on the next run.`,
+      );
+    }
     log();
   }
 
@@ -687,8 +1074,8 @@ type Reporter = {
 };
 
 /** Collect every devcoach hook entry from a JSON hooks file, keyed by event. */
-function collectDevcoachHooks(data: HooksFile): { event: string; cmd: HookCmd }[] {
-  const ours: { event: string; cmd: HookCmd }[] = [];
+function collectDevcoachHooks(data: HooksFile): OwnedHook[] {
+  const ours: OwnedHook[] = [];
   for (const [event, entries] of Object.entries(data.hooks ?? {})) {
     for (const e of entries ?? []) {
       for (const h of e.hooks ?? []) {
@@ -700,11 +1087,7 @@ function collectDevcoachHooks(data: HooksFile): { event: string; cmd: HookCmd }[
 }
 
 /** Shared per-command sanity checks (binary exists, npx warning, timeout present). */
-function checkHookCommands(
-  r: Reporter,
-  ours: { event: string; cmd: HookCmd }[],
-  fix: string,
-): void {
+function checkHookCommands(r: Reporter, ours: OwnedHook[], fix: string): void {
   for (const { cmd } of ours) {
     const text = hookText(cmd);
     const bin = cmd.args ? cmd.command : (cmd.command.split(" ")[0] ?? "");
@@ -736,6 +1119,93 @@ function asServerEntry(value: unknown): { command: string; args: string[] } | nu
 
 function report(r: Reporter, findings: Finding[]): void {
   for (const f of findings) r[f.level](f.text);
+}
+
+type OwnedHook = { event: string; cmd: HookCmd };
+
+/** True when a client's devcoach hooks put it in the CLI setup (any entry carrying the flag). */
+const inCliSetup = (ours: OwnedHook[]): boolean =>
+  ours.some(({ cmd }) => transportOfHook(cmd) === "cli");
+
+/**
+ * What doctor says of any client in the CLI setup: that it is one, whether its hook entries
+ * agree, and whether the agent's shell can run `devcoach api`. `fix` is the client's install.
+ */
+function doctorCliSetup(r: Reporter, ours: OwnedHook[], fix: string): void {
+  r.ok("CLI setup: no MCP server, the agent runs `devcoach api` in its shell");
+  if (ours.some(({ cmd }) => transportOfHook(cmd) !== "cli"))
+    r.warn(
+      `the hook entries disagree about the setup (only some carry --transport cli) — run ` +
+        `${c.bold(fix)} to rewrite them`,
+    );
+  report(r, checkShellCommand(findOnPath("devcoach")).findings);
+}
+
+/** "both setups are wired": a devcoach MCP server registered beside the CLI setup's hooks. */
+const bothWired = (where: string, remedy: string): string =>
+  `both setups are wired: a devcoach MCP server is registered too (${where}), so the agent has ` +
+  `two ways to reach devcoach — ${remedy}`;
+
+/** The project folders whose own (local-scope) Claude Code config registers a devcoach server. */
+function localMcpRegistrations(config: McpConfig): string[] {
+  const projects = (config.projects ?? {}) as Record<string, McpConfig | null | undefined>;
+  return Object.entries(projects)
+    .filter(([, project]) => asServerEntry(project?.mcpServers?.devcoach) !== null)
+    .map(([folder]) => folder);
+}
+
+/**
+ * A devcoach MCP server registered in Claude Code beside a setup that has none: user scope, and
+ * each project's own (local) scope. `remedy` is how the user-scope one goes.
+ */
+function doctorServerBesideCli(r: Reporter, remedy: string): void {
+  const config = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
+  if (config.ok && asServerEntry(config.data.mcpServers?.devcoach))
+    r.bad(bothWired("user scope, ~/.claude.json", remedy));
+  const local = config.ok ? localMcpRegistrations(config.data) : [];
+  if (local.length)
+    r.bad(
+      bothWired(
+        `for ${local.length} project${local.length === 1 ? "" : "s"}: ` +
+          `${local.slice(0, 3).map(sanitizeLine).join(", ")}${local.length > 3 ? ", …" : ""}`,
+        "in each: claude mcp remove --scope local devcoach",
+      ),
+    );
+}
+
+/** Claude Code in the CLI setup: the shell command, a server left beside it, the permission rule. */
+function doctorClaudeCodeCli(r: Reporter, ours: OwnedHook[], settings: HooksFile): void {
+  doctorCliSetup(r, ours, "devcoach install");
+  doctorServerBesideCli(
+    r,
+    `run ${c.bold("devcoach install")} to remove it (or: claude mcp remove --scope user devcoach)`,
+  );
+  const rule = apiPermissionIn(settings);
+  if (rule) r.ok(`permission rule ${rule}: Claude Code runs \`devcoach api\` without asking`);
+  else
+    r.warn(
+      "no permission rule for `devcoach api`: Claude Code asks before a call made outside the " +
+        `skill's turn — add it with ${API_RULE_COMMAND}`,
+    );
+}
+
+/**
+ * Claude Code with the plugin's CLI flavour: it has no server, so one registered beside it is
+ * the other setup; and its command has a permission rule of its own name. No `devcoach` need be
+ * on the PATH here, so the remedies name Claude Code's own commands.
+ */
+function doctorCliPlugin(r: Reporter, settings: HooksFile): void {
+  doctorServerBesideCli(r, `remove it: ${c.bold("claude mcp remove --scope user devcoach")}`);
+  const rule = apiPermissionIn(settings, CLI_PLUGIN_COMMAND);
+  if (rule)
+    r.ok(`permission rule ${rule}: Claude Code runs \`${CLI_PLUGIN_COMMAND} api\` without asking`);
+  else
+    r.warn(
+      `no permission rule for \`${CLI_PLUGIN_COMMAND} api\`: Claude Code asks before a call made ` +
+        `outside the skill's turn — answer "Yes, and don't ask again" once, or add ` +
+        `"${apiPermissionRule(CLI_PLUGIN_COMMAND)}" to permissions.allow in ` +
+        displayPath(CLAUDE_CODE_SETTINGS),
+    );
 }
 
 /** True when claude_desktop_config.json registers a server named devcoach. */
@@ -828,6 +1298,12 @@ function doctorGemini(r: Reporter): void {
       );
     checkHookCommands(r, ours, "devcoach install --gemini");
   }
+  if (!extOn && inCliSetup(ours)) {
+    doctorCliSetup(r, ours, "devcoach install --gemini");
+    if (read.data.mcpServers?.devcoach)
+      r.bad(bothWired("settings.json", `run ${c.bold("devcoach install --gemini")} to remove it`));
+    return;
+  }
   if (read.data.mcpServers?.devcoach) r.ok("MCP server registered (settings.json)");
   else
     r.warn(
@@ -860,8 +1336,18 @@ function doctorCodex(r: Reporter): void {
     r.warn("Codex runs hooks only after you trust them once — check the prompt on the next run");
   }
   // MCP config is TOML — a text scan is enough for a read-only diagnosis.
-  const toml = existsSync(CODEX_CONFIG_TOML) ? readFileSync(CODEX_CONFIG_TOML, "utf8") : "";
-  if (/\[mcp_servers\.devcoach\]/.test(toml)) r.ok("MCP server registered (config.toml)");
+  if (inCliSetup(ours)) {
+    doctorCliSetup(r, ours, "devcoach install --codex");
+    if (codexTomlHasServer())
+      r.bad(
+        bothWired(
+          "config.toml",
+          `remove it: codex mcp remove devcoach (or delete the [mcp_servers.devcoach] table)`,
+        ),
+      );
+    return;
+  }
+  if (codexTomlHasServer()) r.ok("MCP server registered (config.toml)");
   else
     r.warn(
       "MCP server not found in config.toml — it may be registered elsewhere " +
@@ -877,16 +1363,93 @@ interface PluginInstall {
   version?: unknown;
 }
 
+/** Where Claude Code installed an enabled plugin: its installed_plugins.json record, user scope first. */
+function installedPlugin(id: string): PluginInstall | undefined {
+  const read = readJsonFile<{ plugins?: Record<string, unknown> }>(CLAUDE_INSTALLED_PLUGINS);
+  const record = read.ok ? read.data.plugins?.[id] : undefined;
+  const installs = (Array.isArray(record) ? record : [record]) as (PluginInstall | undefined)[];
+  return installs.find((i) => i?.scope === "user") ?? installs[0];
+}
+
+/**
+ * The plugin's CLI flavour, told from the folder Claude Code installed: its bundle runs the hooks
+ * as commands and answers `devcoach-cli api`, the command in its bin/ folder. No server to start.
+ */
+function doctorCliPluginWiring(r: Reporter, named: string, path: unknown): void {
+  const setup = `no MCP server, the agent runs \`${CLI_PLUGIN_COMMAND} api\` in its shell`;
+  if (typeof path !== "string") {
+    r.ok(`hooks provided by the devcoach CLI plugin (${named}): ${setup}`);
+  } else if (!existsSync(join(path, "dist", "bin.js"))) {
+    r.bad(
+      `${named} has no devcoach bundle in ${displayPath(path)} (dist/bin.js) — its hooks and ` +
+        `its command cannot run. Reinstall the plugin (${c.bold("/plugin")}).`,
+    );
+  } else if (!existsSync(join(path, "bin", CLI_PLUGIN_COMMAND))) {
+    r.bad(
+      `${named} has no bin/${CLI_PLUGIN_COMMAND} in ${displayPath(path)} — the agent's shell ` +
+        `cannot find the command its skill names. Reinstall the plugin (${c.bold("/plugin")}).`,
+    );
+  } else {
+    r.ok(`${named}: its own bundle runs the hooks as commands; ${setup}`);
+  }
+}
+
+/**
+ * How an enabled devcoach plugin is wired, told from the folder Claude Code installed: its own
+ * bundle started directly with the hooks as calls on that server (3.0 and later), or the
+ * launcher of the plugins before it, which installed devcoach from npm on first use.
+ */
+function doctorPluginWiring(
+  r: Reporter,
+  plugins: string[],
+  fromPlugin: boolean,
+  fromCliPlugin: boolean,
+): void {
+  if (!plugins.length) {
+    // No enabled plugin in settings.json, yet this code runs from a plugin's folder: a session
+    // started with --plugin-dir, or a Claude Code configuration kept somewhere else.
+    if (fromCliPlugin)
+      r.ok(
+        "hooks provided by this plugin: commands on its own bundle, and no MCP server " +
+          `(the agent runs \`${CLI_PLUGIN_COMMAND} api\` in its shell)`,
+      );
+    else if (fromPlugin)
+      r.ok("hooks provided by this plugin: calls on its own MCP server (mcp_tool)");
+    return;
+  }
+  for (const id of plugins) {
+    const path = installedPlugin(id)?.installPath;
+    const version = installedPluginVersion(id);
+    const named = `${id}${version ? ` ${version}` : ""}`;
+    if (isCliPlugin(id)) {
+      doctorCliPluginWiring(r, named, path);
+    } else if (typeof path !== "string") {
+      r.ok(`hooks provided by the devcoach plugin (${named})`);
+    } else if (existsSync(join(path, "dist", "bin.js"))) {
+      r.ok(
+        `${named}: its own bundle is the server, and its hooks are calls on that server (mcp_tool)`,
+      );
+    } else if (existsSync(join(path, "scripts", "launch.mjs"))) {
+      r.warn(
+        `${named} starts devcoach through a launcher that installs it from npm on first use — ` +
+          `update the plugin (${c.bold("/plugin")}): newer ones run their own bundle`,
+      );
+    } else {
+      r.bad(
+        `${named} has no devcoach bundle in ${displayPath(path)} (dist/bin.js) — its server ` +
+          `cannot start. Reinstall the plugin (${c.bold("/plugin")}).`,
+      );
+    }
+  }
+}
+
 /**
  * The version of an enabled Claude Code plugin, read from where Claude Code installed it: the
  * `installPath` its installed_plugins.json records (user scope first), then that record. Only
  * that folder is read — the older versions Claude Code keeps in its cache are not devcoach's.
  */
 function installedPluginVersion(id: string): string | null {
-  const read = readJsonFile<{ plugins?: Record<string, unknown> }>(CLAUDE_INSTALLED_PLUGINS);
-  const record = read.ok ? read.data.plugins?.[id] : undefined;
-  const installs = (Array.isArray(record) ? record : [record]) as (PluginInstall | undefined)[];
-  const install = installs.find((i) => i?.scope === "user") ?? installs[0];
+  const install = installedPlugin(id);
   if (typeof install?.installPath !== "string") return null;
   const manifest = readJsonFile<{ version?: unknown }>(
     join(install.installPath, ".claude-plugin", "plugin.json"),
@@ -907,9 +1470,26 @@ interface SkillLine {
   details?: string[];
 }
 
-/** A copy devcoach manages; null when there is nothing to say (missing, its client not wired). */
-function copyLine(dir: string, copy: SkillCopy, fix: string, wired: boolean): SkillLine | null {
+/**
+ * A copy devcoach manages, read against the skill of the setup its client is wired with; null
+ * when there is nothing to say (missing, its client not wired).
+ */
+function copyLine(
+  dir: string,
+  transport: Transport,
+  fix: string,
+  wired: boolean,
+): SkillLine | null {
   const shown = displayPath(dir);
+  const copy = inspectSkillCopy(dir, shippedFor(transport));
+  if (copy.state === "outdated" && writtenForOtherSetup(dir, transport)) {
+    return {
+      mark: "warn",
+      text:
+        `${shown}: written for the ${SETUP_NAME[otherTransport(transport)]} setup, and its client ` +
+        `is wired for the ${SETUP_NAME[transport]} one — run ${c.bold(fix)}`,
+    };
+  }
   switch (copy.state) {
     case "missing":
       return wired ? { mark: "warn", text: `${shown}: not installed — run ${c.bold(fix)}` } : null;
@@ -929,18 +1509,36 @@ function copyLine(dir: string, copy: SkillCopy, fix: string, wired: boolean): Sk
   }
 }
 
+/** Gemini CLI and Codex CLI wired for different setups: their one skill copy suits one of them. */
+function sharedSkillDisagreement(): SkillLine | null {
+  const gemini = wiredTransport(GEMINI_SETTINGS);
+  const codex = wiredTransport(CODEX_HOOKS_JSON);
+  if (gemini === null || codex === null || gemini === codex) return null;
+  return {
+    mark: "warn",
+    text:
+      `Gemini CLI is wired for the ${SETUP_NAME[gemini]} setup and Codex CLI for the ` +
+      `${SETUP_NAME[codex]} one, and both read ${displayPath(AGENTS_SKILL_DIR)} — run ` +
+      c.bold(`devcoach install --gemini --codex --transport ${gemini}`),
+  };
+}
+
 /** The Claude Code copy beside an enabled devcoach plugin: Claude Code loads both skills. */
-function secondSkillLine(copy: Exclude<SkillCopy, { state: "missing" }>): SkillLine {
+function secondSkillLine(
+  copy: Exclude<SkillCopy, { state: "missing" }>,
+  plugins: string[],
+): SkillLine {
+  const theirs = [...new Set(plugins.map((id) => `${pluginNameOf(id)}:devcoach`))].join(" and ");
   const shown = displayPath(CLAUDE_CODE_SKILL_DIR);
   const remedy =
     copy.state === "unmanaged"
       ? `${linkNote(CLAUDE_CODE_SKILL_DIR, copy)}: remove the link`
-      : `run ${c.bold("devcoach install --claude-code")} to remove the copy`;
+      : `delete that folder (with devcoach on the PATH, ${c.bold("devcoach install --claude-code")} removes it)`;
   return {
     mark: "warn",
     text:
       `two devcoach skills in Claude Code: devcoach from ${shown}` +
-      `${copy.state === "unmanaged" ? "" : writtenBy(copy.stamp)} and devcoach:devcoach from the ` +
+      `${copy.state === "unmanaged" ? "" : writtenBy(copy.stamp)} and ${theirs} from the ` +
       `plugin — ${remedy}`,
   };
 }
@@ -954,24 +1552,20 @@ function doctorSkills(r: Reporter, plugins: string[]): void {
   const claude = inspectSkillCopy(CLAUDE_CODE_SKILL_DIR);
   const lines: (SkillLine | null)[] = [
     plugins.length && claude.state !== "missing"
-      ? secondSkillLine(claude)
+      ? secondSkillLine(claude, plugins)
       : copyLine(
           CLAUDE_CODE_SKILL_DIR,
-          claude,
+          wiredTransport(CLAUDE_CODE_SETTINGS) ?? DEFAULT_TRANSPORT,
           "devcoach install",
           hasDevcoachHooks(CLAUDE_CODE_SETTINGS, "Stop"),
         ),
-    copyLine(
-      AGENTS_SKILL_DIR,
-      inspectSkillCopy(AGENTS_SKILL_DIR),
-      agentsSkillFix(),
-      agentsSkillWired(),
-    ),
+    sharedSkillDisagreement(),
+    copyLine(AGENTS_SKILL_DIR, agentsTransport(), agentsSkillFix(), agentsSkillWired()),
     ...plugins.map((plugin): SkillLine => {
       const version = installedPluginVersion(plugin);
       return {
         mark: "info",
-        text: `devcoach:devcoach — the plugin's skill (${plugin}${version ? ` ${version}` : ""}), updated with the plugin`,
+        text: `${pluginNameOf(plugin)}:devcoach — the plugin's skill (${plugin}${version ? ` ${version}` : ""}), updated with the plugin`,
       };
     }),
   ];
@@ -1017,32 +1611,46 @@ export function cmdDoctor(): void {
   if (nodeMajor >= 24) ok(`Node ${process.versions.node} via ${runtime.nodeManager} (≥ 24)`);
   else bad(`Node ${process.versions.node} — devcoach needs Node ≥ 24 (embedded node:sqlite)`);
   ok(`this devcoach: ${describeWhere(runtime.where)} (${runtime.entry})`);
-  // Set by the plugin / extension launcher (assets/launcher/launch.mjs): which host started this
-  // process and where its pinned runtime lives. Reaching this line at all means it loaded.
-  if (process.env.DEVCOACH_LAUNCHER) ok(`Runtime: ${process.env.DEVCOACH_LAUNCHER}`);
 
   log(c.bold("\nClaude Code wiring"));
   const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
   if (!read.ok) {
     bad(`${CLAUDE_CODE_SETTINGS} is not valid JSON — hooks cannot run`);
   } else {
-    const pluginOn = pluginHooksActive(read.data);
+    // The plugin is on when settings.json enables one, or when this very code runs from a
+    // plugin's folder (a --plugin-dir session, a configuration kept outside ~/.claude).
+    const fromPlugin = runtime.where.channel === "claude-plugin";
+    // …and that plugin is the flavour with no server when it carries that flavour's command.
+    const fromCliPlugin = fromPlugin && existsSync(join(runtime.entry, "bin", CLI_PLUGIN_COMMAND));
+    const pluginOn = pluginHooksActive(read.data) || fromPlugin;
     const ours = collectDevcoachHooks(read.data);
     const plugins = enabledDevcoachPlugins(read.data);
+    // Only the CLI flavour is on: no server is expected, and one registered is the other setup.
+    const cliPluginOnly = plugins.length ? plugins.every(isCliPlugin) : fromCliPlugin;
     if (plugins.length > 1) {
-      // Release + beta channel both on: each ships the Stop hooks, so every stop counts twice.
+      // Release + beta channel both on, or both flavours: each ships the pacing hooks, so every
+      // stop counts twice — and with both flavours the agent is also told two ways to call.
+      const bothFlavours = plugins.some(isCliPlugin) && !plugins.every(isCliPlugin);
       bad(
         `${plugins.length} devcoach plugins enabled (${plugins.join(", ")}) — their hooks fire ` +
-          "twice and interactions are double-counted. Keep one enabled (/plugin).",
+          "twice and interactions are double-counted. " +
+          (bothFlavours
+            ? "They are the two setups at once (one starts an MCP server, the other has the " +
+              "agent run commands), so the agent is told two ways to reach devcoach. "
+            : "") +
+          "Keep one enabled (/plugin).",
       );
     }
     if (pluginOn && ours.length) {
       bad(
         "devcoach hooks are registered TWICE (plugin + settings.json) — interactions are " +
-          "double-counted. Disable the plugin or remove the settings.json entries.",
+          `double-counted. Keep the plugin and remove the ${ours.length} devcoach ` +
+          `${ours.length === 1 ? "entry" : "entries"} under "hooks" in ${displayPath(CLAUDE_CODE_SETTINGS)} ` +
+          `(${[...new Set(ours.map((o) => o.event))].join(", ")}), or disable the plugin.`,
       );
+      doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
     } else if (pluginOn) {
-      ok("hooks provided by the devcoach plugin");
+      doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
     } else if (!ours.length) {
       bad(`no devcoach hooks in ${CLAUDE_CODE_SETTINGS} — run ${c.bold("devcoach install")}`);
     } else {
@@ -1070,7 +1678,18 @@ export function cmdDoctor(): void {
 
     const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
     const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
-    if (codeEntry) {
+    if (pluginOn && cliPluginOnly) {
+      doctorCliPlugin(r, read.data);
+    } else if (codeEntry && pluginOn) {
+      // The plugin brings its own server: a plain entry beside it is a second devcoach, and
+      // the model is offered every tool twice.
+      bad(
+        `devcoach is registered TWICE as an MCP server (the plugin's own + "devcoach" in ` +
+          `~/.claude.json) — every tool is offered twice. Remove the entry: ${c.bold("claude mcp remove devcoach")}`,
+      );
+    } else if (!pluginOn && inCliSetup(ours)) {
+      doctorClaudeCodeCli(r, ours, read.data);
+    } else if (codeEntry) {
       ok("MCP server registered (user scope)");
       report(r, checkServerCommand(codeEntry, { pathSource: "this shell's PATH" }));
     } else if (!pluginOn)
@@ -1147,6 +1766,22 @@ export function cmdDoctor(): void {
     bad(`database check failed: ${err}`);
   }
   log();
+}
+
+/**
+ * The doctor's lines as it would print them, kept instead of printed: the same run, for a caller
+ * that is not a terminal (the get_diagnostics operation, through `cli/diagnostics.ts`).
+ */
+export function doctorLines(): string[] {
+  const lines: string[] = [];
+  const toConsole = write;
+  write = (line) => lines.push(...line.split("\n"));
+  try {
+    cmdDoctor();
+  } finally {
+    write = toConsole;
+  }
+  return lines;
 }
 
 // ── Uninstall ────────────────────────────────────────────────────────────────
@@ -1254,10 +1889,16 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
   if (doCode) {
     log(c.bold("Claude Code"));
     const settings = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
-    if (settings.ok && pluginHooksActive(settings.data)) {
+    const plugins = settings.ok ? enabledDevcoachPlugins(settings.data) : [];
+    if (plugins.length) {
+      // What a plugin brought leaves with the plugin: name it as Claude Code knows it.
+      const names = [...new Set(plugins.map(pluginNameOf))];
+      const brought = plugins.every(isCliPlugin)
+        ? "hooks and skill"
+        : "hooks, skill and MCP server";
       log(
-        `  ${c.yellow("→")} The devcoach plugin is enabled — its hooks, skill and MCP server go away with ` +
-          "/plugin uninstall devcoach; only user-level entries are removed here.",
+        `  ${c.yellow("→")} The devcoach plugin is enabled — its ${brought} go away with ` +
+          `${names.map((name) => `/plugin uninstall ${name}`).join(" and ")}; only user-level entries are removed here.`,
       );
     }
     let msg = removeViaClientCli("claude", ["mcp", "remove", "--scope", "user", "devcoach"]);
@@ -1265,6 +1906,9 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
     log(`  MCP server…  ${msg}`);
     log(`  Hooks…       ${removeOwnedHooks(CLAUDE_CODE_SETTINGS)}`);
     log(`  Skill…       ${removeSkillDir(CLAUDE_CODE_SKILL_DIR)}`);
+    // The CLI setup's rule, when install added it: what let the agent run `devcoach api` unasked.
+    const dropped = dropApiPermission();
+    if (dropped) log(`  Permission…  ${dropped}`);
     log();
   }
 
@@ -1291,10 +1935,14 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
 
   if (doCodex) {
     log(c.bold("Codex CLI (beta)"));
+    // The CLI setup never had the user write a server table: say "not registered" when none is there.
+    const neverRegistered = wiredTransport(CODEX_HOOKS_JSON) === "cli" && !codexTomlHasServer();
     let msg = removeViaClientCli("codex", ["mcp", "remove", "devcoach"]);
     if (!msg) {
       // devcoach never writes Codex's TOML, so it never edits it either.
-      msg = `${c.yellow("Manual step")} — codex CLI not found. Delete the [mcp_servers.devcoach] table from ${CODEX_CONFIG_TOML}`;
+      msg = neverRegistered
+        ? `${c.yellow("Not registered")} in ${CODEX_CONFIG_TOML}`
+        : `${c.yellow("Manual step")} — codex CLI not found. Delete the [mcp_servers.devcoach] table from ${CODEX_CONFIG_TOML}`;
     }
     log(`  MCP server…  ${msg}`);
     log(`  Hooks…       ${removeOwnedHooks(CODEX_HOOKS_JSON)}`);

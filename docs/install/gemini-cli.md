@@ -12,8 +12,6 @@ import cli from "@site/src/data/cli-output.json";
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-export const extensionNoNpm = "devcoach extension: the devcoach runtime is not available.\n  reason:   `npm` was not found on the PATH this session uses. Install Node with npm (e.g. `brew install node`), then restart.\n  node:     24.22.3 (needs ≥ 24) — ~/.nvm/versions/node/v24.22.3/bin/node\n  npm:      not found on PATH\n  pinned:   devcoach 2.7.1\n  runtime:  ~/.devcoach/gemini-ext/runtime/2.7.1 (not installed)\n  log:      ~/.devcoach/gemini-ext/install.log\n  last lines of the log:\n    [2026-11-22T02:28:15.572Z] npm install devcoach@2.7.1";
-
 # Gemini CLI (beta)
 
 ## What you get here
@@ -49,7 +47,7 @@ Every agent on this computer shares your profile and lessons in `~/.devcoach/`
 - **Node.js 24 or newer** on the PATH your agent uses (`node --version`). Homebrew, Scoop and the
   Windows installer install it for you.
 - **devcoach installed** ([Homebrew](./homebrew.md), [npm](./npx.md), [Windows](./windows.md)), or npm
-  and the network for npx or the extension.
+  and the network for npx. The [extension](#or-the-gemini-extension) holds its own devcoach.
 - **A Gemini CLI with hooks and skills.** This page was checked with Gemini CLI 0.70.0, where hooks
   are on by default.
 - **macOS or Linux.** This integration is in beta, and on Windows its hooks are untested.
@@ -71,8 +69,8 @@ is cued.
 
 | | Install command | Extension |
 |---|---|---|
-| npm on the first run | Not with devcoach installed; npx needs it | Yes: the first start downloads devcoach |
-| Offline afterwards | Yes with devcoach installed; through npx, no lesson is cued ([why](#install)) | Yes |
+| npm and the network to start | Not with devcoach installed; npx needs both | No: the extension holds devcoach itself |
+| Offline | Yes with devcoach installed; through npx, no lesson is cued ([why](#install)) | Yes |
 | Updates | Upgrade devcoach, run the install again | The next release's zip, then `gemini extensions update` |
 | The `devcoach` command | Yes, with devcoach installed | No: `npx -y devcoach …` |
 | Remove with | `devcoach uninstall --gemini` | `gemini extensions uninstall devcoach` |
@@ -117,17 +115,16 @@ the red ✗ included. Through npx, each hook adds a `hook runs via npx` line: th
 </TabItem>
 <TabItem value="extension" label="Extension">
 
-The extension adds no `devcoach` command; ask its [launcher](#what-it-set-up) instead (macOS or
-Linux):
+The extension adds no `devcoach` command; run its own devcoach instead (macOS or Linux):
 
 ```bash
-node ~/.gemini/extensions/devcoach/scripts/launch.mjs doctor
+node ~/.gemini/extensions/devcoach/dist/bin.js doctor
 ```
 
 <Terminal
-  command="node …/scripts/launch.mjs doctor"
+  command="node …/dist/bin.js doctor"
   output={cli.doctorExtension}
-  caption={<>Runtime names the extension's own copy of devcoach. The server comes from the extension, so the line about <code>settings.json</code> is expected.</>}
+  caption={<>The extension's own devcoach. The server comes from the extension, so the line about <code>settings.json</code> is expected.</>}
 />
 
 Read the **Gemini CLI wiring** section. `devcoach doctor` always checks Claude Code first. If you
@@ -200,18 +197,15 @@ turn counts, planning included.
   items={[
     { name: "devcoach-gemini/", note: "the unzipped release: keep it for updates" },
     { name: ".gemini/extensions/devcoach/", note: "Gemini's copy of the extension", children: [
-      { name: "gemini-extension.json", note: "starts the MCP server through the launcher" },
-      { name: "hooks/hooks.json", note: "the AfterAgent and BeforeAgent hooks, same launcher" },
+      { name: "gemini-extension.json", note: "starts the MCP server: node dist/bin.js mcp" },
+      { name: "hooks/hooks.json", note: "the AfterAgent and BeforeAgent hooks: two commands that run dist/bin.js" },
       { name: "skills/devcoach/", note: "the devcoach skill and its references" },
-      { name: "scripts/launch.mjs", note: "the launcher: installs devcoach once, then runs it" },
-      { name: "package.json", note: "pins the devcoach version it installs" },
+      { name: "dist/bin.js", note: "devcoach itself, in one file" },
+      { name: "assets/", note: "what devcoach reads when it runs: the dashboard's files, the skill" },
     ] },
-    { name: ".devcoach/", note: "your lessons too, once you onboard", children: [
-      { name: "gemini-ext/runtime/<version>/", note: "devcoach itself, pinned, downloaded from npm on the first start" },
-      { name: "gemini-ext/install.log", note: "npm's output from that download" },
-    ] },
+    { name: ".devcoach/", note: "your lessons, profile, notebook and courses: created at onboarding, shared with every agent" },
   ]}
-  caption={<>After <code>gemini extensions install</code> and a first start.</>}
+  caption={<>After <code>gemini extensions install</code>. Nothing is installed or downloaded when the extension runs.</>}
 />
 
 </TabItem>
@@ -247,8 +241,7 @@ gemini extensions update devcoach
 ```
 
 Gemini compares the folder's version with the installed one, shows the same consent as at install,
-and reports both versions. The next start downloads the new devcoach from npm once and removes the
-old copy.
+and reports both versions.
 
 </TabItem>
 </Tabs>
@@ -272,11 +265,11 @@ It removes the server and the hooks from `~/.gemini/settings.json`. The devcoach
 
 ```bash
 gemini extensions uninstall devcoach
-rm -rf ~/.devcoach/gemini-ext        # the extension's downloaded copy of devcoach
 ```
 
-Gemini removes its copy of the extension. The downloaded devcoach stays in `~/.devcoach/gemini-ext/`
-until you delete it; your lessons are not in that folder.
+Gemini removes its copy of the extension, devcoach included. A folder `~/.devcoach/gemini-ext/` was
+left by an earlier extension, which downloaded devcoach there: it is no longer used and you can
+delete it; your lessons are not in it.
 
 </TabItem>
 </Tabs>
@@ -290,16 +283,10 @@ Back up with `devcoach backup` if you might come back.
 | What you see | What to do |
 |---|---|
 | `gemini mcp list`: *MCP servers are configured but disabled because this folder is untrusted.* | Gemini connects no MCP server in a folder it does not trust, user-level ones included. Trust the folder when Gemini asks, or with `/permissions trust` |
-| No lessons, and devcoach shows **Disconnected** in `gemini mcp list` in a trusted folder (extension) | The extension's launcher could not start devcoach, and its hooks fail silently. The [launcher's check](#check-it-worked) prints why (below) |
+| No lessons, and devcoach shows **Disconnected** in `gemini mcp list` in a trusted folder (extension) | Gemini could not start the extension's devcoach, and its hooks cue nothing. The usual cause is no Node 24 or newer on the PATH Gemini was started with: the [terminal check](#check-it-worked) names the Node it finds |
 | `/hooks list` shows no devcoach hooks | Check that `hooksConfig.enabled` is not `false` in Gemini's `settings.json`, then restart Gemini |
 | `devcoach doctor`: *devcoach hooks are registered TWICE (extension + settings.json)* | Both routes are wired and every turn counts twice. Keep one: `devcoach uninstall --gemini` |
 | `devcoach doctor`: *hook runs via npx* | Expected through npx. Install devcoach, then run `devcoach install --gemini` again |
-
-<Terminal
-  command="node …/scripts/launch.mjs doctor"
-  output={extensionNoNpm}
-  caption="The extension's first start with no npm on the PATH. The other reasons it gives: Node older than 24, or no network for the download."
-/>
 
 **Beta.** The coaching engine is the one Claude Code uses; the wiring for this agent is newer, and
 untested on Windows. Please report anything odd on

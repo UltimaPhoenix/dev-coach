@@ -1,5 +1,5 @@
 ---
-description: The 25 tools, 11 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
+description: The 31 tools, 11 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
 ---
 
 import { Card, Cards } from "@site/src/components/Cards";
@@ -14,8 +14,8 @@ devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach
 [Model Context Protocol](https://modelcontextprotocol.io).
 
 <Cards columns={3}>
-  <Card title="25 tools" label="Actions" to="#tools-25">
-    Lessons, feedback and the knowledge map, onboarding, sharing, courses and the dashboard.
+  <Card title="31 tools" label="Actions" to="#tools-31">
+    Lessons, feedback and the knowledge map, onboarding, sharing, courses, the dashboard, backups and the diagnosis.
   </Card>
   <Card title="11 resources" label="Read-only data" to="#resources-11">
     From the pre-lesson briefing to a single lesson. JSON, except the notebook (markdown).
@@ -25,7 +25,7 @@ devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach
   </Card>
 </Cards>
 
-## Tools (25)
+## Tools (31)
 
 Each tool declares a title and MCP annotations and checks its arguments with a Zod schema. A result
 that is an object also comes back as `structuredContent`; `get_lessons` returns its list as JSON text.
@@ -47,7 +47,8 @@ The tag under each tool name below is the annotation the tool declares to your c
 
 - <Tag kind="calm">read-only</Tag> changes nothing.
 - <Tag>write</Tag> changes devcoach's data, or starts or stops the dashboard.
-- <Tag kind="warn">destructive</Tag> deletes data; `complete_onboarding` replaces the whole knowledge map.
+- <Tag kind="warn">destructive</Tag> deletes data; `complete_onboarding` replaces the whole knowledge
+  map, and `restore_backup` your settings and your notebook.
 - <Tag>· open-world</Tag> reaches outside devcoach's database: a web address for `import_lesson`,
   the dashboard process on `127.0.0.1` for `open_ui` and `stop_ui`.
 
@@ -62,7 +63,7 @@ and what it returns.
 |---|---|---|
 | [`log_lesson`](#log_lesson) | Save a delivered lesson | write |
 | [`skip_lesson`](#skip_lesson) | Decline a lesson cue, with a reason | write |
-| [`get_lessons`](#get_lessons) | Query lesson history, newest first, with filters | *read-only* |
+| [`get_lessons`](#get_lessons) | Query lesson history, newest first, with filters, or fetch one lesson by id | *read-only* |
 | [`star_lesson`](#star_lesson) | Star or unstar a lesson | write |
 | [`delete_lesson`](#delete_lesson) | Permanently delete a lesson | **destructive** |
 
@@ -92,6 +93,7 @@ and what it returns.
 | [`get_briefing`](#get_briefing) | Everything the skill reads before a lesson, in one call | *read-only* |
 | [`get_onboarding`](#get_onboarding) | What onboarding needs: status, detected stack and next step | *read-only* |
 | [`get_profile`](#get_profile) | The knowledge map: topics, confidence and groups | *read-only* |
+| [`get_stats`](#get_stats) | Lesson counts, the weakest and strongest topics, the rate limit | *read-only* |
 | [`preview_deep_scan`](#preview_deep_scan) | Metadata-only pre-check for Automatic (Deep) onboarding | *read-only* |
 | [`complete_onboarding`](#complete_onboarding) | Replace the whole knowledge map with new topics and groups | **destructive** |
 
@@ -130,8 +132,27 @@ and what it returns.
 | [`open_ui`](#open_ui) | Start the web dashboard in the background | write · open-world |
 | [`stop_ui`](#stop_ui) | Stop the dashboard, whoever started it | write · open-world |
 | [`update_settings`](#update_settings) | Set one setting by key | write |
+| [`get_settings`](#get_settings) | The ten settings as they are now | *read-only* |
 
 </RefTable>
+
+### Backup, diagnosis and the skill
+
+<RefTable>
+
+| Tool | Purpose | Annotation |
+|---|---|---|
+| [`export_backup`](#export_backup) | Write a backup zip at a path you name | write |
+| [`restore_backup`](#restore_backup) | Restore your data from a backup zip | **destructive** |
+| [`get_diagnostics`](#get_diagnostics) | The report `devcoach doctor` prints | *read-only* |
+| [`get_skill`](#get_skill) | The devcoach skill, for a client with no skill folder | *read-only* |
+
+</RefTable>
+
+With the Claude Code plugin the server lists two more tools, `hook_stop` and `hook_prompt`. They
+are not for your agent: the plugin's two hooks call them
+([How it works](../how-it-works.md#coaching-loop)), and the server offers them only when it is
+started with `DEVCOACH_HOOK_TOOLS=1`, which the plugin sets.
 
 ### Tool details
 
@@ -150,7 +171,8 @@ counter.
 
 #### `get_lessons` <Tag kind="calm">read-only</Tag> {/* #get_lessons */}
 
-Query lesson history, newest first. Filters combine:
+Query lesson history, newest first. `lesson_id` fetches one lesson by its id: the list holds it
+alone, or nothing, and no other filter applies. Otherwise filters combine:
 
 - `period`: `today`, `week`, `month`, `year` (your last 1, 7, 30, 365 calendar days, today included,
   each from its local midnight), `all`
@@ -309,6 +331,11 @@ work, and every tool that writes to it fails until you update.
 
 :::
 
+#### `get_stats` <Tag kind="calm">read-only</Tag> {/* #get_stats */}
+
+The payload of `devcoach://stats` (see [Resources](#resources-11)), plus `rate_limit`: `allowed`
+and `reason`, which is `null` when a lesson is allowed now.
+
 #### `preview_deep_scan` <Tag kind="calm">read-only</Tag> {/* #preview_deep_scan */}
 
 Metadata-only pre-check for Automatic (Deep) onboarding. `months` (1–24, default 3) sets a rolling
@@ -433,6 +460,40 @@ Set one setting by key:
 `value` is always passed as a string. Returns all ten settings. `ui_theme` and `ui_home` are set on
 the dashboard.
 
+#### `get_settings` <Tag kind="calm">read-only</Tag> {/* #get_settings */}
+
+All ten settings as they are now, `ui_theme` and `ui_home` included. Same payload as
+`devcoach://settings`.
+
+#### `export_backup` <Tag>write</Tag> {/* #export_backup */}
+
+Write a [backup](data.md#backup-strategy) of your settings, knowledge map, lessons, notebook and
+courses as one zip at `path`: an absolute path that ends in `.zip`, in a folder that exists. It never
+overwrites: a path that is taken is refused. Returns the `path`, its size in `bytes`, the counts of
+`lessons` and `topics`, and whether there was a `notebook`.
+
+#### `restore_backup` <Tag kind="warn">destructive</Tag> {/* #restore_backup */}
+
+Restore from the backup zip at `path` (absolute, at most 256 MB). The backup's settings, topic
+confidences and notebook replace yours; its lessons and courses are added, and those you already have
+are skipped. Nothing is deleted ([what a restore does](data.md#backup-strategy)). Returns the counts:
+`settings`, `topics`, `groups`, `lessons`, `skipped`, `invalid`, `learning_state` and `courses`.
+
+#### `get_diagnostics` <Tag kind="calm">read-only</Tag> {/* #get_diagnostics */}
+
+The report [`devcoach doctor`](../troubleshooting.md#doctor) prints, made by the running server: the
+runtime, how each agent is wired, the database, the pacing counters and the verdict on the next stop.
+Returns the report as `text`, its `sections` (each a `title` and `lines`, a line being a `level`
+of `ok`, `warn`, `bad` or `info` and its `text`), and the counts of `problems` and `warnings`. With
+the Claude Code plugin, `/devcoach:doctor` shows it.
+
+#### `get_skill` <Tag kind="calm">read-only</Tag> {/* #get_skill */}
+
+The devcoach skill, for a client that has devcoach's tools and no skill folder to load (Claude
+Desktop, Cursor). With no argument it returns `SKILL.md`; with `file`, one of the files the skill
+names (`references/onboarding.md`, `formats/quote.md`). Returns the `file`, its `content`, the list
+of `files` and `how_to_read`. An agent that has the skill never needs it.
+
 ### When a call fails
 
 - A tool that fails returns `isError: true` with the reason. Invalid arguments come back the same way.
@@ -460,7 +521,7 @@ Every resource is JSON except `notebook`, which is markdown.
 | `devcoach://onboarding` | Same payload as [`get_onboarding`](#get_onboarding) |
 | `devcoach://profile` | Same payload as [`get_profile`](#get_profile) |
 | `devcoach://notebook` | The coaching notebook, `learning-state.md`, as markdown. Empty when there is none yet |
-| `devcoach://settings` | All ten settings (see [Configuration](configuration.md#settings)) |
+| `devcoach://settings` | All ten settings (see [Configuration](configuration.md#settings)). Same payload as [`get_settings`](#get_settings) |
 | `devcoach://rate-limit` | `allowed`, `total_lessons` (shared lessons included) and `reason` when a lesson is not allowed now (see [How pacing works](configuration.md#rate-limits)) |
 | `devcoach://stats` | `total_lessons`; `lessons_today` and `lessons_this_week` (your calendar days, as the `today` and `week` periods cut them) and `lessons_last_24h` (what the daily limit counts), all three counting your own lessons only; `imported_lessons`; and the five `weakest_topics` and five `strongest_topics` (`topic`, `confidence`) |
 | `devcoach://taught-topics` | Every `topic_id` that has a lesson, shared lessons included |
@@ -485,7 +546,8 @@ No resource read throws. On a failure:
 `devcoach_instructions` returns the devcoach skill as one user message: `assets/SKILL.md` with its five
 reference files inlined (`onboarding.md`, `calibration.md`, `review.md`, `sharing.md`, `course.md`),
 for clients that cannot load the skill from a folder. You pick it from your client's prompt list
-(Claude Code lists it as a slash command); clients do not load it on their own.
+(Claude Code lists it as a slash command); clients do not load it on their own. The
+[`get_skill`](#get_skill) tool hands an agent the skill's files one at a time, with no prompt to pick.
 
 :::note[Automatic lessons do not use this prompt]
 

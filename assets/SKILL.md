@@ -1,24 +1,20 @@
 ---
 name: devcoach
 description: >
-  Use for the user's personal learning record and coaching data managed by
-  devcoach. Trigger when: (1) the user mentions devcoach in any form — setting it
-  up, redoing onboarding, resetting topics, or reviewing/rebuilding their profile
-  or notebook; (2) the user asks about their own learning or skill level — what
-  they learned recently, their coaching log or lesson history (by period, starred,
-  or marked couldn't-follow), how good they are at a technology, lessons to revisit,
-  or whether new tech from their recent work should be tracked; (3) a devcoach
-  hook cue requests a lesson; (4) you just completed substantial technical work
-  (code, review, commit, debugging, config, queries, infra) — then evaluate
-  silently whether ONE lesson is due, even when coaching is never mentioned;
-  (5) the user wants to share a lesson with someone, or hands you a lesson they
-  were given — a `devcoach:lesson:` code, a share link, a URL, or a
-  `.devcoach.md` file — to import; (6) the user wants to be taught something
-  properly — "explain this step by step", "start a course", "teach me X from the
-  basics", `/devcoach:course` — or asks about their courses.
-  Do NOT use for ordinary development tasks on code, apps, or documents that
-  merely contain words like profile, lessons, or notebook — only when the subject
-  is the user's own coaching data.
+  The user's own learning record and coaching data in devcoach. Use when: (1)
+  the user mentions devcoach in any form (setup, onboarding, topic resets,
+  profile or notebook review/rebuild); (2) they ask about their own learning or
+  skill level: what they learned, coaching log, lesson history, starred or
+  couldn't-follow lessons, their level in a technology, new tech to track; (3) a
+  devcoach hook cue requests a lesson; (4) you just completed substantial
+  technical work (code, review, commit, debugging, config, queries, infra):
+  evaluate silently whether ONE lesson is due, even if coaching never came up;
+  (5) they want to share or import a lesson: a `devcoach:lesson:` code, share
+  link, URL or `.devcoach.md` file; (6) they want to be taught properly
+  ("explain this step by step", "start a course", "teach me X from the basics",
+  `/devcoach:course`) or ask about courses. Do NOT use for ordinary development
+  work that merely contains words like profile, lessons or notebook: only for
+  the user's own coaching data.
 ---
 
 # devcoach — Progressive Coaching
@@ -42,6 +38,14 @@ The three hard rules, before anything else:
    silently, and never call `skip_lesson` after delivering a lesson.
 
 ---
+
+## Operations
+
+This skill names devcoach's **operations** by what they do — `get_briefing`, `log_lesson`,
+`get_lessons({search: "sqlite"})` — with their arguments in parentheses. How one is called
+here, and how its answer comes back:
+
+<!-- devcoach:transport -->
 
 ## Onboarding
 
@@ -78,11 +82,8 @@ read: once it is written you hand it over, and teach it in chat only when the us
 
 ## Before delivering a lesson
 
-Call the **`get_briefing`** tool — ONE silent call returns everything below (never fetch
-the pieces one by one; each extra call is noise). Read state through tools, never through
-`devcoach://` resources: tool names resolve in every client, a resource read needs the
-server's client-specific name. Older server without `get_briefing` → read the
-`devcoach://briefing` resource instead.
+Call **`get_briefing`** — ONE silent call returns everything below (never fetch
+the pieces one by one; each extra call is noise).
 
 - `onboarding` — either flag false → onboarding first (see above)
 - `rate_limit` — `allowed: false` → skip entirely, say nothing.
@@ -155,7 +156,7 @@ Append the lesson at the bottom of the response as a card. How the card is writt
 user's choice, the `lesson_format` setting, and the briefing hands it to you:
 `lesson_format.name` and `lesson_format.instructions`. **Follow those instructions exactly.**
 They are the text of `formats/<name>.md` in this skill's directory: read that file yourself
-only when the briefing carries no instructions (an older server), and use
+only when the briefing carries no instructions (an older devcoach), and use
 `formats/quote-color.md` when it names no format at all. Never mix two formats, and never
 change format because another one would look better.
 
@@ -174,7 +175,7 @@ slug of the title), `title`, `topic_id` (the single most characterizing word —
 their own fields; `body` = the lesson exactly as the card will show it under the title — the
 prose and, when the lesson has one, its 💡 tip as the last line — as CLEAN markdown, none of
 the format's chrome (no `>` markers, no `🎓 devcoach` header, no bands), no title line. Git
-metadata is auto-detected server-side — omit it. **When it returns, write the card as the
+metadata is auto-detected by devcoach — omit it. **When it returns, write the card as the
 final message of the turn**, in the lesson format: its header, the title, then the body you
 saved, word for word. A tip appears in the card only if it is in the saved body; nothing goes
 in the card that was not saved. That final message is the only place the user ever sees the
@@ -191,7 +192,7 @@ Read the user's next message loosely: `y` / `yes` / "knew it" / ✅ → `know` �
 knew it (the only one that moves confidence, +1) · **understood** = new, and now
 clear — the level was right · **dont_know** = couldn't follow this session — no
 confidence change; the lesson is kept as a seed for a step-by-step course. Call
-`submit_feedback(id, value)` for `understood` and `dont_know` always, and for `know`
+`submit_feedback({lesson_id, feedback})` for `understood` and `dont_know` always, and for `know`
 only when confidence is below the lesson's band (within/above band → already
 calibrated, skip the call). Never call `update_knowledge` on top of feedback.
 
@@ -244,7 +245,7 @@ checkpoints, never touch the notebook.
 ## Operating notes
 
 - **From the cue (or prime) to the card: zero visible text.** Never narrate tool calls
-  or resource reads — "checking your profile…", "reading the briefing…", "calling
+  or reads — "checking your profile…", "reading the briefing…", "calling
   devcoach for taught topics…" are all forbidden. The user sees only the card.
 - Never break the flow of the main response — the lesson is always at the bottom
 - Never mention a skipped lesson, the rate limit, or the notebook

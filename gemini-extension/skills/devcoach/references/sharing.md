@@ -40,14 +40,14 @@ just starred a lesson                            →  The one offer (below)
 1. Hand `import_lesson({payload})` **exactly what the user gave you** — the code, the whole copied
    card, the link, a URL, the contents of a `.devcoach.md`, or a lessons JSON export. If they name a
    file path, read the file and pass its contents. Never retype or "clean up" a code.
-2. Reply in one line per the tool's `reply_check`:
+2. Reply in one line per its `reply_check`:
    - `inserted: 1` → title, who shared it, and that it joined the coaching log (feedback works as
      usual; it never counts against the daily limit).
    - `duplicated: 1` → "already in your log as `<id>`" — a normal outcome, not an error.
    - `topic_tracked: false` → offer to track the topic with `add_topic` (fluent use → 6–7,
      uncertain → 4–5, first encounter → 2–3); only on confirmation.
-   - `isError` → relay the message (damaged or incomplete code, too large, newer devcoach, only
-     public URLs) and suggest the fix it implies — usually "copy the whole text again".
+   - a failed call → relay its message (damaged or incomplete code, too large, newer devcoach,
+     only public URLs) and suggest the fix it implies — usually "copy the whole text again".
 3. Do not deliver a lesson in the same turn and do not add the feedback line: an import is an
    ordinary reply.
 
@@ -59,7 +59,7 @@ sender), else `get_lessons({imported: true, search: …})` — ask if 2+ match �
 the quoted `🎓 devcoach` header with topic · level, the title, then the body as stored, its 💡 tip included when it has one — **without**
 `log_lesson` and **without** the "Did that land?" line. It is already in their log, taught by
 someone else; it costs nothing on the rate limit. Record feedback only if they volunteer it
-("I knew this" → `submit_feedback(id, "know")`).
+("I knew this" → `submit_feedback({lesson_id, feedback: "know"})`).
 
 ## The one offer
 

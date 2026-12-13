@@ -12,6 +12,7 @@
       "!mcpb/build",
       "!.claude",
       "!node_modules",
+      "!tests/golden",
       "!website"
     ]
   },

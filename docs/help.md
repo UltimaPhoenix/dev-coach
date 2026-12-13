@@ -34,7 +34,7 @@ No `devcoach` command on your computer? `npx -y devcoach doctor` runs the same c
     A message that devcoach needs Node 24 or newer.
   </Card>
   <Card title={'"Stop hook error occurred"'} to="/troubleshooting#stop-hook-error">
-    Next to a lesson in Claude Code. It is harmless.
+    Next to a lesson in Claude Code. Harmless, and gone with a current devcoach.
   </Card>
   <Card title="A newer devcoach upgraded the database" to="/troubleshooting#database-newer">
     Reading works; saving is refused.

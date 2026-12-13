@@ -16,8 +16,7 @@ run-name: >-
 
 # Branching model: `develop` is the integration branch (every PR, Dependabot, screenshots);
 # `main` only ever receives release commits, fast-forwarded by the bump job, so it is always the
-# last release — which matters because the self-marketplace (`/plugin marketplace add
-# UltimaPhoenix/dev-coach`) clones the default branch. Four scenarios:
+# last release. Four scenarios:
 #  1. Push to develop / pull request → lint + typecheck + test + build + sonar + the Windows job
 #     (install.ps1 end to end); a green push to develop also publishes a canary (npm dist-tag
 #     `next` + rolling GitHub prerelease `next`)
@@ -80,11 +79,20 @@ jobs:
       # v1.0.1 shipped a plugin.json it rejects (repository as an object) and every marketplace
       # install failed; running it here, strict and against the current Claude Code, turns the
       # next schema drift into a red build instead of a broken install. Once per matrix is enough.
-      - name: Validate the Claude Code plugin + self-marketplace
+      # The plugin is validated as built (plugin/ + the self-contained bundle, dist-plugin/devcoach):
+      # that folder is what users install, and what the self-marketplace's source points at.
+      # The flavour with no MCP server (dist-plugin/devcoach-cli) is validated too, but not
+      # strictly: its command is a file in bin/, and the validator warns about every plugin that
+      # has one ("claude.ai refuses a plugin with files in its bin/ folder, though Claude Code
+      # loads it"). A schema it rejects still fails the step.
+      - name: Validate the built Claude Code plugin + self-marketplace
         if: matrix.node == '24'
         run: |
-          npx -y @anthropic-ai/claude-code@latest plugin validate plugin --strict
+          npm run plugin:build
+          npx -y @anthropic-ai/claude-code@latest plugin validate dist-plugin/devcoach --strict
           npx -y @anthropic-ai/claude-code@latest plugin validate .claude-plugin/marketplace.json --strict
+          node scripts/build-plugin.mjs --flavour cli
+          npx -y @anthropic-ai/claude-code@latest plugin validate dist-plugin/devcoach-cli
       # Hand the lcov report to the sonar job so it doesn't re-install + re-test.
       - uses: actions/upload-artifact@v7
         if: matrix.node == '24'
@@ -101,7 +109,7 @@ jobs:
   windows:
     needs: check
     runs-on: windows-latest
-    timeout-minutes: 20 # the launcher tests spawn real children; a hang must not cost 6 hours
+    timeout-minutes: 20 # some tests spawn real children; a hang must not cost 6 hours
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -254,8 +262,8 @@ jobs:
   # ── Beta channel: pin the canary in UltimaPhoenix/claude-plugins-marketplace-beta ──
   # A separate marketplace, so the plugin keeps its name: it installs as
   # devcoach@ultimaphoenix-beta with the same tools/commands/skill as the release. The entry is an
-  # `archive` source (the prerelease's plugin zip + sha256): that zip is the only artifact whose
-  # launcher pins the canary npm version. Pushes like the release-time jobs below (CI_DEVCOACH_TOKEN
+  # `archive` source (the prerelease's plugin zip + sha256): that zip holds the canary's own
+  # bundle. Pushes like the release-time jobs below (CI_DEVCOACH_TOKEN
   # in the `publishing` environment — see the comment above `homebrew`). Kept out of `prerelease`
   # because an `environment:` key would change its npm OIDC subject.
   marketplace-beta:
@@ -373,8 +381,8 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json mcpb/manifest.json server.json \
-            plugin/.claude-plugin/plugin.json plugin/skills/devcoach/SKILL.md plugin/package.json \
-            gemini-extension/gemini-extension.json gemini-extension/package.json \
+            plugin/.claude-plugin/plugin.json plugin/skills/devcoach/SKILL.md \
+            gemini-extension/gemini-extension.json \
             gemini-extension/skills/devcoach/SKILL.md \
             .claude-plugin/marketplace.json plugin/LICENSE gemini-extension/LICENSE
           # [skip ci] so neither the branch pushes nor the tag push (all made with a real
@@ -478,8 +486,9 @@ jobs:
             echo "MCPB_KEY=$RUNNER_TEMP/mcpb-key.pem"   >> "$GITHUB_ENV"
           fi
       - run: npm run mcpb:sign
-      # Claude Code plugin zip (offline-installable marketplace; vector C). build-mcpb already ran
-      # `npm run build`, and plugin:zip re-syncs the plugin before packing.
+      # Claude Code plugin zips: the plugin built around the self-contained bundle, as an
+      # offline-installable marketplace and as the plugin-root archive both marketplaces pin.
+      # plugin:zip re-syncs the plugin and bundles before packing.
       - run: npm run plugin:zip
       # Gemini CLI extension zip (beta): manifest at the archive root, installable after
       # unzip via `gemini extensions install <dir>`.
@@ -605,15 +614,19 @@ jobs:
           git push
 
   # ── Sync the devcoach entry in the plugin marketplace tap (skips when token unset) ──
+  # The entry is an `archive` source: the release's plugin zip + its sha256, as the beta entry
+  # is. The plugin holds a built bundle that no git ref contains, so the tag can no longer be
+  # the source. Hence `needs: release` (the zip must be published) on top of `publish`.
   marketplace:
-    needs: [publish, bump]
-    if: ${{ always() && needs.publish.result == 'success' }}
+    needs: [publish, release, bump]
+    if: ${{ always() && needs.publish.result == 'success' && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: publishing
       url: https://github.com/UltimaPhoenix/claude-plugins-marketplace
     env:
       HAS_TOKEN: ${{ secrets.CI_DEVCOACH_TOKEN != '' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -631,8 +644,14 @@ jobs:
           VERSION="${VERSION#v}"
           . scripts/ci/git-token-auth.sh
           git clone --depth 1 https://github.com/UltimaPhoenix/claude-plugins-marketplace.git mkt
+          # The plugin-root zip of this release: downloaded, so the URL is verified and the
+          # digest is taken from the bytes users will fetch.
+          ASSET="devcoach-plugin-archive-${VERSION}.zip"
+          gh release download "v${VERSION}" -p "$ASSET" --dir dl
+          SHA="$(sha256sum "dl/$ASSET" | cut -d' ' -f1)"
+          URL="https://github.com/UltimaPhoenix/dev-coach/releases/download/v${VERSION}/${ASSET}"
           # Surgical merge: updates only the devcoach entry, leaving other plugins untouched.
-          node scripts/update-marketplace.mjs "$VERSION" "v${VERSION}" mkt/.claude-plugin/marketplace.json
+          node scripts/update-marketplace.mjs "$VERSION" "$URL" "$SHA" mkt/.claude-plugin/marketplace.json
           cd mkt
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

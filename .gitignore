@@ -10,8 +10,6 @@ dist-standalone/
 mcpb/build/
 *.tsbuildinfo
 
-# Plugin launcher's runtime fallback data dir (real one is ${CLAUDE_PLUGIN_DATA})
-plugin/.data/
 # Written by Claude Code when it loads the plugin's hooks module from this folder
 plugin/tsconfig.json
 plugin/.claude-plugin/types/
