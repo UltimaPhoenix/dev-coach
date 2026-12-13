@@ -147,7 +147,7 @@ describe("devcoach api documents itself", () => {
     const listed = await answerApi([], noStdin);
     expect(listed.code).toBe(0);
     const lines = listed.stdout.split("\n");
-    expect(OPERATIONS).toHaveLength(31);
+    expect(OPERATIONS).toHaveLength(32);
     expect(lines.slice(0, OPERATIONS.length).map((line) => line.split(/\s+/)[0])).toEqual(
       OPERATIONS.map((operation) => operation.name),
     );

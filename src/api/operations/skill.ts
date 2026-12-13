@@ -1,7 +1,7 @@
 // The coaching skill as an operation: for an agent that has devcoach's operations and no skill
 // folder to load (a chat client with the server alone), the text of the skill on request.
 import { z } from "zod";
-import { readSkillFiles } from "../../skill";
+import { readSkillFiles, skillFilePath } from "../../skill";
 import { defineOperation, fail, ok, READ_ONLY } from "../operation";
 import { currentTransport } from "../transport";
 
@@ -14,18 +14,24 @@ export const getSkill = defineOperation({
     "The devcoach coaching skill, for an agent that has no devcoach skill to load: the rules " +
     "for delivering a lesson, onboarding, courses and sharing. Call it with no arguments for " +
     "the main instructions, then with `file` for a file those instructions name " +
-    "(references/onboarding.md, formats/quote.md, …). An agent that has the skill loads that " +
-    "and never needs this.",
+    "(references/onboarding.md, formats/quote.md, app/index.html: the app template, …). An " +
+    "agent that has the skill loads that and never needs this.",
   input: z.object({
     file: z
       .string()
-      .regex(/^(references|formats)\/[a-z-]+\.md$/, "Use a path such as references/course.md")
+      .regex(
+        /^(references|formats)\/[a-z-]+\.md$|^app\/[a-z-]+\.html$/,
+        "Use a path such as references/course.md or app/index.html",
+      )
       .nullish()
       .describe("A file the skill names, e.g. references/course.md. Omit for SKILL.md"),
   }),
   output: z.object({
     file: z.string(),
     content: z.string(),
+    // Where a file served as it is (the app template) sits on this machine: a caller with
+    // file tools copies it instead of retyping it. Null for a file written per transport.
+    path: z.string().nullable(),
     files: z.array(z.string()),
     how_to_read: z.string(),
   }),
@@ -39,10 +45,13 @@ export const getSkill = defineOperation({
     return ok({
       file: wanted.path,
       content: wanted.content,
+      path: wanted.path.startsWith("app/") ? skillFilePath(wanted.path) : null,
       files: names,
       how_to_read:
         "Follow `content` as your instructions. Where it says to read a file in this skill's " +
-        "directory, call get_skill with that file instead.",
+        "directory, call get_skill with that file instead. A file to publish or copy " +
+        "(app/index.html) is at `path`: copy it with your file tools when you have them, " +
+        "instead of retyping `content`.",
     });
   },
 });

@@ -36,6 +36,9 @@ jobs:
       # The clips and the GIF below are encoded with ffmpeg (libx264). The ubuntu-latest image no
       # longer ships it, and Playwright's own ffmpeg is a WebM-only build, so it comes from apt.
       - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      # The app's pictures (docs/usage/app.md): its template on the same demo data, in a stand-in
+      # for the Claude app.
+      - run: node scripts/app-harness.mjs --shots docs/screenshots
       # The dashboard clips the guides play (docs/clips): same fixture, encoded with ffmpeg.
       - run: node scripts/docs-clips.mjs
       # The README's demo GIF, recorded from the docs home's terminal demo.

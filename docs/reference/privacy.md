@@ -321,6 +321,22 @@ devcoach skill has the coach offer to publish it, once per course:
 - **devcoach keeps no record of it**: no link, no flag in the database. Manage or delete published
   artifacts on claude.ai.
 
+## Your own app {/* #your-own-app */}
+
+[Your own app](../usage/app.md) is an artifact in your Claude account that you install from the
+Claude desktop app. Building it is an upload, like publishing a course, and the coach says so
+before it builds anything.
+
+- **What is uploaded:** the app's page, which is code. It is private to you. It holds none of
+  your lessons, topics or courses.
+- **What stays on your computer:** your data. The app asks devcoach for it each time it opens,
+  through the Claude desktop app, and stores nothing itself. The Claude desktop app lets it call
+  only the tools its declaration lists, and those cannot delete anything.
+- **What goes to Claude:** when you ask the coach inside the app, or have it write a course,
+  your question and the lessons it looks at are sent to Claude, on your account. That happens
+  only when you press a button.
+- **What it cannot reach:** your files and your programs. The app asks for no such permission.
+
 ## A lesson someone shares with you
 
 A shared lesson is text someone else wrote, and devcoach treats it that way:

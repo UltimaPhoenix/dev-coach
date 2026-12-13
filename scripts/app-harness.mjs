@@ -1,0 +1,469 @@
+// Runs the app template (assets/app/index.html) outside Claude, against a real devcoach.
+//
+// The Claude app gives an installed artifact `window.claude`: its devcoach tools, Claude, the
+// desktop. This harness stands in for it: a page-side `window.claude` whose `mcp` forwards to a
+// real `devcoach mcp` process on demo data in a temporary home, and which allows exactly the
+// tools the skill's declaration lists (assets/references/app.md). Claude and the desktop are
+// scripted stand-ins: they exercise the page's own code, they prove nothing about the platform.
+//
+//   node scripts/app-harness.mjs                 serve it and print the address (Ctrl+C stops)
+//   node scripts/app-harness.mjs --check         drive it in a browser and assert; exit 1 on a miss
+//   node scripts/app-harness.mjs --shots <dir>   capture each view, light and dark
+//   --port <n>  (7921)    --outside  (no window.claude: a plain browser tab)
+//
+// Run after `npm run build`. --check and --shots need Playwright: `npm i --no-save playwright`,
+// or PLAYWRIGHT_MODULE=<path to its index.mjs>; PLAYWRIGHT_CHANNEL=chrome uses an installed Chrome.
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { strFromU8, unzipSync } from "fflate";
+import { bin, fixture, hasFfmpeg, restoreDemo, root, shrinkPng } from "./lib/docs-capture.mjs";
+
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(name);
+const value = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const PORT = Number(value("--port", "7921"));
+const BASE = `http://127.0.0.1:${PORT}`;
+
+// ── What the page is allowed: the skill's own declaration ───────────────────────────────────
+const reference = readFileSync(join(root, "assets", "references", "app.md"), "utf8");
+const declaration = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(reference)[1]);
+const { server: SERVER, tools: DECLARED } = declaration.mcp.servers[0];
+
+// ── A real devcoach, on demo data ───────────────────────────────────────────────────────────
+const home = mkdtempSync(join(tmpdir(), "dc-app-"));
+const env = restoreDemo(home);
+const devcoach = spawn("node", [bin, "mcp"], { env, stdio: ["pipe", "pipe", "ignore"] });
+const waiting = new Map();
+createInterface({ input: devcoach.stdout }).on("line", (line) => {
+  try {
+    const message = JSON.parse(line);
+    waiting.get(message.id)?.(message);
+    waiting.delete(message.id);
+  } catch {
+    // not a JSON-RPC line
+  }
+});
+let lastId = 0;
+const rpc = (method, params) =>
+  new Promise((resolve) => {
+    const id = ++lastId;
+    waiting.set(id, (message) =>
+      resolve(
+        message.result ?? {
+          isError: true,
+          content: [{ type: "text", text: message.error?.message ?? "error" }],
+        },
+      ),
+    );
+    devcoach.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+  });
+await rpc("initialize", {
+  protocolVersion: "2025-06-18",
+  capabilities: {},
+  clientInfo: { name: "app-harness", version: "1" },
+});
+devcoach.stdin.write(
+  `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
+);
+
+// What the scripted Claude answers with: a real course document, from the screenshot fixture.
+const demoCourse = strFromU8(
+  unzipSync(readFileSync(fixture))["courses/from-a-cache-miss-to-a-stampede/index.html"],
+);
+const demoSteps = [...demoCourse.matchAll(/<section\b[^>]*\sid="(step-\d+)"/g)].map((m) => m[1]);
+
+// ── The stand-in for window.claude, as page code ────────────────────────────────────────────
+function runtime(SERVER, DECLARED, demoCourse, demoSteps) {
+  const post = (method, params) =>
+    fetch("/rpc", { method: "POST", body: JSON.stringify({ method, params }) }).then((r) =>
+      r.json(),
+    );
+  const asResult = (answer) => {
+    const text = answer.content?.find((block) => block.type === "text")?.text;
+    if (answer.isError)
+      throw { code: "tool_error", server: SERVER, message: text ?? "tool error", result: answer };
+    let payload = answer.structuredContent;
+    if (payload === undefined && text !== undefined) {
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        payload = text;
+      }
+    }
+    return { ...answer, payload };
+  };
+  const watchers = [];
+  const calls = [];
+  window.__calls = calls;
+  const asked = [];
+  window.__asked = asked;
+  const mcp = {
+    async listTools() {
+      const { tools } = await post("tools/list");
+      return {
+        servers: [
+          {
+            server: SERVER,
+            authStatus: "connected",
+            tools: tools
+              .filter((t) => DECLARED.includes(t.name))
+              .map((t) => ({
+                name: t.name,
+                description: t.description,
+                annotations: t.annotations,
+              })),
+          },
+        ],
+      };
+    },
+    async callTool(server, tool, input) {
+      if (server !== SERVER)
+        throw { code: "server_not_connected", server, message: "no such server" };
+      if (!DECLARED.includes(tool))
+        throw { code: "not_in_manifest", server, message: `${tool} is not declared` };
+      calls.push({ tool, input });
+      return asResult(await post("tools/call", { name: tool, arguments: input ?? {} }));
+    },
+    watchTool(server, tool, input, handler) {
+      const watcher = {
+        tool,
+        live: true,
+        run: () =>
+          mcp.callTool(server, tool, input).then(
+            (result) => watcher.live && handler({ type: "data", result }),
+            (error) => watcher.live && handler({ type: "error", error }),
+          ),
+      };
+      watchers.push(watcher);
+      queueMicrotask(watcher.run);
+      return () => {
+        watcher.live = false;
+      };
+    },
+    async invalidate(_server, tool) {
+      for (const watcher of watchers)
+        if (watcher.live && (!tool || watcher.tool === tool)) watcher.run();
+    },
+  };
+
+  // A scripted Claude: it calls the page's tools as Claude would, and answers from what they return.
+  const lastUser = (input) =>
+    typeof input === "string" ? input : input.filter((turn) => turn.role === "user").at(-1).content;
+  const sample = async (input, options = {}) => {
+    asked.push({
+      input,
+      tools: (options.tools ?? []).map((tool) => tool.name),
+      modelTier: options.modelTier,
+    });
+    const question = lastUser(input);
+    let text;
+    if (typeof input === "string" && input.startsWith("Write the HTML document")) {
+      text = demoCourse;
+    } else if (
+      /course|step by step/i.test(question) &&
+      options.tools?.some((tool) => tool.name === "propose_course")
+    ) {
+      const said = await options.tools
+        .find((tool) => tool.name === "propose_course")
+        .execute({ topic: question }, { signal: options.signal });
+      text = `I opened the course form for you. ${said}`;
+    } else if (options.tools?.some((tool) => tool.name === "search_lessons")) {
+      const found = await options.tools
+        .find((tool) => tool.name === "search_lessons")
+        .execute({ query: "" }, { signal: options.signal });
+      text = `You have ${found.length} lessons. The latest is "${found[0]?.title}".`;
+    } else {
+      text = "A scripted answer.";
+    }
+    for (const size of [0.3, 0.7, 1])
+      options.onText?.({ text: text.slice(0, Math.ceil(text.length * size)), delta: "" });
+    return { text, truncated: false, modelTierApplied: options.modelTier ?? "default" };
+  };
+  sample.json = async (input) => {
+    asked.push({ input, json: true });
+    return {
+      title: "From a cache miss to a stampede, again",
+      topic_id: "caching",
+      goal: "Explain why a hot key expiring can take the origin down.",
+      prerequisites: ["cache TTL", "request concurrency"],
+      steps: demoSteps.map((_, i) => ({
+        title: `Step ${i + 1}`,
+        kind: i === demoSteps.length - 1 ? "check" : "concept",
+      })),
+    };
+  };
+  sample.limits = async () => ({ maxPromptBytes: 262144, tools: { maxCount: 16 } });
+
+  // The installed app's window: every call is recorded, nothing is drawn.
+  const desktopLog = [];
+  window.__desktop = desktopLog;
+  const record =
+    (name) =>
+    async (...values) => {
+      desktopLog.push({
+        name,
+        values: values.map((v) => (typeof v === "object" && v ? Object.keys(v) : v)),
+      });
+      return true;
+    };
+  const desktop = {
+    install: { state: async () => "installed" },
+    permissions: { state: async () => "granted", request: async () => ({ "menu-bar": "granted" }) },
+    window: { setOptions: record("window.setOptions"), show: record("window.show") },
+    app: { dock: { setIcon: record("dock.setIcon") } },
+    tray: { set: record("tray.set"), remove: record("tray.remove") },
+  };
+  const capabilities = { mcp, sample, desktop };
+  window.claude = { use: async (name) => capabilities[name] ?? null };
+}
+
+// ── The page, with the stand-in in front of its own script ──────────────────────────────────
+const template = readFileSync(join(root, "assets", "app", "index.html"), "utf8");
+const injected = `<script>(${runtime})(${[SERVER, DECLARED, demoCourse, demoSteps].map((v) => JSON.stringify(v).replaceAll("<", "\\u003c")).join(",")});</script>`;
+const page = flag("--outside")
+  ? template
+  : template.replace('<script type="module">', `${injected}\n<script type="module">`);
+const opened = [];
+
+const http = createServer(async (request, response) => {
+  if (request.method === "POST" && request.url === "/rpc") {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    const { method, params } = JSON.parse(body);
+    // open_ui would start a dashboard and a browser on this machine: answered here instead.
+    if (method === "tools/call" && params.name === "open_ui") {
+      const url = `http://localhost:7860/courses/${params.arguments.course_id}`;
+      opened.push(url);
+      const answer = { url, dashboard: "running", opened: true };
+      response.end(
+        JSON.stringify({
+          content: [{ type: "text", text: JSON.stringify(answer) }],
+          structuredContent: answer,
+        }),
+      );
+      return;
+    }
+    response.end(JSON.stringify(await rpc(method, params)));
+    return;
+  }
+  response.setHeader("content-type", "text/html; charset=utf-8");
+  response.end(page);
+});
+await new Promise((resolve) => http.listen(PORT, "127.0.0.1", resolve));
+const stop = () => {
+  http.close();
+  devcoach.kill();
+};
+
+if (!flag("--check") && !flag("--shots")) {
+  console.log(
+    `The devcoach app on demo data: ${BASE}\nAllowed tools (from references/app.md): ${DECLARED.join(", ")}`,
+  );
+  process.on("SIGINT", () => {
+    stop();
+    process.exit(0);
+  });
+} else {
+  const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+  const browser = await chromium.launch(
+    process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {},
+  );
+  let failed = 0;
+  const check = (name, ok, detail = "") => {
+    if (!ok) failed++;
+    console.log(`${ok ? "✓" : "✗"} ${name}${detail ? `: ${detail}` : ""}`);
+  };
+  const tool = async (name, input = {}) => {
+    const answer = await rpc("tools/call", { name, arguments: input });
+    return answer.structuredContent ?? JSON.parse(answer.content[0].text);
+  };
+  const tab = (view, name) => view.getByRole("tab", { name }).click();
+  try {
+    if (flag("--check")) {
+      const view = await browser.newPage({ viewport: { width: 1180, height: 820 } });
+      const errors = [];
+      view.on("pageerror", (error) => errors.push(error.message));
+      view.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+      await view.goto(BASE);
+      await view.waitForSelector(".numbers b");
+
+      const before = await tool("get_lessons", { limit: 0 });
+      check(
+        "today shows the numbers",
+        (await view.locator(".numbers b").first().textContent()) === String(before.length),
+        `${before.length} lessons`,
+      );
+      await tab(view, "Lessons");
+      check("lessons are listed", (await view.locator(".row").count()) === before.length);
+      await view.locator(".row").first().click();
+      check(
+        "a lesson opens with its text",
+        ((await view.locator(".lesson .md").textContent()) ?? "").length > 200,
+      );
+      check(
+        "lesson markdown is sanitized HTML",
+        (await view.locator(".lesson .md p, .lesson .md pre").count()) > 0,
+      );
+
+      const first = before[0];
+      await view.getByRole("button", { name: first.starred ? "★ Starred" : "☆ Star" }).click();
+      await view.waitForFunction(
+        (label) => document.querySelector(".lesson .actions button")?.textContent === label,
+        first.starred ? "☆ Star" : "★ Starred",
+      );
+      check(
+        "a star reaches devcoach",
+        (await tool("get_lessons", { limit: 0 }))[0].starred === !first.starred,
+      );
+      await view.locator(".lesson").getByRole("button", { name: "💡 Understood" }).click();
+      await view.waitForFunction(() =>
+        [...document.querySelectorAll(".lesson .actions button.on")].some((button) =>
+          button.textContent.includes("Understood"),
+        ),
+      );
+      check(
+        "feedback reaches devcoach",
+        (await tool("get_lessons", { limit: 0 }))[0].feedback === "understood",
+      );
+
+      await tab(view, "Knowledge");
+      check(
+        "knowledge shows the topics",
+        (await view.locator(".topic").count()) === (await tool("get_profile")).knowledge.length,
+      );
+      await tab(view, "Courses");
+      const coursesBefore = (await tool("get_courses")).courses;
+      check(
+        "courses are listed",
+        (await view.locator(".grid .card").count()) === coursesBefore.length,
+      );
+      await view.getByRole("button", { name: "Open course" }).first().click();
+      await view.waitForFunction(() => window.__calls.some((call) => call.tool === "open_ui"));
+      check(
+        "a course opens in the dashboard",
+        opened.length === 1 && opened[0].includes("/courses/"),
+        opened[0],
+      );
+
+      await view.getByRole("button", { name: "Ask" }).click();
+      await view.locator("#ask-box").fill("What did I learn last?");
+      await view.getByRole("button", { name: "Send" }).click();
+      await view.waitForFunction(() =>
+        /You have \d+ lessons/.test(document.querySelector("#talk")?.textContent ?? ""),
+      );
+      const asked = await view.evaluate(() => window.__asked.at(-1));
+      check(
+        "asking gives Claude read tools only",
+        asked.tools.join() === "search_lessons,read_lesson,get_profile,list_courses,propose_course",
+        asked.tools.join(", "),
+      );
+
+      await view.locator("#ask-box").fill("Teach me cache stampedes step by step");
+      await view.getByRole("button", { name: "Send" }).click();
+      await view.waitForSelector("#course-topic");
+      check(
+        "asking for a course opens the form, and creates nothing",
+        (await tool("get_courses")).courses.length === coursesBefore.length,
+      );
+      await view.getByRole("button", { name: "Plan it" }).click();
+      await view.getByRole("button", { name: "Write it" }).waitFor();
+      await view.getByRole("button", { name: "Yes" }).first().click();
+      await view.getByRole("button", { name: "Write it" }).click();
+      await view.getByRole("button", { name: "Open it" }).waitFor();
+      const coursesAfter = (await tool("get_courses")).courses;
+      const written = coursesAfter.find(
+        (course) => !coursesBefore.some((old) => old.id === course.id),
+      );
+      check(
+        "the course is stored with its steps",
+        written?.steps.length === demoSteps.length,
+        `${written?.id}: ${written?.steps.length} steps`,
+      );
+      check(
+        "its prerequisites carry the answers",
+        JSON.stringify(written?.prerequisites) ===
+          JSON.stringify([
+            { concept: "cache TTL", known: true },
+            { concept: "request concurrency", known: false },
+          ]),
+      );
+      await view.getByRole("button", { name: "Open it" }).click();
+      await view.waitForSelector(".ok");
+      check(
+        "the new course opens on request",
+        opened.at(-1)?.endsWith(`/courses/${written?.id}`),
+        opened.at(-1),
+      );
+
+      const used = [
+        ...new Set(await view.evaluate(() => window.__calls.map((call) => call.tool))),
+      ].sort();
+      check(
+        "every call was a declared tool",
+        used.every((name) => DECLARED.includes(name)),
+        used.join(", "),
+      );
+      const desktop = await view.evaluate(() => window.__desktop.map((entry) => entry.name));
+      check(
+        "the installed app sets its icon and its menu bar item",
+        desktop.includes("dock.setIcon") && desktop.includes("tray.set"),
+      );
+      check("no page error", errors.length === 0, errors.join(" | "));
+
+      const outside = await browser.newPage();
+      await outside.route("**/*", (route) =>
+        route.request().url() === `${BASE}/`
+          ? route.fulfill({ contentType: "text/html", body: template })
+          : route.continue(),
+      );
+      await outside.goto(BASE);
+      await outside.waitForSelector("#notice:not([hidden])");
+      check(
+        "outside Claude it says where to open it",
+        (await outside.locator("#notice").textContent()).includes("Claude desktop app"),
+      );
+    }
+    if (flag("--shots")) {
+      // The docs' pictures (docs/screenshots/app-*.png): the same geometry as the dashboard's.
+      const dir = value("--shots");
+      mkdirSync(dir, { recursive: true });
+      const shrink = hasFfmpeg();
+      for (const scheme of ["light", "dark"]) {
+        const view = await browser.newPage({
+          viewport: { width: 1180, height: 720 },
+          colorScheme: scheme,
+          deviceScaleFactor: 2,
+        });
+        await view.goto(BASE);
+        await view.waitForSelector(".numbers b");
+        const shot = async (name) => {
+          const file = join(dir, `app-${name}-${scheme}.png`);
+          await view.screenshot({ path: file });
+          if (shrink) shrinkPng(file);
+        };
+        await shot("today");
+        await tab(view, "Lessons");
+        await view.locator(".row").nth(1).click();
+        await shot("lesson");
+        await tab(view, "Courses");
+        await view.getByRole("button", { name: "Ask" }).click();
+        await view.locator("#ask-box").fill("What did I learn last?");
+        await view.getByRole("button", { name: "Send" }).click();
+        await view.waitForFunction(() =>
+          /You have \d+ lessons/.test(document.querySelector("#talk")?.textContent ?? ""),
+        );
+        await shot("ask");
+        await view.close();
+      }
+      console.log(`Captured into ${dir}`);
+    }
+  } finally {
+    await browser.close();
+    stop();
+  }
+  process.exit(failed ? 1 : 0);
+}

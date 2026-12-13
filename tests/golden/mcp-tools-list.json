@@ -1906,6 +1906,66 @@
       }
     },
     {
+      "name": "save_course_document",
+      "title": "Save Course Document",
+      "description": "Store the HTML document of a course just created, for a caller that has no file tools (an app built on devcoach). Written once: a course that already has its document is refused, never replaced. Returns the section ids found, to register with add_course_step. An agent with file tools writes document_path itself and does not need this.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "description": "Course id (from create_course)"
+          },
+          "html": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The whole document: one <section id=\"step-N\"> per step, self-contained"
+          }
+        },
+        "required": [
+          "course_id",
+          "html"
+        ]
+      },
+      "annotations": {
+        "title": "Save Course Document",
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "course_id": {
+            "type": "string"
+          },
+          "document_path": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "course_id",
+          "document_path",
+          "bytes",
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "add_course_step",
       "title": "Add Course Step",
       "description": "Register a step of a course: the section with id=<anchor> must already exist in the course document. Appended by default; pass `after` to insert it after that step (0 = first) — the following steps are renumbered.",
@@ -2831,7 +2891,7 @@
     {
       "name": "get_skill",
       "title": "Get Coaching Skill",
-      "description": "The devcoach coaching skill, for an agent that has no devcoach skill to load: the rules for delivering a lesson, onboarding, courses and sharing. Call it with no arguments for the main instructions, then with `file` for a file those instructions name (references/onboarding.md, formats/quote.md, …). An agent that has the skill loads that and never needs this.",
+      "description": "The devcoach coaching skill, for an agent that has no devcoach skill to load: the rules for delivering a lesson, onboarding, courses and sharing. Call it with no arguments for the main instructions, then with `file` for a file those instructions name (references/onboarding.md, formats/quote.md, app/index.html: the app template, …). An agent that has the skill loads that and never needs this.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2841,7 +2901,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^(references|formats)\\/[a-z-]+\\.md$"
+                "pattern": "^(references|formats)\\/[a-z-]+\\.md$|^app\\/[a-z-]+\\.html$"
               },
               {
                 "type": "null"
@@ -2867,6 +2927,12 @@
           "content": {
             "type": "string"
           },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "files": {
             "type": "array",
             "items": {
@@ -2880,6 +2946,7 @@
         "required": [
           "file",
           "content",
+          "path",
           "files",
           "how_to_read"
         ],

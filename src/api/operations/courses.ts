@@ -160,6 +160,44 @@ export const createCourse = defineOperation({
   },
 });
 
+export const saveCourseDocument = defineOperation({
+  name: "save_course_document",
+  title: "Save Course Document",
+  description:
+    "Store the HTML document of a course just created, for a caller that has no file tools " +
+    "(an app built on devcoach). Written once: a course that already has its document is " +
+    "refused, never replaced. Returns the section ids found, to register with " +
+    "add_course_step. An agent with file tools writes document_path itself and does not " +
+    "need this.",
+  input: z.object({
+    course_id: z.string().describe("Course id (from create_course)"),
+    html: z
+      .string()
+      .min(1)
+      .describe('The whole document: one <section id="step-N"> per step, self-contained'),
+  }),
+  output: z.object({
+    course_id: z.string(),
+    document_path: z.string(),
+    bytes: z.number().int(),
+    sections: z.array(z.string()),
+  }),
+  annotations: { readOnly: false, destructive: false, idempotent: false, openWorld: false },
+  run(args) {
+    try {
+      const saved = db.withConnection((c) => courses.saveDocument(c, args.course_id, args.html));
+      return ok({
+        course_id: args.course_id,
+        document_path: saved.path,
+        bytes: saved.bytes,
+        sections: saved.anchors,
+      });
+    } catch (err) {
+      return fail(`save_course_document failed: ${err}`, err);
+    }
+  },
+});
+
 export const addCourseStep = defineOperation({
   name: "add_course_step",
   title: "Add Course Step",

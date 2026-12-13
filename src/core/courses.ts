@@ -89,6 +89,51 @@ export function ensureHighlighter(id: string): boolean {
   }
 }
 
+/** The ids of the document's sections, in order: what a step's anchor can name. */
+export function sectionAnchors(html: string): string[] {
+  return [...html.matchAll(/<section\b[^>]*?\sid=["']([A-Za-z][\w-]*)["']/g)].map(
+    (match) => match[1] as string,
+  );
+}
+
+export interface SavedDocument {
+  path: string;
+  bytes: number;
+  /** The section ids found, in order: each one can be registered as a step. */
+  anchors: string[];
+}
+
+/**
+ * Stores a course's document for a caller that has no file tools (an app built on devcoach):
+ * once. The write is exclusive, so a course whose document path already holds anything (a
+ * file, a link, a document a model wrote and the user edited) is refused and nothing is ever
+ * replaced from here.
+ */
+export function saveDocument(db: DatabaseSync, courseId: string, html: string): SavedDocument {
+  if (!getCourse(db, courseId)) throw new CourseError(`Course '${courseId}' not found`);
+  const bytes = Buffer.byteLength(html);
+  if (bytes > MAX_COURSE_DOCUMENT_BYTES) {
+    throw new CourseError(
+      `The document is ${bytes} bytes: the limit is ${MAX_COURSE_DOCUMENT_BYTES}`,
+    );
+  }
+  const anchors = sectionAnchors(html);
+  if (anchors.length === 0) {
+    throw new CourseError('The document has no <section id="…">: it needs one per step');
+  }
+  const path = documentPath(courseId);
+  mkdirSync(courseDir(courseId), { recursive: true });
+  try {
+    writeFileSync(path, html, { flag: "wx" });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    throw new CourseError(
+      `Course '${courseId}' already has its document (${path}): it is written once`,
+    );
+  }
+  return { path, bytes, anchors };
+}
+
 function uniqueId(db: DatabaseSync, title: string): string {
   const base = slugify(title, "course");
   let id = base;

@@ -1,6 +1,6 @@
 // The golden record of what the MCP server puts on the wire: `tools/list` whole (names, titles,
 // descriptions, input and output JSON Schemas, annotations, in order) and the raw result of a
-// scripted run of `tools/call` over the 31 tools — every shape a tool answers with, and every
+// scripted run of `tools/call` over the 32 tools — every shape a tool answers with, and every
 // kind of failure (not found, validation by the SDK and by the tool, a database newer than this
 // build, a database that throws). The snapshots in tests/golden/ were taken from the server as
 // it was before the tools moved into the operations registry: a refactor of the server passes
@@ -212,7 +212,7 @@ describe("the MCP wire, as recorded", () => {
   it("tools/list: every tool, its schemas and its annotations", async () => {
     await client.listTools();
     const listed = lastResult();
-    expect((listed.tools as Json[]).length).toBe(31);
+    expect((listed.tools as Json[]).length).toBe(32);
     await expect(pretty(scrub(listed))).toMatchFileSnapshot(golden("mcp-tools-list.json"));
   });
 
@@ -354,6 +354,11 @@ describe("the MCP wire, as recorded", () => {
       lesson_id: "no-such-lesson",
     });
     await call("create_course", { title: "", topic_id: "sqlite" });
+    // a caller with no file tools stores the document through devcoach: once
+    const stored = '<!doctype html><section id="step-1">a</section>';
+    await call("save_course_document", { course_id: "plain-course", html: stored });
+    await call("save_course_document", { course_id: "plain-course", html: stored });
+    await call("save_course_document", { course_id: "no-such-course", html: stored });
     const courseId = "dalle-query-ai-join";
     await call("add_course_step", {
       course_id: courseId,

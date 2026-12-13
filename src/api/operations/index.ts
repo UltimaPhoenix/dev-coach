@@ -4,7 +4,13 @@
 // the hook cues and the plugin commands; the order is the order a client lists them in.
 import type { Operation } from "../operation";
 import { exportBackup, restoreBackup } from "./backup";
-import { addCourseStep, createCourse, getCourses, updateCourseProgress } from "./courses";
+import {
+  addCourseStep,
+  createCourse,
+  getCourses,
+  saveCourseDocument,
+  updateCourseProgress,
+} from "./courses";
 import { openUi, stopUi } from "./dashboard";
 import { getDiagnostics } from "./diagnostics";
 import { addGroup, addTopic, removeGroup, removeTopic, updateKnowledge } from "./knowledge";
@@ -45,6 +51,7 @@ export const OPERATIONS: readonly Operation[] = [
   shareLesson,
   importLesson,
   createCourse,
+  saveCourseDocument,
   addCourseStep,
   updateCourseProgress,
   getCourses,

@@ -30,6 +30,7 @@ export const READING_TIME_PAGES = [
   "usage/courses",
   "usage/sharing",
   "usage/web-ui",
+  "usage/app",
 ];
 
 /** What the pages get from the `devcoach-reading-time` plugin: whole minutes by doc id. */

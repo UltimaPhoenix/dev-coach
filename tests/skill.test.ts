@@ -41,7 +41,10 @@ describe("the skill body names operations, not a transport", () => {
       /`[a-z_]+` tool\b/,
       /\bdevcoach api\b/,
     ];
-    for (const { name, text } of [{ name: "SKILL.md", text: source }, ...references]) {
+    // references/app.md is the exception: the app it builds reaches devcoach as a local MCP
+    // server of the Claude desktop app, whatever transport the agent itself uses.
+    const neutral = references.filter((reference) => reference.name !== "app.md");
+    for (const { name, text } of [{ name: "SKILL.md", text: source }, ...neutral]) {
       for (const word of transportWords) expect(text, `${name} · ${word}`).not.toMatch(word);
     }
   });

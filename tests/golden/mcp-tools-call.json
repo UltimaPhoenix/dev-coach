@@ -2257,6 +2257,61 @@
     }
   },
   {
+    "call": "save_course_document",
+    "arguments": {
+      "course_id": "plain-course",
+      "html": "<!doctype html><section id=\"step-1\">a</section>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "course_id": "plain-course",
+        "document_path": "<home>/.devcoach/courses/plain-course/index.html",
+        "bytes": 47,
+        "sections": [
+          "step-1"
+        ]
+      }
+    }
+  },
+  {
+    "call": "save_course_document",
+    "arguments": {
+      "course_id": "plain-course",
+      "html": "<!doctype html><section id=\"step-1\">a</section>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "save_course_document failed: Error: Course 'plain-course' already has its document (<home>/.devcoach/courses/plain-course/index.html): it is written once"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "save_course_document",
+    "arguments": {
+      "course_id": "no-such-course",
+      "html": "<!doctype html><section id=\"step-1\">a</section>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "save_course_document failed: Error: Course 'no-such-course' not found"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
     "call": "add_course_step",
     "arguments": {
       "course_id": "dalle-query-ai-join",
@@ -3875,8 +3930,10 @@
       "structuredContent": {
         "file": "SKILL.md",
         "content": "<the skill's SKILL.md>",
+        "path": null,
         "files": [
           "SKILL.md",
+          "references/app.md",
           "references/calibration.md",
           "references/course.md",
           "references/onboarding.md",
@@ -3885,9 +3942,10 @@
           "formats/bands.md",
           "formats/boxed.md",
           "formats/quote-color.md",
-          "formats/quote.md"
+          "formats/quote.md",
+          "app/index.html"
         ],
-        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead."
+        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead. A file to publish or copy (app/index.html) is at `path`: copy it with your file tools when you have them, instead of retyping `content`."
       }
     }
   },
@@ -3906,8 +3964,10 @@
       "structuredContent": {
         "file": "formats/boxed.md",
         "content": "<the skill's formats/boxed.md>",
+        "path": null,
         "files": [
           "SKILL.md",
+          "references/app.md",
           "references/calibration.md",
           "references/course.md",
           "references/onboarding.md",
@@ -3916,9 +3976,10 @@
           "formats/bands.md",
           "formats/boxed.md",
           "formats/quote-color.md",
-          "formats/quote.md"
+          "formats/quote.md",
+          "app/index.html"
         ],
-        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead."
+        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead. A file to publish or copy (app/index.html) is at `path`: copy it with your file tools when you have them, instead of retyping `content`."
       }
     }
   },
@@ -3931,7 +3992,7 @@
       "content": [
         {
           "type": "text",
-          "text": "get_skill: no file references/no-such-file.md. The files are: SKILL.md, references/calibration.md, references/course.md, references/onboarding.md, references/review.md, references/sharing.md, formats/bands.md, formats/boxed.md, formats/quote-color.md, formats/quote.md"
+          "text": "get_skill: no file references/no-such-file.md. The files are: SKILL.md, references/app.md, references/calibration.md, references/course.md, references/onboarding.md, references/review.md, references/sharing.md, formats/bands.md, formats/boxed.md, formats/quote-color.md, formats/quote.md, app/index.html"
         }
       ],
       "isError": true
@@ -3946,7 +4007,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Input validation error: Invalid arguments for tool get_skill: file: Use a path such as references/course.md"
+          "text": "Input validation error: Invalid arguments for tool get_skill: file: Use a path such as references/course.md or app/index.html"
         }
       ],
       "isError": true

@@ -46,7 +46,14 @@ const sidebars: SidebarsConfig = {
       collapsed: false,
       // Like Install: the label opens a page that sends the reader to the right guide.
       link: { type: "doc", id: "usage/index" },
-      items: ["usage/coaching", "usage/courses", "usage/sharing", "usage/web-ui", "usage/cli"],
+      items: [
+        "usage/coaching",
+        "usage/courses",
+        "usage/sharing",
+        "usage/web-ui",
+        "usage/app",
+        "usage/cli",
+      ],
     },
     {
       type: "category",

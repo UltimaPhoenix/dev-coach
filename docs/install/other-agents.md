@@ -14,7 +14,7 @@ import TabItem from "@theme/TabItem";
 ## What you get here
 
 <Cards columns={3}>
-  <Card label="Yes" title="All 31 tools">
+  <Card label="Yes" title="All 32 tools">
     Your agent can build your profile, save and find lessons, share them and run courses.
   </Card>
   <Card label="When you ask" title="Lessons">

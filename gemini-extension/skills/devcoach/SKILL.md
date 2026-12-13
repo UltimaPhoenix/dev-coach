@@ -90,6 +90,16 @@ never starts inside a cued turn, explores what the user already knows one questi
 time, and lives in ONE HTML document you write yourself. That document is where the course is
 read: once it is written you hand it over, and teach it in chat only when the user asks.
 
+## Their own app
+
+When the user asks for a devcoach app of their own — "make me a devcoach app", "devcoach on
+my desktop", "my lessons in the menu bar", `/devcoach:app` — or asks to change the one they
+have, read `references/app.md` in this skill's directory and follow it. The app is an artifact
+in their Claude account, installed from the Claude desktop app, that reads devcoach through
+its tools and has Claude inside. It is experimental and user-initiated: never offered
+unprompted, never built inside a cued turn, and built from the template this skill ships
+(`app/index.html`), never from scratch.
+
 ## Before delivering a lesson
 
 Call **`get_briefing`** — ONE silent call returns everything below (never fetch
@@ -243,6 +253,7 @@ checkpoints, never touch the notebook.
   `share_lesson({lesson_id})` (see Sharing)
 - "Import this lesson" / a pasted `devcoach:lesson:` code, link or URL →
   `import_lesson({payload})` verbatim
+- "Make me a devcoach app" / "change my devcoach app" → `references/app.md`
 - "Open the dashboard" → `open_ui` (optional `port`); report the URL
 - "Close / stop the dashboard" → `stop_ui` (same `port`) — it stops whichever dashboard listens
   there, one you opened or one started from a terminal; if the user runs `devcoach ui` in their own

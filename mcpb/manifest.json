@@ -151,6 +151,10 @@
     {
       "name": "restore_backup",
       "description": "Restore coaching data from a backup zip"
+    },
+    {
+      "name": "save_course_document",
+      "description": "Store a course's document, for a caller with no file tools"
     }
   ],
   "prompts": [

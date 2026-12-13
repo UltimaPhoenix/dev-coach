@@ -7,6 +7,22 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 ## [Unreleased]
 
 ### Added
+- **Your own devcoach app.** Experimental. Say *make me a devcoach app* (`/devcoach:app` with
+  the plugin) and the coach publishes a page to your Claude account that you install from the
+  Claude desktop app: your lessons, your knowledge and your courses in a window of their own.
+  You read a lesson, star it and answer it there, and Claude is inside: a panel to ask about
+  what you learned, and a form that has a new course planned, written and stored. The app is
+  built from a page devcoach ships, tested against its own tools, and it is yours: ask your
+  agent to change it. Before building, the coach says what is uploaded (the page's code, never
+  your lessons) and waits for a yes. The app reads devcoach through the Claude desktop app,
+  keeps nothing itself, asks for no access to your files, and cannot deliver a lesson, change
+  the pacing or delete anything. Courses still open in the dashboard.
+- **Tools for a client that is not the coach: `get_stats`, `get_settings`, `get_skill`,
+  `save_course_document`.** The first two are the reads that were resources only. `get_skill`
+  returns a file of the skill (the instructions, a reference, the app's page) to a caller with
+  no skill folder. `save_course_document` stores the document of a course just created, once,
+  for a caller with no file tools. The MCP reference lists which tools an app may call and
+  which it never does.
 - **The Claude Code plugin is the whole install.** One `/plugin install` brings the server, the
   skill, the hooks that pace lessons, the dashboard and the diagnosis. There is no `devcoach`
   command to put on your PATH and no `devcoach install` to run: the plugin holds devcoach itself

@@ -34,17 +34,31 @@ async function connect() {
 const text = (r: any): string => r.content[0].text;
 
 describe("mcp server", () => {
-  it("lists 31 tools, 10 resources + 1 template, 1 prompt", async () => {
+  it("lists 32 tools, 10 resources + 1 template, 1 prompt", async () => {
     const { client, server } = await connect();
     const tools = (await client.listTools()).tools;
-    expect(tools).toHaveLength(31);
+    expect(tools).toHaveLength(32);
     const names = tools.map((t: any) => t.name);
     expect(names).toContain("preview_deep_scan");
     // State reads are tools: tool names resolve in every client, resource reads need the
     // client-specific server name (plugin:devcoach:devcoach vs devcoach).
-    for (const name of ["get_briefing", "get_onboarding", "get_profile"]) {
+    // Every read says so: a client that is not a model (an app) is asked to confirm a call
+    // that is not marked read-only, and can keep a marked one current without asking again.
+    const reads = names.filter((name: string) => name.startsWith("get_"));
+    expect(reads.sort()).toEqual([
+      "get_briefing",
+      "get_courses",
+      "get_diagnostics",
+      "get_lessons",
+      "get_onboarding",
+      "get_profile",
+      "get_settings",
+      "get_skill",
+      "get_stats",
+    ]);
+    for (const name of reads) {
       const tool = tools.find((t: any) => t.name === name);
-      expect(tool?.annotations?.readOnlyHint).toBe(true);
+      expect(tool?.annotations?.readOnlyHint, name).toBe(true);
     }
     expect(names).not.toContain("update_notebook");
     expect((await client.listResources()).resources).toHaveLength(10);
@@ -1316,5 +1330,146 @@ describe("mcp courses", () => {
       await client.close();
       await server.close();
     }
+  });
+});
+
+describe("mcp tools for a client that is not a model (an app)", () => {
+  it("get_stats and get_settings answer what the resources answer", async () => {
+    const { client, server } = await connect();
+    const resource = async (uri: string) =>
+      JSON.parse(((await client.readResource({ uri })).contents[0] as any).text);
+    const stats: any = await client.callTool({ name: "get_stats", arguments: {} });
+    expect(stats.isError).toBeFalsy();
+    expect(stats.structuredContent).toMatchObject(await resource("devcoach://stats"));
+    expect(Object.keys(stats.structuredContent).sort()).toEqual(
+      expect.arrayContaining([
+        "imported_lessons",
+        "lessons_last_24h",
+        "lessons_this_week",
+        "lessons_today",
+        "strongest_topics",
+        "total_lessons",
+        "weakest_topics",
+      ]),
+    );
+    const settings: any = await client.callTool({ name: "get_settings", arguments: {} });
+    expect(settings.isError).toBeFalsy();
+    expect(settings.structuredContent).toEqual(await resource("devcoach://settings"));
+    expect(settings.structuredContent.nudge_every).toBe(10);
+    await client.close();
+    await server.close();
+  });
+
+  it("get_skill hands over the skill's files: the instructions, a reference, the app template", async () => {
+    const { client, server } = await connect();
+    const main: any = await client.callTool({ name: "get_skill", arguments: {} });
+    expect(main.structuredContent.file).toBe("SKILL.md");
+    expect(main.structuredContent.content).toContain("# devcoach — Progressive Coaching");
+    expect(main.structuredContent.files).toEqual(
+      expect.arrayContaining([
+        "SKILL.md",
+        "references/app.md",
+        "references/course.md",
+        "app/index.html",
+      ]),
+    );
+    const reference: any = await client.callTool({
+      name: "get_skill",
+      arguments: { file: "references/course.md" },
+    });
+    expect(reference.structuredContent.content).toContain("\n## 4. ");
+    const template: any = await client.callTool({
+      name: "get_skill",
+      arguments: { file: "app/index.html" },
+    });
+    expect(template.structuredContent.content.startsWith("<!DOCTYPE html>")).toBe(true);
+    // where the file is, for a caller that can copy it instead of retyping it
+    expect(readFileSync(template.structuredContent.path, "utf8")).toBe(
+      template.structuredContent.content,
+    );
+    expect(template.structuredContent.how_to_read).toContain("instead of retyping");
+    // only the skill's own files, by a path of the skill's own shape
+    for (const file of [
+      "../package.json",
+      "references/../../package.json",
+      "app/index.js",
+      "/etc/passwd",
+    ]) {
+      const refused: any = await client.callTool({ name: "get_skill", arguments: { file } });
+      expect(refused.isError, file).toBe(true);
+    }
+    const unknown: any = await client.callTool({
+      name: "get_skill",
+      arguments: { file: "references/nope.md" },
+    });
+    expect(unknown.isError).toBe(true);
+    expect(text(unknown)).toContain("The files are:");
+    await client.close();
+    await server.close();
+  });
+
+  it("save_course_document stores a course's document once, for a caller with no file tools", async () => {
+    const { client, server } = await connect();
+    const created: any = await client.callTool({
+      name: "create_course",
+      arguments: { title: "Written by an app", topic_id: "javascript" },
+    });
+    const id = created.structuredContent.id;
+    const html =
+      '<!DOCTYPE html><html><body><section id="step-1"><h2>One</h2></section>' +
+      "<section class=\"step\" id='step-2'><h2>Two</h2></section></body></html>";
+
+    const missing: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: "no-such-course", html },
+    });
+    expect(missing.isError).toBe(true);
+    const traversal: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: "../../outside", html },
+    });
+    expect(traversal.isError).toBe(true);
+    const noSections: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: id, html: "<!DOCTYPE html><p>no steps</p>" },
+    });
+    expect(noSections.isError).toBe(true);
+    expect(text(noSections)).toContain("one per step");
+    const tooLarge: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: id, html: html + "x".repeat(db.MAX_COURSE_DOCUMENT_BYTES) },
+    });
+    expect(tooLarge.isError).toBe(true);
+    expect(existsSync(created.structuredContent.document_path)).toBe(false);
+
+    const saved: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: id, html },
+    });
+    expect(saved.isError).toBeFalsy();
+    expect(saved.structuredContent).toEqual({
+      course_id: id,
+      document_path: created.structuredContent.document_path,
+      bytes: Buffer.byteLength(html),
+      sections: ["step-1", "step-2"],
+    });
+    expect(readFileSync(saved.structuredContent.document_path, "utf8")).toBe(html);
+    // the sections it found are what add_course_step registers
+    const step: any = await client.callTool({
+      name: "add_course_step",
+      arguments: { course_id: id, title: "One", kind: "concept", anchor: "step-1" },
+    });
+    expect(step.isError).toBeFalsy();
+
+    // written once: what is there is never replaced from here
+    const again: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: id, html: html.replace("One", "Other") },
+    });
+    expect(again.isError).toBe(true);
+    expect(text(again)).toContain("written once");
+    expect(readFileSync(saved.structuredContent.document_path, "utf8")).toContain("One");
+    await client.close();
+    await server.close();
   });
 });
