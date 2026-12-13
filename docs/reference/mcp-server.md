@@ -360,7 +360,7 @@ work, and every tool that writes to it fails until you update.
 
 #### `get_stats` <Tag kind="calm">read-only</Tag> {/* #get_stats */}
 
-The payload of `devcoach://stats` (see [Resources](#resources-11)), plus `rate_limit`: `allowed`
+The payload of `devcoach://stats` (see [Resources](#resources-12)), plus `rate_limit`: `allowed`
 and `reason`, which is `null` when a lesson is allowed now.
 
 #### `preview_deep_scan` <Tag kind="calm">read-only</Tag> {/* #preview_deep_scan */}
