@@ -13,13 +13,29 @@ import { detectStack, mergeStacks } from "../core/detect";
 import { detectGitContext } from "../core/git";
 import { type LessonFormat, languageOf, writtenAs } from "../core/models";
 import { localClock } from "../core/time";
-import { readLessonFormat } from "../skill";
+import { readLessonFormat, readSkillReference } from "../skill";
 import { projectsForModel } from "./for-model";
 
 export type Payload = Record<string, unknown>;
 
-/** The active lesson format and the text of its file: what a model follows to write the card. */
-export function lessonFormatPayload(name: LessonFormat): { name: string; instructions: string } {
+export interface LessonFormatPayload {
+  name: string;
+  instructions: string;
+  /** Present when the client draws the card: the model then writes none. */
+  shown_by?: "devcoach";
+}
+
+/**
+ * The active lesson format and what a model follows: the text of its file, or, where the client
+ * displays the card itself, the instructions for that case.
+ */
+export function lessonFormatPayload(
+  name: LessonFormat,
+  isShownByClient = false,
+): LessonFormatPayload {
+  if (isShownByClient) {
+    return { name, shown_by: "devcoach", instructions: readSkillReference("card-display.md") };
+  }
   return { name, instructions: readLessonFormat(writtenAs(name)) };
 }
 
@@ -57,7 +73,7 @@ export function profilePayload(): Payload {
   }
 }
 
-export function briefingPayload(): Payload {
+export function briefingPayload(isCardShownByClient = false): Payload {
   try {
     let notebook = "";
     try {
@@ -86,7 +102,7 @@ export function briefingPayload(): Payload {
         // "off" (`nudge_every` 0): the user turned lesson cues off — no lesson unless they ask.
         nudge: settings.nudge_every === 0 ? "off" : "on",
         // How the card is written: the user's setting and the instructions of its format file.
-        lesson_format: lessonFormatPayload(settings.lesson_format),
+        lesson_format: lessonFormatPayload(settings.lesson_format, isCardShownByClient),
         // The language of lessons and courses: null = the user's language (`auto`).
         language: languagePayload(settings.language),
         taught_topics: coach.listTaughtTopics(c),

@@ -23,8 +23,18 @@ import { lessonOutput } from "./shapes";
 // returns structured output, Claude Code surfaces THAT to the model and drops the plain-text
 // content blocks — an instruction placed only in the text is never seen (verified via session
 // transcripts).
+// Where the client displays the card itself (a chat client that draws MCP Apps), the model
+// writes none: the user would read the lesson twice.
+const CARD_SHOWN_REPLY_CHECK =
+  "Saved AND shown: this client displays devcoach's lesson card to the user, right under this " +
+  "tool call. Do NOT write the card (no header, no title, no body, no tip): the user would read " +
+  'the lesson twice. Write only the feedback line, as plain text: "Did that land? ✅ knew it ' +
+  "(y) · 💡 understood (u) · ❌ couldn't follow (n)\".";
+
 const logLessonOutput = lessonOutput.extend({
   reply_check: z.string(),
+  // True when the client displays the card itself (an MCP App): the model then writes none.
+  card_shown: z.literal(true).optional(),
   // The format the card is written in: what the client's painter draws it as.
   lesson_format: LessonFormatSchema,
 });
@@ -89,7 +99,7 @@ export const logLesson = defineOperation({
   }),
   output: logLessonOutput,
   annotations: { readOnly: false, destructive: false, idempotent: true, openWorld: false },
-  run(args) {
+  run(args, context) {
     try {
       const git = detectGitContext();
       let usage: Record<string, string | null> = {};
@@ -124,7 +134,10 @@ export const logLesson = defineOperation({
         db.resetNudge(c, current.nudge_scope);
         return current;
       });
-      const replyCheck = cardReplyCheck(languageOf(settings.language));
+      const isCardShown = context?.cardShownByClient === true;
+      const replyCheck = isCardShown
+        ? CARD_SHOWN_REPLY_CHECK
+        : cardReplyCheck(languageOf(settings.language));
 
       // Deliberately NO elicitation here: the card-last flow means log_lesson runs
       // BEFORE the card is visible, so an inline "Did that land?" dialog asked about
@@ -139,10 +152,13 @@ export const logLesson = defineOperation({
       // doubling the card. The two texts are what the MCP tool has always carried
       // beside the result: the check again, and the lesson without it.
       const saved = lessonForModel(lesson);
-      return ok({ ...saved, reply_check: replyCheck, lesson_format: settings.lesson_format }, [
-        `Lesson saved. ${replyCheck}`,
-        JSON.stringify(saved),
-      ]);
+      const answer = {
+        ...saved,
+        reply_check: replyCheck,
+        lesson_format: settings.lesson_format,
+        ...(isCardShown ? { card_shown: true as const } : {}),
+      };
+      return ok(answer, [`Lesson saved. ${replyCheck}`, JSON.stringify(saved)]);
     } catch (err) {
       return fail(`log_lesson failed: ${err}`, err);
     }

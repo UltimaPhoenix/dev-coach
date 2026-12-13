@@ -58,6 +58,15 @@ export const ok = (result: unknown, text?: readonly string[]): OperationSuccess 
 export const fail = (error: string, cause?: unknown): OperationFailure =>
   cause === undefined ? { ok: false, error } : { ok: false, error, cause };
 
+/** What a transport knows about the caller of one call, for the operations that need it. */
+export interface CallContext {
+  /**
+   * The client displays the lesson card itself (it draws MCP Apps): the model then writes none.
+   * Only a transport that can know says so; absent means the model writes the card.
+   */
+  cardShownByClient?: boolean;
+}
+
 export interface Operation<Args = unknown> {
   /** The name the skill, the hook cues and every transport know it by. */
   name: string;
@@ -75,7 +84,7 @@ export interface Operation<Args = unknown> {
    * out of range, a database it may not write) comes back as a failure with a way out; only
    * the unforeseen throws, and `runOperation` turns that into a failure too.
    */
-  run(args: Args): OperationResult | Promise<OperationResult>;
+  run(args: Args, context?: CallContext): OperationResult | Promise<OperationResult>;
 }
 
 /** A result as the one JSON object a transport that prints JSON hands back. */
@@ -107,13 +116,17 @@ export const READ_ONLY: OperationAnnotations = {
  * nothing has validated the input for it. Never throws — input the schema refuses, and anything
  * the operation did not foresee, are failures that say what happened.
  */
-export async function runOperation(operation: Operation, input: unknown): Promise<OperationResult> {
+export async function runOperation(
+  operation: Operation,
+  input: unknown,
+  context?: CallContext,
+): Promise<OperationResult> {
   const parsed = operation.input.safeParse(input ?? {});
   if (!parsed.success) {
     return fail(`${operation.name}: invalid input — ${z.prettifyError(parsed.error)}`);
   }
   try {
-    return await operation.run(parsed.data);
+    return await operation.run(parsed.data, context);
   } catch (err) {
     return fail(err instanceof Error ? err.message : String(err), err);
   }

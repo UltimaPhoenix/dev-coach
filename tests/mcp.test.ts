@@ -34,7 +34,7 @@ async function connect() {
 const text = (r: any): string => r.content[0].text;
 
 describe("mcp server", () => {
-  it("lists 32 tools, 10 resources + 1 template, 1 prompt", async () => {
+  it("lists 32 tools, 11 resources + 1 template, 1 prompt", async () => {
     const { client, server } = await connect();
     const tools = (await client.listTools()).tools;
     expect(tools).toHaveLength(32);
@@ -61,7 +61,7 @@ describe("mcp server", () => {
       expect(tool?.annotations?.readOnlyHint, name).toBe(true);
     }
     expect(names).not.toContain("update_notebook");
-    expect((await client.listResources()).resources).toHaveLength(10);
+    expect((await client.listResources()).resources).toHaveLength(11);
     expect((await client.listResourceTemplates()).resourceTemplates).toHaveLength(1);
     expect((await client.listPrompts()).prompts[0].name).toBe("devcoach_instructions");
     await client.close();

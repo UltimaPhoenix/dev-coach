@@ -1,0 +1,64 @@
+// The lesson card as HTML, for the MCP App that draws it in chat clients (Claude Desktop).
+// Pure functions: no DOM, no imports, so the tests load this file as it is.
+
+const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
+/** Text as HTML text: the five characters that could open markup, escaped. */
+export function escapeHtml(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (ch) => ESCAPES[ch]);
+}
+
+const FORMATS = ["quote-color", "boxed", "quote", "bands"];
+
+/** A lesson format the card knows; anything else is the default. */
+export function cardFormat(name) {
+  return FORMATS.includes(name) ? name : "quote-color";
+}
+
+/**
+ * The lesson out of a tool call: `log_lesson`'s arguments while it runs, its structured result
+ * once it has answered. Null when there is no lesson to show (an error, a call still empty).
+ */
+export function lessonOf(data) {
+  if (!data || typeof data !== "object") return null;
+  const { title, topic_id: topic, level, body, summary, lesson_format: format } = data;
+  const text = typeof body === "string" && body.trim() ? body : summary;
+  if (typeof title !== "string" || !title.trim() || typeof text !== "string" || !text.trim()) {
+    return null;
+  }
+  return {
+    title: title.trim(),
+    topic: typeof topic === "string" ? topic : "",
+    level: typeof level === "string" ? level : "",
+    body: text,
+    format: cardFormat(format),
+  };
+}
+
+/**
+ * The card's markup. `bodyHtml` is the lesson's markdown already rendered AND sanitised by the
+ * caller; every other value is escaped here.
+ */
+export function cardHtml(lesson, bodyHtml) {
+  const meta = [lesson.topic, lesson.level].filter(Boolean).map(escapeHtml).join(" · ");
+  const title = `<h1 class="title">${escapeHtml(lesson.title)}</h1>`;
+  const body = `<div class="body">${bodyHtml}</div>`;
+  if (lesson.format === "bands") {
+    return [
+      `<article class="card bands">`,
+      `<p class="band">🎓 devcoach</p>`,
+      title,
+      body,
+      `<p class="band">${meta}</p>`,
+      `</article>`,
+    ].join("");
+  }
+  const sep = meta ? ` · ${meta}` : "";
+  return [
+    `<article class="card ${lesson.format}">`,
+    `<p class="head"><span class="label">🎓 devcoach</span><span class="meta">${sep}</span></p>`,
+    title,
+    body,
+    `</article>`,
+  ].join("");
+}

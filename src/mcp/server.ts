@@ -2,7 +2,7 @@
 // over the operations registry (src/api/operations). Each operation is offered as a tool — its
 // name, title, description, schemas and annotations come from the registry, and so does what it
 // does; this file only says how an operation's answer travels as an MCP result. The server's
-// own are the 11 devcoach:// resources and the devcoach_instructions prompt.
+// own are the 11 devcoach:// resources, the lesson card's page and the devcoach_instructions prompt.
 import { existsSync, readFileSync } from "node:fs";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
@@ -16,7 +16,7 @@ import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { detectGitContext } from "../core/git";
 import { describeRuntime, displayPath, runtimeLine } from "../core/runtime";
-import { readSkill, readSkillReferences } from "../skill";
+import { readLessonCardApp, readSkill, readSkillReferences } from "../skill";
 import { VERSION } from "../version";
 import {
   HOOK_TOOLS,
@@ -29,6 +29,23 @@ import {
 // ── An operation as an MCP tool ──────────────────────────────────────────────
 
 const txt = (s: string) => ({ type: "text" as const, text: s });
+
+// ── The lesson card as an MCP App ─────────────────────────────────────────────
+// A chat client that draws MCP Apps (Claude Desktop) shows devcoach's own card under the
+// `log_lesson` call: the tool names a `ui://` page, the client frames it and hands it the tool's
+// result. In such a client the model writes no card. The constants are the MCP Apps
+// specification's (2026-01-26); tests/lesson-app.test.ts holds them to the official SDK's.
+export const LESSON_CARD_URI = "ui://devcoach/lesson-card.html";
+export const APP_MIME_TYPE = "text/html;profile=mcp-app";
+const UI_EXTENSION = "io.modelcontextprotocol/ui";
+
+/** True when the client said, at initialize, that it renders MCP Apps pages. */
+export function drawsApps(capabilities: unknown): boolean {
+  const extensions = (capabilities as { extensions?: Record<string, unknown> } | undefined)
+    ?.extensions;
+  const ui = extensions?.[UI_EXTENSION] as { mimeTypes?: unknown } | undefined;
+  return Array.isArray(ui?.mimeTypes) && ui.mimeTypes.includes(APP_MIME_TYPE);
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -98,6 +115,9 @@ export function createServer(): McpServer {
   // The SDK validates the arguments against `inputSchema` before the callback runs, and turns
   // anything the operation throws into an `isError` result carrying the bare message.
 
+  // Whether this client draws the lesson card itself (it declared MCP Apps at initialize).
+  const showsCards = () => drawsApps(server.server.getClientCapabilities());
+
   for (const operation of OPERATIONS) {
     server.registerTool(
       operation.name,
@@ -107,8 +127,12 @@ export function createServer(): McpServer {
         inputSchema: operation.input,
         ...(operation.output ? { outputSchema: operation.output } : {}),
         annotations: toolAnnotations(operation),
+        // A client that draws MCP Apps shows the lesson card from this page; others ignore it.
+        ...(operation.name === "log_lesson"
+          ? { _meta: { ui: { resourceUri: LESSON_CARD_URI } } }
+          : {}),
       },
-      async (args) => toolResult(await operation.run(args)),
+      async (args) => toolResult(await operation.run(args, { cardShownByClient: showsCards() })),
     );
   }
 
@@ -137,6 +161,29 @@ export function createServer(): McpServer {
   }
 
   // ── Resources ────────────────────────────────────────────────────────────
+
+  server.registerResource(
+    "lesson-card",
+    LESSON_CARD_URI,
+    {
+      title: "Lesson Card",
+      description:
+        "The page a chat client frames to display a lesson card (an MCP App): the view of " +
+        "log_lesson. Self-contained, no network access.",
+      mimeType: APP_MIME_TYPE,
+    },
+    (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: APP_MIME_TYPE,
+          text: readLessonCardApp(),
+          // The card brings its own rail or frame: no border or background from the host.
+          _meta: { ui: { prefersBorder: false } },
+        },
+      ],
+    }),
+  );
 
   const meta = (title: string, description: string) => ({
     title,
@@ -271,7 +318,7 @@ export function createServer(): McpServer {
       "Everything needed before delivering a lesson in ONE read: onboarding status, " +
         "rate limit, taught topics, knowledge profile, and the coaching notebook.",
     ),
-    (uri) => jsonResource(uri, briefingPayload()),
+    (uri) => jsonResource(uri, briefingPayload(showsCards())),
   );
 
   server.registerResource(

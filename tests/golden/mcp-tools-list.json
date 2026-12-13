@@ -121,6 +121,11 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://devcoach/lesson-card.html"
+        }
+      },
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -241,6 +246,10 @@
           },
           "reply_check": {
             "type": "string"
+          },
+          "card_shown": {
+            "type": "boolean",
+            "const": true
           },
           "lesson_format": {
             "type": "string",

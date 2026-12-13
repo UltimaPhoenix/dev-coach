@@ -24,7 +24,8 @@ export const getBriefing = defineOperation({
   },
   input: z.object({}),
   annotations: READ_ONLY,
-  run: () => stateResult("get_briefing", briefingPayload()),
+  run: (_args, context) =>
+    stateResult("get_briefing", briefingPayload(context?.cardShownByClient === true)),
 });
 
 export const getOnboarding = defineOperation({
