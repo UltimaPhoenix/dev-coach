@@ -35,18 +35,39 @@ export function lessonOf(data) {
   };
 }
 
+const textOf = (value) => (typeof value === "string" ? value : "");
+
+/**
+ * The lesson as far as it has been written: `log_lesson`'s arguments while the model is still
+ * producing them. Any part may be missing or cut short, so nothing is required of it.
+ */
+export function draftOf(data) {
+  const part = data && typeof data === "object" ? data : {};
+  return {
+    title: textOf(part.title).trim(),
+    topic: textOf(part.topic_id),
+    level: textOf(part.level),
+    body: textOf(part.body),
+    format: cardFormat(part.lesson_format),
+    writing: true,
+  };
+}
+
 /**
  * The card's markup. `bodyHtml` is the lesson's markdown already rendered AND sanitised by the
  * caller; every other value is escaped here.
  */
 export function cardHtml(lesson, bodyHtml) {
   const meta = [lesson.topic, lesson.level].filter(Boolean).map(escapeHtml).join(" · ");
-  const title = `<h1 class="title">${escapeHtml(lesson.title)}</h1>`;
+  const title = lesson.title ? `<h1 class="title">${escapeHtml(lesson.title)}</h1>` : "";
+  const writing = lesson.writing
+    ? `<span class="writing" role="status"><i class="spin"></i>writing the lesson…</span>`
+    : "";
   const body = `<div class="body">${bodyHtml}</div>`;
   if (lesson.format === "bands") {
     return [
       `<article class="card bands">`,
-      `<p class="band">🎓 devcoach</p>`,
+      `<p class="band">🎓 devcoach${writing}</p>`,
       title,
       body,
       `<p class="band">${meta}</p>`,
@@ -56,7 +77,7 @@ export function cardHtml(lesson, bodyHtml) {
   const sep = meta ? ` · ${meta}` : "";
   return [
     `<article class="card ${lesson.format}">`,
-    `<p class="head"><span class="label">🎓 devcoach</span><span class="meta">${sep}</span></p>`,
+    `<p class="head"><span class="label">🎓 devcoach</span><span class="meta">${sep}</span>${writing}</p>`,
     title,
     body,
     `</article>`,

@@ -43,6 +43,13 @@ body {
 .label { color: var(--dc-teal); font-weight: 700; }
 .card.quote .label { color: var(--dc-muted); }
 .meta { color: var(--dc-muted); }
+.writing { display: inline-flex; align-items: center; gap: 7px; margin-left: 12px; color: var(--dc-muted); font-weight: 400; }
+/* A ring that stands still, and turns only where motion is welcome. */
+.spin { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--dc-rule); border-top-color: var(--dc-teal); }
+@media (prefers-reduced-motion: no-preference) {
+  .spin { animation: turn 0.9s linear infinite; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+}
 .band { display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .band::before, .band::after { content: ""; flex: 0 0 56px; border-top: 2px solid currentColor; }
 .band:last-child { margin: 10px 0 0; }
