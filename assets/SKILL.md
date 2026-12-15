@@ -152,9 +152,10 @@ entire technology from the coaching record for months.
 
 **Depth per confidence** (per-topic, never an average): `0–3` junior — explain from
 scratch, analogies, no jargon · `4–6` mid — the why, alternatives, trade-offs ·
-`7–9` senior — edge cases, production trade-offs, historical context · `10` —
-cutting-edge only (something from the last ~6 months); ignores the taught-topics
-filter and level floor, but **never** the rate limit.
+`7–9` senior — edge cases, production trade-offs, historical context · `10` — they
+know it: teach it only when the work touched something that changed in the last ~6
+months. A known pitfall or pattern is not that, however senior you pitch it: decline.
+(What is new may return to a taught topic; it **never** skips the rate limit.)
 
 Levels are calibrated to professional practice, not tutorial difficulty: junior =
 correct professional practice and real failure modes (not "what is a for loop");
