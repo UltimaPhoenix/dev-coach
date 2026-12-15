@@ -4,7 +4,8 @@
 // asking depends on how it calls). The source says:
 //
 //   operations: open_ui, stop_ui      the operations the command runs → the flavour's
-//   tools: Bash(node:*)               `allowed-tools`, after any tool the command needs anyway
+//   tools: Read(*)                    `allowed-tools`, after any tool the command needs anyway: never
+//                                   a shell (`Bash(node:*)` is any program at all)
 //   <!-- devcoach:transport -->       → one sentence: how an operation is run on this transport
 //   <!-- devcoach:only mcp -->        lines for one transport alone (a server to reconnect, …),
 //   <!-- devcoach:end -->             in the body or in the front matter (a `tools:` line)

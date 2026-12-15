@@ -1,9 +1,6 @@
 ---
 description: Check that devcoach is running and set up (or redo) your coaching profile
 argument-hint: "[redo]"
-<!-- devcoach:only mcp -->
-tools: Bash(node:*)
-<!-- devcoach:end -->
 operations: get_onboarding, complete_onboarding, preview_deep_scan, get_profile, get_diagnostics
 ---
 

@@ -1,7 +1,7 @@
 ---
 description: Check that devcoach is running and set up (or redo) your coaching profile
 argument-hint: "[redo]"
-allowed-tools: Bash(node:*), mcp__plugin_devcoach_devcoach__get_onboarding, mcp__devcoach__get_onboarding, mcp__plugin_devcoach_devcoach__complete_onboarding, mcp__devcoach__complete_onboarding, mcp__plugin_devcoach_devcoach__preview_deep_scan, mcp__devcoach__preview_deep_scan, mcp__plugin_devcoach_devcoach__get_profile, mcp__devcoach__get_profile, mcp__plugin_devcoach_devcoach__get_diagnostics, mcp__devcoach__get_diagnostics
+allowed-tools: mcp__plugin_devcoach_devcoach__get_onboarding, mcp__devcoach__get_onboarding, mcp__plugin_devcoach_devcoach__complete_onboarding, mcp__devcoach__complete_onboarding, mcp__plugin_devcoach_devcoach__preview_deep_scan, mcp__devcoach__preview_deep_scan, mcp__plugin_devcoach_devcoach__get_profile, mcp__devcoach__get_profile, mcp__plugin_devcoach_devcoach__get_diagnostics, mcp__devcoach__get_diagnostics
 ---
 
 Each operation named below is the devcoach tool of the same name: run it by calling that tool with the arguments given.
