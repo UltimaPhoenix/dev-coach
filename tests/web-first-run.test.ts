@@ -121,13 +121,13 @@ describe("first run: a brand-new sandbox", () => {
         'data-copy="npx -y devcoach doctor"',
       );
       const plugin = await page(path, "claude-plugin");
-      expect(plugin).toContain('data-copy="/devcoach:setup"');
+      expect(plugin).toContain('data-copy="/devcoach:doctor"');
       expect(plugin).toContain("In Claude Code, run");
       expect(plugin).not.toContain("devcoach doctor");
     }
   });
 
-  it('copy is host-neutral: "Claude Code" appears only in the /devcoach:setup hints', async () => {
+  it('copy is host-neutral: "Claude Code" appears only in the plugin\'s hints', async () => {
     const channels: Channel[] = ["npx", "homebrew", "claude-plugin", "gemini-extension"];
     for (const channel of channels) {
       const blocks = [
@@ -139,7 +139,7 @@ describe("first run: a brand-new sandbox", () => {
         expect(rest, channel).not.toContain("Claude Code");
         expect(rest).toContain("your agent");
         expect(hints.length).toBeGreaterThan(0);
-        for (const hint of hints) expect(hint).toContain("/devcoach:setup");
+        for (const hint of hints) expect(hint).toMatch(/\/devcoach:(setup|doctor)/);
       }
     }
   });

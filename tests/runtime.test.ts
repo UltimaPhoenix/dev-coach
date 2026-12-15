@@ -254,9 +254,11 @@ describe("classifyPath — where an install lives", () => {
 
 describe("doctorHint — the one diagnostic a page can point at", () => {
   it.each([
-    ["claude-plugin", "/devcoach:setup", "claude-code"],
+    ["claude-plugin", "/devcoach:doctor", "claude-code"],
     ["homebrew", "devcoach doctor", "terminal"],
     ["npm-global", "devcoach doctor", "terminal"],
+    ["scoop", "devcoach doctor", "terminal"],
+    ["windows-installer", "devcoach doctor", "terminal"],
     ["npx", "npx -y devcoach doctor", "terminal"],
     ["claude-desktop-extension", "npx -y devcoach doctor", "terminal"],
     ["gemini-extension", "npx -y devcoach doctor", "terminal"],
@@ -271,7 +273,8 @@ describe("doctorHint — the one diagnostic a page can point at", () => {
       "/Users/a/.claude/plugins/data/devcoach-ultimaphoenix/runtime/2.7.1/node_modules/devcoach/dist/bin.js",
       "darwin",
     );
-    expect(doctorHint(plugin.channel).command).toBe("/devcoach:setup");
+    expect(doctorHint(plugin.channel).command).toBe("/devcoach:doctor");
+    expect(doctorHint(plugin.channel, "devcoach-cli").command).toBe("/devcoach-cli:doctor");
     const brew = classifyPath(
       "/opt/homebrew/Cellar/devcoach/2.7.1/libexec/lib/node_modules/devcoach/dist/bin.js",
       "darwin",

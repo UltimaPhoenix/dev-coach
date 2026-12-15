@@ -228,16 +228,17 @@ export interface DoctorHint {
 }
 
 /**
- * The one diagnostic a page can point at for this install: the plugin has `/devcoach:setup`
- * (server → profile; it runs the bundle's own doctor when the server is what failed), Homebrew
- * and npm-global put `devcoach` on the PATH, and every other channel (npx, the Desktop
- * extension, Gemini, Codex, a checkout) has no `devcoach` to call.
+ * The one diagnostic a page can point at for this install: a plugin has its own `:doctor`
+ * (`plugin` is its name, `devcoach` or `devcoach-cli`), an install with a `devcoach` command has
+ * that, and every other channel (npx, the Desktop extension, Gemini, Codex, a checkout) goes
+ * through npx.
  */
-export function doctorHint(channel: Channel): DoctorHint {
-  if (channel === "claude-plugin") return { command: "/devcoach:setup", where: "claude-code" };
-  if (channel === "homebrew" || channel === "npm-global")
-    return { command: "devcoach doctor", where: "terminal" };
-  return { command: "npx -y devcoach doctor", where: "terminal" };
+export function doctorHint(channel: Channel, plugin = "devcoach"): DoctorHint {
+  if (channel === "claude-plugin") return { command: `/${plugin}:doctor`, where: "claude-code" };
+  return {
+    command: `${HAS_COMMAND.has(channel) ? "devcoach" : "npx -y devcoach"} doctor`,
+    where: "terminal",
+  };
 }
 
 /** The installs that put a `devcoach` command on the PATH; every other one is reached with npx. */
