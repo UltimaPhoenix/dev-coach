@@ -83,7 +83,9 @@ the course form, the menu bar item.
 - **New course.** Say what you want to be taught, or press **Make it a course** on a lesson.
   Claude plans the steps, you say what you already know, and Claude writes the course to the
   same document contract the coach in the chat follows. devcoach stores it, and the app asks
-  the usual question: open it now? A course opens in the dashboard.
+  the usual question: open it now? A course opens in the dashboard. Writing takes a few minutes:
+  a line at the top of every tab shows the step being written and the time, with *Stop*. Keep the
+  window open until it is done; nothing is saved before.
 
 Claude answers on your account: it uses your Claude usage, and your question and the lessons it
 looks at are sent to Claude. Claude is asked only when you press a button.

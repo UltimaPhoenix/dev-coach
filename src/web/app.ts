@@ -648,6 +648,7 @@ export function createApp(opts: AppOptions = {}): Hono {
     const data = db.withConnection((conn) => ({
       courses: courses.listCourses(conn).map((course) => ({
         ...course,
+        document: courses.documentState(course),
         lesson_title: course.lesson_id
           ? (db.getLessonById(conn, course.lesson_id)?.title ?? null)
           : null,
@@ -699,7 +700,7 @@ export function createApp(opts: AppOptions = {}): Hono {
       courseDetailPage({
         ...found,
         selected,
-        hasDocument: courses.courseDocument(id) !== null,
+        document: courses.documentState(found.course),
       }),
     );
   });

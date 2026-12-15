@@ -163,6 +163,12 @@ function runtime(SERVER, DECLARED, demoCourse, demoSteps) {
     let text;
     if (typeof input === "string" && input.startsWith("Write the HTML document")) {
       text = demoCourse;
+      // As slow as asked: the document arrives in pieces, and stopping stops it.
+      for (let piece = 1; window.__pace && piece < 20; piece++) {
+        await new Promise((resolve) => setTimeout(resolve, window.__pace));
+        if (options.signal?.aborted) throw { code: "cancelled", message: "stopped" };
+        options.onText?.({ text: text.slice(0, (text.length * piece) / 20), delta: "" });
+      }
     } else if (
       /course|step by step/i.test(question) &&
       options.tools?.some((tool) => tool.name === "propose_course")
@@ -371,9 +377,59 @@ if (!flag("--check") && !flag("--shots")) {
       );
       await view.getByRole("button", { name: "Plan it" }).click();
       await view.getByRole("button", { name: "Write it" }).waitFor();
+      check(
+        "the form says which tab it belongs to",
+        (await view.getByRole("tab", { name: "Courses" }).getAttribute("aria-selected")) === "true",
+      );
       await view.getByRole("button", { name: "Yes" }).first().click();
+
+      // A course takes minutes: it must be plain that it is being written, on every tab.
+      await view.evaluate(() => {
+        window.__pace = 120;
+      });
       await view.getByRole("button", { name: "Write it" }).click();
-      await view.getByRole("button", { name: "Open it" }).waitFor();
+      const progress = view.locator('[data-progress="sheet"]');
+      await view.waitForFunction(() =>
+        /Writing step 2 of/.test(document.querySelector('[data-progress="sheet"]')?.textContent),
+      );
+      check(
+        "while it is written, the sheet says the step, the size and the time",
+        /Writing step \d of \d · \d+ KB · \d:\d\d/.test((await progress.textContent()) ?? ""),
+        (await progress.textContent()) ?? "",
+      );
+      check(
+        "the steps already written are ticked",
+        (await view.locator(".step.done").count()) >= 1 &&
+          (await view.locator(".step.now").count()) === 1,
+      );
+      await tab(view, "Lessons");
+      const line = view.locator("#job");
+      check(
+        "another tab keeps a line about it, with its course",
+        /Writing step \d of \d.*From a cache miss/.test((await line.textContent()) ?? ""),
+        (await line.locator(".what").textContent()) ?? "",
+      );
+      await line.getByRole("button", { name: "Stop" }).click();
+      await view.waitForFunction(() =>
+        /The plan is ready/.test(document.querySelector("#job")?.textContent),
+      );
+      check(
+        "stopping keeps the plan and creates nothing",
+        (await tool("get_courses")).courses.length === coursesBefore.length,
+      );
+      await line.getByRole("button", { name: "Look at it" }).click();
+      await view.evaluate(() => {
+        window.__pace = 25;
+      });
+      await view.getByRole("button", { name: "Write it" }).click();
+      await tab(view, "Knowledge");
+      await line.getByRole("button", { name: "Open it" }).waitFor();
+      check(
+        "the end reaches whichever tab is open",
+        /is ready: \d steps/.test((await line.textContent()) ?? "") &&
+          (await view.locator(".topic").count()) > 0,
+        (await line.locator(".what").textContent()) ?? "",
+      );
       const coursesAfter = (await tool("get_courses")).courses;
       const written = coursesAfter.find(
         (course) => !coursesBefore.some((old) => old.id === course.id),
@@ -391,8 +447,8 @@ if (!flag("--check") && !flag("--shots")) {
             { concept: "request concurrency", known: false },
           ]),
       );
-      await view.getByRole("button", { name: "Open it" }).click();
-      await view.waitForSelector(".ok");
+      await line.getByRole("button", { name: "Open it" }).click();
+      await line.waitFor({ state: "hidden" });
       check(
         "the new course opens on request",
         opened.at(-1)?.endsWith(`/courses/${written?.id}`),

@@ -23,6 +23,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   no skill folder. `save_course_document` stores the document of a course just created, once,
   for a caller with no file tools. The MCP reference lists which tools an app may call and
   which it never does.
+- **A course being written says so.** A course exists before its page does, and writing the page
+  takes a few minutes. The dashboard now shows *being written* and looks again by itself until it
+  is there, or *not finished* when it was left half way; `get_courses` answers the same to your
+  agent (`document`: ready, writing or missing). In the app a line follows the course on every
+  tab: the step being written, the time, and *Stop*.
 
 ## [2.13.0] — 2026-12-12
 
