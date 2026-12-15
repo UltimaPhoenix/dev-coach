@@ -4,6 +4,7 @@
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
 import { type CardPreview, cardPreview, type PreviewLine } from "../core/card-preview";
+import type { CourseDocumentState } from "../core/courses";
 import {
   type CourseWithSteps,
   type KnowledgeEntry,
@@ -1535,8 +1536,14 @@ function statusBadge(status: string): Html {
   return html`<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${COURSE_STATUS_BADGE[status] ?? COURSE_STATUS_BADGE.abandoned}">${status}</span>`;
 }
 
+/** A course being written: a ring that stands still, and turns only where motion is welcome. */
+const WRITING_MARK = html`<span class="inline-block w-3 h-3 shrink-0 rounded-full border-2 border-gray-300 dark:border-gray-600 border-t-accent-500 dark:border-t-accent-400 motion-safe:animate-spin" aria-hidden="true"></span>`;
+
+/** The page of something still being written looks again by itself, until it is there. */
+const LOOK_AGAIN = html`<script>setTimeout(() => location.reload(), 4000)</script>`;
+
 export interface CoursesData {
-  courses: (CourseWithSteps & { lesson_title: string | null })[];
+  courses: (CourseWithSteps & { lesson_title: string | null; document: CourseDocumentState })[];
   uiTheme: string;
 }
 
@@ -1570,7 +1577,7 @@ ${
         <td class="block flex-1 min-w-[7rem] sm:table-cell sm:px-3 sm:py-3">
           <div class="flex items-center gap-2"><div class="flex-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden"><div class="h-full bg-accent-500" style="width:${pct}%"></div></div><span class="text-xs tabular-nums text-gray-500 dark:text-gray-400 shrink-0">${done}/${c.steps.length}</span></div>
         </td>
-        <td class="block sm:table-cell sm:px-3 sm:py-3">${statusBadge(c.status)}</td>
+        <td class="block sm:table-cell sm:px-3 sm:py-3">${c.document === "writing" ? html`<span class="inline-flex items-center gap-1.5 text-xs text-accent-600 dark:text-accent-400">${WRITING_MARK} being written</span>` : c.document === "missing" ? html`<span class="text-xs text-gray-400 dark:text-gray-500">not finished</span>` : statusBadge(c.status)}</td>
         <td class="block sm:table-cell sm:px-3 sm:py-3 whitespace-nowrap text-gray-400 dark:text-gray-500 tabular-nums"><span data-ts="${c.updated_at}">${localDate(c.updated_at)}</span></td>
       </tr>`;
       })}
@@ -1583,7 +1590,7 @@ ${
   <p class="text-sm text-gray-500 dark:text-gray-400 mt-2 max-w-md mx-auto">A course starts in your agent: answer <span class="font-mono">n</span> (couldn't follow) under a lesson card and say yes to the offer, or run <span class="font-mono">/devcoach:course</span> on any lesson or concept. The AI first asks what you already know, then writes the course here.</p>
 </div>`
 }`;
-  const scripts = html`<script src="/static/relative-time.js"></script>`;
+  const scripts = html`<script src="/static/relative-time.js"></script>${d.courses.some((c) => c.document === "writing") ? LOOK_AGAIN : ""}`;
   return layout({
     title: "Courses — devcoach",
     currentPath: "/courses",
@@ -1609,7 +1616,7 @@ export interface CourseDetailData {
   lessonTitle: string | null;
   /** 1-based position of the step shown in the frame. */
   selected: number;
-  hasDocument: boolean;
+  document: CourseDocumentState;
   uiTheme: string;
 }
 
@@ -1676,9 +1683,13 @@ export function courseDetailPage(d: CourseDetailData): Html {
   </aside>
   <div class="min-w-0">
     ${
-      d.hasDocument
+      d.document === "ready"
         ? html`<iframe id="course-frame" src="${frameSrc}" title="${c.title}" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" scrolling="no" class="w-full block min-h-[40vh]"></iframe>`
-        : html`<div class="p-8 text-center text-sm text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl"><p class="text-3xl mb-3">✍️</p>The course document hasn't been written yet. Ask your agent to continue the course — it writes <span class="font-mono">index.html</span> in the course folder, and it appears here.</div>`
+        : html`<div role="status" class="p-8 text-center text-sm text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl"><p class="text-3xl mb-3">✍️</p>${
+            d.document === "writing"
+              ? html`<p class="inline-flex items-center gap-2 text-gray-700 dark:text-gray-200 font-medium">${WRITING_MARK} Your agent is writing this course</p><p class="mt-2">It takes a few minutes. The page looks again by itself, and the course appears here.</p>`
+              : html`The course was never finished: its document is missing. Ask your agent to continue the course — it writes <span class="font-mono">index.html</span> in the course folder, and it appears here.`
+          }</div>`
     }
   </div>
 </div>
@@ -1700,7 +1711,10 @@ ${dangerDialog(
     currentPath: "/courses",
     uiTheme: d.uiTheme,
     body,
-    scripts: html`<script src="/static/course-viewer.js"></script>`,
+    scripts:
+      d.document === "writing"
+        ? LOOK_AGAIN
+        : html`<script src="/static/course-viewer.js"></script>`,
     wide: true,
   });
 }

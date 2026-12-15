@@ -69,6 +69,24 @@ export function courseDocument(id: string): string | null {
   }
 }
 
+/** A model takes minutes to write a course; past this, nobody is writing it any more. */
+const WRITING_WINDOW_MS = 30 * 60 * 1000;
+
+export type CourseDocumentState = "ready" | "writing" | "missing";
+
+/**
+ * Where a course's document stands. The course is created first and its document written after, by
+ * a model devcoach cannot see at work: until the file is there, a recent course is being written
+ * and an old one was left unfinished.
+ */
+export function documentState(
+  course: { id: string; created_at: string },
+  now = Date.now(),
+): CourseDocumentState {
+  if (courseDocument(course.id) !== null) return "ready";
+  return now - Date.parse(course.created_at) < WRITING_WINDOW_MS ? "writing" : "missing";
+}
+
 /**
  * Fills the course document's highlighter placeholder with the vendored highlight.js (see
  * core/highlighter.ts). This is the one write devcoach makes to a model-written document, and

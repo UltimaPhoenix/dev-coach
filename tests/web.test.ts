@@ -1217,9 +1217,27 @@ describe("web courses", () => {
         ],
       }),
     );
-    // no document yet → 404 on the frame route, placeholder on the page
+    // no document yet → 404 on the frame route; a recent course is being written, and the page
+    // looks again by itself
     expect((await get(`/courses/${course.id}/index.html`)).status).toBe(404);
-    expect(await (await get(`/courses/${course.id}`)).text()).toContain("hasn't been written yet");
+    const looksAgain = "setTimeout(() => location.reload()";
+    const writing = await (await get(`/courses/${course.id}`)).text();
+    expect(writing).toContain("Your agent is writing this course");
+    expect(writing).toContain(looksAgain);
+    const writingList = await (await get("/courses")).text();
+    expect(writingList).toContain("being written");
+    expect(writingList).toContain(looksAgain);
+    // half an hour later nobody is writing it any more: say what to do, and stop looking
+    const created = (at: string) =>
+      db.withConnection((c) =>
+        c.prepare("UPDATE courses SET created_at = ? WHERE id = ?").run(at, course.id),
+      );
+    created(new Date(Date.now() - 31 * 60_000).toISOString());
+    const left = await (await get(`/courses/${course.id}`)).text();
+    expect(left).toContain("The course was never finished");
+    expect(left).not.toContain(looksAgain);
+    expect(await (await get("/courses")).text()).toContain("not finished");
+    created(course.created_at);
     writeFileSync(
       courses.documentPath(course.id),
       '<!doctype html><section id="step-1">one → ✓</section><section id="step-2">two — ✗</section>',
@@ -1230,6 +1248,7 @@ describe("web courses", () => {
     });
 
     const list = await (await get("/courses")).text();
+    expect(list).not.toContain(looksAgain); // written: the page stands still
     expect(list).toContain("From sums to powers");
     expect(list).toContain("0/2");
     expect(list).toContain("Webify"); // seeded-from lesson title

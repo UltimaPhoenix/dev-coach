@@ -1344,6 +1344,21 @@ describe("mcp courses", () => {
     });
     expect(byLesson.structuredContent.courses).toHaveLength(1);
     expect(byLesson.structuredContent.courses[0].steps).toHaveLength(2);
+    expect(byLesson.structuredContent.courses[0].document).toBe("ready");
+    // created, and its document not there yet: a model is writing it
+    const started: any = await client.callTool({
+      name: "create_course",
+      arguments: { title: "Still being written", topic_id: "math" },
+    });
+    const listed: any = await client.callTool({
+      name: "get_courses",
+      arguments: { course_id: started.structuredContent.id },
+    });
+    expect(listed.structuredContent.courses[0].document).toBe("writing");
+    await client.callTool({
+      name: "update_course_progress",
+      arguments: { course_id: started.structuredContent.id, status: "abandoned" },
+    });
     const active: any = await client.callTool({
       name: "get_courses",
       arguments: { status: "active" },

@@ -69,6 +69,7 @@
   .tools input { flex: 1; min-width: 160px; }
   .split { display: grid; grid-template-columns: minmax(250px, 340px) 1fr; gap: 14px; align-items: start; }
   @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
+  .title code, .lesson h1 code { font: .92em ui-monospace, "SF Mono", Menlo, monospace; }
   .lesson h1 { margin: 6px 0 10px; font-size: 19px; line-height: 1.3; }
   .actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
   .md { contain: paint; overflow: auto; } .md :first-child { margin-top: 0; }
@@ -80,6 +81,7 @@
   .md th, .md td { border: 1px solid var(--line); padding: 4px 9px; text-align: left; vertical-align: top; }
   .bar-track { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
   .bar-fill { height: 100%; background: var(--accent); }
+  .bar-fill.low { background: var(--bad); } .bar-fill.mid { background: var(--warn); } .bar-fill.high { background: var(--good); }
   .topic { display: grid; grid-template-columns: minmax(90px, 150px) 1fr 24px; gap: 9px; align-items: center; padding: 4px 0; }
   .step { display: flex; gap: 8px; padding: 3px 0; } .step.done { color: var(--muted); }
   aside { width: 340px; max-width: 45vw; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
@@ -93,7 +95,17 @@
   aside form textarea { flex: 1; resize: none; height: 56px; }
   .field { display: grid; gap: 4px; margin: 0 0 11px; } .field label { font-size: 12px; color: var(--muted); }
   .error { color: var(--bad); } .ok { color: var(--good); }
-  aside[hidden] { display: none; }
+  aside[hidden], .job[hidden] { display: none; }
+  /* Work in progress: a ring that stands still, and turns only where motion is welcome. */
+  .spin { display: inline-block; flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) { .spin { animation: turn .9s linear infinite; } @keyframes turn { to { transform: rotate(1turn); } } }
+  .job { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--accent-soft); border-bottom: 1px solid var(--line); }
+  .job .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs .dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); }
+  .step .mark { flex: none; width: 15px; text-align: center; } .step .spin { width: 11px; height: 11px; margin-top: 4px; }
+  .step.now { font-weight: 600; }
+  .columns { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+  .stack { display: grid; gap: 14px; min-width: 0; }
   input:focus, textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
@@ -107,6 +119,7 @@
   <button type="button" id="refresh" class="ghost" title="Refresh">↻</button>
   <button type="button" id="install" class="primary" hidden></button>
 </div>
+<div class="job" id="job" role="status" hidden></div>
 <div class="notice" id="notice" hidden></div>
 <div class="shell">
   <main id="view"></main>
@@ -148,15 +161,23 @@ const T = {
   search: "Search lessons…", all: "All", starred: "Starred", lost: "Couldn't follow", sharedTab: "Shared with me",
   knew: "✅ Knew it", understood: "💡 Understood", couldnt: "❌ Couldn't follow",
   star: "☆ Star", unstar: "★ Starred", explain: "Explain it another way", makeCourse: "Make it a course",
+  beingWritten: "Claude is writing it in a chat. It appears here when it is done.",
+  unfinished: "It was never finished. Ask the coach in a chat to continue it.",
   openCourse: "Open course", newCourse: "New course", next: "Next", sharedBy: "shared by",
   courseTopic: "What should the course teach?", plan: "Plan it", write: "Write it", back: "Back", cancel: "Cancel",
   prerequisites: "Do you already know these?", yes: "Yes", roughly: "Roughly", no: "No",
-  planning: "Planning the course…", writing: "Writing the course", saving: "Saving it…",
+  planning: "Planning the course", preparing: "Claude is getting ready to write", saving: "Saving it",
+  writing: (n, total) => `Writing step ${n} of ${total}`, jobOf: (what, title) => `${what}: ${title}`,
+  planReady: (title) => `The plan is ready: ${title}`, look: "Look at it", show: "Show", tryAgain: "Try again",
+  quiet: (time) => `nothing new from Claude for ${time}: wait, or stop and try again`,
+  notWritten: (title, why) => `${title} was not written. ${why}`,
+  meanwhile: "It takes a few minutes. Use the other tabs meanwhile: the line at the top keeps you posted. Closing this window stops it, and nothing is saved until the whole course is written.",
+  looking: { search_lessons: "Looking through your lessons…", read_lesson: "Reading the lesson…", get_profile: "Looking at your topics…", list_courses: "Looking at your courses…", propose_course: "Opening the course form…" },
   ready: (title, n) => `${title} is ready: ${n} steps. Open it now?`, openIt: "Open it", notNow: "Not now",
   done: "Done", opened: "It is open in your browser:", savedLater: "Saved. It is under Courses, here and in the dashboard.",
   cutShort: "The course was cut short. Ask for fewer steps and try again.",
   badDocument: "Claude's answer was not a complete course document. Try again.",
-  outside: "This page is a devcoach app. Open it in the Claude desktop app, where it can reach your devcoach.",
+  outside: "devcoach answers only inside the Claude desktop app. In a browser? Open this page there. Already there? Connect devcoach in it (the devcoach extension, or its entry among the local MCP servers), then refresh.",
   errors: {
     server_not_connected: "devcoach is not connected in the Claude app. Add it there (the devcoach extension, or its entry among the local MCP servers), then refresh.",
     not_in_manifest: "This app is not allowed to use devcoach here. Allow it when the Claude app asks, then refresh.",
@@ -184,6 +205,8 @@ function h(tag, props = {}, ...kids) {
   for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
   return el;
 }
+/** A title as text, with what it quotes in backticks as code. */
+const titled = (text) => String(text ?? "").split(/`([^`]+)`/).map((part, i) => (i % 2 ? h("code", { text: part }) : part)).filter(Boolean);
 /** A lesson's markdown, sanitized: an imported lesson is someone else's text. */
 function markdown(text) {
   const box = h("div", { class: "md" });
@@ -203,6 +226,7 @@ function markdown(text) {
 const localDay = (date = new Date()) => date.toLocaleDateString("sv"); // YYYY-MM-DD, local
 /** devcoach's timestamps are already on the user's clock: the date is the one written. */
 const dayOf = (lesson) => String(lesson.timestamp ?? "").slice(0, 10);
+const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const clip = (text, max) => (String(text ?? "").length > max ? `${String(text).slice(0, max)}…` : String(text ?? ""));
 const said = (error) => T.errors[error?.code] ?? T.failed(error?.message ?? String(error));
 
@@ -212,7 +236,8 @@ const [mcp, sample, desktop] = await Promise.all([use("mcp"), use("sample"), use
 
 const state = {
   view: config.views[0], lessons: null, profile: null, courses: null, stats: null, settings: null,
-  errors: {}, tools: new Set(), query: "", filter: "all", lessonId: null, sheet: null,
+  errors: {}, tools: new Set(), query: "", filter: "all", lessonId: null,
+  draft: null, sheet: false, // the course being made, and whether its sheet is on screen: leaving the sheet never stops the work
 };
 const has = (tool) => state.tools.has(tool);
 
@@ -261,7 +286,7 @@ const done = (course) => course.steps.filter((step) => step.status !== "todo").l
 
 function lessonRow(lesson) {
   return h("div", { class: "row", "aria-current": lesson.id === state.lessonId ? "true" : null, onclick: () => openLesson(lesson.id) },
-    h("div", { class: "title", text: `${lesson.starred ? "★ " : ""}${lesson.title}` }),
+    h("div", { class: "title" }, lesson.starred ? "★ " : null, titled(lesson.title)),
     h("div", { class: "under" }, h("span", { class: "chip", text: lesson.topic_id }), h("span", { class: "meta", text: dayOf(lesson) })));
 }
 function feedbackButtons(lesson, small) {
@@ -277,6 +302,10 @@ function progressBar(course) {
 }
 function courseCard(course, compact) {
   const step = nextStep(course);
+  // Written in a chat: the course exists before its document does. (An older devcoach does not say.)
+  if (course.document === "writing" || course.document === "missing") return h("div", { class: "card" },
+    compact ? h("h2", { text: T.courseNow }) : null, h("b", { text: course.title }),
+    h("p", { class: "meta", style: "display:flex;gap:8px;align-items:center" }, course.document === "writing" ? h("span", { class: "spin" }) : null, course.document === "writing" ? T.beingWritten : T.unfinished));
   return h("div", { class: "card" },
     compact ? h("h2", { text: T.courseNow }) : null,
     h("div", { style: "display:flex;gap:8px;align-items:baseline;margin-bottom:8px" },
@@ -298,6 +327,9 @@ async function openCourse(id) {
   return answer?.url;
 }
 
+/** The dashboard's three colours: up to 3, up to 6, above. */
+const shade = (confidence) => (confidence <= 3 ? "low" : confidence <= 6 ? "mid" : "high");
+
 const views = {
   today() {
     const lessons = own();
@@ -306,19 +338,19 @@ const views = {
     const stats = state.stats;
     const number = (value, label) => h("div", {}, h("b", { text: String(value ?? "–") }), h("span", { text: label }));
     const course = activeCourse();
-    return h("div", { class: "grid" },
-      h("div", { class: "card" }, h("h2", { text: T.numbers }), h("div", { class: "numbers" },
-        number(stats?.total_lessons ?? lessons.length, T.total), number(stats?.lessons_this_week, T.week),
-        number(stats?.lessons_today ?? today.length, T.today), number(stats?.imported_lessons, T.shared))),
-      h("div", { class: "card" }, h("h2", { text: T.todayLessons }),
-        today.length ? today.map(lessonRow) : h("p", { class: "empty", text: T.noLessonsToday })),
-      h("div", { class: "card" }, h("h2", { text: T.waiting }),
-        waiting.length
-          ? waiting.map((lesson) => h("div", { style: "padding:7px 0;border-top:1px solid var(--line)" },
-              h("div", { class: "row", style: "border:0;padding:0 0 6px", onclick: () => openLesson(lesson.id) }, h("div", { class: "title", text: lesson.title })),
-              h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, feedbackButtons(lesson, true))))
-          : h("p", { class: "empty", text: T.nothingWaiting })),
-      course ? courseCard(course, true) : h("div", { class: "card" }, h("h2", { text: T.courseNow }), h("p", { class: "empty", text: T.noCourse })));
+    const card = (title, ...kids) => h("div", { class: "card" }, h("h2", { text: title }), kids);
+    return h("div", { class: "columns" },
+      h("div", { class: "stack" },
+        card(T.numbers, h("div", { class: "numbers" },
+          number(stats?.total_lessons ?? lessons.length, T.total), number(stats?.lessons_this_week, T.week),
+          number(stats?.lessons_today ?? today.length, T.today), number(stats?.imported_lessons, T.shared))),
+        card(T.todayLessons, today.length ? today.map(lessonRow) : h("p", { class: "empty", text: T.noLessonsToday })),
+        course ? courseCard(course, true) : card(T.courseNow, h("p", { class: "empty", text: T.noCourse }))),
+      card(T.waiting, waiting.length
+        ? waiting.map((lesson) => h("div", { style: "padding:7px 0;border-top:1px solid var(--line)" },
+            h("div", { class: "row", style: "border:0;padding:0 0 6px", onclick: () => openLesson(lesson.id) }, h("div", { class: "title" }, titled(lesson.title))),
+            h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, feedbackButtons(lesson, true))))
+        : h("p", { class: "empty", text: T.nothingWaiting })));
   },
   lessons() {
     const filters = { all: () => true, starred: (l) => l.starred, lost: (l) => l.feedback === "dont_know", sharedTab: (l) => l.imported };
@@ -346,7 +378,7 @@ const views = {
     return h("div", { class: "grid" }, groups.filter((group) => group.topics.length).map((group) =>
       h("div", { class: "card" }, h("h2", { text: group.name }), group.topics.filter((t) => level.has(t)).map((topic) =>
         h("div", { class: "topic" }, h("span", { text: topic }),
-          h("div", { class: "bar-track" }, h("div", { class: "bar-fill", style: `width:${level.get(topic) * 10}%` })),
+          h("div", { class: "bar-track" }, h("div", { class: `bar-fill ${shade(level.get(topic))}`, style: `width:${level.get(topic) * 10}%` })),
           h("span", { class: "meta", text: String(level.get(topic)) }))))));
   },
   courses() {
@@ -364,7 +396,7 @@ function lessonCard(lesson) {
       h("span", { class: "chip accent", text: lesson.topic_id }), h("span", { class: "chip", text: lesson.level }),
       h("span", { class: "meta", text: String(lesson.timestamp ?? "").slice(0, 16).replace("T", " ") }),
       lesson.shared_by ? h("span", { class: "meta", text: `${T.sharedBy} ${lesson.shared_by}` }) : null),
-    h("h1", { text: lesson.title }),
+    h("h1", {}, titled(lesson.title)),
     markdown(lesson.body || lesson.summary),
     h("div", { class: "actions" },
       h("button", { class: lesson.starred ? "on" : null, text: lesson.starred ? T.unstar : T.star,
@@ -373,23 +405,32 @@ function lessonCard(lesson) {
       config.ask && sample ? h("button", { text: T.explain, onclick: () => ask(`Explain the lesson "${lesson.title}" (id ${lesson.id}) another way: a different angle or a smaller example.`) }) : null,
       canWriteCourses() ? h("button", { text: T.makeCourse, onclick: () => startCourse({ lesson }) }) : null));
 }
-function openLesson(id) { state.lessonId = id; state.view = "lessons"; state.sheet = null; render(); }
+function openLesson(id) { go("lessons", id); }
+/** Moves to a tab. A course being made goes on: its line at the top of the page follows. */
+function go(view, lessonId = state.lessonId) { Object.assign(state, { view, lessonId, sheet: false }); render(); }
 
 /** Runs a button's action once, and says what went wrong next to it. */
 async function run(button, action) {
+  const busy = h("span", { class: "spin", style: "margin-left:7px;vertical-align:-2px" });
   button.disabled = true;
+  button.append(busy);
   try { await action(); } catch (error) { button.after(h("span", { class: "error meta", text: ` ${said(error)}` })); }
-  finally { button.disabled = false; }
+  finally { button.disabled = false; busy.remove(); }
 }
 
 function render() {
+  const { draft, sheet } = state;
+  const current = sheet ? "courses" : state.view;
   $("tabs").replaceChildren(...config.views.map((name) =>
-    h("button", { role: "tab", "aria-selected": String(state.view === name && !state.sheet), text: T.tabs[name], onclick: () => { state.view = name; state.sheet = null; render(); } })));
+    h("button", { role: "tab", "aria-selected": String(current === name), onclick: () => go(name) }, T.tabs[name],
+      name === "courses" && draft && isBusy(draft) ? h("span", { class: "dot" }) : null)));
   const blocking = Object.values(state.errors).find((error) => DENIED.has(error?.code));
   $("notice").hidden = !blocking;
-  if (blocking) $("notice").textContent = said(blocking);
-  const body = state.sheet ? state.sheet() : state.lessons === null && !blocking ? h("p", { class: "empty", text: T.loading }) : views[state.view]();
+  if (blocking) $("notice").textContent = desktop?.window ? said(blocking) : T.outside;
+  const body = sheet && draft ? courseSheet(draft) : blocking && !state.lessons?.length ? ""
+    : state.lessons === null ? h("p", { class: "empty" }, h("span", { class: "spin", style: "margin-right:8px;vertical-align:-2px" }), T.loading) : views[state.view]();
   $("view").replaceChildren(body);
+  renderJob();
   updateTray();
 }
 
@@ -423,14 +464,17 @@ async function ask(question) {
   $("ask").hidden = false;
   bubble(question, true);
   turns.push({ role: "user", content: question });
-  const reply = bubble(T.thinking, false);
+  const reply = bubble("", false);
+  const doing = (what) => reply.replaceChildren(h("span", { class: "spin", style: "margin-right:8px;vertical-align:-2px" }), what);
+  doing(T.thinking);
+  const tools = askTools().map((tool) => ({ ...tool, execute: (input) => { doing(T.looking[tool.name]); return tool.execute(input); } }));
   asking = new AbortController();
   $("ask-send").textContent = T.stop;
   try {
     const limits = await sample.limits().catch(() => null);
     const { text } = await sample([{ role: "user", content: RULES }, ...turns.slice(-12)], {
-      cache: false, signal: asking.signal, onText: ({ text }) => { reply.textContent = text; },
-      ...(limits?.tools ? { tools: askTools() } : {}),
+      cache: false, signal: asking.signal, onText: ({ text }) => { if (text && !/^Thinking/.test(text)) reply.textContent = text; },
+      ...(limits?.tools ? { tools } : {}),
     });
     reply.replaceChildren(markdown(text));
     turns.push({ role: "assistant", content: text });
@@ -460,42 +504,91 @@ async function documentContract() {
   if (from < 0 || to < from) throw new Error("this devcoach has no course document contract");
   return reference.slice(from, to);
 }
+/** One course at a time: while one is being made, asking for another shows that one. */
 function startCourse({ topic = "", lesson = null }) {
-  const draft = { topic: topic || (lesson ? lesson.title : ""), lesson, plan: null, known: {}, status: "", error: "", url: null, controller: null, stage: "topic" };
-  const show = () => { state.sheet = () => courseSheet(draft, show); render(); };
-  show();
+  if (!state.draft || !isBusy(state.draft))
+    state.draft = { stage: "topic", topic: topic || (lesson ? lesson.title : ""), lesson, plan: null, known: {}, error: "", url: null, course: null, controller: null, since: 0, heard: 0, step: 0, size: 0 };
+  state.sheet = true;
+  render();
 }
-function courseSheet(draft, show) {
-  const close = () => { draft.controller?.abort(); state.sheet = null; render(); };
-  const fail = (error) => { draft.error = error?.code ? said(error) : String(error?.message ?? error); draft.status = ""; show(); };
-  const card = (...kids) => h("div", { class: "card", style: "max-width:680px" }, h("h2", { text: T.newCourse }), kids,
-    draft.error ? h("p", { class: "error", text: draft.error }) : null, h("p", { class: "meta", id: "course-status", text: draft.status }));
+const isBusy = (draft) => ["planning", "writing", "saving"].includes(draft.stage);
+const nameOf = (draft) => draft.plan?.title ?? clip(draft.topic, 60);
+function setStage(draft, stage, error = "") {
+  if (isBusy({ stage }) && !isBusy(draft)) Object.assign(draft, { since: Date.now(), heard: Date.now(), step: 0, size: 0 });
+  Object.assign(draft, { stage, error });
+  if (state.draft === draft) render();
+}
+function closeDraft() { state.draft?.controller?.abort(); Object.assign(state, { draft: null, sheet: false, view: "courses" }); render(); }
+/** What is going on, in words: the stage, the step being written, the time, and a silence when there is one. */
+function progressOf(draft) {
+  const quiet = Date.now() - draft.heard;
+  const what = draft.stage === "planning" ? T.planning : draft.stage === "saving" ? T.saving : draft.step ? T.writing(draft.step, draft.plan.steps.length) : T.preparing;
+  return [what, draft.size ? `${Math.round(draft.size / 1024)} KB` : null, clock(Date.now() - draft.since), quiet > 90000 ? T.quiet(clock(quiet)) : null].filter(Boolean).join(" · ");
+}
+/** The line under the tabs: there on every tab while a course is being made, and until its end has been seen. */
+function renderJob() {
+  const { draft, sheet } = state;
+  const line = $("job");
+  line.hidden = !draft || sheet || draft.stage === "topic";
+  if (line.hidden) return;
+  const show = () => { state.sheet = true; render(); };
+  const what = (text) => h("span", { class: "what", text });
+  line.replaceChildren(...(isBusy(draft)
+    ? [h("span", { class: "spin" }), h("span", { class: "what", "data-progress": "line", text: T.jobOf(progressOf(draft), nameOf(draft)) }), h("button", { class: "small", text: T.show, onclick: show }), h("button", { class: "small", text: T.stop, onclick: () => draft.controller?.abort() })]
+    : draft.stage === "ready"
+      ? [what(T.ready(nameOf(draft), draft.plan.steps.length)), h("button", { class: "small primary", text: T.openIt, onclick: (event) => run(event.target, async () => { draft.url = await openCourse(draft.course.id); closeDraft(); }) }), h("button", { class: "small", text: T.notNow, onclick: closeDraft })]
+      : [what(draft.error ? T.notWritten(nameOf(draft), draft.error) : T.planReady(nameOf(draft))), h("button", { class: "small primary", text: T.look, onclick: show }), h("button", { class: "small", text: T.cancel, onclick: closeDraft })]));
+}
+// The clock moves every second, in place: drawing the page again would take the focus from whoever is typing.
+let seconds = 0;
+setInterval(() => {
+  const { draft } = state;
+  // A course written elsewhere, in a chat: look again sooner than the usual minute.
+  if (++seconds % 10 === 0 && (state.courses ?? []).some((course) => course.document === "writing")) mcp?.invalidate?.(SERVER, "get_courses").catch(() => {});
+  if (!draft || !isBusy(draft)) return;
+  for (const el of document.querySelectorAll("[data-progress]")) el.textContent = el.dataset.progress === "line" ? T.jobOf(progressOf(draft), nameOf(draft)) : progressOf(draft);
+}, 1000);
 
-  async function plan() {
-    draft.error = ""; draft.status = T.planning; draft.controller = new AbortController(); show();
-    try {
-      const tracked = (state.profile?.knowledge ?? []).map((entry) => `${entry.topic}: ${entry.confidence}`).join(", ");
-      const answer = await sample.json(`You plan a short step-by-step course for one developer. Reply with only a JSON object:
+/** Runs one stage. Stopping goes back to `before`; a failure too, with the reason. */
+async function attempt(draft, before, work) {
+  draft.controller = new AbortController();
+  const { signal } = draft.controller;
+  try { await work(signal); }
+  catch (error) {
+    const stopped = signal.aborted || error?.code === "cancelled";
+    if (state.draft === draft) setStage(draft, before, stopped ? "" : error?.code ? said(error) : String(error?.message ?? error));
+  }
+}
+const planCourse = (draft) => attempt(draft, "topic", async (signal) => {
+  setStage(draft, "planning");
+  const tracked = (state.profile?.knowledge ?? []).map((entry) => `${entry.topic}: ${entry.confidence}`).join(", ");
+  const answer = await sample.json(`You plan a short step-by-step course for one developer. Reply with only a JSON object:
 {"title": string, "topic_id": string (one lowercase word, such as "javascript"), "goal": string (one sentence: what they will be able to do), "prerequisites": [up to 3 strings: concepts the course builds on], "steps": [3 to 6 objects {"title": string, "kind": "concept" | "example" | "practice" | "check"}]}
 ${language()}
 What they asked for: ${draft.topic}
-${seedText(draft.lesson)}What they track, with a confidence from 0 to 10: ${tracked || "nothing yet"}`, { signal: draft.controller.signal, cache: false });
-      const steps = (Array.isArray(answer?.steps) ? answer.steps : []).filter((step) => step?.title).slice(0, 8)
-        .map((step) => ({ title: String(step.title), kind: ["concept", "example", "practice", "check"].includes(step.kind) ? step.kind : "concept" }));
-      if (!answer?.title || steps.length === 0) throw new Error(T.badDocument);
-      draft.plan = { title: String(answer.title), topic_id: String(answer.topic_id || draft.lesson?.topic_id || "general").toLowerCase().replace(/[^a-z0-9_]+/g, "_"),
-        goal: String(answer.goal ?? ""), prerequisites: (Array.isArray(answer.prerequisites) ? answer.prerequisites : []).slice(0, 3).map(String), steps };
-      draft.stage = "plan"; draft.status = ""; show();
-    } catch (error) { if (error?.code !== "cancelled") fail(error); }
-  }
-
-  async function write() {
-    draft.error = ""; draft.stage = "writing"; draft.status = T.writing; draft.controller = new AbortController(); show();
-    try {
-      const { plan } = draft;
-      const contract = await documentContract();
-      const known = plan.prerequisites.map((concept) => `- ${concept}: ${draft.known[concept] ?? "roughly"}`).join("\n");
-      const { text, truncated } = await sample(`Write the HTML document of this course. Reply with only the document, from <!DOCTYPE html> to </html>: no code fence, no commentary.
+${seedText(draft.lesson)}What they track, with a confidence from 0 to 10: ${tracked || "nothing yet"}`, { signal, cache: false });
+  const steps = (Array.isArray(answer?.steps) ? answer.steps : []).filter((step) => step?.title).slice(0, 8)
+    .map((step) => ({ title: String(step.title), kind: ["concept", "example", "practice", "check"].includes(step.kind) ? step.kind : "concept" }));
+  if (!answer?.title || steps.length === 0) throw new Error(T.badDocument);
+  draft.plan = { title: String(answer.title), topic_id: String(answer.topic_id || draft.lesson?.topic_id || "general").toLowerCase().replace(/[^a-z0-9_]+/g, "_"),
+    goal: String(answer.goal ?? ""), prerequisites: (Array.isArray(answer.prerequisites) ? answer.prerequisites : []).slice(0, 3).map(String), steps };
+  setStage(draft, "plan");
+});
+/** The document arrives as it is written: the last step that has begun is the one under way. */
+function heardFrom(draft, text) {
+  const start = text.search(/<!doctype html|<html/i);
+  if (start < 0) return;
+  const step = draft.plan.steps.reduce((last, _, i) => (new RegExp(`\\sid=["']step-${i + 1}["']`).test(text) ? i + 1 : last), 0);
+  const moved = step !== draft.step;
+  Object.assign(draft, { heard: Date.now(), size: text.length - start, step });
+  if (moved && state.draft === draft && state.sheet) render();
+}
+const writeCourse = (draft) => attempt(draft, "plan", async (signal) => {
+  setStage(draft, "writing");
+  const { plan } = draft;
+  const contract = await documentContract();
+  const known = plan.prerequisites.map((concept) => `- ${concept}: ${draft.known[concept] ?? "roughly"}`).join("\n");
+  const { text, truncated } = await sample(`Write the HTML document of this course. Reply with only the document, from <!DOCTYPE html> to </html>: no code fence, no commentary.
 Follow this contract exactly. It is the devcoach course document contract:
 ${contract}
 
@@ -507,65 +600,95 @@ Steps, one <section> each, with these ids:
 ${plan.steps.map((step, i) => `- id="step-${i + 1}" (${step.kind}): ${step.title}`).join("\n")}
 What they said they already know (yes, roughly, no). Explain what is not a yes before you rely on it:
 ${known || "- nothing asked"}
-${seedText(draft.lesson)}`, { signal: draft.controller.signal, cache: false, modelTier: "complex",
-        onText: ({ text }) => { draft.status = `${T.writing} · ${Math.round(text.length / 1024)} KB`; const line = $("course-status"); if (line) line.textContent = draft.status; } });
-      if (truncated) throw new Error(T.cutShort);
-      const start = text.search(/<!doctype html|<html/i);
-      const end = text.toLowerCase().lastIndexOf("</html>");
-      const html = start >= 0 && end > start ? text.slice(start, end + 7) : "";
-      if (!html || plan.steps.some((_, i) => !new RegExp(`\\sid=["']step-${i + 1}["']`).test(html))) throw new Error(T.badDocument);
+${seedText(draft.lesson)}`, { signal, cache: false, modelTier: "complex", onText: ({ text }) => heardFrom(draft, text) });
+  if (truncated) throw new Error(T.cutShort);
+  const start = text.search(/<!doctype html|<html/i);
+  const end = text.toLowerCase().lastIndexOf("</html>");
+  const html = start >= 0 && end > start ? text.slice(start, end + 7) : "";
+  if (!html || plan.steps.some((_, i) => !new RegExp(`\\sid=["']step-${i + 1}["']`).test(html))) throw new Error(T.badDocument);
 
-      draft.status = T.saving; show();
-      const course = await call("create_course", { title: plan.title, topic_id: plan.topic_id, goal: plan.goal || null, lesson_id: draft.lesson && !draft.lesson.imported ? draft.lesson.id : null,
-        prerequisites: plan.prerequisites.map((concept) => ({ concept, known: draft.known[concept] === "yes" })) });
-      await call("save_course_document", { course_id: course.id, html });
-      for (const [i, step] of plan.steps.entries()) await call("add_course_step", { course_id: course.id, title: step.title, kind: step.kind, anchor: `step-${i + 1}` });
-      await mcp.invalidate(SERVER, "get_courses").catch(() => {});
-      draft.course = course; draft.stage = "ready"; draft.status = ""; show();
-    } catch (error) { if (error?.code !== "cancelled") { draft.stage = "plan"; fail(error); } }
-  }
+  setStage(draft, "saving");
+  const course = await call("create_course", { title: plan.title, topic_id: plan.topic_id, goal: plan.goal || null, lesson_id: draft.lesson && !draft.lesson.imported ? draft.lesson.id : null,
+    prerequisites: plan.prerequisites.map((concept) => ({ concept, known: draft.known[concept] === "yes" })) });
+  await call("save_course_document", { course_id: course.id, html });
+  for (const [i, step] of plan.steps.entries()) await call("add_course_step", { course_id: course.id, title: step.title, kind: step.kind, anchor: `step-${i + 1}` });
+  await mcp.invalidate(SERVER, "get_courses").catch(() => {});
+  draft.course = course;
+  setStage(draft, "ready");
+  if (!document.hasFocus()) desktop?.app?.dock?.setBadge?.("✓").catch(() => {}); // seen when they come back
+});
 
-  if (draft.stage === "topic") {
-    const box = h("textarea", { id: "course-topic", rows: "3", style: "width:100%" });
+function courseSheet(draft) {
+  const { plan, stage } = draft;
+  const card = (...kids) => h("div", { class: "card", style: "max-width:680px" }, h("h2", { text: T.newCourse }), kids,
+    draft.error ? h("p", { class: "error", text: draft.error }) : null);
+  const stepRow = (step, i, mark, state_ = "") => h("div", { class: `step ${state_}` }, h("span", { class: "mark" }, mark), h("span", { text: step.title }), h("span", { class: "chip", text: step.kind }));
+  const underWay = h("p", { class: "meta", "data-progress": "sheet", text: isBusy(draft) ? progressOf(draft) : "" });
+
+  if (stage === "topic") {
+    const box = h("textarea", { id: "course-topic", rows: "3", style: "width:100%", oninput: (event) => { draft.topic = event.target.value; } });
     box.value = draft.topic;
     return card(
-      draft.lesson ? h("p", { class: "meta", text: `↳ ${draft.lesson.title}` }) : null,
+      draft.lesson ? h("p", { class: "meta" }, "↳ ", titled(draft.lesson.title)) : null,
       h("div", { class: "field" }, h("label", { for: "course-topic", text: T.courseTopic }), box),
       h("div", { class: "actions" },
-        h("button", { class: "primary", text: T.plan, disabled: !!draft.status, onclick: () => { draft.topic = box.value.trim(); if (draft.topic) plan(); } }),
-        h("button", { text: T.cancel, onclick: close })));
+        h("button", { class: "primary", text: draft.error ? T.tryAgain : T.plan, onclick: () => { draft.topic = box.value.trim(); if (draft.topic) planCourse(draft); } }),
+        h("button", { text: T.cancel, onclick: closeDraft })));
   }
-  if (draft.stage === "plan") {
-    const { plan: p } = draft;
-    return card(h("b", { text: p.title }), h("p", { class: "meta", text: p.goal }),
-      h("div", {}, p.steps.map((step, i) => h("div", { class: "step" }, h("span", { text: `${i + 1}.` }), h("span", { text: step.title }), h("span", { class: "chip", text: step.kind })))),
-      p.prerequisites.length ? h("div", { style: "margin-top:12px" }, h("p", { class: "meta", text: T.prerequisites }), p.prerequisites.map((concept) =>
-        h("div", { class: "topic", style: "grid-template-columns:1fr auto" }, h("span", { text: concept }),
-          h("span", {}, ["yes", "roughly", "no"].map((value) => h("button", { class: (draft.known[concept] ?? "roughly") === value ? "on" : null, text: T[value], style: "margin-left:5px",
-            onclick: () => { draft.known[concept] = value; show(); } })))))) : null,
-      h("div", { class: "actions" }, h("button", { class: "primary", text: T.write, onclick: write }),
-        h("button", { text: T.back, onclick: () => { draft.stage = "topic"; draft.error = ""; show(); } }), h("button", { text: T.cancel, onclick: close })));
-  }
-  if (draft.stage === "writing") return card(h("b", { text: draft.plan.title }), h("div", { class: "actions" }, h("button", { text: T.stop, onclick: () => { draft.controller?.abort(); draft.stage = "plan"; draft.status = ""; show(); } })));
-  // ready: the same question the coach asks in the chat
-  return card(
-    h("p", {}, h("b", { text: T.ready(draft.plan.title, draft.plan.steps.length) })),
+  if (stage === "planning") return card(h("b", { text: draft.topic }),
+    h("div", { style: "display:flex;gap:9px;align-items:center;margin-top:10px" }, h("span", { class: "spin" }), underWay),
+    h("div", { class: "actions" }, h("button", { text: T.stop, onclick: () => draft.controller?.abort() })));
+  if (stage === "plan") return card(h("b", { text: plan.title }), h("p", { class: "meta", text: plan.goal }),
+    h("div", {}, plan.steps.map((step, i) => stepRow(step, i, `${i + 1}.`))),
+    plan.prerequisites.length ? h("div", { style: "margin-top:12px" }, h("p", { class: "meta", text: T.prerequisites }), plan.prerequisites.map((concept) =>
+      h("div", { class: "topic", style: "grid-template-columns:1fr auto" }, h("span", { text: concept }),
+        h("span", {}, ["yes", "roughly", "no"].map((value) => h("button", { class: (draft.known[concept] ?? "roughly") === value ? "on" : null, text: T[value], style: "margin-left:5px",
+          onclick: () => { draft.known[concept] = value; render(); } })))))) : null,
+    h("div", { class: "actions" }, h("button", { class: "primary", text: draft.error ? T.tryAgain : T.write, onclick: () => writeCourse(draft) }),
+      h("button", { text: T.back, onclick: () => setStage(draft, "topic") }), h("button", { text: T.cancel, onclick: closeDraft })));
+  if (stage === "ready") return card( // the same question the coach asks in the chat
+    h("p", {}, h("b", { text: T.ready(plan.title, plan.steps.length) })),
     draft.url ? h("p", { class: "ok", text: `${T.opened} ${draft.url}` }) : null,
     h("div", { class: "actions" },
-      draft.url ? null : h("button", { class: "primary", text: T.openIt, onclick: (event) => run(event.target, async () => { draft.url = await openCourse(draft.course.id); show(); }) }),
-      h("button", { text: draft.url ? T.done : T.notNow, onclick: () => { state.view = "courses"; close(); } })),
+      draft.url ? null : h("button", { class: "primary", text: T.openIt, onclick: (event) => run(event.target, async () => { draft.url = await openCourse(draft.course.id); render(); }) }),
+      h("button", { text: draft.url ? T.done : T.notNow, onclick: closeDraft })),
     draft.url ? null : h("p", { class: "meta", text: T.savedLater }));
+  // writing, saving: each step with where it stands
+  const saving = stage === "saving";
+  const written = saving ? plan.steps.length : Math.max(draft.step - 1, 0);
+  return card(h("b", { text: plan.title }),
+    h("div", { class: "bar-track", style: "margin:12px 0" }, h("div", { class: "bar-fill", style: `width:${Math.round((100 * written) / plan.steps.length)}%` })),
+    h("div", {}, plan.steps.map((step, i) => stepRow(step, i,
+      i < written ? "✓" : i === written && draft.step ? h("span", { class: "spin" }) : "○", i < written ? "done" : i === written && draft.step ? "now" : ""))),
+    h("div", { style: "display:flex;gap:9px;align-items:center;margin-top:10px" }, h("span", { class: "spin" }), underWay),
+    h("p", { class: "meta", text: T.meanwhile }),
+    saving ? null : h("div", { class: "actions" }, h("button", { text: T.stop, onclick: () => draft.controller?.abort() })));
 }
 
 // ── The installed app: icon, window, menu bar ───────────────────────────────────────────────
+const HAT = {
+  board: "M50 25 L86 41 Q88.5 42.2 86 43.4 L52.2 58.6 Q50 59.6 47.8 58.6 L14 43.4 Q11.5 42.2 14 41 L47.8 25.9 Q50 25 52.2 25.9 Z",
+  cap: "M28.5 53.5 L46.4 61.6 Q50 63.2 53.6 61.6 L71.5 53.5 V66.5 Q71.5 69.4 69 70.9 Q50 81.5 31 70.9 Q28.5 69.4 28.5 66.5 Z",
+};
+// The tile takes its two shades from here: change them with the accent and the icon follows.
+const ICON = { top: "#14b8a6", bottom: "#0f766e", hat: "#ffffff", tassel: "#99f6e4" };
+/** The graduation cap, on a 100-unit square: on its tile for the Dock, alone and black for the menu bar. */
 function drawIcon(size, mono) {
   const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
   const c = canvas.getContext("2d");
-  const u = size / 16;
-  if (!mono) { c.fillStyle = "#0f766e"; c.beginPath(); c.roundRect(0, 0, size, size, size * 0.22); c.fill(); }
-  c.fillStyle = mono ? "#000000" : "#ffffff";
-  c.beginPath(); c.moveTo(8 * u, 3.6 * u); c.lineTo(14 * u, 6.6 * u); c.lineTo(8 * u, 9.6 * u); c.lineTo(2 * u, 6.6 * u); c.closePath(); c.fill(); // the board
-  c.beginPath(); c.moveTo(4.6 * u, 8.6 * u); c.lineTo(4.6 * u, 11 * u); c.quadraticCurveTo(8 * u, 13.4 * u, 11.4 * u, 11 * u); c.lineTo(11.4 * u, 8.6 * u); c.lineTo(8 * u, 10.4 * u); c.closePath(); c.fill(); // the cap
+  c.scale(size / 100, size / 100);
+  if (mono) { c.translate(50, 50); c.scale(1.25, 1.25); c.translate(-51, -51.5); } // no tile around it: fill the square
+  else {
+    const shade_ = c.createLinearGradient(0, 4, 0, 96);
+    shade_.addColorStop(0, ICON.top); shade_.addColorStop(1, ICON.bottom);
+    c.fillStyle = shade_; c.beginPath(); c.roundRect(4, 4, 92, 92, 21); c.fill();
+    c.translate(0, 1.5);
+  }
+  c.fillStyle = mono ? "#000000" : ICON.hat;
+  c.fill(new Path2D(HAT.board)); c.fill(new Path2D(HAT.cap));
+  c.strokeStyle = c.fillStyle = mono ? "#000000" : ICON.tassel;
+  c.lineWidth = 3.6; c.lineCap = "round";
+  c.stroke(new Path2D("M80.5 45.5 V63")); c.beginPath(); c.arc(80.5, 67, 4.4, 0, 7); c.fill();
   return canvas.toDataURL("image/png");
 }
 let trayAllowed = false;
@@ -578,7 +701,8 @@ function updateTray() {
   desktop.tray.set({
     icon: drawIcon(36, true), title: today ? String(today) : "", toolTip: `devcoach · ${today} ${T.today}`,
     menu: [
-      { label: `${today} ${T.today}`, click: () => { state.view = "today"; state.sheet = null; render(); show(); } },
+      ...(state.draft && state.draft.stage !== "topic" ? [{ label: clip(`${state.draft.stage === "ready" ? "✓" : "…"} ${nameOf(state.draft)}`, 60), click: () => { state.sheet = true; render(); show(); } }] : []),
+      { label: `${today} ${T.today}`, click: () => { go(config.views.includes("today") ? "today" : config.views[0]); show(); } },
       ...(step ? [{ label: clip(`${T.next}: ${step.title}`, 60), click: () => openCourse(course.id).catch(() => {}) }] : []),
       { type: "separator" },
       { label: "devcoach", click: show },
@@ -595,6 +719,7 @@ async function setUpDesktop() {
   }
   desktop.app?.dock?.setIcon(drawIcon(256, false)).catch(() => {});
   desktop.window.setOptions({ width: 1080, height: 720, minWidth: 760, minHeight: 520 }).catch(() => {});
+  addEventListener("focus", () => desktop.app?.dock?.setBadge?.("").catch(() => {}));
   if (!config.menuBar || !desktop.tray || !desktop.permissions) return;
   // A permission is asked from something the person did, never on load.
   const permission = await desktop.permissions.state("menu-bar").catch(() => "unavailable");

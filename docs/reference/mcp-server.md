@@ -464,6 +464,8 @@ itself.
 #### `get_courses` <Tag kind="calm">read-only</Tag> {/* #get_courses */}
 
 Courses with their steps and `course_dir`, filtered by `course_id`, seed `lesson_id` or `status`.
+`document` says where the course's page stands: `ready`, `writing` (created in the last half hour,
+its page not there yet) or `missing` (left unfinished).
 
 #### `open_ui` <Tag>write · open-world</Tag> {/* #open_ui */}
 

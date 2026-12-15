@@ -30,6 +30,7 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   no skill folder. `save_course_document` stores the document of a course just created, once,
   for a caller with no file tools. The MCP reference lists which tools an app may call and
   which it never does.
+<<<<<<< HEAD
 - **The Claude Code plugin is the whole install.** One `/plugin install` brings the server, the
   skill, the hooks that pace lessons, the dashboard and the diagnosis. There is no `devcoach`
   command to put on your PATH and no `devcoach install` to run: the plugin holds devcoach itself
@@ -125,6 +126,13 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   stopped in the middle of the last case (being taught something step by step, courses) and
   never reached the rule that keeps the skill out of ordinary work on code that merely contains
   words like profile, lessons or notebook. It now says the same six cases and that rule in 1,009.
+=======
+- **A course being written says so.** A course exists before its page does, and writing the page
+  takes a few minutes. The dashboard now shows *being written* and looks again by itself until it
+  is there, or *not finished* when it was left half way; `get_courses` answers the same to your
+  agent (`document`: ready, writing or missing). In the app a line follows the course on every
+  tab: the step being written, the time, and *Stop*.
+>>>>>>> feat/devcoach-app
 
 ## [2.13.0] — 2026-12-12
 
