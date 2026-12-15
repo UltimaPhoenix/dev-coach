@@ -5,7 +5,13 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { getUiCapability, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { describe, expect, it } from "vitest";
 import { buildLessonApp } from "../scripts/build-lesson-app.mjs";
-import { cardFormat, cardHtml, escapeHtml, lessonOf } from "../scripts/lesson-app/card.mjs";
+import {
+  cardFormat,
+  cardHtml,
+  draftOf,
+  escapeHtml,
+  lessonOf,
+} from "../scripts/lesson-app/card.mjs";
 import { APP_MIME_TYPE, createServer, drawsApps, LESSON_CARD_URI } from "../src/mcp/server";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -85,6 +91,24 @@ describe("the lesson card's markup (scripts/lesson-app/card.mjs)", () => {
     expect(cardFormat("sparkles")).toBe("quote-color");
     expect(cardFormat("bands")).toBe("bands");
   });
+
+  it("a lesson being written is drawn as far as it goes, and says so", () => {
+    const nothing = cardHtml(draftOf(undefined), "");
+    expect(nothing).toContain("🎓 devcoach");
+    expect(nothing).toContain('role="status"');
+    expect(nothing).not.toContain("<h1"); // no title yet: no empty line in its place
+    const half = draftOf({
+      topic_id: "redis",
+      title: "Cache <st",
+      body: "A hot key exp",
+      level: 3,
+    });
+    expect(half).toMatchObject({ topic: "redis", level: "", body: "A hot key exp", writing: true });
+    expect(cardHtml(half, "<p>A hot key exp</p>")).toContain("Cache &lt;st");
+    expect(cardHtml({ ...half, format: "bands" }, "")).toContain("writing the lesson");
+    // the whole lesson does not say it any more
+    expect(cardHtml({ ...half, writing: undefined }, "")).not.toContain("writing the lesson");
+  });
 });
 
 describe("the page (assets/static/lesson-card-app.html)", () => {
@@ -101,7 +125,9 @@ describe("the page (assets/static/lesson-card-app.html)", () => {
     for (const method of [
       "ui/initialize",
       "ui/notifications/initialized",
+      "ui/notifications/tool-input-partial",
       "ui/notifications/tool-input",
+      "ui/notifications/tool-cancelled",
       "ui/notifications/tool-result",
       "ui/notifications/host-context-changed",
       "ui/notifications/size-changed",

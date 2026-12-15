@@ -2402,7 +2402,7 @@
     {
       "name": "get_courses",
       "title": "Get Courses",
-      "description": "List courses with their steps and progress; filter by id, seed lesson or status. 'continue the course' = status active.",
+      "description": "List courses with their steps and progress; filter by id, seed lesson or status. 'continue the course' = status active. document says where the course's page stands: ready, writing (a model is on it: do not start it again) or missing (left unfinished).",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2572,6 +2572,14 @@
                 },
                 "course_dir": {
                   "type": "string"
+                },
+                "document": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "writing",
+                    "missing"
+                  ]
                 }
               },
               "required": [
@@ -2586,7 +2594,8 @@
                 "updated_at",
                 "completed_at",
                 "steps",
-                "course_dir"
+                "course_dir",
+                "document"
               ],
               "additionalProperties": false
             }

@@ -290,14 +290,20 @@ export const getCourses = defineOperation({
   title: "Get Courses",
   description:
     "List courses with their steps and progress; filter by id, seed lesson or status. " +
-    "'continue the course' = status active.",
+    "'continue the course' = status active. document says where the course's page stands: " +
+    "ready, writing (a model is on it: do not start it again) or missing (left unfinished).",
   input: z.object({
     course_id: z.string().nullish().describe("One course"),
     lesson_id: z.string().nullish().describe("Courses seeded by this lesson"),
     status: CourseStatusSchema.nullish().describe("active | completed | abandoned"),
   }),
   output: z.object({
-    courses: z.array(courseOutput.extend({ course_dir: z.string() })),
+    courses: z.array(
+      courseOutput.extend({
+        course_dir: z.string(),
+        document: z.enum(["ready", "writing", "missing"]),
+      }),
+    ),
   }),
   annotations: READ_ONLY,
   run(args) {
@@ -313,6 +319,7 @@ export const getCourses = defineOperation({
         courses: list.map((course) => ({
           ...courseForModel(course),
           course_dir: courses.courseDir(course.id),
+          document: courses.documentState(course),
         })),
       });
     } catch {

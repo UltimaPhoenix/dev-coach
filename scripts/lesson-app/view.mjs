@@ -6,7 +6,7 @@
 // bundling the MCP Apps SDK: the SDK would add 650 KB (zod, the MCP client) to a page that
 // receives three notifications. The SDK stays the reference: the local host used to check this
 // page (scripts/lesson-app/host.html) is built on its AppBridge.
-import { cardHtml, lessonOf } from "./card.mjs";
+import { cardHtml, draftOf, lessonOf } from "./card.mjs";
 
 const PROTOCOL_VERSION = "2026-01-26";
 const host = window.parent;
@@ -26,11 +26,38 @@ const request = (method, params) =>
 /** Markdown → HTML that is safe to insert: marked, then DOMPurify (both inlined in the page). */
 const renderMarkdown = (markdown) => window.DOMPurify.sanitize(window.marked.parse(markdown));
 
+function draw(lesson) {
+  root.innerHTML = cardHtml(lesson, renderMarkdown(lesson.body));
+  root.hidden = false;
+}
+
+// While the model writes the lesson its arguments arrive in pieces, many a second: the latest
+// one is drawn once per frame, and none after the whole lesson is here.
+let draft = null;
+let isWhole = false;
+
+function showDraft(data) {
+  if (isWhole) return;
+  if (draft === null) requestAnimationFrame(drawDraft);
+  draft = data ?? {};
+}
+function drawDraft() {
+  if (!isWhole && draft !== null) draw(draftOf(draft));
+  draft = null;
+}
+
 function show(data) {
   const lesson = lessonOf(data);
   if (!lesson) return;
-  root.innerHTML = cardHtml(lesson, renderMarkdown(lesson.body));
-  root.hidden = false;
+  isWhole = true;
+  draw(lesson);
+}
+/** The lesson was stopped half way: nothing was saved, so no half lesson stays on screen. */
+function drop() {
+  if (isWhole) return;
+  isWhole = true;
+  root.replaceChildren();
+  root.hidden = true;
 }
 
 /** The host's theme, colours and fonts, where it gives them. */
@@ -53,7 +80,9 @@ function applyHost(context) {
 }
 
 const notifications = {
-  // The arguments arrive first (the card shows at once); the saved lesson replaces them.
+  "ui/notifications/tool-input-partial": (params) => showDraft(params?.arguments),
+  "ui/notifications/tool-cancelled": drop,
+  // The whole arguments, then the saved lesson, which replaces them.
   "ui/notifications/tool-input": (params) => show(params?.arguments),
   "ui/notifications/tool-result": (params) => {
     if (!params?.isError) show(params?.structuredContent);

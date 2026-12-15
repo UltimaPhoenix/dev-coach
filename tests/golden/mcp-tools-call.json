@@ -2806,7 +2806,8 @@
                 "done_at": null
               }
             ],
-            "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join"
+            "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join",
+            "document": "ready"
           },
           {
             "id": "plain-course",
@@ -2820,7 +2821,8 @@
             "updated_at": "2026-12-06T10:30:00+00:00",
             "completed_at": null,
             "steps": [],
-            "course_dir": "<home>/.devcoach/courses/plain-course"
+            "course_dir": "<home>/.devcoach/courses/plain-course",
+            "document": "ready"
           }
         ]
       }
@@ -2889,7 +2891,8 @@
                 "done_at": null
               }
             ],
-            "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join"
+            "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join",
+            "document": "ready"
           }
         ]
       }
@@ -2958,7 +2961,8 @@
                 "done_at": null
               }
             ],
-            "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join"
+            "course_dir": "<home>/.devcoach/courses/dalle-query-ai-join",
+            "document": "ready"
           }
         ]
       }
@@ -2990,7 +2994,8 @@
             "updated_at": "2026-12-06T10:30:00+00:00",
             "completed_at": null,
             "steps": [],
-            "course_dir": "<home>/.devcoach/courses/plain-course"
+            "course_dir": "<home>/.devcoach/courses/plain-course",
+            "document": "ready"
           }
         ]
       }
@@ -3440,7 +3445,8 @@
             "updated_at": "2026-12-06T10:30:00+00:00",
             "completed_at": null,
             "steps": [],
-            "course_dir": "<home>/.devcoach/courses/plain-course"
+            "course_dir": "<home>/.devcoach/courses/plain-course",
+            "document": "ready"
           }
         ]
       }
