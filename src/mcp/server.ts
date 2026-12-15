@@ -5,7 +5,7 @@
 // own are the 11 devcoach:// resources, the lesson card's page and the devcoach_instructions prompt.
 import { existsSync, readFileSync } from "node:fs";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
-import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { lessonForModel } from "../api/for-model";
 import type { Operation, OperationResult } from "../api/operation";
 import { OPERATIONS } from "../api/operations";
@@ -25,6 +25,7 @@ import {
   hookToolsEnabled,
   hookToolText,
 } from "./hook-tools";
+import { servesSkill, skillExtension } from "./skills";
 
 // ── An operation as an MCP tool ──────────────────────────────────────────────
 
@@ -38,8 +39,9 @@ const txt = (s: string) => ({ type: "text" as const, text: s });
 export const LESSON_CARD_URI = "ui://devcoach/lesson-card.html";
 export const APP_MIME_TYPE = "text/html;profile=mcp-app";
 const UI_EXTENSION = "io.modelcontextprotocol/ui";
+const CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
 
-/** True when the client said, at initialize, that it renders MCP Apps pages. */
+/** True when these client capabilities say that it renders MCP Apps pages. */
 export function drawsApps(capabilities: unknown): boolean {
   const extensions = (capabilities as { extensions?: Record<string, unknown> } | undefined)
     ?.extensions;
@@ -115,8 +117,13 @@ export function createServer(): McpServer {
   // The SDK validates the arguments against `inputSchema` before the callback runs, and turns
   // anything the operation throws into an `isError` result carrying the bare message.
 
-  // Whether this client draws the lesson card itself (it declared MCP Apps at initialize).
-  const showsCards = () => drawsApps(server.server.getClientCapabilities());
+  // Whether this client draws the lesson card itself (it declared MCP Apps): a client of the
+  // 2026-07-28 protocol says so in every request, an older one once, at initialize.
+  const showsCards = (envelope: object | undefined) =>
+    drawsApps(
+      (envelope as Record<string, unknown> | undefined)?.[CLIENT_CAPABILITIES] ??
+        server.server.getClientCapabilities(),
+    );
 
   for (const operation of OPERATIONS) {
     server.registerTool(
@@ -132,7 +139,10 @@ export function createServer(): McpServer {
           ? { _meta: { ui: { resourceUri: LESSON_CARD_URI } } }
           : {}),
       },
-      async (args) => toolResult(await operation.run(args, { cardShownByClient: showsCards() })),
+      async (args, ctx) =>
+        toolResult(
+          await operation.run(args, { cardShownByClient: showsCards(ctx.mcpReq.envelope) }),
+        ),
     );
   }
 
@@ -318,7 +328,7 @@ export function createServer(): McpServer {
       "Everything needed before delivering a lesson in ONE read: onboarding status, " +
         "rate limit, taught topics, knowledge profile, and the coaching notebook.",
     ),
-    (uri) => jsonResource(uri, briefingPayload(showsCards())),
+    (uri, ctx) => jsonResource(uri, briefingPayload(showsCards(ctx.mcpReq.envelope))),
   );
 
   server.registerResource(
@@ -409,13 +419,27 @@ export async function runStdio(): Promise<void> {
   // reply checks and any hook decision taken in here speak of tools.
   pinTransport("mcp");
   process.stderr.write(`${startupLine()}\n`);
-  const server = createServer();
-  server.server.oninitialized = () => {
-    const client = server.server.getClientVersion();
-    process.stderr.write(
-      `devcoach ${VERSION} mcp · client ${client ? `${client.name} ${client.version}` : "unknown"}\n`,
-    );
-  };
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  let skill: Awaited<ReturnType<typeof skillExtension>> | undefined;
+  if (servesSkill()) {
+    try {
+      skill = await skillExtension();
+    } catch (err) {
+      // The tools, get_skill among them, work without it.
+      process.stderr.write(`devcoach ${VERSION} mcp · skill not served: ${err}\n`);
+    }
+  }
+  // serveStdio, not connect: the client's first message picks the protocol, and only with the
+  // 2026-07-28 one does Claude Code ask a server for its skills.
+  serveStdio(({ era }) => {
+    const server = createServer();
+    skill?.attach(server);
+    const sayClient = (client: string) =>
+      process.stderr.write(`devcoach ${VERSION} mcp · client ${client}\n`);
+    if (era === "modern") sayClient("of the 2026-07-28 protocol");
+    server.server.oninitialized = () => {
+      const client = server.server.getClientVersion();
+      sayClient(client ? `${client.name} ${client.version}` : "unknown");
+    };
+    return server;
+  });
 }
