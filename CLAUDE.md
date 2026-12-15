@@ -1063,7 +1063,10 @@ retry). Every silent exit returns a human-readable `reason` (consumed by doctor 
 `DEVCOACH_HOOK_DEBUG`). `explainCue` is the read-only dry run (doctor verdict); `primeCue` is the
 prompt hook's version of it — the same dry run plus, when it primes, `markSessionAsked`.
 Resolution: `log_lesson` → `resetNudge(scope)`; `skip_lesson` → `clearCuePending(scope, reason)`
-(a primed turn resolves BEFORE the Stop hook, so no block is needed).
+(a primed turn resolves BEFORE the Stop hook, so no block is needed). **The answer holds for the
+turn it is given in**: an asked session restarts from −1, so that turn's own stop brings it to 0
+instead of counting (with `nudge_every=1` it used to ask again for what had just been declined); the
+stop of a turn the cue forced is never counted, and `endForcedTurn` brings the −1 to 0 there.
 **Who restarts** (the bug behind "devcoach went quiet", 2026-12): the MCP tools are never told
 which session calls them, so every cue, lesson and skip used to `DELETE FROM nudge_state` — with
 `nudge_scope=session` one long non-technical chat (primed every 10 turns, skipped every time)

@@ -104,6 +104,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   offline zip of a release.
 
 ### Fixed
+- **A declined lesson is not asked for twice in the same reply.** When devcoach asked for a lesson
+  at the start of a reply and your agent decided there was nothing to teach, the end of that reply
+  still counted as a new one. With `nudge_every` at 1 that was enough to ask again at once. The
+  answer now holds for the whole reply, and with a longer pace the next cue comes after the full
+  `nudge_every` replies instead of one less.
 - **`devcoach set` refuses a number out of its range.** `set max_per_day abc` was stored and took
   the daily limit away; `0`, `21` or a negative gap were stored too. `max_per_day`,
   `min_gap_minutes` and `nudge_every` now take a whole number within the range the docs give,

@@ -933,7 +933,7 @@ export function listNudgeSessions(db: DatabaseSync): NudgeSessionRow[] {
     "SELECT session_id, interactions, updated_at FROM nudge_state ORDER BY updated_at DESC",
   ).map((r) => ({
     session_id: String(r.session_id),
-    interactions: Number(r.interactions),
+    interactions: Math.max(0, Number(r.interactions)),
     updated_at: String(r.updated_at),
   }));
 }
@@ -971,11 +971,25 @@ export function isSessionAsked(db: DatabaseSync, sessionId: string): boolean {
  * Restart the counters an answered cue has used up. `global` counts every session together,
  * so all of them restart; `session` restarts only the sessions that were asked — every other
  * session keeps the stops it has counted on its own.
+ *
+ * The answer holds for the turn it is given in, so an asked session restarts from −1: the stop
+ * that ends that turn brings it to zero instead of counting as a new interaction, which with
+ * `nudge_every` 1 was enough to ask again for what had just been declined.
  */
 function restartAnsweredCounters(db: DatabaseSync, scope: NudgeScope): void {
+  if (scope === "global") runSql(db, "DELETE FROM nudge_state WHERE asked = 0");
+  runSql(db, "UPDATE nudge_state SET interactions = -1, asked = 0 WHERE asked = 1");
+}
+
+/**
+ * The stop of a turn a cue forced: it is never counted, so when the cue was answered in that turn
+ * the counter is brought to zero here, and the next turn counts as the first.
+ */
+export function closeAnsweredTurn(db: DatabaseSync, sessionId: string): void {
   runSql(
     db,
-    scope === "global" ? "DELETE FROM nudge_state" : "DELETE FROM nudge_state WHERE asked = 1",
+    "UPDATE nudge_state SET interactions = 0 WHERE session_id = ? AND interactions < 0",
+    sessionId,
   );
 }
 

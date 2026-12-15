@@ -105,7 +105,7 @@ counted: you ask for a lesson. Short sessions may end with no lesson at all; tha
 | Reply | Why it is not counted |
 |---|---|
 | **in plan mode** (Claude Code and Codex CLI) | Planning is not coachable work. |
-| **the one your agent writes because devcoach asked for it** | It is the turn that answers devcoach's own cue. |
+| **the one that answers devcoach's cue**, with a lesson or a skip | The answer holds for the whole reply: devcoach does not ask again when it ends. |
 | **any reply before onboarding** | The hook offers onboarding instead. |
 | **any reply while `nudge_every` is 0** | You turned lesson cues off. The count stays where it was and resumes when you turn them on. |
 | **any reply while a course is in progress, if `nudge_in_course` is `pause`** | You asked for no cue until the course is over. Counting resumes when you complete or abandon it. By default a course changes nothing. |
