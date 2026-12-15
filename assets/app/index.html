@@ -68,7 +68,9 @@
   .tools { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   .tools input { flex: 1; min-width: 160px; }
   .split { display: grid; grid-template-columns: minmax(250px, 340px) 1fr; gap: 14px; align-items: start; }
-  @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
+  /* The lesson stays in view beside a long list, and scrolls on its own. */
+  .split .lesson { position: sticky; top: 0; max-height: calc(100vh - 150px); overflow: auto; }
+  @media (max-width: 760px) { .split { grid-template-columns: 1fr; } .split .lesson { position: static; max-height: none; } }
   .title code, .lesson h1 code { font: .92em ui-monospace, "SF Mono", Menlo, monospace; }
   .lesson h1 { margin: 6px 0 10px; font-size: 19px; line-height: 1.3; }
   .actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -202,7 +204,7 @@ function h(tag, props = {}, ...kids) {
     else if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
     else el.setAttribute(key, value === true ? "" : value);
   }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid);
   return el;
 }
 /** A title as text, with what it quotes in backticks as code. */
@@ -391,7 +393,7 @@ const views = {
 };
 
 function lessonCard(lesson) {
-  return h("div", { class: "card lesson" },
+  return h("div", { class: "card lesson", "data-id": lesson.id },
     h("div", { style: "display:flex;gap:7px;flex-wrap:wrap;align-items:center" },
       h("span", { class: "chip accent", text: lesson.topic_id }), h("span", { class: "chip", text: lesson.level }),
       h("span", { class: "meta", text: String(lesson.timestamp ?? "").slice(0, 16).replace("T", " ") }),
@@ -429,7 +431,12 @@ function render() {
   if (blocking) $("notice").textContent = desktop?.window ? said(blocking) : T.outside;
   const body = sheet && draft ? courseSheet(draft) : blocking && !state.lessons?.length ? ""
     : state.lessons === null ? h("p", { class: "empty" }, h("span", { class: "spin", style: "margin-right:8px;vertical-align:-2px" }), T.loading) : views[state.view]();
+  // Fresh data draws the page again: whoever is half way through a lesson stays there.
+  const reading = $("view").querySelector(".lesson");
+  const at = reading?.dataset.id === state.lessonId ? reading.scrollTop : 0;
   $("view").replaceChildren(body);
+  const lesson = $("view").querySelector(".lesson");
+  if (lesson && at) lesson.scrollTop = at;
   renderJob();
   updateTray();
 }

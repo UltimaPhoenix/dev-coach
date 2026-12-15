@@ -303,6 +303,20 @@ if (!flag("--check") && !flag("--shots")) {
         (await view.locator(".numbers b").first().textContent()) === String(before.length),
         `${before.length} lessons`,
       );
+      const waiting = before.filter((lesson) => !lesson.imported && !lesson.feedback).slice(0, 5);
+      check(
+        "today lists the lessons that wait for an answer, with their three buttons",
+        (await view.locator(".columns button.small").count()) === waiting.length * 3,
+        `${waiting.length} lessons`,
+      );
+      // an element that reaches the page as text is written [object …]
+      const asText = [];
+      for (const name of ["Today", "Lessons", "Knowledge", "Courses"]) {
+        await tab(view, name);
+        if (/\[object |undefined/.test((await view.locator("#view").textContent()) ?? ""))
+          asText.push(name);
+      }
+      check("every tab is drawn whole", asText.length === 0, asText.join(", "));
       await tab(view, "Lessons");
       check("lessons are listed", (await view.locator(".row").count()) === before.length);
       await view.locator(".row").first().click();
