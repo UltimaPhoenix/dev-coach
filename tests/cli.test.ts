@@ -809,6 +809,45 @@ describe("cli", () => {
     }
   });
 
+  it("install leaves the server to the plugin, and offers to remove a second one", async () => {
+    const settings = cleanClaudeSettings();
+    const config = join(process.env.HOME as string, ".claude.json");
+    const before = existsSync(config) ? readFileSync(config, "utf8") : null;
+    const savedPath = process.env.PATH;
+    // a `claude` that would register or remove anything leaves a trace
+    const trace = join(mkdtempSync(join(tmpdir(), "dc-trace-")), "calls");
+    process.env.PATH = fakeBin("claude", `#!/bin/sh\necho "$@" >> "${trace}"\nexit 0\n`);
+    const calls = () => (existsSync(trace) ? readFileSync(trace, "utf8") : "");
+    try {
+      for (const plugin of ["devcoach@ultimaphoenix", "devcoach-cli@ultimaphoenix"]) {
+        writeFileSync(settings, JSON.stringify({ enabledPlugins: { [plugin]: true } }));
+        writeFileSync(config, JSON.stringify({ mcpServers: { other: { command: "x" } } }));
+        const clean = await run(["install", "--claude-code"]);
+        expect(clean.out).toContain("MCP server…  Skipped — the devcoach plugin brings");
+        expect(clean.out).not.toContain("second devcoach server");
+        expect(calls()).toBe("");
+
+        // one an earlier install left: named, with the command, and only removed when told to
+        writeFileSync(
+          config,
+          JSON.stringify({ mcpServers: { devcoach: { command: "devcoach" } } }),
+        );
+        const twice = await run(["install", "--claude-code"]);
+        expect(twice.out).toContain("registers a second devcoach server");
+        expect(twice.out).toContain("claude mcp remove --scope user devcoach");
+        expect(calls()).toBe("");
+        await run(["install", "--claude-code", "--force"]);
+        expect(calls()).toBe("mcp remove --scope user devcoach\n");
+        rmSync(trace);
+      }
+    } finally {
+      process.env.PATH = savedPath;
+      if (before === null) rmSync(config, { force: true });
+      else writeFileSync(config, before);
+      cleanClaudeSettings(); // no plugin enabled for the tests that follow
+    }
+  });
+
   it("install surfaces an existing/failed `claude mcp add`", async () => {
     const savedPath = process.env.PATH;
     try {

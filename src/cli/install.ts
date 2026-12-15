@@ -947,6 +947,34 @@ async function installCodexCli(o: InstallOpts, skills: SkillRun): Promise<void> 
   );
 }
 
+/**
+ * The `MCP server…` step beside a plugin or an extension, which brings what its agent needs to
+ * reach devcoach: one registered as well offers every tool twice. None is added, and the one an
+ * earlier install left is offered for removal, as the second skill copy is.
+ */
+async function leaveServerTo(
+  bringer: string,
+  second: { in: string; remove: () => string; byHand: string },
+  force: boolean,
+): Promise<void> {
+  const step = (said: string): void => log(`  MCP server…  ${said}`);
+  step(`${c.yellow("Skipped")} — ${bringer} brings what it needs to reach devcoach`);
+  if (!hasMcpEntry(second.in)) return;
+  log(
+    `${UNDER}${c.yellow("→")} ${displayPath(second.in)} registers a second devcoach server: ` +
+      "every tool is offered twice",
+  );
+  if (!force && !process.stdin.isTTY) {
+    log(`${UNDER}Left in place (no terminal to ask) — remove it: ${c.bold(second.byHand)}`);
+    return;
+  }
+  if (!force && !(await askYes(`${UNDER}Remove it? [Y/n] `))) {
+    log(`${UNDER}${c.yellow("Kept")} — devcoach doctor will keep showing it`);
+    return;
+  }
+  log(`${UNDER}${second.remove()}`);
+}
+
 export async function cmdInstall(o: InstallOpts): Promise<void> {
   // Bare `devcoach install` keeps its original meaning: the Claude pair. The beta
   // targets (--gemini, --codex) are opt-in and can be combined with any other flag.
@@ -981,13 +1009,26 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
   } else if (doCode) {
     log(c.bold("Claude Code"));
     // "user" scope = all projects — matches the user-level Stop hooks (~/.claude/settings.json).
-    let msg = installViaClaudeCli("user", o.force);
-    if (!msg) {
-      const codeConfig = join(homedir(), ".claude.json");
-      msg = installTo(codeConfig, { type: "stdio", env: {}, ...m }, o.force);
-      needsRestart = true;
+    const codeConfig = join(homedir(), ".claude.json");
+    if (claudePluginEnabled()) {
+      const byHand = ["mcp", "remove", "--scope", "user", "devcoach"];
+      await leaveServerTo(
+        "the devcoach plugin",
+        {
+          in: codeConfig,
+          remove: () => removeViaClientCli("claude", byHand) || removeMcpEntry(codeConfig),
+          byHand: `claude ${byHand.join(" ")}`,
+        },
+        o.force,
+      );
+    } else {
+      let msg = installViaClaudeCli("user", o.force);
+      if (!msg) {
+        msg = installTo(codeConfig, { type: "stdio", env: {}, ...m }, o.force);
+        needsRestart = true;
+      }
+      log(`  MCP server…  ${msg}`);
     }
-    log(`  MCP server…  ${msg}`);
     if (!o.skipHook) log(`  Hooks…       ${installHook(method, "mcp")}`);
     await installClaudeCodeSkill(skills, "mcp");
     // Back from the CLI setup: the rule that let the agent run `devcoach api` unasked goes too.
@@ -1040,13 +1081,26 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
     });
     if (conflict) log(`  ${conflict}`);
     else {
-      let msg = installViaClientCli(
-        "gemini",
-        ["mcp", "add", "-s", "user", "devcoach", m.command, ...m.args],
-        o.force ? ["mcp", "remove", "-s", "user", "devcoach"] : null,
-      );
-      if (!msg) msg = installTo(GEMINI_SETTINGS, m, o.force);
-      log(`  MCP server…  ${msg}`);
+      const byHand = ["mcp", "remove", "-s", "user", "devcoach"];
+      if (geminiExtensionActive()) {
+        await leaveServerTo(
+          "the devcoach Gemini extension",
+          {
+            in: GEMINI_SETTINGS,
+            remove: () => removeViaClientCli("gemini", byHand) || removeMcpEntry(GEMINI_SETTINGS),
+            byHand: `gemini ${byHand.join(" ")}`,
+          },
+          o.force,
+        );
+      } else {
+        const msg =
+          installViaClientCli(
+            "gemini",
+            ["mcp", "add", "-s", "user", "devcoach", m.command, ...m.args],
+            o.force ? byHand : null,
+          ) || installTo(GEMINI_SETTINGS, m, o.force);
+        log(`  MCP server…  ${msg}`);
+      }
       if (!o.skipHook) log(`  Hooks…       ${installGeminiHook("mcp")}`);
       await installGeminiSkill(skills, "mcp");
     }

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -258,6 +258,7 @@ describe("install asks before it changes a skill copy", () => {
 
   it("beside the plugin: y removes the second skill, n keeps it", async () => {
     useSettings({ enabledPlugins: { "devcoach@ultimaphoenix": true } });
+    rmSync(join(home(), ".claude.json"), { force: true }); // no second server: one question only
     const dir = claudeSkill();
     writeSkillCopy(dir);
     const kept = await onTerminal(["install", "--claude-code"], ["n"]);
