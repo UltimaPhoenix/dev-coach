@@ -1,10 +1,12 @@
 // What the plugin's `cli` flavour lays over plugin/ (plugin-flavours/cli): command hooks on the
 // plugin's own bundle that name the setup and the plugin's command, and that command itself.
 // The plugin pipeline assembles the flavour; this file holds the files it waits for.
-import { readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { flavourNamed, writeCommands } from "../scripts/lib/plugin-flavours.mjs";
 import { adoptTransport } from "../src/cli/transport";
 import { readSkill } from "../src/skill";
 
@@ -57,5 +59,20 @@ describe("the files of the plugin's cli flavour (plugin-flavours/cli)", () => {
     );
     // the skill of that flavour names the same command, and pre-approves it and nothing else
     expect(readSkill("cli", "devcoach-cli")).toContain("allowed-tools: Bash(devcoach-cli api *)");
+  });
+
+  it("its setup offers the permission rule with one question, and the grant is the user's", () => {
+    const setupOf = (name: string) => {
+      const dir = mkdtempSync(join(tmpdir(), "dc-commands-"));
+      writeCommands(flavourNamed(name), dir);
+      return readFileSync(join(dir, "setup.md"), "utf8").replace(/\s+/g, " ");
+    };
+    const setup = setupOf("cli");
+    expect(setup).toContain("Ask ONE yes/no question");
+    expect(setup).toContain("run `devcoach-cli allow-api`");
+    expect(setup).toContain("never work around a refusal");
+    // the command that widens the permissions is not among the ones the rule covers
+    expect(setup).toContain("allowed-tools: Bash(devcoach-cli api *) ");
+    expect(setupOf("mcp")).not.toContain("allow-api"); // the server needs no rule
   });
 });

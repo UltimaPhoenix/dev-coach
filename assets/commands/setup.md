@@ -4,7 +4,7 @@ argument-hint: "[redo]"
 <!-- devcoach:only mcp -->
 tools: Bash(node:*)
 <!-- devcoach:end -->
-operations: get_onboarding, complete_onboarding, preview_deep_scan, get_profile
+operations: get_onboarding, complete_onboarding, preview_deep_scan, get_profile, get_diagnostics
 ---
 
 <!-- devcoach:transport -->
@@ -29,8 +29,15 @@ Set up devcoach, in this order, stopping at the first step that fails:
    it (`node` not found), or it prints one sentence saying this Node is older than 24, show the
    user that reason, verbatim: devcoach needs Node 24 or newer on the PATH Claude Code was
    started with. Stop. `/devcoach:doctor` shows the whole diagnosis.
+2. **Permission.** Run `get_diagnostics`. A line saying `permission rule` is there already: go on.
+   `no permission rule` means that outside a lesson Claude Code stops each devcoach command to ask.
+   Ask ONE yes/no question: *"Let Claude Code run `devcoach api` without asking? It covers every
+   coaching operation, deleting a lesson included, and no other command."*
+   - yes → run `devcoach allow-api` and show the line it prints. Claude Code asks the user to
+     confirm that command: it is their approval, so never work around a refusal.
+   - no → go on; `/devcoach:setup` offers it again.
 <!-- devcoach:end -->
-2. **Profile.** Run `get_onboarding`.
+3. **Profile.** Run `get_onboarding`.
    - `knowledge_ready` or `notebook_ready` is false, or $ARGUMENTS is `redo`: follow the devcoach
      skill's `references/onboarding.md` exactly (the choice of mode is the user's — ask, lead
      with Automatic), save with `complete_onboarding`, write the notebook, show the summary.

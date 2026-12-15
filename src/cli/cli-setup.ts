@@ -45,20 +45,20 @@ export function apiPermissionIn(settings: PermissionSettings, command = "devcoac
   return allowList(settings).find((rule) => covering.has(rule)) ?? null;
 }
 
-/** Add devcoach's rule to `settings.permissions.allow`; every other rule and key stays. */
-export function addApiPermission(settings: PermissionSettings): void {
+/** Add the rule for `command` to `settings.permissions.allow`; every other rule and key stays. */
+export function addApiPermission(settings: PermissionSettings, command = "devcoach"): void {
   const permissions = settings.permissions ?? {};
-  permissions.allow = [...allowList(settings), API_PERMISSION_RULE];
+  permissions.allow = [...allowList(settings), apiPermissionRule(command)];
   settings.permissions = permissions;
 }
 
 /**
- * Take devcoach's own rule out — the exact one `install` adds, never a wider one the user wrote.
+ * Take the rule for `command` out — the exact one devcoach adds, never a wider one the user wrote.
  * True when it was there. An `allow` list or a `permissions` block left empty goes with it.
  */
-export function removeApiPermission(settings: PermissionSettings): boolean {
+export function removeApiPermission(settings: PermissionSettings, command = "devcoach"): boolean {
   const before = allowList(settings);
-  const after = before.filter((rule) => rule !== API_PERMISSION_RULE);
+  const after = before.filter((rule) => rule !== apiPermissionRule(command));
   if (after.length === before.length || !settings.permissions) return false;
   if (after.length) settings.permissions.allow = after;
   else delete settings.permissions.allow;

@@ -1,7 +1,7 @@
 ---
 description: Check that devcoach is running and set up (or redo) your coaching profile
 argument-hint: "[redo]"
-allowed-tools: Bash(node:*), mcp__plugin_devcoach_devcoach__get_onboarding, mcp__devcoach__get_onboarding, mcp__plugin_devcoach_devcoach__complete_onboarding, mcp__devcoach__complete_onboarding, mcp__plugin_devcoach_devcoach__preview_deep_scan, mcp__devcoach__preview_deep_scan, mcp__plugin_devcoach_devcoach__get_profile, mcp__devcoach__get_profile
+allowed-tools: Bash(node:*), mcp__plugin_devcoach_devcoach__get_onboarding, mcp__devcoach__get_onboarding, mcp__plugin_devcoach_devcoach__complete_onboarding, mcp__devcoach__complete_onboarding, mcp__plugin_devcoach_devcoach__preview_deep_scan, mcp__devcoach__preview_deep_scan, mcp__plugin_devcoach_devcoach__get_profile, mcp__devcoach__get_profile, mcp__plugin_devcoach_devcoach__get_diagnostics, mcp__devcoach__get_diagnostics
 ---
 
 Each operation named below is the devcoach tool of the same name: run it by calling that tool with the arguments given.
@@ -19,7 +19,7 @@ Set up devcoach, in this order, stopping at the first step that fails:
    - Otherwise the runtime is fine: tell the user to run `/mcp`, reconnect
      `plugin:devcoach:devcoach` (or restart Claude Code), then run `/devcoach:setup` again;
      `/devcoach:doctor` shows the whole diagnosis. Stop.
-2. **Profile.** Run `get_onboarding`.
+3. **Profile.** Run `get_onboarding`.
    - `knowledge_ready` or `notebook_ready` is false, or $ARGUMENTS is `redo`: follow the devcoach
      skill's `references/onboarding.md` exactly (the choice of mode is the user's — ask, lead
      with Automatic), save with `complete_onboarding`, write the notebook, show the summary.

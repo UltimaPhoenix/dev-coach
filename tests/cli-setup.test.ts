@@ -542,6 +542,46 @@ describe("the plugin's CLI flavour, as install and doctor see it", () => {
     writeJson(settings(), { enabledPlugins: { [ID]: true, ...extra } });
   }
 
+  it("allow-api: adds the rule of the command's own name, once, and takes back only that one", async () => {
+    installCliPlugin();
+    writeJson(settings(), {
+      enabledPlugins: { [ID]: true },
+      permissions: { allow: ["Bash(npm run *)"], deny: ["Read(.env)"] },
+    });
+    process.env.DEVCOACH_COMMAND = "devcoach-cli"; // what bin/devcoach-cli sets
+    try {
+      const added = (await run(["allow-api"])).out;
+      expect(added).toContain("✓ Added Bash(devcoach-cli api *) to permissions.allow");
+      expect(added).toContain("deleting a lesson or a topic included, and no other command");
+      expect(readJson(settings())).toEqual({
+        enabledPlugins: { [ID]: true },
+        permissions: {
+          allow: ["Bash(npm run *)", "Bash(devcoach-cli api *)"],
+          deny: ["Read(.env)"],
+        },
+      });
+      expect((await run(["allow-api"])).out).toContain("✓ Already allowed by");
+      expect(readJson(settings()).permissions.allow).toHaveLength(2);
+
+      expect((await run(["allow-api", "--remove"])).out).toContain(
+        "✓ Removed Bash(devcoach-cli api *)",
+      );
+      expect(readJson(settings()).permissions.allow).toEqual(["Bash(npm run *)"]);
+      // a wider rule is the user's own: it covers the calls, and devcoach never removes it
+      writeJson(settings(), { permissions: { allow: ["Bash(devcoach-cli *)"] } });
+      expect((await run(["allow-api"])).out).toContain("Already allowed by Bash(devcoach-cli *)");
+      expect((await run(["allow-api", "--remove"])).out).toContain("nothing to remove");
+      expect(readJson(settings()).permissions.allow).toEqual(["Bash(devcoach-cli *)"]);
+
+      // a settings file that is not JSON is never overwritten
+      writeFileSync(settings(), "{ broken");
+      expect((await run(["allow-api"])).code).toBe(1);
+      expect(readFileSync(settings(), "utf8")).toBe("{ broken");
+    } finally {
+      delete process.env.DEVCOACH_COMMAND;
+    }
+  });
+
   it("doctor: its wiring, its skill, its permission rule — and no server expected", async () => {
     const path = devcoachOnPath();
     installCliPlugin();
@@ -551,8 +591,9 @@ describe("the plugin's CLI flavour, as install and doctor see it", () => {
         "`devcoach-cli api` in its shell",
     );
     expect(plain).toContain("→ no permission rule for `devcoach-cli api`");
+    expect(plain).toContain("run /devcoach-cli:setup, which offers");
     expect(plain).toContain(
-      '"Bash(devcoach-cli api *)" to permissions.allow in ~/.claude/settings.json',
+      '"Bash(devcoach-cli api *)" for permissions.allow in ~/.claude/settings.json',
     );
     expect(plain).toContain(`devcoach-cli:devcoach — the plugin's skill (${ID} 9.9.9)`);
     expect(plain).not.toContain("MCP server not found");

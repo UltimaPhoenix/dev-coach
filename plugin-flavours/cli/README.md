@@ -9,9 +9,10 @@ says why a lesson does or does not arrive.
 
 Claude Code asks before it runs a shell command no rule allows. The devcoach skill pre-approves
 `devcoach-cli api` for the turn that loads it. For the other calls (the first setup, a lesson
-declined at once, your answer under a lesson) answer "Yes, and don't ask again" once, or add
-`Bash(devcoach-cli api *)` to `permissions.allow` in `~/.claude/settings.json`. That rule covers
-every coaching operation, deleting a lesson included, and no other command.
+declined at once, your answer under a lesson, opening a course) `/devcoach-cli:setup` offers one
+rule, `Bash(devcoach-cli api *)`, for `permissions.allow` in `~/.claude/settings.json`. It covers
+every coaching operation, deleting a lesson included, and no other command. Say yes and confirm
+the command it runs; `devcoach-cli allow-api --remove` takes the rule back.
 
 Enable one devcoach plugin at a time: with `devcoach` on as well, every turn is counted twice
 and the agent is told two ways to reach devcoach.

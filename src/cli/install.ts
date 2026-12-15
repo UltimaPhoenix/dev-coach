@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { homedir, platform } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { currentTransport, type Transport } from "../api/transport";
+import { currentTransport, devcoachCommand, type Transport } from "../api/transport";
 import {
   claudeDesktopConfigPath,
   devcoachDesktopExtension,
@@ -810,14 +810,49 @@ async function installApiPermission(allow: boolean | null): Promise<void> {
   else step(added);
 }
 
-/** Take devcoach's permission rule out of Claude Code's settings; null when it was not there. */
-function dropApiPermission(): string | null {
+/** Take `command`'s permission rule out of Claude Code's settings; null when it was not there. */
+function dropApiPermission(command = "devcoach"): string | null {
   const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
-  if (!read.ok || !existsSync(CLAUDE_CODE_SETTINGS) || !removeApiPermission(read.data)) return null;
+  if (!read.ok || !existsSync(CLAUDE_CODE_SETTINGS)) return null;
+  if (!removeApiPermission(read.data, command)) return null;
   writeFileSync(CLAUDE_CODE_SETTINGS, `${JSON.stringify(read.data, null, 2)}\n`);
   return (
-    `${c.green("✓")} Removed ${API_PERMISSION_RULE} from permissions.allow in ` +
+    `${c.green("✓")} Removed ${apiPermissionRule(command)} from permissions.allow in ` +
     displayPath(CLAUDE_CODE_SETTINGS)
+  );
+}
+
+/**
+ * `devcoach allow-api [--remove]`: the rule and nothing else, for whoever has the plugin with no
+ * server and never runs `install`. The rule is for the command's own name (`devcoach-cli` there).
+ * It is a command apart, outside `devcoach api`, on purpose: no rule covers it, so when an agent
+ * runs it Claude Code asks the user, and no agent can widen its own permissions unseen.
+ */
+export function cmdAllowApi(opts: { remove: boolean }): void {
+  const command = devcoachCommand();
+  const rule = apiPermissionRule(command);
+  const shown = displayPath(CLAUDE_CODE_SETTINGS);
+  if (opts.remove) {
+    log(dropApiPermission(command) ?? `${rule} is not in ${shown}: nothing to remove`);
+    return;
+  }
+  const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
+  if (!read.ok) {
+    log(read.error);
+    process.exit(1);
+  }
+  const covering = apiPermissionIn(read.data, command);
+  if (covering) {
+    log(`${c.green("✓")} Already allowed by ${covering} in ${shown}`);
+    return;
+  }
+  addApiPermission(read.data, command);
+  mkdirSync(dirname(CLAUDE_CODE_SETTINGS), { recursive: true });
+  writeFileSync(CLAUDE_CODE_SETTINGS, `${JSON.stringify(read.data, null, 2)}\n`);
+  log(`${c.green("✓")} Added ${rule} to permissions.allow in ${shown}`);
+  log(
+    `Claude Code runs \`${command} api …\` without asking: every coaching operation, deleting a ` +
+      `lesson or a topic included, and no other command. Take it back: ${c.bold(`${command} allow-api --remove`)}`,
   );
 }
 
@@ -1202,8 +1237,9 @@ function doctorCliPlugin(r: Reporter, settings: HooksFile): void {
   else
     r.warn(
       `no permission rule for \`${CLI_PLUGIN_COMMAND} api\`: Claude Code asks before a call made ` +
-        `outside the skill's turn — answer "Yes, and don't ask again" once, or add ` +
-        `"${apiPermissionRule(CLI_PLUGIN_COMMAND)}" to permissions.allow in ` +
+        `outside the skill's turn, and refuses it where nobody can answer — run ` +
+        `${c.bold(`/${CLI_PLUGIN_COMMAND}:setup`)}, which offers ` +
+        `"${apiPermissionRule(CLI_PLUGIN_COMMAND)}" for permissions.allow in ` +
         displayPath(CLAUDE_CODE_SETTINGS),
     );
 }
@@ -1906,9 +1942,11 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
     log(`  MCP server…  ${msg}`);
     log(`  Hooks…       ${removeOwnedHooks(CLAUDE_CODE_SETTINGS)}`);
     log(`  Skill…       ${removeSkillDir(CLAUDE_CODE_SKILL_DIR)}`);
-    // The CLI setup's rule, when install added it: what let the agent run `devcoach api` unasked.
-    const dropped = dropApiPermission();
-    if (dropped) log(`  Permission…  ${dropped}`);
+    // The CLI setup's rules, when devcoach added them: what let the agent run `… api` unasked.
+    for (const command of ["devcoach", CLI_PLUGIN_COMMAND]) {
+      const dropped = dropApiPermission(command);
+      if (dropped) log(`  Permission…  ${dropped}`);
+    }
     log();
   }
 

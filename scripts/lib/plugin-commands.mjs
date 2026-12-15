@@ -47,9 +47,16 @@ export function composeCommand(source, flavour) {
     .map((s) => s.trim())
     .filter(Boolean);
   const allowed = [...always, ...commandOperations(own).flatMap((operation) => tools(operation))];
-  return own
-    .replace(line("tools"), "")
-    .replace(line("operations"), `allowed-tools: ${[...new Set(allowed)].join(", ")}\n`)
-    .replace(COMMAND_SLOT, how)
-    .replaceAll("/devcoach:", `/${flavour.name}:`);
+  return (
+    own
+      .replace(line("tools"), "")
+      .replace(line("operations"), `allowed-tools: ${[...new Set(allowed)].join(", ")}\n`)
+      .replace(COMMAND_SLOT, how)
+      .replaceAll("/devcoach:", `/${flavour.name}:`)
+      // a command typed in the shell goes by the flavour's own name
+      .replace(
+        /\bdevcoach (api|allow-api)\b/g,
+        (_, sub) => `${flavour.command ?? "devcoach"} ${sub}`,
+      )
+  );
 }

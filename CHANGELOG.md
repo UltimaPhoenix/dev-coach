@@ -63,7 +63,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   run it again, and `--transport mcp` goes back. In Claude Code, `install` offers the one
   permission rule that lets the agent run `devcoach api` without asking,
   `Bash(devcoach api *)`; it adds it only when you type `y` (Enter leaves it out) or pass
-  `--allow-api`, and `uninstall` removes it. `devcoach doctor` says which setup each agent has, checks that the
+  `--allow-api`, and `uninstall` removes it. The plugin with no server offers the same rule in
+  `/devcoach-cli:setup` (`devcoach-cli allow-api`, `--remove` to take it back). `devcoach doctor` says which setup each agent has, checks that the
   agent's shell finds a `devcoach` with the `api` command, and names the case where both setups
   are wired at once.
 - **`devcoach api`: every coaching operation as a command.** `devcoach api` lists the operations,
