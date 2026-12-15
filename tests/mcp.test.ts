@@ -960,6 +960,35 @@ describe("mcp lesson sharing", () => {
     await server.close();
   });
 
+  it("update_settings takes a whole number within its range, and stores nothing else", async () => {
+    const { client } = await connect();
+    const update = async (key: string, value: string): Promise<any> =>
+      client.callTool({ name: "update_settings", arguments: { key, value } });
+    const stored = () => db.withConnection((c) => db.getSettings(c));
+    const before = stored();
+    for (const [key, range, outside] of [
+      ["max_per_day", "1 and 20", ["0", "21", "-1"]],
+      ["min_gap_minutes", "0 and 1440", ["-1", "1441"]],
+      ["nudge_every", "0 and 1000", ["-1", "1001"]],
+    ] as const) {
+      for (const value of outside) {
+        const res = await update(key, value);
+        expect(res.isError).toBe(true);
+        expect(text(res)).toBe(`${key} must be between ${range}`);
+      }
+      for (const value of ["nope", "", " ", "2.5", "12abc", "1e2"]) {
+        const res = await update(key, value);
+        expect(res.isError, `${key} '${value}'`).toBe(true);
+        expect(text(res)).toBe(`Value must be an integer, got '${value}'`);
+      }
+    }
+    expect(stored()).toEqual(before);
+    expect((await update("min_gap_minutes", " 1440 ")).structuredContent.min_gap_minutes).toBe(
+      1440,
+    );
+    await update("min_gap_minutes", String(before.min_gap_minutes));
+  });
+
   it("update_settings accepts share_name (trimmed, ≤ 80, empty clears)", async () => {
     const { client, server } = await connect();
     const set: any = await client.callTool({
@@ -1166,6 +1195,30 @@ describe("mcp stop_ui", () => {
     } finally {
       await client.close();
       await mcp.close();
+    }
+  });
+
+  it("leaves another program on the port alone, and does not claim to have stopped it", async () => {
+    const { createServer: createHttpServer } = await import("node:http");
+    const methods: (string | undefined)[] = [];
+    const other = createHttpServer((req, res) => {
+      methods.push(req.method);
+      res.end("OK"); // 200 to everything, POST /shutdown included
+    });
+    const port = await new Promise<number>((resolve) =>
+      other.listen(0, "127.0.0.1", () => resolve((other.address() as { port: number }).port)),
+    );
+    const { client, server: mcp } = await connect();
+    try {
+      const r: any = await client.callTool({ name: "stop_ui", arguments: { port } });
+      expect(r.isError).toBeFalsy();
+      expect(r.structuredContent).toEqual({ stopped: false, port });
+      expect(text(r)).toBe(`No devcoach UI is running on port ${port}`);
+      expect(methods).not.toContain("POST");
+    } finally {
+      await client.close();
+      await mcp.close();
+      other.close();
     }
   });
 });

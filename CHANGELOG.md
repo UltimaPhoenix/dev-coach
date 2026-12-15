@@ -104,6 +104,17 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   offline zip of a release.
 
 ### Fixed
+- **`devcoach set` refuses a number out of its range.** `set max_per_day abc` was stored and took
+  the daily limit away; `0`, `21` or a negative gap were stored too. `max_per_day`,
+  `min_gap_minutes` and `nudge_every` now take a whole number within the range the docs give,
+  from the command line, your agent and the dashboard alike, and `2.5` is no longer read as 2. The
+  dashboard says which number it did not change. A value that is not a number already in your
+  database reads as the default.
+- **The dashboard keeps a gap that is not on its list.** With `min_gap_minutes` set to 45 from the
+  command line, the Settings page showed *No cooldown*, and saving any other setting stored that.
+- **Stopping the dashboard leaves other programs alone.** `devcoach ui --stop` and `stop_ui` sent a
+  shutdown request to whatever listened on the port and could say *stopped* when nothing was. They
+  now ask only a devcoach dashboard, and say *stopped* once the port is free.
 - **The devcoach skill's description fits the 1,024 characters a skill is allowed.** It was 1,323
   long. An agent that holds a skill to the limit lost its end: cut at 1,024, the description
   stopped in the middle of the last case (being taught something step by step, courses) and

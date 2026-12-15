@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://ultimaphoenix.github.io/dev-coach/",
-  "version": "2.14.0-test.1",
+  "version": "2.14.0-test.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "devcoach",
-      "version": "2.14.0-test.1",
+      "version": "2.14.0-test.2",
       "transport": { "type": "stdio" }
     }
   ]

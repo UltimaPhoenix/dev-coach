@@ -148,10 +148,10 @@ export const stopUi = defineOperation({
   annotations: { readOnly: false, destructive: false, idempotent: true, openWorld: true },
   async run({ port }) {
     if (!inRange(port)) return outOfRange(port);
-    const { stopUi: stop } = await import("../../web/app");
+    const { explainNotStopped, stopUi: stop } = await import("../../web/app");
     const stopped = await stop(port);
     return ok({ stopped, port }, [
-      stopped ? `devcoach UI on port ${port} stopped` : `No devcoach UI is running on port ${port}`,
+      stopped ? `devcoach UI on port ${port} stopped` : await explainNotStopped(port),
     ]);
   },
 });

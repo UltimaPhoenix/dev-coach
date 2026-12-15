@@ -467,6 +467,48 @@ describe("cli", () => {
     await run(["set", "nudge_every", String(before)]);
   });
 
+  it("set refuses a number out of its range, or text that is not one, and stores nothing", async () => {
+    const stored = () => db.withConnection((c) => db.getSettings(c));
+    const before = stored();
+    const refused: [string, string, string[]][] = [
+      ["max_per_day", "from 1 to 20", ["abc", "", " ", "0", "21", "-1", "2.5", "12abc", "1e2"]],
+      ["min_gap_minutes", "from 0 to 1440", ["abc", "", "-1", "1441", "2.5", "12abc"]],
+      ["nudge_every", "from 0 to 1000 (0 = off)", ["abc", "", "-1", "1001", "2.5", "12abc"]],
+    ];
+    for (const [key, range, values] of refused) {
+      for (const value of values) {
+        const { out, code } = await run(["set", key, value]);
+        expect(code, `${key} '${value}'`).toBe(1);
+        expect(out).toContain(`Invalid ${key} '${value}'`);
+        expect(out).toContain(range);
+        expect(out.split("\n")).toHaveLength(1);
+      }
+    }
+    expect(stored()).toEqual(before);
+    // 0 lessons a day reads like "stop the lessons": the line names the setting that does it
+    expect((await run(["set", "max_per_day", "0"])).out).toContain("devcoach set nudge off");
+    expect((await run(["set", "max_per_day", "21"])).out).not.toContain("nudge off");
+  });
+
+  it("set takes both ends of a range, and stores the number without the spaces around it", async () => {
+    const stored = () => db.withConnection((c) => db.getSettings(c));
+    const before = stored();
+    for (const [key, values] of [
+      ["max_per_day", [1, 20]],
+      ["min_gap_minutes", [0, 1440]],
+      ["nudge_every", [0, 1000]],
+    ] as const) {
+      for (const value of values) {
+        const { out, code } = await run(["set", key, ` ${value} `]);
+        expect(code).toBeNull();
+        expect(out).toContain(`Set ${key} = ${value}`);
+        expect(stored()[key]).toBe(value);
+      }
+      db.withConnection((c) => db.setSetting(c, key, String(before[key])));
+    }
+    expect(stored()).toEqual(before);
+  });
+
   it("set accepts/validates nudge_in_course, and settings lists it", async () => {
     expect((await run(["settings"])).out).toMatch(/nudge_in_course\s*│\s*continue/);
     expect((await run(["set", "nudge_in_course", "pause"])).out).toContain(
@@ -1990,6 +2032,58 @@ describe("cli ui — link, --open, --stop, graceful shutdown", () => {
     );
   });
 
+  it("ui --stop sends nothing to another program on the port, even one that answers 200", async () => {
+    const { createServer } = await import("node:http");
+    const { stopUi } = await import("../src/web/app");
+    const received: string[] = [];
+    const other = createServer((req, res) => {
+      received.push(`${req.method} ${req.url}`);
+      res.end("OK");
+    });
+    const port = await new Promise<number>((resolve) =>
+      other.listen(0, "127.0.0.1", () => resolve((other.address() as { port: number }).port)),
+    );
+    try {
+      expect(await stopUi(port)).toBe(false);
+      expect((await run(["ui", "--stop", "--port", String(port)])).out).toContain(
+        `No devcoach UI is running on port ${port}`,
+      );
+      expect(received).toContain("GET /ping");
+      expect(received.filter((r) => !r.startsWith("GET "))).toEqual([]);
+    } finally {
+      other.close();
+    }
+  });
+
+  it("stopUi returns true only once the port is free again", async () => {
+    const { startUi, stopUi } = await import("../src/web/app");
+    const server = startUi(0, { handleSignals: false });
+    const port = await new Promise<number>((resolve) =>
+      server.once("listening", () => resolve((server.address() as { port: number }).port)),
+    );
+    expect(await stopUi(port)).toBe(true);
+    expect(server.listening).toBe(false);
+  });
+
+  it("stopUi is false for a dashboard that says yes and stays, and the message says it stayed", async () => {
+    const { serve } = await import("@hono/node-server");
+    const { createApp, explainNotStopped, stopUi } = await import("../src/web/app");
+    // No onShutdown wired: POST /shutdown answers ok and nothing closes.
+    const stuck = serve({ fetch: createApp().fetch, port: 0, hostname: "127.0.0.1" });
+    const port = await new Promise<number>((resolve) =>
+      stuck.once("listening", () => resolve((stuck.address() as { port: number }).port)),
+    );
+    try {
+      expect(await stopUi(port, fetch, 200)).toBe(false);
+      expect(await explainNotStopped(port)).toBe(
+        `devcoach UI on port ${port} did not stop: it is still running`,
+      );
+    } finally {
+      stuck.close();
+    }
+    expect(await explainNotStopped(port)).toBe(`No devcoach UI is running on port ${port}`);
+  });
+
   it("startUi on a port held by a running dashboard explains it instead of crashing", async () => {
     const { startUi } = await import("../src/web/app");
     const first = startUi(0, { handleSignals: false });
@@ -2057,6 +2151,9 @@ describe("cli ui — link, --open, --stop, graceful shutdown", () => {
     expect(await pingUi(port)).toBeNull();
     const notOk = async () => new Response(JSON.stringify({ ok: false }), { status: 200 });
     expect(await pingUi(port, notOk as unknown as typeof fetch)).toBeNull();
+    // another program's health check: no version, so not a devcoach dashboard
+    const health = async () => new Response(JSON.stringify({ ok: true }), { status: 200 });
+    expect(await pingUi(port, health as unknown as typeof fetch)).toBeNull();
     const err500 = async () => new Response("nope", { status: 500 });
     expect(await pingUi(port, err500 as unknown as typeof fetch)).toBeNull();
   });

@@ -4,11 +4,14 @@ import * as db from "../../core/db";
 import {
   LESSON_FORMATS,
   LessonFormatSchema,
+  NUMBER_SETTINGS,
   NudgeInCourseSchema,
   NudgeScopeSchema,
   normalizeLanguage,
+  parseNumberSetting,
   UiHomeSchema,
   UiThemeSchema,
+  wholeNumber,
 } from "../../core/models";
 import { defineOperation, fail, type OperationResult, ok, READ_ONLY } from "../operation";
 
@@ -109,18 +112,15 @@ export const updateSettings = defineOperation({
       }
       return save(language);
     }
-    const intVal = Number.parseInt(args.value, 10);
-    if (Number.isNaN(intVal)) return fail(`Value must be an integer, got '${args.value}'`);
-    if (args.key === "max_per_day" && !(intVal >= 1 && intVal <= 20)) {
-      return fail("max_per_day must be between 1 and 20");
+    if (Number.isNaN(wholeNumber(args.value))) {
+      return fail(`Value must be an integer, got '${args.value}'`);
     }
-    if (args.key === "min_gap_minutes" && !(intVal >= 0 && intVal <= 1440)) {
-      return fail("min_gap_minutes must be between 0 and 1440");
+    const number = parseNumberSetting(args.key, args.value);
+    if (number === null) {
+      const { min, max } = NUMBER_SETTINGS[args.key];
+      return fail(`${args.key} must be between ${min} and ${max}`);
     }
-    if (args.key === "nudge_every" && !(intVal >= 0 && intVal <= 1000)) {
-      return fail("nudge_every must be between 0 and 1000");
-    }
-    return save(String(intVal));
+    return save(String(number));
   },
 });
 
