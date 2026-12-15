@@ -193,15 +193,50 @@ export function parseLanguage(raw: unknown): string {
   return (typeof raw === "string" && normalizeLanguage(raw)) || AUTO_LANGUAGE;
 }
 
+// The settings that are a whole number: the range the CLI, the MCP tool and the dashboard accept,
+// and the default.
+export const NUMBER_SETTINGS = {
+  max_per_day: { min: 1, max: 20, default: 2 },
+  min_gap_minutes: { min: 0, max: 1440, default: 240 },
+  nudge_every: { min: 0, max: 1000, default: 10 },
+} as const;
+export type NumberSetting = keyof typeof NUMBER_SETTINGS;
+
+export function isNumberSetting(key: string): key is NumberSetting {
+  return Object.hasOwn(NUMBER_SETTINGS, key);
+}
+
+/** The whole number a text is, or NaN. `parseInt` alone finds a 2 in "2.5" and a 12 in "12abc". */
+export function wholeNumber(raw: string): number {
+  return /^-?\d+$/.test(raw.trim()) ? Number.parseInt(raw, 10) : Number.NaN;
+}
+
+/** A number setting someone typed: the number, or null — an error for whoever typed it. */
+export function parseNumberSetting(key: NumberSetting, raw: string): number | null {
+  const { min, max } = NUMBER_SETTINGS[key];
+  const value = wholeNumber(raw);
+  return value >= min && value <= max ? value : null;
+}
+
+/**
+ * A stored number read back (a hand-edited database, a restored backup): the fallback when it is
+ * not a whole number, or is negative. One that is only out of its range is kept: it may be there
+ * on purpose, from before the range was checked.
+ */
+export function storedNumber(raw: string | undefined, fallback: number): number {
+  const value = wholeNumber(raw ?? "");
+  return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+}
+
 export const SettingsSchema = z.object({
-  max_per_day: z.number().int().default(2),
-  min_gap_minutes: z.number().int().default(240),
+  max_per_day: z.number().int().default(NUMBER_SETTINGS.max_per_day.default),
+  min_gap_minutes: z.number().int().default(NUMBER_SETTINGS.min_gap_minutes.default),
   ui_theme: UiThemeSchema.default("system"),
   ui_home: UiHomeSchema.default("auto"),
   // How many eligible interactions between lesson cues: 1 = every turn; 0 = off — no hook ever
   // asks for a lesson and the briefing tells the agent not to volunteer one, so lessons come only
   // when the user asks ("teach me something").
-  nudge_every: z.number().int().min(0).default(10),
+  nudge_every: z.number().int().min(0).default(NUMBER_SETTINGS.nudge_every.default),
   // Count interactions per chat session, or globally across sessions.
   nudge_scope: NudgeScopeSchema.default("session"),
   // Lesson cues while a course is active: `continue` (a course can last weeks — it must not

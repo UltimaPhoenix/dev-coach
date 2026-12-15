@@ -81,6 +81,57 @@ describe("db edge cases", () => {
     expect(db.getSettings(c).max_per_day).toBe(2);
   });
 
+  it("a stored number that is not a non-negative whole number reads as the default", () => {
+    const c = db.getInitializedConnection(":memory:");
+    const defaults = { max_per_day: 2, min_gap_minutes: 240, nudge_every: 10 };
+    const keys = Object.keys(defaults) as (keyof typeof defaults)[];
+    for (const bad of [
+      "abc",
+      "",
+      " ",
+      "-1",
+      "2.5",
+      "12abc",
+      "1e2",
+      "NaN",
+      "null",
+      "9".repeat(400),
+    ]) {
+      for (const key of keys) db.setSetting(c, key, bad);
+      expect(db.getSettings(c), `'${bad}'`).toMatchObject(defaults);
+    }
+    // the hours a database from before min_gap_minutes holds follow the same rule
+    c.exec("DELETE FROM settings WHERE key = 'min_gap_minutes'");
+    for (const bad of ["abc", "", "-1"]) {
+      db.setSetting(c, "min_hours_between", bad);
+      expect(db.getSettings(c).min_gap_minutes, `'${bad}' hours`).toBe(240);
+    }
+  });
+
+  it("a stored whole number out of the documented range keeps working as it is", () => {
+    const c = db.getInitializedConnection(":memory:");
+    for (const [key, value] of [
+      ["max_per_day", 50],
+      ["max_per_day", 0],
+      ["min_gap_minutes", 2880],
+      ["nudge_every", 5000],
+    ] as const) {
+      db.setSetting(c, key, String(value));
+      expect(db.getSettings(c)[key]).toBe(value);
+    }
+  });
+
+  it("a backup with a bad number restores as the default", () => {
+    const settings = { max_per_day: "abc", min_gap_minutes: null, nudge_every: -3 };
+    const c = db.getInitializedConnection(":memory:");
+    db.restoreBackupZip(c, zipSync({ "settings.json": strToU8(JSON.stringify(settings)) }));
+    expect(db.getSettings(c)).toMatchObject({
+      max_per_day: 2,
+      min_gap_minutes: 240,
+      nudge_every: 10,
+    });
+  });
+
   it("nudge_every 0 (cues off) survives a backup and a restore", () => {
     const c = db.getInitializedConnection(":memory:");
     db.setSetting(c, "nudge_every", "0");

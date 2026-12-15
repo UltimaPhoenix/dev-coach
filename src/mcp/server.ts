@@ -30,13 +30,16 @@ import {
   LessonFormatSchema,
   LevelSchema,
   languageOf,
+  NUMBER_SETTINGS,
   NudgeInCourseSchema,
   NudgeScopeSchema,
   normalizeLanguage,
   parseLesson,
+  parseNumberSetting,
   RepositoryPlatformSchema,
   UiHomeSchema,
   UiThemeSchema,
+  wholeNumber,
   writtenAs,
 } from "../core/models";
 import { stripCardChrome } from "../core/prompts";
@@ -1050,18 +1053,15 @@ export function createServer(): McpServer {
         }
         return save(language);
       }
-      const intVal = Number.parseInt(args.value, 10);
-      if (Number.isNaN(intVal)) return errResult(`Value must be an integer, got '${args.value}'`);
-      if (args.key === "max_per_day" && !(intVal >= 1 && intVal <= 20)) {
-        return errResult("max_per_day must be between 1 and 20");
+      if (Number.isNaN(wholeNumber(args.value))) {
+        return errResult(`Value must be an integer, got '${args.value}'`);
       }
-      if (args.key === "min_gap_minutes" && !(intVal >= 0 && intVal <= 1440)) {
-        return errResult("min_gap_minutes must be between 0 and 1440");
+      const number = parseNumberSetting(args.key, args.value);
+      if (number === null) {
+        const { min, max } = NUMBER_SETTINGS[args.key];
+        return errResult(`${args.key} must be between ${min} and ${max}`);
       }
-      if (args.key === "nudge_every" && !(intVal >= 0 && intVal <= 1000)) {
-        return errResult("nudge_every must be between 0 and 1000");
-      }
-      return save(String(intVal));
+      return save(String(number));
     },
   );
 
@@ -1156,15 +1156,11 @@ export function createServer(): McpServer {
       if (!(port >= 1024 && port <= 65535)) {
         return { content: [txt(`error: port ${port} is out of valid range (1024-65535)`)] };
       }
-      const { stopUi } = await import("../web/app");
+      const { explainNotStopped, stopUi } = await import("../web/app");
       const stopped = await stopUi(port);
       return {
         content: [
-          txt(
-            stopped
-              ? `devcoach UI on port ${port} stopped`
-              : `No devcoach UI is running on port ${port}`,
-          ),
+          txt(stopped ? `devcoach UI on port ${port} stopped` : await explainNotStopped(port)),
         ],
         structuredContent: { stopped, port },
       };

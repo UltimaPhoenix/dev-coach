@@ -11,12 +11,17 @@ import { detectStack, mergeStacks } from "../core/detect";
 import { detectGitContext, detectGitUserName } from "../core/git";
 import {
   DEFAULT_LESSON_FORMAT,
+  isNumberSetting,
   LESSON_FORMATS,
   type LessonFormat,
   LessonFormatSchema,
   languageOf,
+  NUMBER_SETTINGS,
+  type NumberSetting,
   normalizeLanguage,
   parseLessonFormat,
+  parseNumberSetting,
+  wholeNumber,
 } from "../core/models";
 import {
   buildSharePayload,
@@ -453,7 +458,7 @@ function cmdSetNudge(value: string): void {
   }
   const every = db.withConnection((conn) => {
     const current = db.getSettings(conn).nudge_every;
-    const turnedOn = current === 0 ? Number(db.DEFAULT_SETTINGS.nudge_every) : current;
+    const turnedOn = current === 0 ? NUMBER_SETTINGS.nudge_every.default : current;
     const next = value === "off" ? 0 : turnedOn;
     if (next !== current) db.setSetting(conn, "nudge_every", String(next));
     return next;
@@ -556,19 +561,31 @@ function cmdSet(key: string, value: string): void {
     cmdSetLanguage(value);
     return;
   }
-  if (key === "nudge_every") {
-    const n = Number.parseInt(value, 10);
-    if (!Number.isInteger(n) || n < 0) {
-      log(c.red(`Invalid nudge_every '${value}'. Use a non-negative integer (0 = off).`));
-      process.exit(1);
-    }
-    db.withConnection((conn) => db.setSetting(conn, key, String(n)));
-    log(c.green(`Set nudge_every = ${n}`));
-    noteCues(n);
+  if (isNumberSetting(key)) {
+    cmdSetNumber(key, value);
     return;
   }
   db.withConnection((conn) => db.setSetting(conn, key, value));
   log(c.green(`Set ${key} = ${value}`));
+}
+
+/** `set <number setting> <n>`: a whole number within the setting's range; anything else is refused. */
+function cmdSetNumber(key: NumberSetting, value: string): void {
+  const n = parseNumberSetting(key, value);
+  if (n === null) {
+    const { min, max } = NUMBER_SETTINGS[key];
+    let hint = "";
+    if (key === "nudge_every") hint = " (0 = off)";
+    // No lessons a day means "stop the lessons", and another setting does that.
+    if (key === "max_per_day" && wholeNumber(value) === 0) {
+      hint = "; to stop the lessons: devcoach set nudge off";
+    }
+    log(c.red(`Invalid ${key} '${value}'. Use a whole number from ${min} to ${max}${hint}.`));
+    process.exit(1);
+  }
+  db.withConnection((conn) => db.setSetting(conn, key, String(n)));
+  log(c.green(`Set ${key} = ${n}`));
+  if (key === "nudge_every") noteCues(n);
 }
 
 /** `set language <tag|auto>`: stored canonical (`IT` → `it`); a tag nobody speaks is refused. */
@@ -834,8 +851,8 @@ async function cmdSetup(): Promise<void> {
   const askInt = async (msg: string, def: number, lo: number, hi: number): Promise<number> => {
     for (;;) {
       const raw = await ask(msg, String(def));
-      const v = Number.parseInt(raw, 10);
-      if (!Number.isNaN(v) && v >= lo && v <= hi) return v;
+      const v = wholeNumber(raw);
+      if (v >= lo && v <= hi) return v;
       log(c.red(`Must be ${lo}–${hi}.`));
     }
   };
@@ -946,8 +963,12 @@ async function cmdSetup(): Promise<void> {
     }
 
     log(`\n${c.bold("Step 4")} — Rate-limit settings`);
-    const maxPerDay = await askInt("Max lessons per day", 2, 1, 20);
-    const minGap = await askInt("Min gap between lessons (minutes)", 240, 0, 1440);
+    const askSetting = (msg: string, key: NumberSetting): Promise<number> => {
+      const range = NUMBER_SETTINGS[key];
+      return askInt(msg, range.default, range.min, range.max);
+    };
+    const maxPerDay = await askSetting("Max lessons per day", "max_per_day");
+    const minGap = await askSetting("Min gap between lessons (minutes)", "min_gap_minutes");
 
     log(`\n${c.bold("Step 5")} — Lesson card`);
     log(c.dim("  quote-color  a quote, in devcoach's teal where your client can paint it"));
@@ -1327,12 +1348,12 @@ function buildProgram(): Command {
     .option("--stop", "Stop the dashboard running on --port (e.g. one started by your agent)")
     .action(async (opts: { port?: string; open?: boolean; stop?: boolean }) => {
       const port = Number.parseInt(opts.port ?? "7860", 10) || 7860;
-      const { startUi, stopUi } = await import("../web/app");
+      const { explainNotStopped, startUi, stopUi } = await import("../web/app");
       if (opts.stop) {
         log(
           (await stopUi(port))
             ? c.green(`✓ devcoach UI on port ${port} stopped`)
-            : c.yellow(`No devcoach UI is running on port ${port}`),
+            : c.yellow(await explainNotStopped(port)),
         );
         return;
       }
