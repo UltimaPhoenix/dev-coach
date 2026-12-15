@@ -2,6 +2,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import {
   bumpNudge,
+  closeAnsweredTurn,
   countFilteredLessons,
   countLessonsSince,
   getAllKnowledge,
@@ -357,6 +358,11 @@ export function evaluateCue(
     reason: `cue (${pacing})`,
     nextLessonNumber: Number(getStats(db).total_lessons ?? 0) + 1,
   };
+}
+
+/** The stop of a turn a hook forced: it neither counts nor cues; see `closeAnsweredTurn`. */
+export function endForcedTurn(db: DatabaseSync, sessionId: string | null): void {
+  closeAnsweredTurn(db, sessionId ?? NO_SESSION);
 }
 
 /**

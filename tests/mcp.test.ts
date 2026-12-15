@@ -236,7 +236,7 @@ describe("mcp server", () => {
     const cueState = db.withConnection((c) => db.getCueState(c));
     expect(cueState.pending).toBe(false);
     expect(cueState.last_skip_reason).toBe("pure conversation, nothing technical");
-    expect(db.withConnection((c) => db.peekNudge(c, "s-skip", "session"))).toBe(0);
+    expect(db.withConnection((c) => db.peekNudge(c, "s-skip", "session"))).toBe(-1);
     // …of the session that was asked: another session's counter is its own.
     expect(db.withConnection((c) => db.peekNudge(c, "s-other", "session"))).toBe(1);
 
@@ -257,7 +257,7 @@ describe("mcp server", () => {
         body: "Body.",
       },
     });
-    expect(db.withConnection((c) => db.peekNudge(c, "s-primed", "session"))).toBe(0);
+    expect(db.withConnection((c) => db.peekNudge(c, "s-primed", "session"))).toBe(-1);
     expect(db.withConnection((c) => db.peekNudge(c, "s-other", "session"))).toBe(1);
     await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "t-primed" } });
 

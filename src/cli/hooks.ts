@@ -253,9 +253,12 @@ function decideStop(
   opts: { onboardCue: boolean },
 ): StopDecision {
   const plan = payload.permission_mode === "plan";
-  if (payload.stop_hook_active) return { kind: "silent", note: "hook-forced continuation" };
   if (db.compatOf(conn))
     return { kind: "silent", note: "read-only: database newer than this build" };
+  if (payload.stop_hook_active) {
+    coach.endForcedTurn(conn, payload.session_id);
+    return { kind: "silent", note: "hook-forced continuation" };
+  }
   if (!db.isOnboardingComplete(conn).knowledge_ready) {
     if (!opts.onboardCue || plan) return { kind: "silent", note: "onboarding not complete" };
     return { kind: "onboard", note: "onboarding cue (empty knowledge)" };

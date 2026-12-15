@@ -6,6 +6,13 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Fixed
+- **A declined lesson is not asked for twice in the same reply.** When devcoach asked for a lesson
+  at the start of a reply and your agent decided there was nothing to teach, the end of that reply
+  still counted as a new one. With `nudge_every` at 1 that was enough to ask again at once. The
+  answer now holds for the whole reply, and with a longer pace the next cue comes after the full
+  `nudge_every` replies instead of one less.
+
 ## [2.13.0] — 2026-12-12
 
 ### Changed
