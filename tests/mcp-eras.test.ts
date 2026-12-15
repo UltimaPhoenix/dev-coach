@@ -47,9 +47,12 @@ const envelope = (capabilities: object) => ({
   },
 });
 
-const shownBy = (answer: Answer) =>
-  (answer.result?.structuredContent as { lesson_format: { shown_by?: string } }).lesson_format
-    .shown_by;
+type Briefing = { lesson_format: { shown_by?: string } };
+const shownBy = ({ result }: Answer) => {
+  const briefing = result?.structuredContent as Briefing | undefined;
+  if (!briefing) throw new Error("get_briefing answered nothing");
+  return briefing.lesson_format.shown_by;
+};
 
 describe.skipIf(!existsSync(tsx))("the server over stdio, in both protocols", () => {
   it("2026-07-28: lists the skill, and draws the card for the request that says it can", async () => {
