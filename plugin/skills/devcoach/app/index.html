@@ -170,6 +170,7 @@ const T = {
   prerequisites: "Do you already know these?", yes: "Yes", roughly: "Roughly", no: "No",
   planning: "Planning the course", preparing: "Claude is getting ready to write", saving: "Saving it",
   writing: (n, total) => `Writing step ${n} of ${total}`, jobOf: (what, title) => `${what}: ${title}`,
+  beingMade: "Being written now", justWritten: "Just written", notYet: "A course you started", goOn: "Go on", untitled: "New course",
   planReady: (title) => `The plan is ready: ${title}`, look: "Look at it", show: "Show", tryAgain: "Try again",
   quiet: (time) => `nothing new from Claude for ${time}: wait, or stop and try again`,
   notWritten: (title, why) => `${title} was not written. ${why}`,
@@ -384,10 +385,13 @@ const views = {
           h("span", { class: "meta", text: String(level.get(topic)) }))))));
   },
   courses() {
-    const list = state.courses ?? [];
+    // The course being made comes first, as it stands; once stored it is in the list as well, so it is shown once.
+    const { draft } = state;
+    const list = (state.courses ?? []).filter((course) => course.id !== draft?.course?.id);
     return h("div", {},
-      canWriteCourses() ? h("div", { class: "tools" }, h("button", { class: "primary", text: T.newCourse, onclick: () => startCourse({}) })) : null,
-      list.length ? h("div", { class: "grid" }, list.map((course) => courseCard(course, false)))
+      canWriteCourses() && (!draft || draft.stage === "ready") ? h("div", { class: "tools" }, h("button", { class: "primary", text: T.newCourse, onclick: () => startCourse({}) })) : null,
+      draft ? h("div", { style: "margin-bottom:14px" }, draftCard(draft)) : null,
+      draft && !list.length ? null : list.length ? h("div", { class: "grid" }, list.map((course) => courseCard(course, false)))
         : h("div", { class: "card" }, h("p", { class: "empty", text: T.noCourses })));
   },
 };
@@ -513,7 +517,9 @@ async function documentContract() {
 }
 /** One course at a time: while one is being made, asking for another shows that one. */
 function startCourse({ topic = "", lesson = null }) {
-  if (!state.draft || !isBusy(state.draft))
+  const { draft } = state;
+  const asksForAnother = !!(topic || lesson) && !(draft && isBusy(draft));
+  if (!draft || draft.stage === "ready" || asksForAnother)
     state.draft = { stage: "topic", topic: topic || (lesson ? lesson.title : ""), lesson, plan: null, known: {}, error: "", url: null, course: null, controller: null, since: 0, heard: 0, step: 0, size: 0 };
   state.sheet = true;
   render();
@@ -536,7 +542,7 @@ function progressOf(draft) {
 function renderJob() {
   const { draft, sheet } = state;
   const line = $("job");
-  line.hidden = !draft || sheet || draft.stage === "topic";
+  line.hidden = !draft || sheet || state.view === "courses" || draft.stage === "topic"; // the Courses tab shows it in full
   if (line.hidden) return;
   const show = () => { state.sheet = true; render(); };
   const what = (text) => h("span", { class: "what", text });
@@ -588,7 +594,7 @@ function heardFrom(draft, text) {
   const step = draft.plan.steps.reduce((last, _, i) => (new RegExp(`\\sid=["']step-${i + 1}["']`).test(text) ? i + 1 : last), 0);
   const moved = step !== draft.step;
   Object.assign(draft, { heard: Date.now(), size: text.length - start, step });
-  if (moved && state.draft === draft && state.sheet) render();
+  if (moved && state.draft === draft && (state.sheet || state.view === "courses")) render();
 }
 const writeCourse = (draft) => attempt(draft, "plan", async (signal) => {
   setStage(draft, "writing");
@@ -625,12 +631,37 @@ ${seedText(draft.lesson)}`, { signal, cache: false, modelTier: "complex", onText
   if (!document.hasFocus()) desktop?.app?.dock?.setBadge?.("✓").catch(() => {}); // seen when they come back
 });
 
+/** The steps of a course being written, each with where it stands, and the line that counts. */
+function progressParts(draft) {
+  const { plan, stage, step: now } = draft;
+  const underWay = h("div", { style: "display:flex;gap:9px;align-items:center;margin-top:10px" }, h("span", { class: "spin" }), h("span", { class: "meta", "data-progress": "sheet", text: progressOf(draft) }));
+  if (stage === "planning") return [underWay];
+  const written = stage === "saving" ? plan.steps.length : Math.max(now - 1, 0);
+  return [
+    h("div", { class: "bar-track", style: "margin:12px 0" }, h("div", { class: "bar-fill", style: `width:${Math.round((100 * written) / plan.steps.length)}%` })),
+    plan.steps.map((step, i) => {
+      const current = i === written && now > 0;
+      return h("div", { class: `step ${i < written ? "done" : current ? "now" : ""}` },
+        h("span", { class: "mark" }, i < written ? "✓" : current ? h("span", { class: "spin" }) : "○"), h("span", { text: step.title }), h("span", { class: "chip", text: step.kind }));
+    }),
+    underWay];
+}
+const stopButton = (draft) => (draft.stage === "saving" ? null : h("button", { text: T.stop, onclick: () => draft.controller?.abort() }));
+
+/** The course being made, at the top of the Courses tab: what it is, where it stands, what to do next. */
+function draftCard(draft) {
+  const resume = h("button", { class: isBusy(draft) ? null : "primary", text: isBusy(draft) ? T.show : T.goOn, onclick: () => { state.sheet = true; render(); } });
+  const card = (title, ...kids) => h("div", { class: "card", id: "draft", style: "border-color:var(--accent);max-width:680px" }, h("h2", { text: title }), h("b", { text: nameOf(draft) || T.untitled }), kids);
+  if (isBusy(draft)) return card(T.beingMade, progressParts(draft), h("div", { class: "actions" }, resume, stopButton(draft)));
+  if (draft.stage === "ready") return card(T.justWritten, h("p", { class: "meta", text: T.ready(nameOf(draft), draft.plan.steps.length) }), h("div", { class: "actions" },
+    h("button", { class: "primary", text: T.openIt, onclick: (event) => run(event.target, async () => { await openCourse(draft.course.id); closeDraft(); }) }), h("button", { text: T.notNow, onclick: closeDraft })));
+  return card(T.notYet, draft.error ? h("p", { class: "error", text: draft.error }) : null, h("div", { class: "actions" }, resume, h("button", { text: T.cancel, onclick: closeDraft })));
+}
+
 function courseSheet(draft) {
   const { plan, stage } = draft;
   const card = (...kids) => h("div", { class: "card", style: "max-width:680px" }, h("h2", { text: T.newCourse }), kids,
     draft.error ? h("p", { class: "error", text: draft.error }) : null);
-  const stepRow = (step, i, mark, state_ = "") => h("div", { class: `step ${state_}` }, h("span", { class: "mark" }, mark), h("span", { text: step.title }), h("span", { class: "chip", text: step.kind }));
-  const underWay = h("p", { class: "meta", "data-progress": "sheet", text: isBusy(draft) ? progressOf(draft) : "" });
 
   if (stage === "topic") {
     const box = h("textarea", { id: "course-topic", rows: "3", style: "width:100%", oninput: (event) => { draft.topic = event.target.value; } });
@@ -642,11 +673,9 @@ function courseSheet(draft) {
         h("button", { class: "primary", text: draft.error ? T.tryAgain : T.plan, onclick: () => { draft.topic = box.value.trim(); if (draft.topic) planCourse(draft); } }),
         h("button", { text: T.cancel, onclick: closeDraft })));
   }
-  if (stage === "planning") return card(h("b", { text: draft.topic }),
-    h("div", { style: "display:flex;gap:9px;align-items:center;margin-top:10px" }, h("span", { class: "spin" }), underWay),
-    h("div", { class: "actions" }, h("button", { text: T.stop, onclick: () => draft.controller?.abort() })));
+  if (stage === "planning") return card(h("b", { text: draft.topic }), progressParts(draft), h("div", { class: "actions" }, stopButton(draft)));
   if (stage === "plan") return card(h("b", { text: plan.title }), h("p", { class: "meta", text: plan.goal }),
-    h("div", {}, plan.steps.map((step, i) => stepRow(step, i, `${i + 1}.`))),
+    h("div", {}, plan.steps.map((step, i) => h("div", { class: "step" }, h("span", { class: "mark", text: `${i + 1}.` }), h("span", { text: step.title }), h("span", { class: "chip", text: step.kind })))),
     plan.prerequisites.length ? h("div", { style: "margin-top:12px" }, h("p", { class: "meta", text: T.prerequisites }), plan.prerequisites.map((concept) =>
       h("div", { class: "topic", style: "grid-template-columns:1fr auto" }, h("span", { text: concept }),
         h("span", {}, ["yes", "roughly", "no"].map((value) => h("button", { class: (draft.known[concept] ?? "roughly") === value ? "on" : null, text: T[value], style: "margin-left:5px",
@@ -660,16 +689,8 @@ function courseSheet(draft) {
       draft.url ? null : h("button", { class: "primary", text: T.openIt, onclick: (event) => run(event.target, async () => { draft.url = await openCourse(draft.course.id); render(); }) }),
       h("button", { text: draft.url ? T.done : T.notNow, onclick: closeDraft })),
     draft.url ? null : h("p", { class: "meta", text: T.savedLater }));
-  // writing, saving: each step with where it stands
-  const saving = stage === "saving";
-  const written = saving ? plan.steps.length : Math.max(draft.step - 1, 0);
-  return card(h("b", { text: plan.title }),
-    h("div", { class: "bar-track", style: "margin:12px 0" }, h("div", { class: "bar-fill", style: `width:${Math.round((100 * written) / plan.steps.length)}%` })),
-    h("div", {}, plan.steps.map((step, i) => stepRow(step, i,
-      i < written ? "✓" : i === written && draft.step ? h("span", { class: "spin" }) : "○", i < written ? "done" : i === written && draft.step ? "now" : ""))),
-    h("div", { style: "display:flex;gap:9px;align-items:center;margin-top:10px" }, h("span", { class: "spin" }), underWay),
-    h("p", { class: "meta", text: T.meanwhile }),
-    saving ? null : h("div", { class: "actions" }, h("button", { text: T.stop, onclick: () => draft.controller?.abort() })));
+  // writing, saving
+  return card(h("b", { text: plan.title }), progressParts(draft), h("p", { class: "meta", text: T.meanwhile }), h("div", { class: "actions" }, stopButton(draft)));
 }
 
 // ── The installed app: icon, window, menu bar ───────────────────────────────────────────────
