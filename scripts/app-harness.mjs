@@ -416,6 +416,17 @@ if (!flag("--check") && !flag("--shots")) {
         (await view.locator(".step.done").count()) >= 1 &&
           (await view.locator(".step.now").count()) === 1,
       );
+      // The Courses tab is also the list of the courses: coming back to it must show this one.
+      await tab(view, "Courses");
+      const draft = view.locator("#draft");
+      check(
+        "the Courses tab shows it first, above the courses already there",
+        /Being written now/.test((await draft.textContent()) ?? "") &&
+          /Writing step \d of \d/.test((await draft.textContent()) ?? "") &&
+          (await view.locator(".grid .card").count()) === coursesBefore.length,
+      );
+      await draft.getByRole("button", { name: "Show" }).click();
+      check("and leads back to it", await progress.isVisible());
       await tab(view, "Lessons");
       const line = view.locator("#job");
       check(
