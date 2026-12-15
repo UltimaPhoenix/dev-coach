@@ -694,31 +694,57 @@ function courseSheet(draft) {
 }
 
 // ── The installed app: icon, window, menu bar ───────────────────────────────────────────────
-const HAT = {
-  board: "M50 25 L86 41 Q88.5 42.2 86 43.4 L52.2 58.6 Q50 59.6 47.8 58.6 L14 43.4 Q11.5 42.2 14 41 L47.8 25.9 Q50 25 52.2 25.9 Z",
-  cap: "M28.5 53.5 L46.4 61.6 Q50 63.2 53.6 61.6 L71.5 53.5 V66.5 Q71.5 69.4 69 70.9 Q50 81.5 31 70.9 Q28.5 69.4 28.5 66.5 Z",
+// One cap, drawn for each place: on a tile for the Mac's Dock, on its own for Windows, whose
+// icons stand without one. The Mac's menu bar recolours a black shape; Windows shows its
+// notification icon as it is, on a dark bar or a light one, so there it is teal.
+// Each shape on a 100-unit square: a path, or [x, y, width, height, corner]; then its colour, or
+// [top, bottom, from y, to y] for a gradient.
+const ICONS = {
+  macApp: [
+    ["M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z", ["#12a696", "#0c6a62", 9.77, 90.23]],
+    [[72.2, 42.5, 3.6, 16, 0], "#5eead4"],
+    [[69.75, 57.5, 8.5, 13, 1.4], "#5eead4"],
+    ["M47.1 28.7 Q49.5 27.5 51.9 28.7 L77.1 41.3 Q79.5 42.5 77.1 43.7 L51.9 56.3 Q49.5 57.5 47.1 56.3 L21.9 43.7 Q19.5 42.5 21.9 41.3 Z", "#ffffff"],
+    ["M33 54.9 Q33 53.25 34.5 54 L47.1 60.3 Q49.5 61.5 51.9 60.3 L64.5 54 Q66 53.25 66 54.9 V64 C66 75 33 75 33 64 Z", "#ccfbf1"],
+  ],
+  macBar: [
+    [[83.33, 36.1, 5.56, 20.5, 0], "#000000"],
+    [[77.78, 55.56, 16.67, 22.22, 1.2], "#000000"],
+    ["M44.8 13.7 Q47.2 12.5 49.6 13.7 L92 34.9 Q94.4 36.1 92 37.3 L49.6 58.5 Q47.2 59.7 44.8 58.5 L2.4 37.3 Q0 36.1 2.4 34.9 Z", "#000000"],
+    ["M22.2 55.6 L47.2 68.1 L72.2 55.6 V72 C72.2 87 22.2 87 22.2 72 Z", "#000000"],
+  ],
+  windowsApp: [
+    [[87.5, 37.5, 4.17, 17.7, 0], "#14b8a6"],
+    [[83.33, 54.17, 12.5, 20.83, 1.5], "#14b8a6"],
+    ["M47.4 14.8 Q50 13.5 52.6 14.8 L95.3 36.2 Q97.9 37.5 95.3 38.8 L52.6 60.2 Q50 61.5 47.4 60.2 L4.7 38.8 Q2.1 37.5 4.7 36.2 Z", ["#14b0a0", "#0d8a7e", 13.5, 61.5]],
+    ["M25 57.2 Q25 55.2 26.9 56.15 L47.4 66.4 Q50 67.7 52.6 66.4 L73.1 56.15 Q75 55.2 75 57.2 V70.83 C75 87.5 25 87.5 25 70.83 Z", "#0e7a70"],
+  ],
+  windowsBar: [
+    [[81.25, 36.2, 6.25, 14.8, 0], "#14b8a6"],
+    [[75, 50, 18.75, 25, 1.2], "#14b8a6"],
+    ["M41.75 13.5 Q43.75 12.5 45.75 13.5 L85.5 33.4 Q87.5 34.4 85.5 35.4 L45.75 55.25 Q43.75 56.25 41.75 55.25 L2 35.4 Q0 34.4 2 33.4 Z", "#0d9488"],
+    ["M18.75 53.1 L43.75 65.6 L68.75 53.1 V70 C68.75 85 18.75 85 18.75 70 Z", "#0d9488"],
+  ],
 };
-// The tile takes its two shades from here: change them with the accent and the icon follows.
-const ICON = { top: "#14b8a6", bottom: "#0f766e", hat: "#ffffff", tassel: "#99f6e4" };
-/** The graduation cap, on a 100-unit square: on its tile for the Dock, alone and black for the menu bar. */
-function drawIcon(size, mono) {
+function drawIcon(name, size) {
   const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
   const c = canvas.getContext("2d");
   c.scale(size / 100, size / 100);
-  if (mono) { c.translate(50, 50); c.scale(1.25, 1.25); c.translate(-51, -51.5); } // no tile around it: fill the square
-  else {
-    const shade_ = c.createLinearGradient(0, 4, 0, 96);
-    shade_.addColorStop(0, ICON.top); shade_.addColorStop(1, ICON.bottom);
-    c.fillStyle = shade_; c.beginPath(); c.roundRect(4, 4, 92, 92, 21); c.fill();
-    c.translate(0, 1.5);
+  for (const [shape, colour] of ICONS[name]) {
+    const path = typeof shape === "string" ? new Path2D(shape) : new Path2D();
+    if (typeof shape !== "string") path.roundRect(...shape);
+    if (typeof colour === "string") c.fillStyle = colour;
+    else {
+      const [top, bottom, from, to] = colour;
+      c.fillStyle = c.createLinearGradient(0, from, 0, to);
+      c.fillStyle.addColorStop(0, top);
+      c.fillStyle.addColorStop(1, bottom);
+    }
+    c.fill(path);
   }
-  c.fillStyle = mono ? "#000000" : ICON.hat;
-  c.fill(new Path2D(HAT.board)); c.fill(new Path2D(HAT.cap));
-  c.strokeStyle = c.fillStyle = mono ? "#000000" : ICON.tassel;
-  c.lineWidth = 3.6; c.lineCap = "round";
-  c.stroke(new Path2D("M80.5 45.5 V63")); c.beginPath(); c.arc(80.5, 67, 4.4, 0, 7); c.fill();
   return canvas.toDataURL("image/png");
 }
+let onWindows = false;
 let trayAllowed = false;
 function updateTray() {
   if (!trayAllowed || !desktop?.tray) return;
@@ -727,7 +753,7 @@ function updateTray() {
   const step = nextStep(course);
   const show = () => desktop.window.show().catch(() => {});
   desktop.tray.set({
-    icon: drawIcon(36, true), title: today ? String(today) : "", toolTip: `devcoach · ${today} ${T.today}`,
+    ...(onWindows ? { icon: drawIcon("windowsBar", 64), iconIsTemplate: false } : { icon: drawIcon("macBar", 72) }), title: today ? String(today) : "", toolTip: `devcoach · ${today} ${T.today}`,
     menu: [
       ...(state.draft && state.draft.stage !== "topic" ? [{ label: clip(`${state.draft.stage === "ready" ? "✓" : "…"} ${nameOf(state.draft)}`, 60), click: () => { state.sheet = true; render(); show(); } }] : []),
       { label: `${today} ${T.today}`, click: () => { go(config.views.includes("today") ? "today" : config.views[0]); show(); } },
@@ -745,7 +771,8 @@ async function setUpDesktop() {
     Object.assign($("install"), { hidden: false, textContent: T.install, onclick: () => desktop.install.request().catch(() => {}) });
     return;
   }
-  desktop.app?.dock?.setIcon(drawIcon(256, false)).catch(() => {});
+  onWindows = (await desktop.os?.platform?.().catch(() => "")) === "win32";
+  desktop.app?.dock?.setIcon(onWindows ? drawIcon("windowsApp", 768) : drawIcon("macApp", 1024)).catch(() => {});
   desktop.window.setOptions({ width: 1080, height: 720, minWidth: 760, minHeight: 520 }).catch(() => {});
   addEventListener("focus", () => desktop.app?.dock?.setBadge?.("").catch(() => {}));
   if (!config.menuBar || !desktop.tray || !desktop.permissions) return;

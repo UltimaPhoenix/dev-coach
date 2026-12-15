@@ -213,6 +213,7 @@ function runtime(SERVER, DECLARED, demoCourse, demoSteps) {
       desktopLog.push({
         name,
         values: values.map((v) => (typeof v === "object" && v ? Object.keys(v) : v)),
+        options: values[0],
       });
       return true;
     };
@@ -221,6 +222,7 @@ function runtime(SERVER, DECLARED, demoCourse, demoSteps) {
     permissions: { state: async () => "granted", request: async () => ({ "menu-bar": "granted" }) },
     window: { setOptions: record("window.setOptions"), show: record("window.show") },
     app: { dock: { setIcon: record("dock.setIcon") } },
+    os: { platform: async () => new URLSearchParams(location.search).get("platform") ?? "darwin" },
     tray: { set: record("tray.set"), remove: record("tray.remove") },
   };
   const capabilities = { mcp, sample, desktop };
@@ -492,6 +494,45 @@ if (!flag("--check") && !flag("--shots")) {
       check(
         "the installed app sets its icon and its menu bar item",
         desktop.includes("dock.setIcon") && desktop.includes("tray.set"),
+      );
+      // Each system gets its own drawing; Windows does not recolour the one near its clock.
+      const icons = {};
+      for (const platform of ["darwin", "win32"]) {
+        const app = await browser.newPage();
+        await app.goto(`${BASE}/?platform=${platform}`);
+        await app.waitForFunction(() =>
+          window.__desktop.some((entry) => entry.name === "tray.set"),
+        );
+        icons[platform] = await app.evaluate(async () => {
+          const last = (name) => window.__desktop.findLast((entry) => entry.name === name);
+          const tray = last("tray.set").options;
+          const picture = new Image();
+          picture.src = tray.icon;
+          await picture.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = picture.width;
+          const context = canvas.getContext("2d");
+          context.drawImage(picture, 0, 0);
+          const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+          const seen = [...data].some((value, i) => i % 4 < 3 && value > 60 && data[i | 3] > 200);
+          return {
+            app: last("dock.setIcon").values[0],
+            coloured: seen,
+            template: tray.iconIsTemplate !== false,
+          };
+        });
+        await app.close();
+      }
+      const { darwin, win32 } = icons;
+      check(
+        "the Mac gets its tile and a black shape for the menu bar",
+        darwin.template && !darwin.coloured && darwin.app.length < 256 * 1024,
+        `${Math.round(darwin.app.length / 1024)} KB`,
+      );
+      check(
+        "Windows gets its own icon, and a coloured one by the clock",
+        !win32.template && win32.coloured && win32.app !== darwin.app,
+        `${Math.round(win32.app.length / 1024)} KB`,
       );
       check("no page error", errors.length === 0, errors.join(" | "));
 

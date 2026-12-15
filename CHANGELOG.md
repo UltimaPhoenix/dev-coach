@@ -16,7 +16,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   agent to change it. Before building, the coach says what is uploaded (the page's code, never
   your lessons) and waits for a yes. The app reads devcoach through the Claude desktop app,
   keeps nothing itself, asks for no access to your files, and cannot deliver a lesson, change
-  the pacing or delete anything. Courses still open in the dashboard.
+  the pacing or delete anything. Courses still open in the dashboard. Its icon is
+  drawn for each system: a teal tile in the Mac's Dock, the cap on its own on Windows.
 - **Tools for a client that is not the coach: `get_stats`, `get_settings`, `get_skill`,
   `save_course_document`.** The first two are the reads that were resources only. `get_skill`
   returns a file of the skill (the instructions, a reference, the app's page) to a caller with
