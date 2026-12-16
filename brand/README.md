@@ -13,8 +13,9 @@ A graduation cap on a terminal. The cap has the colour of "coach", the terminal 
 | 16 px, on a page whose colour you know | `logo-16px/` |
 | An icon on its own: a store, an avatar, a tab | `icon/devcoach-icon.svg`, below 48 px `icon/devcoach-icon-small.svg` |
 | The same icon on white, when black does not fit | `icon/devcoach-icon-white.svg`, below 48 px `icon/devcoach-icon-white-small.svg` |
-| The Mac's Dock and menu bar | `icon/mac-dock.svg` or `icon/mac-dock-white.svg`, `icon/mac-menu-bar.svg` (black: the system colours it) |
-| The Windows taskbar and notification area | `icon/windows-taskbar.svg`, `icon/windows-notification-area.svg` |
+| The Mac's Dock, in each theme | `icon/mac-dock-dark.svg`, `icon/mac-dock-light.svg` |
+| The Mac's menu bar | `icon/mac-menu-bar.svg` (black: the system colours it) |
+| The Windows taskbar and notification area, in each theme | `icon/windows-taskbar-…`, `icon/windows-notification-area-…` |
 
 Every SVG has PNGs beside it, in `png/`, with a transparent background; the number is the size.
 
@@ -29,7 +30,7 @@ Every SVG has PNGs beside it, in `png/`, with a transparent background; the numb
 ## Rules
 
 - Beside the name the logo has no tile. Alone, on a colour we do not choose, it has one.
-- The prompt is a hole: it shows the page behind it. Do not fill it.
+- The prompt is a hole: it shows the page behind it. Only the Windows icons fill it.
 - Do not shrink the big drawing to 16 px, use the one drawn for it.
 - Do not stretch it, turn it, or swap the two colours.
 - In a terminal and in plain text the sign is 🎓.

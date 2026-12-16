@@ -13,8 +13,7 @@ devcoach through its tools. If this session has no tool to publish an artifact, 
 and stop, unless they ask you to prepare the page for them to publish elsewhere: then prepare
 `index.html` in their folder as below and give them the declaration. Before building, say what it is and wait for a yes: the page's code is uploaded to
 claude.ai, private to them; their lessons are not, the app reads them from devcoach on this
-machine; what they ask the coach inside the app goes to Claude on their account. In
-the same message ask, on a Mac, whether they want its Dock icon black or white. Then copy the
+machine; what they ask the coach inside the app goes to Claude on their account. Then copy the
 template as it is: `app/index.html` in the skill's directory, or the `path` that `get_skill` with
 `file: "app/index.html"` returns. Never retype it. Change only its `devcoach-app-config` block
 (`server` is `host:devcoach` unless devcoach has another name in the Claude desktop app; `views`,

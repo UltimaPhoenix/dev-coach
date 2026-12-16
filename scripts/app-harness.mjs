@@ -357,6 +357,32 @@ if (!flag("--check") && !flag("--shots")) {
         (await view.locator(".lesson .md p, .lesson .md pre").count()) > 0,
       );
 
+      check(
+        "its code is coloured, its level and its tags are there",
+        (await view.locator(".lesson pre .hljs-keyword").count()) > 0 &&
+          (await view.locator(".lesson .chip.level").count()) === 1 &&
+          (await view.locator(".lesson button.tag").count()) === before[0].categories.length,
+      );
+      const tag = before[0].categories[0];
+      await view.locator(".lesson button.tag").first().click();
+      check(
+        "a tag finds the lessons that carry it",
+        (await view.locator(".row").count()) ===
+          before.filter((l) =>
+            `${l.title} ${l.topic_id} ${l.categories.join(" ")} ${l.summary} ${l.shared_by ?? ""}`
+              .toLowerCase()
+              .includes(tag.toLowerCase()),
+          ).length,
+        tag,
+      );
+      await view.locator("#search").fill("");
+      await view.locator(".tools").getByRole("button", { name: "senior" }).click();
+      check(
+        "a level filters the list, each level in its colour",
+        (await view.locator(".row").count()) === before.filter((l) => l.level === "senior").length,
+      );
+      await view.locator(".tools").getByRole("button", { name: "senior" }).click();
+
       const first = before[0];
       await view.getByRole("button", { name: first.starred ? "★ Starred" : "☆ Star" }).click();
       await view.waitForFunction(
@@ -622,6 +648,26 @@ if (!flag("--check") && !flag("--shots")) {
         !win32.template && win32.coloured && win32.app !== darwin.app,
         `${Math.round(win32.app.length / 1024)} KB`,
       );
+      for (const platform of ["darwin", "win32"]) {
+        const app = await browser.newPage({ colorScheme: "light" });
+        await app.goto(`${BASE}/?platform=${platform}`);
+        const shown = () =>
+          app.evaluate(() =>
+            window.__desktop.filter((c) => c.name === "dock.setIcon").map((c) => c.values[0]),
+          );
+        await app.waitForFunction(() => window.__desktop.some((c) => c.name === "dock.setIcon"));
+        await app.emulateMedia({ colorScheme: "dark" });
+        await app
+          .waitForFunction(
+            () => window.__desktop.filter((c) => c.name === "dock.setIcon").length > 1,
+            null,
+            { timeout: 3000 },
+          )
+          .catch(() => {});
+        const [light, dark] = await shown();
+        check(`${platform}: the icon follows the theme while it is open`, dark && light !== dark);
+        await app.close();
+      }
       check("no page error", errors.length === 0, errors.join(" | "));
 
       const outside = await browser.newPage();

@@ -37,11 +37,7 @@ terms, before anything is built:
 > *I'll publish the app's page to your Claude account, private to you. **The page's code is
 > uploaded to claude.ai; your lessons are not**: the app reads them from devcoach on this
 > machine each time it opens. When you ask the coach inside the app, your question and the
-> lessons it looks at go to Claude, on your account. On a Mac the Dock takes one icon, the same in
-> the light and the dark theme: do you want it black or white? Shall I build it?*
-
-Offer the answers as choices where you can: *Yes, black icon* · *Yes, white icon* · *No*. A bare yes
-means black. On Windows leave the icon out: there it has no background, and suits both themes.
+> lessons it looks at go to Claude, on your account. Build it?*
 
 No yes, no app.
 
@@ -63,7 +59,9 @@ its `path`.
      say. Fewer tabs does not mean no Claude: `ask` and `courses` stay on unless the user says
      to leave Claude out.
 
-   - `icon`: `black` or `white`, what the user picked for the Mac's Dock.
+   - `icon`: `auto`. The icon follows the system's theme when the app opens and while it is open
+     (an installed app has one picture: with the app closed it keeps the last). `black` or `white`
+     when the user wants the same one always.
 
    With `menuBar` off, empty the list in the `claude-artifacts-manifest` line above it as well
    (`{"permissions": []}`): an app asks for no permission it does not use.

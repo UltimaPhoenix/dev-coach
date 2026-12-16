@@ -27,11 +27,13 @@ const BRAND = {
   "icon/devcoach-icon-small": iconSmall("dark"),
   "icon/devcoach-icon-white": icon("light"),
   "icon/devcoach-icon-white-small": iconSmall("light"),
-  "icon/mac-dock": desktop.macApp,
-  "icon/mac-dock-white": desktop.macAppWhite,
+  "icon/mac-dock-dark": desktop.macDark,
+  "icon/mac-dock-light": desktop.macLight,
   "icon/mac-menu-bar": desktop.macBar,
-  "icon/windows-taskbar": desktop.windowsApp,
-  "icon/windows-notification-area": desktop.windowsBar,
+  "icon/windows-taskbar-dark": desktop.windowsDark,
+  "icon/windows-taskbar-light": desktop.windowsLight,
+  "icon/windows-notification-area-dark": desktop.windowsBarDark,
+  "icon/windows-notification-area-light": desktop.windowsBarLight,
 };
 
 export const LOGO_FILES = {
@@ -72,11 +74,13 @@ const PNGS = {
   "icon/devcoach-icon-small": [48, 32, 16],
   "icon/devcoach-icon-white": [1024, 512, 256, 128],
   "icon/devcoach-icon-white-small": [48, 32, 16],
-  "icon/mac-dock": [1024],
-  "icon/mac-dock-white": [1024],
+  "icon/mac-dock-dark": [1024],
+  "icon/mac-dock-light": [1024],
   "icon/mac-menu-bar": [36, 18],
-  "icon/windows-taskbar": [256, 48, 24],
-  "icon/windows-notification-area": [32, 16],
+  "icon/windows-taskbar-dark": [256, 48, 24],
+  "icon/windows-taskbar-light": [256, 48, 24],
+  "icon/windows-notification-area-dark": [32, 16],
+  "icon/windows-notification-area-light": [32, 16],
 };
 
 /** The logo beside the name, as a picture: the name is text, so its font is this machine's. */
