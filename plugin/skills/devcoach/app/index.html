@@ -343,6 +343,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * The app's window opens while the install is still running, hidden, and for those two or three
  * seconds every read is refused with capability_disabled. So the first read waits for the window to
  * be on screen: asking to place it where it is rejects ECANCELED until then.
+ * A workaround for anthropics/claude-ai-mcp#1436: dev-coach#242 says what goes when it is fixed.
  */
 async function onScreen() {
   for (let tries = 0; tries < 60; tries++) {
@@ -989,7 +990,7 @@ function drawIcon(name, size) {
 }
 let onWindows = false;
 const night = matchMedia("(prefers-color-scheme: dark)");
-/** An installed app has one icon, a picture: the page changes it with the theme. The Mac's Dock reads it when the app opens, so a change made while it is open shows at the next start. */
+/** An installed app has one icon, a picture: the page changes it with the theme. The Mac's Dock reads it when the app opens, so a change made while it is open shows at the next start. Both icons at once: anthropics/claude-code#118002, dev-coach#243. */
 const themed = (place) => `${place}${(config.icon === "black" || config.icon === "white" ? config.icon === "black" : night.matches) ? "Dark" : "Light"}`;
 function setIcon() {
   desktop.app?.dock?.setIcon(onWindows ? drawIcon(themed("windows"), 768) : drawIcon(themed("mac"), 1024)).catch(() => {});

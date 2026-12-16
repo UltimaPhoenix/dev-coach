@@ -325,6 +325,9 @@ the agent is told two ways to reach devcoach.
 `update_course_progress`, `get_courses`, `get_settings`, `get_stats`, `get_diagnostics`, `get_skill`,
 `export_backup`, `restore_backup`, `create_app` — the operations of the registry, one tool each.
 
+**What waits on somebody else** is an issue of this repository labelled `upstream`: it links the
+report made there and lists what changes here once it is solved; the code beside a workaround names
+both numbers.
 **`create_app` prepares the user's own app**: the shipped page (`assets/app/index.html`), configured,
 written to `~/.devcoach/app/index.html`, with what to declare. The model publishes that file and
 writes nothing: a chat with the server alone has no skill, and once invented a page of its own
