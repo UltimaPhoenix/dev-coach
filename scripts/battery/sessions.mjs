@@ -52,11 +52,21 @@ const inBrowser = (what, holds) => {
   return entry;
 };
 
-const shownAsSaved = (s) => s.lessons.every((lesson) => words(s.flat).includes(words(lesson.body)));
+/**
+ * A card may reword a sentence: what counts is that it is the same lesson. In recorded sessions a
+ * reworded card shares over 90% of its words with the saved lesson, and two different lessons on the
+ * same request at most 71%. A tip is in both or in neither.
+ */
+const SAME_LESSON = 0.85;
+const shownAsSaved = (s) =>
+  s.lessons.every(({ title, body }) => {
+    const shown = cardBody(s.text, title);
+    return alike(shown, body) >= SAME_LESSON && shown.includes("💡") === body.includes("💡");
+  });
 const oneLesson = [
   ["one lesson saved", (s) => s.lessons.length === 1],
   ["one card, and only one", (s) => s.cards === 1],
-  ["the card is the saved lesson, word for word", shownAsSaved],
+  ["the card is the saved lesson", shownAsSaved],
   ["it asks how it went", (s) => /✅[^\n]*💡[^\n]*❌/.test(s.text)],
 ];
 const noLesson = [
@@ -314,6 +324,27 @@ const flatten = (text) =>
     .trim();
 /** The words alone: bold, italics and `code` belong to who draws the card, not to the lesson. */
 const words = (text) => flatten(text).replace(/[*`]/g, "");
+
+/** The lesson as the card shows it: what is between its title and the line that asks for feedback. */
+function cardBody(text, title) {
+  const [card] = text.slice(text.indexOf("🎓 devcoach")).split(/\n[^\n]*✅[^\n]*💡[^\n]*❌/);
+  const start = card.indexOf(title);
+  return start < 0 ? card : card.slice(start + title.length);
+}
+
+/** How many words two texts share, from 0 (none) to 1 (the same words, in any order). */
+function alike(one, other) {
+  const [left, right] = [one, other].map((text) => words(text).toLowerCase().split(" "));
+  const unmatched = new Map();
+  for (const word of left) unmatched.set(word, (unmatched.get(word) ?? 0) + 1);
+  let shared = 0;
+  for (const word of right) {
+    const count = unmatched.get(word) ?? 0;
+    if (count) shared += 1;
+    unmatched.set(word, count - 1);
+  }
+  return (2 * shared) / (left.length + right.length);
+}
 
 /** The first saved sentence that the card does not have: the point to read, not the whole text. */
 function firstDifference(session) {
@@ -656,11 +687,11 @@ function showRun(id, session, count) {
   if (session.lessons.length) parts.push(titles(session));
   if (session.missing.length) parts.push(`NOT: ${session.missing.join("; ")}`);
   console.log(`${session.missing.length ? "✗" : "✓"} ${id}${count} — ${parts.join(" · ")}`);
-  if (!session.missing.length) return;
-  for (const [i, text] of session.final.entries())
-    console.log(`    end of turn ${i + 1}: ${text.replace(/\s+/g, " ").slice(-320)}`);
+  if (session.missing.length)
+    for (const [i, text] of session.final.entries())
+      console.log(`    end of turn ${i + 1}: ${text.replace(/\s+/g, " ").slice(-320)}`);
   const difference = firstDifference(session);
-  if (difference) console.log(`    ${difference}`);
+  if (difference) console.log(`    reworded, read it: ${difference}`);
 }
 
 const installName = ({ real, serverOnly, variant }) => {
