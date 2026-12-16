@@ -58,6 +58,9 @@ its `path`.
      (the new-course form), `menuBar`: what the user asked for, the defaults where they did not
      say. Fewer tabs does not mean no Claude: `ask` and `courses` stay on unless the user says
      to leave Claude out.
+
+   With `menuBar` off, empty the list in the `claude-artifacts-manifest` line above it as well
+   (`{"permissions": []}`): an app asks for no permission it does not use.
 3. **Publish it** (title `devcoach`), then **declare what the page may use**. The whole
    declaration is this one, with the same `server` as the config:
 
