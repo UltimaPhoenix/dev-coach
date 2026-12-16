@@ -66,8 +66,8 @@ the app closed it keeps the last one.
 | **Lessons** | Each level in its colour. Search, filter (starred, couldn't follow, shared with you, level) or click a tag, then read a lesson with its code in colour, star it, answer it. |
 | **Knowledge** | Your topics by group, each with its confidence. |
 | **Courses** | Every course with its steps and progress. **Open course** opens it on the [dashboard](./courses.md#the-dashboard). |
-| **Settings** (the gear) | Pacing, the look of the lesson card, language, your name for sharing. Each change is saved at once. |
-| **Menu bar** (the tray on Windows) | While the app is open: today's count and the next step of your course. It never reminds you of anything. |
+| **Settings** (the gear, or the menu bar item) | Pacing, the look of the lesson card, language, your name for sharing. Each change is saved at once. |
+| **Menu bar** (the tray on Windows) | While the app is open: today's count, the next step of your course, the settings. It never reminds you of anything. |
 
 <ThemedShot
   alt="The app's Lessons tab: the list on the left, a lesson shared by someone else open on the right with its text and code"

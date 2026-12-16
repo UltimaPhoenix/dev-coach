@@ -14,17 +14,17 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   that the client frames; the page is one self-contained file and loads nothing from the
   network. Where the card is displayed the agent no longer writes it, so the lesson is not
   shown twice. Clients that do not draw MCP Apps are unchanged.
-- **Your own devcoach app.** Experimental. Say *make me a devcoach app* (`/devcoach:app` with
-  the plugin) and the coach publishes a page to your Claude account that you install from the
-  Claude desktop app: your lessons, your knowledge and your courses in a window of their own.
-  You read a lesson, star it, answer it and change the coach's settings there, and Claude is inside: a panel to ask about
-  what you learned, and a form that has a new course planned, written and stored. The app is
-  built from a page devcoach ships, tested against its own tools, and it is yours: ask your
-  agent to change it. Before building, the coach says what is uploaded (the page's code, never
-  your lessons) and waits for a yes. The app reads devcoach through the Claude desktop app,
-  keeps nothing itself, asks for no access to your files, and cannot deliver a lesson or delete
-  anything. Courses still open in the dashboard. Its icon is the new
-  logo, drawn for the Mac and for Windows, and it follows the system's light or dark theme.
+- **Your own devcoach app.** Experimental. Say *make me a devcoach app* (`/devcoach:app` with the
+  plugin) and the coach publishes a page to your Claude account that you install from the Claude
+  desktop app: your lessons, your knowledge and your courses in a window of their own. You read a
+  lesson, star it, answer it and change the coach's settings there, and Claude is inside: a panel to
+  ask about what you learned, and a form that has a new course planned, written and stored. The app
+  is built from a page devcoach ships, tested against its own tools, and it is yours: ask your agent
+  to change it. Before building, the coach says what is uploaded (the page's code, never your
+  lessons) and waits for a yes. The app reads devcoach through the Claude desktop app, keeps nothing
+  itself, asks for no access to your files, and cannot deliver a lesson or delete anything. Courses
+  still open in the dashboard. Its icon is the new logo, drawn for the Mac and for Windows, and it
+  follows the system's light or dark theme.
 - **Seven new tools for your agent.** Ask in words for what only the command line could do: *back up
   devcoach to ~/devcoach-backup.zip*. `export_backup` never overwrites a file. `restore_backup`
   replaces your settings, your topics' confidence and your notebook with the backup's, adds its
