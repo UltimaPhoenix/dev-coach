@@ -1285,6 +1285,11 @@ function doctorClaudeCodeCli(r: Reporter, ours: OwnedHook[], settings: HooksFile
  */
 function doctorCliPlugin(r: Reporter, settings: HooksFile): void {
   doctorServerBesideCli(r, `remove it: ${c.bold("claude mcp remove --scope user devcoach")}`);
+  doctorCliPluginRule(r, settings);
+}
+
+/** Whether Claude Code may run that plugin's command without asking. */
+function doctorCliPluginRule(r: Reporter, settings: HooksFile): void {
   const rule = apiPermissionIn(settings, CLI_PLUGIN_COMMAND);
   if (rule)
     r.ok(`permission rule ${rule}: Claude Code runs \`${CLI_PLUGIN_COMMAND} api\` without asking`);
@@ -1728,6 +1733,9 @@ export function cmdDoctor(): void {
     const plugins = enabledDevcoachPlugins(read.data);
     // Only the CLI flavour is on: no server is expected, and one registered is the other setup.
     const cliPluginOnly = plugins.length ? plugins.every(isCliPlugin) : fromCliPlugin;
+    // The plugin this code runs from can be one the user's settings do not name: enabled for a
+    // project, or for one session. Beside the plugin with the server it is the second setup.
+    const cliPluginBeside = fromCliPlugin && plugins.length > 0 && !plugins.some(isCliPlugin);
     const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
     const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
     const notInClaudeCode = !pluginOn && !ours.length && !codeEntry && wiredInAnotherAgent();
@@ -1745,6 +1753,11 @@ export function cmdDoctor(): void {
           "Keep one enabled (/plugin).",
       );
     }
+    if (cliPluginBeside)
+      bad(
+        `the ${CLI_PLUGIN_COMMAND} plugin runs here beside ${plugins.join(", ")} — both sets of hooks ` +
+          "fire, and the agent is told two ways to reach devcoach. Keep one enabled (/plugin).",
+      );
     if (pluginOn && ours.length) {
       bad(
         "devcoach hooks are registered TWICE (plugin + settings.json) — interactions are " +
@@ -1807,6 +1820,7 @@ export function cmdDoctor(): void {
         "MCP server not found in ~/.claude.json — it may be registered elsewhere " +
           `(check with ${c.bold("claude mcp get devcoach")})`,
       );
+    if (cliPluginBeside) doctorCliPluginRule(r, read.data);
   }
 
   if (existsSync(claudeDesktopConfigPath()) || devcoachDesktopExtension()) doctorClaudeDesktop(r);

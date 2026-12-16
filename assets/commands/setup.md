@@ -26,9 +26,9 @@ Set up devcoach, in this order, stopping at the first step that fails:
    it (`node` not found), or it prints one sentence saying this Node is older than 24, show the
    user that reason, verbatim: devcoach needs Node 24 or newer on the PATH Claude Code was
    started with. Stop. `/devcoach:doctor` shows the whole diagnosis.
-- **Permission.** Run `get_diagnostics`. A line saying `permission rule` is there already: go on.
-   `no permission rule` means that outside a lesson Claude Code stops each devcoach command to ask.
-   Ask ONE yes/no question: *"Let Claude Code run `devcoach api` without asking? It covers every
+- **Permission.** Run `get_diagnostics`. If a line says `✓ permission rule`, the rule is there: go on.
+   In any other case (`no permission rule`, or no line about it) Claude Code stops each devcoach
+   command outside a lesson to ask. Ask ONE yes/no question: *"Let Claude Code run `devcoach api` without asking? It covers every
    coaching operation, deleting a lesson included, and no other command."*
    - yes → run `devcoach allow-api` and show the line it prints. Claude Code asks the user to
      confirm that command: it is their approval, so never work around a refusal.
