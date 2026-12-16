@@ -138,16 +138,21 @@ export const iconSmall = (theme) => [
   ...mark16(...COLOURS[theme]),
 ];
 
+/** The Mac's Dock: the tile keeps the margin and the corners of the system's own icons. */
+const macIcon = (theme) => [
+  [
+    "M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z",
+    [...TILE[theme], 9.77, 90.23],
+  ],
+  ...centred(0.7, COLOURS[theme]),
+];
+
 /** The installed app: the Mac's Dock and menu bar, the Windows taskbar and notification area. */
 export const desktop = {
-  // The tile keeps the margin and the corners of the system's own icons.
-  macApp: [
-    [
-      "M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z",
-      [...TILE.dark, 9.77, 90.23],
-    ],
-    ...centred(0.7, COLOURS.dark),
-  ],
+  // One picture for the Dock, whatever the system's theme: the person picks which when the app
+  // is made.
+  macApp: macIcon("dark"),
+  macAppWhite: macIcon("light"),
   // Black on nothing, the system gives it its colour. 18 points: one is 5.56 units. In one colour
   // only the gap holds the cap and the terminal apart, so it is wider here.
   macBar: [

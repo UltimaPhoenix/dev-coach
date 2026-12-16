@@ -37,7 +37,11 @@ terms, before anything is built:
 > *I'll publish the app's page to your Claude account, private to you. **The page's code is
 > uploaded to claude.ai; your lessons are not**: the app reads them from devcoach on this
 > machine each time it opens. When you ask the coach inside the app, your question and the
-> lessons it looks at go to Claude, on your account. Build it?*
+> lessons it looks at go to Claude, on your account. On a Mac the Dock takes one icon, the same in
+> the light and the dark theme: do you want it black or white? Shall I build it?*
+
+Offer the answers as choices where you can: *Yes, black icon* · *Yes, white icon* · *No*. A bare yes
+means black. On Windows leave the icon out: there it has no background, and suits both themes.
 
 No yes, no app.
 
@@ -58,6 +62,8 @@ its `path`.
      (the new-course form), `menuBar`: what the user asked for, the defaults where they did not
      say. Fewer tabs does not mean no Claude: `ask` and `courses` stay on unless the user says
      to leave Claude out.
+
+   - `icon`: `black` or `white`, what the user picked for the Mac's Dock.
 
    With `menuBar` off, empty the list in the `claude-artifacts-manifest` line above it as well
    (`{"permissions": []}`): an app asks for no permission it does not use.
@@ -98,7 +104,7 @@ its `path`.
    `desktop`, `mcp` and `sample`: its rules are its own, and newer than this file.
 4. **Hand it over** in a few lines: the link; *open it in the Claude desktop app and choose
    **Install as app*** (the artifact's menu, or the button in the page); the app asks once to
-   use devcoach, and asks again the first time it shows its menu bar item and the first time
+   use devcoach, and asks again when they press *Show in the menu bar* and the first time
    it asks Claude; a click that changes something (a star, an answer to a lesson, a new
    course) may ask for a confirmation in the app.
 

@@ -72,6 +72,7 @@ describe("the app template and the tools it may call", () => {
       ask: true,
       courses: true,
       menuBar: true,
+      icon: "black",
     });
     expect(declaration.mcp.servers[0].server).toBe(config.server);
   });
@@ -167,6 +168,9 @@ describe("the skill that builds the app", () => {
     expect(text).toContain("**The page's code is uploaded to claude.ai; your lessons are not**");
     expect(text).toContain("your question and the lessons it looks at go to Claude");
     expect(text).toContain("No yes, no app.");
+    // the Dock takes one picture: which one is asked in the same message, on a Mac only
+    expect(text).toContain("do you want it black or white?");
+    expect(text).toContain("On Windows leave the icon out");
     expect(flat(command)).toContain("say what it is and wait for a yes");
     expect(flat(command)).toContain("the page's code is uploaded to claude.ai");
   });

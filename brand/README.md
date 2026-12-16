@@ -13,7 +13,7 @@ A graduation cap on a terminal. The cap has the colour of "coach", the terminal 
 | 16 px, on a page whose colour you know | `logo-16px/` |
 | An icon on its own: a store, an avatar, a tab | `icon/devcoach-icon.svg`, below 48 px `icon/devcoach-icon-small.svg` |
 | The same icon on white, when black does not fit | `icon/devcoach-icon-white.svg`, below 48 px `icon/devcoach-icon-white-small.svg` |
-| The Mac's Dock and menu bar | `icon/mac-dock.svg`, `icon/mac-menu-bar.svg` (black: the system colours it) |
+| The Mac's Dock and menu bar | `icon/mac-dock.svg` or `icon/mac-dock-white.svg`, `icon/mac-menu-bar.svg` (black: the system colours it) |
 | The Windows taskbar and notification area | `icon/windows-taskbar.svg`, `icon/windows-notification-area.svg` |
 
 Every SVG has PNGs beside it, in `png/`, with a transparent background; the number is the size.

@@ -14,8 +14,9 @@
   ask      the chat panel that asks Claude about the lessons
   courses  the form that has Claude write a new course
   menuBar  an item in the menu bar (macOS) or the tray (Windows) while the app is open
+  icon     the Mac's Dock icon, black or white: one picture, the same in both system themes
 -->
-<script type="application/json" id="devcoach-app-config">{"server": "host:devcoach", "views": ["today", "lessons", "knowledge", "courses"], "ask": true, "courses": true, "menuBar": true}</script>
+<script type="application/json" id="devcoach-app-config">{"server": "host:devcoach", "views": ["today", "lessons", "knowledge", "courses"], "ask": true, "courses": true, "menuBar": true, "icon": "black"}</script>
 <style>
   /* Neutrals follow the devcoach dashboard, the accent is its teal. Light, then dark. */
   :root {
@@ -119,12 +120,13 @@
   <div class="tabs" id="tabs" role="tablist"></div>
   <button type="button" id="ask-toggle" hidden></button>
   <button type="button" id="refresh" class="ghost" title="Refresh">↻</button>
+  <button type="button" id="menu-bar" hidden></button>
   <button type="button" id="install" class="primary" hidden></button>
 </div>
 <div class="job" id="job" role="status" hidden></div>
 <div class="notice" id="notice" hidden></div>
 <div class="shell">
-  <main id="view"></main>
+  <main id="view"><p class="empty"><span class="spin" style="margin-right:8px;vertical-align:-2px"></span>Loading…</p></main>
   <aside id="ask" hidden>
     <header><span id="ask-title"></span><button type="button" class="ghost" id="ask-close">✕</button></header>
     <div class="talk" id="talk"></div>
@@ -186,10 +188,13 @@ const T = {
     not_in_manifest: "This app is not allowed to use devcoach here. Allow it when the Claude app asks, then refresh.",
     approval_required: "This needs your approval in the Claude app.",
     cancelled: "Cancelled.", needs_reauth: "devcoach needs to be connected again in the Claude app.",
-    not_granted: "This view cannot use devcoach.", rate_limited: "Too many requests for now. Try again in a moment.",
+    not_granted: "This view cannot use devcoach.",
+    capability_disabled: "The Claude app has not connected this window to devcoach. Try again; if it stays like this, close the window and open the app again.",
+    server_unavailable: "devcoach did not answer in time.", rate_limited: "Too many requests for now. Try again in a moment.",
     sampling_disabled: "Claude is not available here.", refused: "Claude declined this request.",
   },
   failed: (what) => `That did not work: ${what}`,
+  slow: "devcoach has not answered yet.", menuBar: "Show in the menu bar", tray: "Show by the clock",
 };
 
 // ── Small helpers ───────────────────────────────────────────────────────────────────────────
@@ -256,20 +261,62 @@ const READS = [
   ["stats", "get_stats", {}, (p) => p ?? null],
   ["settings", "get_settings", {}, (p) => p ?? null],
 ];
-const DENIED = new Set(["needs_reauth", "server_not_connected", "blocked_by_policy", "approval_required", "not_in_manifest"]);
+/** Refusals: what was read is taken off the page. Any other failure keeps it. */
+const DENIED = new Set(["needs_reauth", "server_not_connected", "blocked_by_policy", "approval_required", "not_in_manifest", "consent_required", "not_granted", "capability_disabled", "capability_removed", "held_export"]);
+/** What stops the whole page: a refusal, or no lessons at all. It is said, never waited out. */
+const blocked = () => Object.values(state.errors).find((error) => DENIED.has(error?.code)) ?? (state.lessons === null ? state.errors.lessons : undefined);
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * The app's window opens while the install is still running, hidden, and for those two or three
+ * seconds every read is refused with capability_disabled. So the first read waits for the window to
+ * be on screen: asking to place it where it is rejects ECANCELED until then.
+ */
+async function onScreen() {
+  for (let tries = 0; tries < 60; tries++) {
+    const hidden = await desktop.window.place({ pin: "top_left" }).then(() => false, (error) => String(error?.message).startsWith("ECANCELED"));
+    if (!hidden) return;
+    await pause(250);
+  }
+}
+let secondTry = true; // one more, should the window show a moment before it is connected
+const watches = [];
+let slow;
+/** Connects the page to devcoach, at the start and on every Try again. */
+async function connect() {
+  for (const stop of watches.splice(0)) stop?.();
+  Object.assign(state, { errors: {}, slow: false });
+  render();
+  clearTimeout(slow);
+  slow = setTimeout(() => { state.slow = true; render(); }, 10000);
+  try {
+    const listed = await mcp.listTools(SERVER);
+    for (const server of listed.servers ?? []) if (server.server === SERVER) for (const tool of server.tools ?? []) state.tools.add(tool.name);
+    if (state.tools.size === 0) throw { code: "server_not_connected" };
+    subscribe();
+  } catch (error) {
+    state.errors.start = { code: error?.code ?? "server_not_connected", message: error?.message };
+  }
+  render();
+}
 function subscribe() {
   for (const [key, tool, input, shape] of READS) {
     if (!has(tool)) continue;
     const onData = (payload) => { state[key] = shape(payload); delete state.errors[key]; render(); };
-    const onError = (error) => { state.errors[key] = error; if (DENIED.has(error?.code)) state[key] = null; render(); };
+    const onError = (error) => {
+      if (error?.code === "capability_disabled" && desktop?.window && secondTry) { secondTry = false; pause(2500).then(connect); }
+      state.errors[key] = error; 
+      if (DENIED.has(error?.code)) state[key] = null;
+      render();
+    };
     if (typeof mcp.watchTool === "function") {
-      mcp.watchTool(SERVER, tool, input, (event) => (event.type === "data" ? onData(event.result?.payload) : onError(event.error)), { refetchInterval: 60000 });
+      watches.push(mcp.watchTool(SERVER, tool, input, (event) => (event.type === "data" ? onData(event.result?.payload) : onError(event.error)), { refetchInterval: 60000 }));
     } else {
       call(tool, input).then(onData, onError);
     }
   }
 }
 async function refresh() {
+  if (blocked()) return connect();
   try { await mcp.invalidate(SERVER); } catch { /* nothing cached */ }
   if (typeof mcp.watchTool !== "function") subscribe();
 }
@@ -279,6 +326,14 @@ async function act(tool, input, ...changed) {
   for (const read of changed) await mcp.invalidate(SERVER, read).catch(() => {});
   if (typeof mcp.watchTool !== "function") subscribe();
   return payload;
+}
+
+/** Something not read yet: a ring while it is on its way, or what went wrong, with a way out. */
+function pending(key) {
+  const error = state.errors[key];
+  return h("div", { class: "empty" },
+    error ? h("span", { class: "error", text: said(error) }) : [h("span", { class: "spin", style: "margin-right:8px;vertical-align:-2px" }), state.slow ? T.slow : T.loading],
+    error || state.slow ? h("div", { style: "margin-top:10px" }, h("button", { text: T.tryAgain, onclick: () => connect() })) : null);
 }
 
 // ── Views ───────────────────────────────────────────────────────────────────────────────────
@@ -373,7 +428,8 @@ const views = {
         selected ? lessonCard(selected) : h("div", { class: "card" }, h("p", { class: "empty", text: T.pickLesson }))));
   },
   knowledge() {
-    const knowledge = state.profile?.knowledge ?? [];
+    if (!state.profile) return h("div", { class: "card" }, pending("profile"));
+    const knowledge = state.profile.knowledge ?? [];
     if (!knowledge.length) return h("div", { class: "card" }, h("p", { class: "empty", text: T.noTopics }));
     const level = new Map(knowledge.map((entry) => [entry.topic, entry.confidence]));
     const grouped = new Set((state.profile.groups ?? []).flatMap((group) => group.topics));
@@ -391,7 +447,7 @@ const views = {
     return h("div", {},
       canWriteCourses() && (!draft || draft.stage === "ready") ? h("div", { class: "tools" }, h("button", { class: "primary", text: T.newCourse, onclick: () => startCourse({}) })) : null,
       draft ? h("div", { style: "margin-bottom:14px" }, draftCard(draft)) : null,
-      draft && !list.length ? null : list.length ? h("div", { class: "grid" }, list.map((course) => courseCard(course, false)))
+      state.courses === null ? h("div", { class: "card" }, pending("courses")) : draft && !list.length ? null : list.length ? h("div", { class: "grid" }, list.map((course) => courseCard(course, false)))
         : h("div", { class: "card" }, h("p", { class: "empty", text: T.noCourses })));
   },
 };
@@ -430,11 +486,11 @@ function render() {
   $("tabs").replaceChildren(...config.views.map((name) =>
     h("button", { role: "tab", "aria-selected": String(current === name), onclick: () => go(name) }, T.tabs[name],
       name === "courses" && draft && isBusy(draft) ? h("span", { class: "dot" }) : null)));
-  const blocking = Object.values(state.errors).find((error) => DENIED.has(error?.code));
+  const blocking = blocked();
   $("notice").hidden = !blocking;
-  if (blocking) $("notice").textContent = desktop?.window ? said(blocking) : T.outside;
+  if (blocking) $("notice").replaceChildren(h("p", { style: "margin:0 0 9px", text: desktop?.window || !DENIED.has(blocking.code) ? said(blocking) : T.outside }), h("button", { text: T.tryAgain, onclick: () => connect() }));
   const body = sheet && draft ? courseSheet(draft) : blocking && !state.lessons?.length ? ""
-    : state.lessons === null ? h("p", { class: "empty" }, h("span", { class: "spin", style: "margin-right:8px;vertical-align:-2px" }), T.loading) : views[state.view]();
+    : state.lessons === null ? pending("lessons") : views[state.view]();
   // Fresh data draws the page again: whoever is half way through a lesson stays there.
   const reading = $("view").querySelector(".lesson");
   const at = reading?.dataset.id === state.lessonId ? reading.scrollTop : 0;
@@ -708,6 +764,13 @@ const ICONS = {
     ["M47.31 21.13 Q50 19.84 52.69 21.13 L80.91 34.59 Q83.6 35.87 80.91 37.16 L52.69 50.62 Q50 51.9 47.31 50.62 L19.09 37.16 Q16.4 35.87 19.09 34.59 Z", "#5eead4"],
     ["M31.04 46.61 L50 56.08 L68.96 46.61 V69.66 A10.5 10.5 0 0 1 58.46 80.16 H41.54 A10.5 10.5 0 0 1 31.04 69.66 Z M40.88 56.17 A2.73 2.73 0 0 0 37.14 60.14 L42.02 64.74 L37.14 69.33 A2.73 2.73 0 0 0 40.88 73.3 L47.88 66.72 A2.73 2.73 0 0 0 47.88 62.75 Z M53.25 68.66 A2.55 2.55 0 0 0 53.25 73.76 H60.75 A2.55 2.55 0 0 0 60.75 68.66 Z", "#eceef1"],
   ],
+  macAppWhite: [
+    ["M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z", ["#ffffff", "#e9edf0", 9.77, 90.23]],
+    [[76.25, 36.46, 2.92, 14.7, 0], "#0d9488"],
+    [[73.33, 50.46, 8.75, 14.58, 2.17], "#0d9488"],
+    ["M47.31 21.13 Q50 19.84 52.69 21.13 L80.91 34.59 Q83.6 35.87 80.91 37.16 L52.69 50.62 Q50 51.9 47.31 50.62 L19.09 37.16 Q16.4 35.87 19.09 34.59 Z", "#0d9488"],
+    ["M31.04 46.61 L50 56.08 L68.96 46.61 V69.66 A10.5 10.5 0 0 1 58.46 80.16 H41.54 A10.5 10.5 0 0 1 31.04 69.66 Z M40.88 56.17 A2.73 2.73 0 0 0 37.14 60.14 L42.02 64.74 L37.14 69.33 A2.73 2.73 0 0 0 40.88 73.3 L47.88 66.72 A2.73 2.73 0 0 0 47.88 62.75 Z M53.25 68.66 A2.55 2.55 0 0 0 53.25 73.76 H60.75 A2.55 2.55 0 0 0 60.75 68.66 Z", "#111827"],
+  ],
   macBar: [
     [[83.33, 30.56, 5.56, 22.22, 0], "#000000"],
     [[83.33, 50, 11.11, 19.44, 1.4], "#000000"],
@@ -775,17 +838,19 @@ async function setUpDesktop() {
     return;
   }
   onWindows = (await desktop.os?.platform?.().catch(() => "")) === "win32";
-  desktop.app?.dock?.setIcon(onWindows ? drawIcon("windowsApp", 768) : drawIcon("macApp", 1024)).catch(() => {});
+  desktop.app?.dock?.setIcon(onWindows ? drawIcon("windowsApp", 768) : drawIcon(config.icon === "white" ? "macAppWhite" : "macApp", 1024)).catch(() => {});
   desktop.window.setOptions({ width: 1080, height: 720, minWidth: 760, minHeight: 520 }).catch(() => {});
   addEventListener("focus", () => desktop.app?.dock?.setBadge?.("").catch(() => {}));
   if (!config.menuBar || !desktop.tray || !desktop.permissions) return;
-  // A permission is asked from something the person did, never on load.
+  // Asked from its own button, so that it is clear what the Claude app's question is about.
   const permission = await desktop.permissions.state("menu-bar").catch(() => "unavailable");
   if (permission === "granted") { trayAllowed = true; updateTray(); }
-  else if (permission === "prompt") document.addEventListener("click", async () => {
+  else if (permission === "prompt") Object.assign($("menu-bar"), { hidden: false, textContent: onWindows ? T.tray : T.menuBar, onclick: async () => {
     const answer = await desktop.permissions.request(["menu-bar"]).catch(() => null);
-    trayAllowed = answer?.["menu-bar"] === "granted"; updateTray();
-  }, { once: true });
+    trayAllowed = answer?.["menu-bar"] === "granted";
+    $("menu-bar").hidden = answer?.["menu-bar"] !== "prompt" && answer !== null;
+    updateTray();
+  } });
 }
 
 // ── Start ───────────────────────────────────────────────────────────────────────────────────
@@ -800,21 +865,16 @@ $("ask-form").onsubmit = (event) => { event.preventDefault(); if (asking) return
 $("ask-box").onkeydown = (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("ask-form").requestSubmit(); } };
 if (config.ask && sample) Object.assign($("ask-toggle"), { hidden: false, textContent: T.ask, onclick: () => { $("ask").hidden = !$("ask").hidden; if (!$("ask").hidden) $("ask-box").focus(); } });
 
+setUpDesktop();
 if (!mcp) {
+  $("view").replaceChildren();
   Object.assign($("notice"), { hidden: false, textContent: T.outside });
 } else {
-  try {
-    const listed = await mcp.listTools(SERVER);
-    for (const server of listed.servers ?? []) if (server.server === SERVER) for (const tool of server.tools ?? []) state.tools.add(tool.name);
-    if (state.tools.size === 0) throw { code: "server_not_connected" };
-    subscribe();
-  } catch (error) {
-    state.errors.start = { code: error?.code ?? "server_not_connected", message: error?.message };
-    state.lessons = [];
-  }
-  render();
+  if (desktop?.window) await onScreen();
+  // Back at the window, perhaps from connecting devcoach in the Claude app: look again.
+  addEventListener("focus", () => { if (["capability_disabled", "server_not_connected"].includes(blocked()?.code)) connect(); });
+  await connect();
 }
-setUpDesktop();
 </script>
 </body>
 </html>
