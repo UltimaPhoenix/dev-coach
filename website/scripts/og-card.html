@@ -5,7 +5,7 @@
     Regenerate after editing:
       npx playwright screenshot --viewport-size=1200,630 \
         "file://$PWD/website/scripts/og-card.html" website/static/img/og-card.jpg
-    (run from the repo root). The logo is the extension's icon, drawn by `npm run logo`.
+    (run from the repo root). The logo is the site's own, drawn by `npm run logo`.
   -->
   <head>
     <meta charset="utf-8" />
@@ -28,9 +28,9 @@
 
       /* ── Left: brand + tagline ── */
       .brand { width: 540px; flex: 0 0 auto; }
-      .logo { display: flex; align-items: center; gap: 22px; }
-      .logo .cap { width: 104px; height: 104px; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
-      .logo .word { font-size: 95px; font-weight: 800; letter-spacing: -2px; }
+      .logo { display: flex; align-items: center; gap: 20px; }
+      .logo .cap { width: 112px; height: 112px; }
+      .logo .word { font-size: 93px; font-weight: 800; letter-spacing: -2px; }
       .logo .word span { color: #5eead4; }
       .tagline {
         margin-top: 30px;
@@ -87,7 +87,7 @@
   <body>
     <div class="brand">
       <div class="logo">
-        <img class="cap" src="../../mcpb/icon.svg" alt="" />
+        <img class="cap" src="../static/img/logo-dark.svg" alt="" />
         <span class="word">dev<span>coach</span></span>
       </div>
       <div class="tagline">Learn from the code your AI writes.</div>
