@@ -68,6 +68,7 @@ describe("the files of the plugin's cli flavour (plugin-flavours/cli)", () => {
       return readFileSync(join(dir, "setup.md"), "utf8").replace(/\s+/g, " ");
     };
     const setup = setupOf("cli");
+    expect(setup).toContain("or no line about it"); // silence is not a rule in place
     expect(setup).toContain("Ask ONE yes/no question");
     expect(setup).toContain("run `devcoach-cli allow-api`");
     expect(setup).toContain("never work around a refusal");

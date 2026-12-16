@@ -601,6 +601,16 @@ process. What is verified without a model call, and what is not: see *Full MCP: 
 `/devcoach:setup` (`plugin/commands/setup.md`) is the explicit entry: server → profile, running
 the skill's `references/onboarding.md` — when no devcoach tool is there it runs the bundle's
 doctor by path and stops. There is no second onboarding skill, on purpose. **The hooks were deliberately left as they are** (user
+decision, 2026-10-03): `ONBOARD_CUE` still carries its own short flow and does not load the skill,
+so a rule that lives only in `references/onboarding.md` never reaches the cue path. A real session
+showed the cost: on a machine with no Claude Code history (every new device) the model would not
+build a profile from an empty scan and asked the user again, forever. The rule therefore travels
+in the data the cue already asks for: `get_onboarding` (and the `devcoach://onboarding` resource)
+returns **`next_step`** (`onboardingNextStep` in `api/state.ts`) — what to do with this payload,
+including "an empty scan does not block Automatic: use `default_topics` as returned". Verified in
+real sessions with the unchanged hook (`fresh-cue`, plugin and plain MCP entry). When onboarding
+needs a new rule on the cue path, put it there, not in the hook.
+
 **The lesson card as an MCP App** (chat clients that draw MCP Apps: Claude Desktop):
 `log_lesson` carries `_meta.ui.resourceUri = ui://devcoach/lesson-card.html` and the server
 serves that page (`text/html;profile=mcp-app`, `prefersBorder: false`) from
@@ -628,29 +638,6 @@ assumed; the plugin's hook then draws for each attached surface. `npm run test:m
 plugin test`; CI runs it with the published Claude Code) holds the returned tree valid on
 `terminal`, `desktop`, `vscode` and `mobile`, and the format read from `log_lesson`'s JSON-text
 result. The kit judges the tree, not the paint: how the app draws it was not seen.
-
-**The launcher** (`assets/launcher/launch.mjs`, the single source for the plugin and the Gemini
-extension; `tests/launcher.test.ts` runs it as real child processes against a fake `npm`): installs
-the pinned devcoach once into `<data>/runtime/<version>/` — npm runs in `<version>.tmp-<pid>/` and
-the directory is **renamed** into place, so a runtime exists only when its install finished (an
-interrupted install once looked installed and failed on every later start, and the MCP start raced
-the first prompt's hook in one directory). `mcp` installs synchronously and exits **1 with the
-reason** on failure (exit 0 was a mute "failed to connect"); hooks never wait for npm — they start
-a detached `--install`, and after a failure show ONE `systemMessage` a day (`install-failed.json`,
-`notice.stamp`); any other subcommand (`doctor`) prints the launcher's own diagnosis. Node < 24 is
-named before anything else. `DEVCOACH_RUNTIME_DIR` / `DEVCOACH_RUNTIME_SPEC` relocate the data dir
-and what gets installed (tests, e2e). `/devcoach:setup` (`plugin/commands/setup.md`) is the
-explicit entry: runtime → server → profile, running the skill's `references/onboarding.md` — there
-is no second onboarding skill, on purpose. **The hooks were deliberately left as they are** (user
-decision, 2026-10-03): `ONBOARD_CUE` still carries its own short flow and does not load the skill,
-so a rule that lives only in `references/onboarding.md` never reaches the cue path. A real session
-showed the cost: on a machine with no Claude Code history (every new device) the model would not
-build a profile from an empty scan and asked the user again, forever. The rule therefore travels
-in the data the cue already asks for: `get_onboarding` (and the `devcoach://onboarding` resource)
-returns **`next_step`** (`onboardingNextStep` in `api/state.ts`) — what to do with this payload,
-including "an empty scan does not block Automatic: use `default_topics` as returned". Verified in
-real sessions with the unchanged hook (`fresh-cue`, plugin and plain MCP entry). When onboarding
-needs a new rule on the cue path, put it there, not in the hook.
 
 **The skill names operations; one file per transport says how to call one.** `assets/SKILL.md`
 and `assets/references/*.md` say *what* to ask devcoach for — `get_briefing`,
@@ -804,7 +791,8 @@ Things found on the way that the next change must not undo: the MCP **Skills ext
 `SkillCatalog`, `serveStdio` in place of `StdioServerTransport`), but Claude Code offers it only
 in interactive sessions, asks approval for it, and under a plugin it would be a second copy of
 the skill — it is not wired. It also refuses a skill whose `description` is over 1,024
-characters. **To run a real session against the built plugin**, alone: `claude -p …
+characters. It was wired once on the integration branch and taken out (2026-12-16): `get_skill`
+serves the one client that would use it. **To run a real session against the built plugin**, alone: `claude -p …
 --plugin-dir <built plugin> --setting-sources "" --no-session-persistence`, with
 `DEVCOACH_DIR`, `ENABLE_CLAUDEAI_MCP_SERVERS=false` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in
 the environment; never `--strict-mcp-config` (it drops the plugin's own server). To see what a
@@ -1248,10 +1236,11 @@ job computes `<next minor>-next.<run>.g<sha>` in the runner (never committed, ne
 the release preflight derives versions from `v*` tags only), publishes it to npm under the dist-tag
 `next` (`npx -y devcoach@next`), and recreates the rolling GitHub prerelease `next` with the
 `.mcpb` + plugin/Gemini zips — `build-plugin-zip.mjs` builds the plugin (the self-contained
-bundle + its wiring) and packs TWO zips of it: the offline-marketplace layout
+bundle + its wiring) once per published flavour, `mcp` (`devcoach`) and `cli` (`devcoach-cli`, the
+same file names with that prefix), and packs TWO zips of each: the offline-marketplace layout
 `devcoach-plugin-<v>.zip` (root `marketplace.json` + `plugin/`) and the plugin-root layout
 `devcoach-plugin-archive-<v>.zip` (what an `archive` marketplace source needs; the first one installs
-inert) — and the `marketplace-beta` job pins the **archive** zip (archive source + sha256, via
+inert) — and the `marketplace-beta` job pins the **archive** zip of both (archive source + sha256, via
 `scripts/update-beta-marketplace.mjs`) in `UltimaPhoenix/claude-plugins-marketplace-beta`
 — a **separate** marketplace so the plugin keeps its name (`devcoach@ultimaphoenix-beta`, same
 tools/commands/skill as the release; `doctor` warns when both channels are enabled). **CI
@@ -1279,8 +1268,8 @@ Code plugin zip, the Gemini extension zip, a CycloneDX SBOM and `SHASUMS256.txt`
 (regenerates `Formula/devcoach.rb` in `UltimaPhoenix/homebrew-tap`), `marketplace` (pins the entry
 in `UltimaPhoenix/claude-plugins-marketplace` — **an `archive` source too, since 3.0**: it waits
 for `release`, downloads that release's `devcoach-plugin-archive-<v>.zip` and pins its URL and
-sha256 with `scripts/update-marketplace.mjs`; a `git-subdir` source at the tag would install a
-plugin with no bundle) and `mcp-registry`. A plain `v*` tag push runs the
+sha256 with `scripts/update-marketplace.mjs`, for `devcoach` and `devcoach-cli` alike; a
+`git-subdir` source at the tag would install a plugin with no bundle) and `mcp-registry`. A plain `v*` tag push runs the
 same publish/release jobs, plus `scoop` (the bucket) after `release`; the standalone zip joins the
 release assets and the canary prerelease (with its own `SHASUMS256.txt`). CI checks run on Node 24 and the `.node-version` (26). The `.mcpb` is
 built via `npm run mcpb` (`scripts/build-mcpb.mjs` + `mcpb/manifest.json` + `icon.png`);

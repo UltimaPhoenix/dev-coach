@@ -11,6 +11,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Scripted answers for install's questions (declared before the CLI is imported).
 let answers: string[] = [];
+/** A folder to say this devcoach runs from, as it does inside a plugin. Null: where it is. */
+const runsFrom = vi.hoisted(() => ({ plugin: null as string | null }));
+vi.mock("../src/core/runtime", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/core/runtime")>();
+  return {
+    ...real,
+    describeRuntime: () =>
+      real.describeRuntime(runsFrom.plugin ? { codePath: `${runsFrom.plugin}/dist/bin.js` } : {}),
+  };
+});
 vi.mock("node:readline/promises", () => ({
   createInterface: () => ({
     question: async () => answers.shift() ?? "",
@@ -648,6 +658,24 @@ describe("the plugin's CLI flavour, as install and doctor see it", () => {
     );
     expect(both).toContain("remove it: claude mcp remove --scope user devcoach");
     expect(both).not.toContain("registered TWICE as an MCP server");
+  });
+
+  it("doctor, run from this plugin while the settings name the other: two setups, and its rule", async () => {
+    const path = devcoachOnPath();
+    installCliPlugin();
+    // enabled for a project, or for one session: the user's settings name the server's plugin only
+    writeJson(settings(), { enabledPlugins: { "devcoach@ultimaphoenix": true } });
+    runsFrom.plugin = installPath();
+    try {
+      const plain = (await run(["doctor"], path)).out;
+      expect(plain).toContain(
+        "✗ the devcoach-cli plugin runs here beside devcoach@ultimaphoenix — both sets of hooks fire",
+      );
+      expect(plain).toContain("→ no permission rule for `devcoach-cli api`");
+    } finally {
+      runsFrom.plugin = null;
+    }
+    expect((await run(["doctor"], path)).out).not.toContain("runs here beside");
   });
 
   it("doctor: a folder without the bundle or without the command is said", async () => {
