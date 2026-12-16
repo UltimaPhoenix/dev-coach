@@ -55,8 +55,8 @@ item.
 **The app asks for your permission** three times: to use devcoach, when you press **Show in the menu
 bar**, and the first time you ask Claude. A new version of the app asks again.
 
-**Its icon follows your system's theme**, light or dark, when the app opens and while it is open. With
-the app closed it keeps the last one.
+**Its icon follows your system's theme**, light or dark. After you change the theme, the Mac's Dock
+shows the other icon the next time you open the app.
 
 ## What is in it
 
