@@ -1,10 +1,10 @@
-// devcoach's logo: a graduation cap with a terminal prompt cut into it. One drawing per place it
-// is seen in, because a small icon is redrawn, not shrunk: fewer units, thicker strokes, edges on
-// the pixel grid. No imports: the lesson card and the tests load this file as it is.
+// devcoach's logo: a graduation cap on a terminal. Next to the name it stands alone, in the name's
+// two colours; on its own (a browser tab, the Dock, the extension) it sits on a tile, because the
+// colour underneath is not ours. One drawing per size it is seen at: a small icon is redrawn, not
+// shrunk, with its edges on the pixel grid. No imports: the lesson card and the tests load this file as it is.
 // A drawing is a list of shapes on a 100-unit square, in painting order. A shape is a path, or
 // [x, y, width, height, corner]; then its colour, or [top, bottom, from y, to y] for a gradient.
-// assets/app/index.html carries the four `desktop` drawings and `small` (tests/logo.test.ts
-// compares them); build.mjs writes the files.
+// build.mjs writes every file that shows them (npm run logo); tests/logo.test.ts compares.
 
 const n = (value) => String(Math.round(value * 100) / 100);
 const at = (x, y) => `${n(x)} ${n(y)}`;
@@ -16,10 +16,10 @@ function board(cx, cy, halfWidth, halfHeight) {
   return `M${p(-k, k - 1)} Q${p(0, -1)} ${p(k, k - 1)} L${p(1 - k, -k)} Q${p(1, 0)} ${p(1 - k, k)} L${p(k, 1 - k)} Q${p(0, 1)} ${p(-k, 1 - k)} L${p(k - 1, k)} Q${p(-1, 0)} ${p(k - 1, -k)} Z`;
 }
 
-/** The cap under the board, square like a terminal window: its top edge follows the board's. */
+/** The terminal under the board: its top edge follows the board's, its bottom corners are round. */
 function body(left, right, top, bottom, corner) {
-  const [cx, drop] = [(left + right) / 2, (right - left) / 4];
-  return `M${at(left, top)} L${at(cx, top + drop)} L${at(right, top)} V${n(bottom - corner)} Q${at(right, bottom)} ${at(right - corner, bottom)} H${n(left + corner)} Q${at(left, bottom)} ${at(left, bottom - corner)} Z`;
+  const [cx, drop, r] = [(left + right) / 2, (right - left) / 4, n(corner)];
+  return `M${at(left, top)} L${at(cx, top + drop)} L${at(right, top)} V${n(bottom - corner)} A${r} ${r} 0 0 1 ${at(right - corner, bottom)} H${n(left + corner)} A${r} ${r} 0 0 1 ${at(left, bottom - corner)} Z`;
 }
 
 /**
@@ -46,6 +46,60 @@ function prompt({ x, top, bottom, reach, width, line, square = false }) {
 const TILE =
   "M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z";
 const [WHITE, MINT, AQUA] = ["#ffffff", "#ccfbf1", "#5eead4"];
+
+/** The logo's two colours, cap then terminal: the ones of "coach" and "dev" beside it. */
+export const COLOURS = { light: ["#0d9488", "#111827"], dark: ["#5eead4", "#eceef1"] };
+
+const TERMINAL = body(22.92, 77.08, 47.9, 95.83, 15);
+const PROMPT = prompt({
+  x: 34.3,
+  top: 64.4,
+  bottom: 83.2,
+  reach: 10,
+  width: 7.8,
+  line: [51, 79.4, 18, 7.29],
+});
+const CAP = {
+  cord: [87.5, 33.4, 4.17, 21, 0],
+  tassel: [83.33, 53.4, 12.5, 20.83, 3.1],
+  board: board(50, 32.57, 48, 22.9),
+};
+
+/**
+ * The logo: no tile, 20 px and up, wherever the page is ours. The prompt is a hole, so it has the
+ * colour of the page. The colours may be CSS values: that is how a page's theme reaches it.
+ */
+export const mark = (cap, terminal) => [
+  [CAP.cord, cap],
+  [CAP.tassel, cap],
+  [CAP.board, cap],
+  [`${TERMINAL} ${PROMPT}`, terminal],
+];
+
+// The same for 16 px: every edge on a whole pixel (6.25 units), `>` through the pixels' centres.
+const TERMINAL_16 = body(18.75, 68.75, 45.31, 93.75, 9.38);
+const PROMPT_16 = prompt({
+  x: 28.13,
+  top: 59.38,
+  bottom: 84.38,
+  reach: 12.5,
+  width: 7.6,
+  line: [43.75, 81.25, 18.75, 6.25],
+  square: true,
+});
+const CAP_16 = {
+  cord: [81.25, 26.56, 6.25, 18.75, 0],
+  tassel: [78.13, 43.75, 12.5, 18.75, 1.2],
+  board: board(43.75, 26.56, 43.75, 21.88),
+};
+
+/** The logo at 16 px. */
+export const mark16 = (cap, terminal) => [
+  [CAP_16.cord, cap],
+  [CAP_16.tassel, cap],
+  [CAP_16.board, cap],
+  [`${TERMINAL_16} ${PROMPT_16}`, terminal],
+];
 
 /** On its own tile, edge to edge: the extension's icon, 48 px and up. */
 export const large = [
@@ -93,52 +147,31 @@ export const desktop = {
       MINT,
     ],
   ],
-  // Black on nothing, the system gives it its colour. 18 points: one is 5.56 units.
+  // Black on nothing, the system gives it its colour. 18 points: one is 5.56 units. In one colour
+  // only the gap holds the cap and the terminal apart, so it is wider here.
   macBar: [
-    [[83.33, 30, 5.56, 17, 0], "#000000"],
-    [[77.78, 44.44, 16.67, 22.22, 1.2], "#000000"],
-    [board(44.44, 27.78, 44.44, 22.2), "#000000"],
+    [[83.33, 30.56, 5.56, 22.22, 0], "#000000"],
+    [[80.56, 50, 11.11, 19.44, 1.4], "#000000"],
+    [board(44.44, 30.56, 44.44, 22.22), "#000000"],
     [
-      `${body(16.67, 66.67, 43.5, 91.67, 5)} ${prompt({ x: 25, top: 61.11, bottom: 80.56, reach: 9.72, width: 7.4, line: [44.44, 77.78, 13.89, 5.56], square: true })}`,
+      `${body(16.67, 72.22, 47.22, 94.44, 13.33)} ${prompt({ x: 25, top: 63.89, bottom: 86.11, reach: 11.11, width: 7.2, line: [44.44, 83.33, 16.67, 5.56], square: true })}`,
       "#000000",
     ],
   ],
-  // No tile, as Windows icons go. 48 steps: one is 2.08 units.
+  // No tile, as Windows icons go: on a bar that may be light or dark, so the prompt is white.
   windowsApp: [
-    [[89.58, 30, 4.17, 17, 0], "#14b8a6"],
-    [[85.42, 45.83, 12.5, 20.84, 1.5], "#14b8a6"],
-    [board(50, 29.2, 48, 23.4), ["#14b0a0", "#0d8a7e", 5.8, 52.6]],
-    [body(20.83, 79.17, 45.2, 91.67, 6), "#0e7a70"],
-    [
-      prompt({
-        x: 32.5,
-        top: 62.5,
-        bottom: 79.17,
-        reach: 9.4,
-        width: 8,
-        line: [50, 75, 18.75, 8.33],
-      }),
-      WHITE,
-    ],
+    [CAP.cord, "#14b8a6"],
+    [CAP.tassel, "#14b8a6"],
+    [CAP.board, ["#14b0a0", "#0d8a7e", 9.67, 55.47]],
+    [TERMINAL, "#0e7a70"],
+    [PROMPT, WHITE],
   ],
-  // On a light bar or a dark one. 16 pixels: one is 6.25 units.
   windowsBar: [
-    [[81.25, 30, 6.25, 16, 0], "#14b8a6"],
-    [[78.13, 43.75, 12.5, 25, 1.2], "#14b8a6"],
-    [board(43.75, 28.1, 43.75, 21.9), "#0d9488"],
-    [body(18.75, 68.75, 45, 87.5, 5), "#0d9488"],
-    [
-      prompt({
-        x: 28.13,
-        top: 59.38,
-        bottom: 78.13,
-        reach: 9.38,
-        width: 7.6,
-        line: [43.75, 75, 15.63, 6.25],
-        square: true,
-      }),
-      WHITE,
-    ],
+    [CAP_16.cord, "#14b8a6"],
+    [CAP_16.tassel, "#14b8a6"],
+    [CAP_16.board, "#0d9488"],
+    [TERMINAL_16, "#0d9488"],
+    [PROMPT_16, WHITE],
   ],
 };
 

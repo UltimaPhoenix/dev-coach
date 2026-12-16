@@ -317,7 +317,7 @@ const config: Config = {
     navbar: {
       title: "devcoach",
       // The title next to it is the link's name: the logo is decoration (alt="").
-      logo: { alt: "", src: "img/favicon.svg" },
+      logo: { alt: "", src: "img/logo.svg", srcDark: "img/logo-dark.svg" },
       items: [
         // The home page has no sidebar (it's the landing page), so the way into the docs is here.
         // One item is lit on every docs page: Install on the install pages, Why devcoach on its

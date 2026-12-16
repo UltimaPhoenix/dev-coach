@@ -1,8 +1,9 @@
 // The lesson card as HTML, for the MCP App that draws it in chat clients (Claude Desktop).
 // Pure functions, no DOM: the tests load this file as it is.
-import { small, svg } from "../logo/shapes.mjs";
+import { mark, svg } from "../logo/shapes.mjs";
 
-const LABEL = `${svg(small, 'class="logo" aria-hidden="true"')}devcoach`;
+const LOGO = svg(mark("var(--dc-teal)", "var(--dc-text)"), 'class="logo" aria-hidden="true"');
+const LABEL = `${LOGO}devcoach`;
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 

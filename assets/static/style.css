@@ -13,6 +13,7 @@
 
 :root {
   --dc-gray-50: 249 250 251;
+  --dc-logo: 13 148 136; /* the logo's cap, the colour of "coach" beside it */
   --dc-gray-100: 243 244 246;
   --dc-gray-200: 229 231 235;
   --dc-gray-300: 209 213 219;
@@ -39,6 +40,7 @@
 
 .dark {
   --dc-gray-50: 245 246 247;
+  --dc-logo: 94 234 212;
   --dc-gray-100: 236 238 241;
   --dc-gray-200: 223 225 229;   /* text */
   --dc-gray-300: 188 190 196;
@@ -286,4 +288,11 @@
 .dc-selecting tbody form,
 .dc-selecting tbody button {
   pointer-events: none;
+}
+
+/* The logo beside the name (src/web/logo.ts). */
+.logo {
+  width: 24px;
+  height: 24px;
+  flex: none;
 }
