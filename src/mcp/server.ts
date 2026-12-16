@@ -107,7 +107,9 @@ export function createServer(): McpServer {
         "devcoach:// resources expose the same data for clients that browse resources. " +
         "share_lesson hands a lesson to another person (text, link or file); import_lesson stores " +
         "one they were given. If you have no devcoach skill to load, get_skill returns the " +
-        "coaching rules; get_diagnostics says why a lesson does or does not arrive.",
+        "coaching rules; get_diagnostics says why a lesson does or does not arrive. Asked for a " +
+        "devcoach app (a desktop app, a page or a widget over their lessons), call create_app " +
+        "first: the page is ready to publish, never write one.",
     },
   );
 

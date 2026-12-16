@@ -316,16 +316,19 @@ for the user: the skill pre-approves its own turn, and Claude Code's "don't ask 
 it), and names both flavours enabled at once: two sets of hooks count every turn twice, and
 the agent is told two ways to reach devcoach.
 
-## Exposed MCP tools (32)
+## Exposed MCP tools (33)
 
 `log_lesson`, `skip_lesson`, `update_knowledge`, `get_lessons`, `star_lesson`, `delete_lesson`,
 `submit_feedback`, `add_topic`, `remove_topic`, `add_group`, `remove_group`, `update_settings`,
 `open_ui`, `complete_onboarding`, `preview_deep_scan`, `get_briefing`, `get_onboarding`, `get_profile`,
 `share_lesson`, `import_lesson`, `stop_ui`, `create_course`, `add_course_step`,
 `update_course_progress`, `get_courses`, `get_settings`, `get_stats`, `get_diagnostics`, `get_skill`,
-`export_backup`, `restore_backup` — the operations of the registry, one tool each.
+`export_backup`, `restore_backup`, `create_app` — the operations of the registry, one tool each.
 
-**The last six are what only the CLI could do before** (so no setup needs the other):
+**`create_app` prepares the user's own app**: the shipped page (`assets/app/index.html`), configured,
+written to `~/.devcoach/app/index.html`, with what to declare. The model publishes that file and
+writes nothing: a chat with the server alone has no skill, and once invented a page of its own
+(2026-12-16). **The six before it are what only the CLI could do before** (so no setup needs the other):
 `get_settings` and `get_stats` are reads; `get_lessons` takes `lesson_id` for one lesson;
 `get_skill` hands the skill's files (`readSkillFiles`) to an agent with no skill folder — a file
 by its name in the folder, never a path; `export_backup` writes the zip at an absolute `.zip`

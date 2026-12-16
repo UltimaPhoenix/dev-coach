@@ -1,6 +1,6 @@
 {
   "name": "devcoach",
-  "version": "2.14.0-test.14",
+  "version": "2.14.0-test.17",
   "description": "Learn from the code your AI writes: one short lesson at a time on what you don't know yet, drawn from what Gemini CLI just built. Knowledge map, coaching notebook, web dashboard, all local. Brings the devcoach MCP server, the two hooks that pace the lessons and the devcoach skill.",
   "mcpServers": {
     "devcoach": {

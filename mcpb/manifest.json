@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "devcoach",
   "display_name": "devcoach",
-  "version": "2.14.0-test.14",
+  "version": "2.14.0-test.17",
   "description": "Learn from the code your AI writes: one short, local lesson on what you don't know yet.",
   "long_description": "devcoach is a local MCP server that acts as your personal technical mentor. It tracks what you know, topic by topic, and teaches you one short lesson when you ask for it, drawn from your conversation and pitched at your level. It runs on Claude Desktop's bundled Node runtime and stores everything locally in ~/.devcoach.",
   "author": {
@@ -143,6 +143,10 @@
     {
       "name": "get_skill",
       "description": "The coaching skill, for a client with no skill folder"
+    },
+    {
+      "name": "create_app",
+      "description": "Prepare your own devcoach desktop app, ready to publish"
     },
     {
       "name": "export_backup",

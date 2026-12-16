@@ -26,8 +26,8 @@ Check these first, and stop with one line when one is missing:
 - **A way to publish an artifact from this session** and to declare what its page may use. If
   you have none, say so: *"I can't publish an artifact from here. Ask me in the Claude desktop
   app."* The one exception: the user asks you to prepare the page for them to publish
-  elsewhere. Then do steps 1 and 2 of §3 in their folder, and give them the declaration of
-  step 3 and the hand-over of step 4.
+  elsewhere. Then call `create_app`, copy its file into their folder as `index.html`, and give them
+  the declaration of step 3 and the hand-over of step 4.
 
 ## 2. Say what it is, then wait for a yes
 
@@ -41,32 +41,26 @@ terms, before anything is built:
 
 No yes, no app.
 
-## 3. Build it from the template
+## 3. Build it
 
-The template is `app/index.html` in this skill's directory. Without a skill directory,
-`get_skill({file: "app/index.html"})` returns its text and, where the file is on this machine,
-its `path`.
-
-1. **Copy the file as it is** into your working folder as `index.html`. Do not retype it,
-   shorten it or improve it: it is tested against devcoach's tools as shipped.
-2. **Change only the `devcoach-app-config` block** near its top:
-   - `server`: `host:` followed by the name devcoach has **in the Claude desktop app**:
-     `host:devcoach`, unless the user gave it another name there (the devcoach extension and
-     `devcoach install` both call it `devcoach`; a character outside `A-Za-z0-9_-` becomes
-     `_`). The plugin's own server name in Claude Code is not it.
-   - `views` (`today`, `lessons`, `knowledge`, `courses`), `ask` (the chat panel), `courses`
-     (the new-course form), `menuBar`: what the user asked for, the defaults where they did not
-     say. Fewer tabs does not mean no Claude: `ask` and `courses` stay on unless the user says
-     to leave Claude out.
-
-   - `icon`: `auto`. The icon follows the system's theme when the app opens and while it is open
-     (an installed app has one picture: with the app closed it keeps the last). `black` or `white`
-     when the user wants the same one always.
-
-   With `menuBar` off, empty the list in the `claude-artifacts-manifest` line above it as well
-   (`{"permissions": []}`): an app asks for no permission it does not use.
-3. **Publish it** (title `devcoach`), then **declare what the page may use**. The whole
-   declaration is this one, with the same `server` as the config:
+1. **Call `create_app`** with what the user asked for, and nothing where they did not say: `views`
+   (`today`, `lessons`, `knowledge`, `courses`), `ask` (the chat panel), `courses` (the new-course
+   form), `menu_bar`, `icon`, `server`. Fewer tabs does not mean no Claude: `ask` and `courses` stay
+   on unless the user says to leave Claude out. It writes the page, configured, on this machine and
+   returns its `path`.
+   - `server` is the name devcoach has **in the Claude desktop app**: `devcoach`, unless the user
+     gave it another there (the devcoach extension and `devcoach install` both call it `devcoach`; a
+     character outside `A-Za-z0-9_-` becomes `_`). The plugin's own server name in Claude Code is
+     not it.
+   - `icon` is `auto`: it follows the system's theme when the app opens and while it is open (an
+     installed app has one picture: with the app closed it keeps the last). `black` or `white` when
+     the user wants the same one always.
+2. **Publish that file as it is**, title `devcoach`. Do not retype it, shorten it or improve it: its
+   design, its icons and its calls are devcoach's, tested together. Give the path to a tool that
+   publishes from disk, or copy the file where you publish from; in a chat with a sandbox, bring it
+   over with the tool that copies files from the user's device, and check its size against `bytes`.
+   If nothing can reach it, say so and stop: **a page written by hand is not this app.**
+3. **Declare what the page may use.** The whole declaration is the one `create_app` returns, this one:
 
    ```json
    {
@@ -97,7 +91,7 @@ its `path`.
    }
    ```
 
-   Leave out `sample` when both `ask` and `courses` are off. Add no tool to the list (§5).
+   `sample` is left out when both `ask` and `courses` are off. Add no tool to the list (§5).
    Before you publish and declare, read what the platform says today about pages and about
    `desktop`, `mcp` and `sample`: its rules are its own, and newer than this file.
 4. **Hand it over** in a few lines: the link; *open it in the Claude desktop app and choose

@@ -436,7 +436,7 @@ describe("claude code plugin packaging", () => {
       ["create_course", "add_course_step", "update_course_progress", "get_courses", "open_ui"],
     ],
     ["setup", ["get_onboarding", "complete_onboarding", "get_profile"]],
-    ["app", ["get_skill"]],
+    ["app", ["create_app"]],
   ])("ships the /devcoach:%s command wired to its tools", (name, tools) => {
     const cmd = read("plugin", "commands", `${name}.md`);
     expect(cmd).toMatch(/^---\r?\ndescription: .+/);

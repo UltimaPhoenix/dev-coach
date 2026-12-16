@@ -6,7 +6,7 @@
 <title>devcoach</title>
 <meta name="claude:search" content="A personal coaching app: the lessons a coding coach has taught, the topics tracked with a confidence level, and step-by-step courses with their progress. The person reads lessons, stars them, says whether each one landed, asks questions about them and has new courses written. Tabs for today, lessons, knowledge and courses, with a chat panel at the side.">
 <!-- What the installed app may ask for. No "full-access": this app never reads files or runs commands. -->
-<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["menu-bar"]}</script>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["menu-bar"]}</script>
 <!--
   The app's configuration: the one block to change when this template becomes someone's app.
   server   the local devcoach MCP server, as the Claude app names it: "host:" + its name
@@ -16,7 +16,7 @@
   menuBar  an item in the menu bar (macOS) or the tray (Windows) while the app is open
   icon     auto (it follows the system's theme, light or dark), or always black, or always white
 -->
-<script type="application/json" id="devcoach-app-config">{"server": "host:devcoach", "views": ["today", "lessons", "knowledge", "courses"], "ask": true, "courses": true, "menuBar": true, "icon": "auto"}</script>
+<script type="application/json" id="devcoach-app-config">{"server":"host:devcoach","views":["today","lessons","knowledge","courses"],"ask":true,"courses":true,"menuBar":true,"icon":"auto"}</script>
 <style>
   /* Neutrals follow the devcoach dashboard, the accent is its teal. Light, then dark. */
   :root {

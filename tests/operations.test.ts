@@ -45,9 +45,9 @@ const lesson = (id: string) => ({
 });
 
 describe("the registry", () => {
-  it("holds the 32 operations, each one named, titled, described and annotated", () => {
-    expect(OPERATIONS).toHaveLength(32);
-    expect(new Set(OPERATIONS.map((op) => op.name)).size).toBe(32);
+  it("holds the 33 operations, each one named, titled, described and annotated", () => {
+    expect(OPERATIONS).toHaveLength(33);
+    expect(new Set(OPERATIONS.map((op) => op.name)).size).toBe(33);
     for (const op of OPERATIONS) {
       expect(op.name).toMatch(/^[a-z]+(_[a-z]+)+$/);
       expect(op.title.length, op.name).toBeGreaterThan(0);
