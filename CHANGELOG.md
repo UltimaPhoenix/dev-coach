@@ -122,6 +122,10 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   from the command line, your agent and the dashboard alike, and `2.5` is no longer read as 2. The
   dashboard says which number it did not change. A value that is not a number already in your
   database reads as the default.
+- **The dashboard opens from the Claude Desktop extension.** *Open the devcoach dashboard* said it was
+  starting and nothing came: the extension runs on the Node.js inside Claude Desktop, which does not
+  start other programs the way devcoach asked. devcoach now serves the dashboard itself there, for as
+  long as Claude Desktop keeps it running.
 - **The dashboard keeps a gap that is not on its list.** With `min_gap_minutes` set to 45 from the
   command line, the Settings page showed *No cooldown*, and saving any other setting stored that.
 - **Stopping the dashboard leaves other programs alone.** `devcoach ui --stop` and `stop_ui` sent a

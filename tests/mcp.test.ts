@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createNetServer } from "node:net";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
@@ -1029,6 +1030,38 @@ describe("mcp open_ui", () => {
       await client.close();
       await mcp.close();
       server.close();
+    }
+  });
+
+  // Claude Desktop runs the extension on the Node inside itself, and its own program does not act
+  // as Node: a child started with it shows nothing, so the dashboard runs in this process.
+  it("under Claude Desktop's own Node it serves the dashboard itself, silently, and stops it", async () => {
+    const free = createNetServer();
+    const port = await new Promise<number>((resolve) =>
+      free.listen(0, "127.0.0.1", () => resolve((free.address() as { port: number }).port)),
+    );
+    await new Promise((resolve) => free.close(resolve));
+    const versions = Object.getOwnPropertyDescriptor(process, "versions") as PropertyDescriptor;
+    Object.defineProperty(process, "versions", {
+      ...versions,
+      value: { ...process.versions, electron: "40.0.0" },
+    });
+    const said = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { pingUi } = await import("../src/web/app");
+    const { client, server: mcp } = await connect();
+    try {
+      const r: any = await client.callTool({ name: "open_ui", arguments: { port } });
+      expect(text(r)).toBe(`devcoach UI starting at http://localhost:${port}`);
+      await vi.waitFor(async () => expect(await pingUi(port)).not.toBeNull());
+      expect(said).not.toHaveBeenCalled(); // stdout carries the protocol
+      const stopped: any = await client.callTool({ name: "stop_ui", arguments: { port } });
+      expect(stopped.structuredContent).toMatchObject({ stopped: true });
+      expect(await pingUi(port)).toBeNull();
+    } finally {
+      Object.defineProperty(process, "versions", versions);
+      said.mockRestore();
+      await client.close();
+      await mcp.close();
     }
   });
 });
