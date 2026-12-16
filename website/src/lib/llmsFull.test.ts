@@ -116,6 +116,44 @@ test("the news page's list comes from the changelog: the next release first, the
   assert.doesNotMatch(text(`## [Unreleased]\n\n${released}`), /Next release/);
 });
 
+test("the FAQ's questions come from the page's own list, with their answers and where to read more", () => {
+  const out = md(
+    `import { FaqSections } from "@site/src/components/Faq";
+
+export const faq = [
+  {
+    id: "about",
+    title: "About",
+    items: [
+      {
+        id: "what-is-it",
+        // the words a search engine quotes
+        q: "What is \\"devcoach\\"?",
+        a: "A *short* lesson: set \`title: \\"x\\"\` and read [why](/why).",
+        more: { label: "Why devcoach", to: "/why#the-risk" },
+      },
+      { id: "cost", q: "What does it cost?", a: "Nothing.", more: { label: "License", to: "/reference/license" } },
+    ],
+  },
+];
+
+# Questions
+
+Short answers.
+
+<FaqIndex groups={faq} />
+
+<FaqSections groups={faq} />`,
+    "faq.mdx",
+  );
+  assert.equal(
+    out,
+    "Short answers.\n\n## About\n\n" +
+      `### What is "devcoach"?\n\nA *short* lesson: set \`title: "x"\` and read [why](${SITE}why).\n\n[Why devcoach](${SITE}why#the-risk)\n\n` +
+      `### What does it cost?\n\nNothing.\n\n[License](${SITE}reference/license)`,
+  );
+});
+
 test("code is copied as it is, tags and all, and a list item keeps its code block", () => {
   const out = md(
     "Use `--date-from <YYYY-MM-DD>` here.\n\n```tsx\n<Card title=\"x\" />\nimport a from \"b\";\n```\n\n1. Run:\n\n   ```bash\n   devcoach doctor\n   ```",
@@ -178,6 +216,23 @@ test("every docs page converts with no component tag, import or relative page li
     assert.doesNotMatch(out, /^(import|export)\s/m, `${file}: an import or export`);
     assert.doesNotMatch(out, /\]\((?!https?:|mailto:)[^)]*\.mdx?[)#]/, `${file}: a relative .md link`);
   }
+});
+
+test("no page comes out empty: what a page keeps in an export or a prop still reaches llms-full.txt", () => {
+  const changelog = parseChangelog(readFileSync(join(website, "..", "CHANGELOG.md"), "utf8"));
+  // The home page's section is llms.txt's summary: its own text lives in its components.
+  for (const file of docFiles.filter((f) => f !== "index.mdx")) {
+    const out = mdxToMarkdown(readFileSync(join(docsDir, file), "utf8"), file, SITE, changelog);
+    const words = out.split(/\s+/).filter(Boolean).length;
+    assert.ok(words >= 60, `docs/${file}: only ${words} words in llms-full.txt`);
+  }
+});
+
+test("every question of the FAQ page reaches llms-full.txt", () => {
+  const raw = readFileSync(join(docsDir, "faq.mdx"), "utf8");
+  const questions = raw.match(/^\s*q: /gm)?.length ?? 0;
+  assert.ok(questions > 10, "the page still keeps its questions in `faq`");
+  assert.equal(mdxToMarkdown(raw, "faq.mdx", SITE).match(/^### /gm)?.length, questions);
 });
 
 test("the sidebar lists every docs page once, so llms-full.txt and previous / next miss none", () => {

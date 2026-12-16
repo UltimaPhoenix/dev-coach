@@ -24,12 +24,15 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   your lessons) and waits for a yes. The app reads devcoach through the Claude desktop app,
   keeps nothing itself, asks for no access to your files, and cannot deliver a lesson, change
   the pacing or delete anything. Courses still open in the dashboard.
-- **Tools for a client that is not the coach: `get_stats`, `get_settings`, `get_skill`,
-  `save_course_document`.** The first two are the reads that were resources only. `get_skill`
-  returns a file of the skill (the instructions, a reference, the app's page) to a caller with
-  no skill folder. `save_course_document` stores the document of a course just created, once,
-  for a caller with no file tools. The MCP reference lists which tools an app may call and
-  which it never does.
+- **Seven new tools for your agent.** Ask in words for what only the command line could do: *back up
+  devcoach to ~/devcoach-backup.zip*. `export_backup` never overwrites a file. `restore_backup`
+  replaces your settings, your topics' confidence and your notebook with the backup's, adds its
+  lessons and courses, and deletes nothing. `get_diagnostics` is the doctor's report, and
+  `get_stats` and `get_settings` are two reads that were resources only. `get_skill` returns a
+  file of the devcoach skill (the instructions, a reference, the app's page) to a client with no
+  skill folder. `save_course_document` stores the document of a course just created, once, for a
+  caller with no file tools. `get_lessons` also finds one lesson by its id. The MCP reference
+  lists which tools an app may call and which it never does.
 - **A course being written says so.** A course exists before its page does, and writing the page
   takes a few minutes. The dashboard now shows *being written* and looks again by itself until it
   is there, or *not finished* when it was left half way; `get_courses` answers the same to your
@@ -43,12 +46,6 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   the plugin is wired, the database, the pacing. It works when the server is what failed.
 - **devcoach says when its server did not start.** With the plugin, Claude Code shows one line as
   the session starts: *"🎓 devcoach is not running."*, the reason, and `/devcoach:doctor`.
-- **Six tools for what only the command line could do**: `get_settings`, `get_stats`,
-  `get_diagnostics` (the doctor's report), `get_skill` (the coaching rules, for a client with no
-  skill folder), `export_backup` and `restore_backup`. Ask your agent in words: *back up
-  devcoach to ~/devcoach-backup.zip*. A backup never overwrites a file. A restore replaces your
-  settings, your topics' confidence and your notebook with the backup's, adds its lessons and
-  courses, and deletes nothing. `get_lessons` also finds one lesson by its id.
 - **`devcoach doctor` knows the plugin.** It says how each enabled plugin is wired and names
   what an earlier `devcoach install` left beside it: hooks in `settings.json`, a second server
   in `~/.claude.json`, a second copy of the skill. Each comes with how to remove it.
@@ -57,7 +54,9 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   (`--codex`) with hooks and the devcoach skill only. The hooks pace the lessons as before, and
   the agent runs each coaching operation as a command, `devcoach api <operation>`, which prints
   one JSON object. Nothing has to start or stay connected, and Codex CLI needs no
-  `[mcp_servers.devcoach]` block. It needs the `devcoach` command on your `PATH`; Claude Desktop's
+  `[mcp_servers.devcoach]` block. In Claude Code the same setup is also a plugin of its own,
+  `devcoach-cli`, in the same marketplace: it brings its own command, and you enable one devcoach
+  plugin at a time. `install` needs the `devcoach` command on your `PATH`; Claude Desktop's
   chat and agents that only speak MCP keep the setup with the server. An agent has one setup at a
   time: `install` removes what the other one left, keeps the setup an agent already has when you
   run it again, and `--transport mcp` goes back. In Claude Code, `install` offers the one
@@ -81,8 +80,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   Claude Code was started with.
 - **The plugin's hooks no longer start a process on every turn.** They are two calls on
   devcoach's own server, which is already running. If the server is down, Claude Code shows a
-  hook error on each turn until it is fixed; if it is slow to start, your prompt waits for it for
-  5 seconds at most.
+  hook error on each turn until it is fixed; if it is slow to answer, your prompt waits for it for
+  5 seconds at most, and the end of a turn for 10.
 - **The Gemini CLI extension holds devcoach too.** It starts devcoach directly and its hooks run
   the same file, with nothing installed at run time.
 - **Both plugin marketplaces install the release's zip, checked against its SHA-256.** The
@@ -130,6 +129,19 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   stopped in the middle of the last case (being taught something step by step, courses) and
   never reached the rule that keeps the skill out of ordinary work on code that merely contains
   words like profile, lessons or notebook. It now says the same six cases and that rule in 1,009.
+
+### Documentation
+- **Install starts from the agent you use.** The Install page asks where you work with your agent and
+  gives one way for each, then how to get the `devcoach` command on your system. npx is no longer
+  listed as a way to install: it runs one command once, and it stays the entry for Cursor and the
+  other MCP agents. What to use in place of claude.ai in the browser is now on that page too, and
+  the old page's address leads there.
+- **Two new pages.** *devcoach with no MCP server*, for an agent that runs commands where a server is
+  not allowed or not wanted, and *Upgrade an older install*, case by case.
+- **The MCP reference's lists keep their address.** The links to the tools and to the resources no
+  longer change when one is added, and the old ones still work.
+- **`llms-full.txt` holds every page whole.** The questions of the FAQ and the Claude Desktop page were
+  missing from the file AI tools read. A test now fails when a page comes out empty.
 
 ## [2.13.0] — 2026-12-12
 

@@ -1,7 +1,7 @@
 ---
 title: Help
 sidebar_label: Help
-description: "devcoach is not doing what you expect? Run devcoach doctor, find what you see, or read the questions people ask."
+description: "devcoach is not doing what you expect? Run its check, find what you see, or read the questions people ask."
 keywords: [devcoach help, devcoach troubleshooting, devcoach doctor, devcoach FAQ, no lesson appears]
 ---
 
@@ -11,14 +11,15 @@ import { Card, Cards } from "@site/src/components/Cards";
 
 ## First, run the check
 
-`devcoach doctor` looks at your whole setup: the server, the hooks, the devcoach skill and the pace.
-It says what is wrong and why the next task would or would not bring a lesson.
+devcoach can check your whole setup: the server, the hooks, the devcoach skill and the pace. It says what
+is wrong, and why the next task would or would not bring a lesson.
 
-```bash
-devcoach doctor
-```
+| You have | Run |
+|---|---|
+| The Claude Code plugin | `/devcoach:doctor`, in Claude Code |
+| The `devcoach` command | `devcoach doctor`, in a terminal |
+| Neither | `npx -y devcoach doctor`, in a terminal, with Node.js 24 or newer |
 
-No `devcoach` command on your computer? `npx -y devcoach doctor` runs the same check.
 [How to read what it prints →](./troubleshooting.md#doctor)
 
 ## What do you see?
@@ -33,8 +34,8 @@ No `devcoach` command on your computer? `npx -y devcoach doctor` runs the same c
   <Card title="Node is too old" to="/troubleshooting#node-version-error">
     A message that devcoach needs Node 24 or newer.
   </Card>
-  <Card title={'"Stop hook error occurred"'} to="/troubleshooting#stop-hook-error">
-    Next to a lesson in Claude Code. Harmless, and gone with a current devcoach.
+  <Card title="devcoach is there twice" to="/install/upgrade#twice">
+    The check says TWICE: an older install is still there beside the plugin.
   </Card>
   <Card title="A newer devcoach upgraded the database" to="/troubleshooting#database-newer">
     Reading works; saving is refused.

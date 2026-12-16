@@ -27,17 +27,19 @@ const sidebars: SidebarsConfig = {
       // 1440×900 screen and Help drops below the fold.
       collapsed: true,
       link: { type: "doc", id: "install/index" },
-      // The order every page lists the install methods in, the recommended one first.
+      // The order every page lists them in: the agents, the recommended method first, then the
+      // `devcoach` command, then the two pages few people need.
       items: [
         "install/claude-code-plugin",
-        "install/homebrew",
-        "install/windows",
-        "install/npx",
         "install/claude-desktop",
         "install/gemini-cli",
         "install/codex",
         "install/other-agents",
-        "install/claude-ai",
+        "install/homebrew",
+        "install/windows",
+        "install/npx",
+        "install/no-server",
+        "install/upgrade",
       ],
     },
     {

@@ -4,6 +4,7 @@ description: Add devcoach to Cursor, Windsurf, Cline, Continue or Zed with the M
 keywords: [devcoach cursor, devcoach windsurf, devcoach cline, devcoach continue, devcoach zed, mcp server config, cursor mcp.json, zed context_servers, MCP Registry]
 ---
 
+import Link from "@docusaurus/Link";
 import { Card, Cards } from "@site/src/components/Cards";
 import WrapTabs from "@site/src/components/WrapTabs";
 import Tabs from "@theme/Tabs";
@@ -11,45 +12,26 @@ import TabItem from "@theme/TabItem";
 
 # Other MCP agents
 
-## What you get here
+<Link id="what-you-get-here" style={{ display: "block", scrollMarginTop: "calc(var(--ifm-navbar-height) + 0.5rem)" }} />
 
-<Cards columns={3}>
-  <Card label="Yes" title="All 32 tools">
-    Your agent can build your profile, save and find lessons, share them and run courses.
-  </Card>
-  <Card label="When you ask" title="Lessons">
-    devcoach has no hooks in these agents, so no lesson comes on its own after a task.
-  </Card>
-  <Card label="A tool or a prompt" title="The devcoach skill">
-    Not installed here. Its rules reach the agent through the `get_skill` tool, or the **devcoach_instructions** prompt if your agent lists MCP prompts.
-  </Card>
-</Cards>
+Cursor, Windsurf, Cline, Continue, Zed and any other agent that can start a local MCP server: one entry
+in the agent's settings, and it has all 32 devcoach tools. **You ask for each lesson:** devcoach has no
+hooks in these agents, so no lesson comes by itself after a task. Every agent on this computer shares
+your lessons (`~/.devcoach/`).
 
-Say *set up devcoach* once to build your profile, then ask for a lesson when you want one: *teach me
-something from what we just did*. Every agent on this computer shares one profile and one set of
-lessons (`~/.devcoach/`).
-
-:::tip[Using Claude Code, Gemini CLI or Codex CLI?]
-
-devcoach wires automatic lessons only into those three: use the
-[Claude Code plugin](./claude-code-plugin.md), [Gemini CLI](./gemini-cli.md) *(beta)* or
-[Codex CLI](./codex.md) *(beta)* page. Every agent side by side: [what each agent gets](./index.md).
-
-:::
+Do you use Claude Code, Gemini CLI or Codex CLI? They get automatic lessons and
+[have their own pages](./index.md).
 
 ## You need
 
-- **Node.js 24 or newer**, on the PATH your agent starts programs with (`node --version` shows
-  yours). devcoach uses Node's built-in SQLite; on an older Node it stops with a message
-  ([below](#if-it-doesnt-work)).
+- **Node.js 24 or newer**, on the PATH your agent starts programs with. `node --version` shows yours.
 - **The network when the agent starts devcoach:** npx downloads it from npm the first time and checks
   for a new release at each start.
 
 ## Add devcoach
 
 Every agent starts the same command, `npx -y devcoach mcp`: the program `npx` with three arguments,
-`-y`, `devcoach` and `mcp`. Only the place and the format differ. Pick your agent: Cursor, Windsurf,
-Cline, Continue or Zed.
+`-y`, `devcoach` and `mcp`. Only the place and the format differ. Pick your agent:
 
 <WrapTabs>
 <TabItem value="cursor" label="Cursor" default>
@@ -160,24 +142,14 @@ If the agent was already open and devcoach does not show up, restart the agent.
 
 ### MCP Registry
 
-devcoach is listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) as
-**`io.github.UltimaPhoenix/devcoach`**: the npm package `devcoach`, run over stdio, at the version of
-each release. If your client installs servers from the registry, search for that name (or
-`devcoach`).
-
-The entry lists no arguments for the command, so check the one your client writes. It must end in
-**`mcp`**; add it if it is missing:
-
-```text title="The command your client should run"
-npx -y devcoach mcp
-```
-
-Without `mcp`, devcoach prints its list of commands and exits, and the client has no server.
+devcoach is in the official [MCP Registry](https://registry.modelcontextprotocol.io) as
+**`io.github.UltimaPhoenix/devcoach`**. If your agent installs servers from the registry, search for
+that name: it starts the same command.
 
 ## Check it worked
 
 Ask your agent: *which devcoach tools do you have?* It should name tools such as `get_briefing`,
-`log_lesson` and `submit_feedback` (31 in all). Then say *set up devcoach* ([First run](#first-run)).
+`log_lesson` and `submit_feedback` (32 in all).
 
 - **Zed** shows a dot next to devcoach in Settings → AI → MCP Servers: green, with the tooltip
   *Server is active*, when it runs.
@@ -185,42 +157,40 @@ Ask your agent: *which devcoach tools do you have?* It should name tools such as
 
 ## First run
 
-Say *set up devcoach*. devcoach tells your agent to ask how to build your profile, leading with
-Automatic, which starts from the stack of your Claude Code projects when you have some and from
-devcoach's general topic map when you don't. Your agent may ask before each devcoach tool call (Zed
-does by default).
+Say *set up devcoach*. Your agent asks how to build your profile and recommends **Automatic**: it starts
+from your Claude Code projects if you have some, otherwise from devcoach's general topics. Your agent
+may ask before each devcoach tool call (Zed does by default).
 
-:::tip[The full coaching rules]
+Then ask for a lesson when you want one: *teach me something from what we just did*. To see all your
+lessons, ask *open the devcoach dashboard*, or run `npx -y devcoach ui`. A
+[course](../usage/courses.md) needs an agent that can write a file.
 
-If your agent supports MCP prompts (Cursor and Zed do), add the **devcoach_instructions** prompt,
-titled *devcoach coaching instructions*, where your agent lists MCP prompts. It hands your agent the
-devcoach skill and its reference files. Without it, your agent can read the same rules with the
-`get_skill` tool.
+<details>
+<summary>The lesson does not follow devcoach's rules?</summary>
 
-:::
+Your agent reads the coaching rules with the `get_skill` tool: ask it to. Or, where your agent lists MCP
+prompts (Cursor and Zed do), add the **devcoach_instructions** prompt, titled *devcoach coaching
+instructions*.
 
-Then ask for a lesson when you want one. The web dashboard: ask *open the devcoach dashboard*, or run
-`npx -y devcoach ui`.
+</details>
 
 **You're set.** The rest of this page is for later: [updating](#update), [removing](#remove) and
 [fixes](#if-it-doesnt-work).
 
 ## Update
 
-npx fetches each new release by itself. Your agent runs it the next time it starts devcoach: restart
-the agent. With the [full-path entry](#npx-or-node-not-found), run `npm install -g devcoach`, then
-restart the agent. There is no skill or hook to refresh here.
+Restart the agent: npx fetches the new release by itself. With the
+[full-path entry](#npx-or-node-not-found), run `npm install -g devcoach` first.
 
 ## Remove
 
-Delete the `devcoach` entry where you added it (for a Continue workspace, the file
-`.continue/mcpServers/devcoach.yaml`), then restart the agent. To pause devcoach instead, Cursor has a
-toggle per server under **Customize** in the sidebar, and Cline's MCP settings can turn a server off.
+Delete the `devcoach` entry where you added it, then restart the agent. To pause devcoach instead,
+Cursor has a toggle per server under **Customize** in the sidebar, and Cline's MCP settings can turn a
+server off.
 
-Your lessons, profile, notebook and courses stay in `~/.devcoach/`, for every agent on this computer
-that uses devcoach. To delete them too, back up first if you might come back
-(`npx -y devcoach backup` writes `devcoach-backup.zip` in the current folder), then delete the
-`~/.devcoach` folder.
+Your lessons, profile, notebook and courses stay in `~/.devcoach/`, for every agent on this computer. To
+delete them too, back up first if you might come back (`npx -y devcoach backup`), then delete that
+folder.
 
 ## If it doesn't work
 
@@ -235,10 +205,9 @@ Anything else: [Troubleshooting](../troubleshooting.md).
 
 ### `npx` or `node` not found
 
-An agent started from the Dock, the Start menu or a launcher may not see your terminal's PATH, where
-Node version managers (nvm, fnm and others) put Node. Give the agent full paths instead: install
-devcoach globally, then point the entry at Node and at devcoach's own script, so nothing depends on
-PATH.
+An agent started from the Dock or the Start menu may not see your terminal's PATH, where Node version
+managers (nvm, fnm and others) put Node. Install devcoach globally, then give the agent the full paths
+of Node and of devcoach's script:
 
 <Tabs>
 <TabItem value="unix" label="macOS · Linux" default>
@@ -272,16 +241,14 @@ npm root -g        # then \devcoach\dist\bin.js: the first argument
 }
 ```
 
-In JSON, each `\` of a path is written `\\`. `devcoach install` writes this same form for Claude
-Desktop on Windows.
+In JSON, each `\` of a path is written `\\`.
 
 </TabItem>
 </Tabs>
 
-Keep the rest of your agent's entry (Cursor's `"type": "stdio"`, Zed's `"env": {}`); in Continue's
-YAML the two values go under `command:` and `args:`. With a Node version manager, both paths belong
-to one Node version: after you remove it, run the commands again and update the entry. More on the
-[npx / npm page](./npx.md).
+Keep the rest of your agent's entry (Cursor's `"type": "stdio"`, Zed's `"env": {}`); in Continue's YAML
+the two values go under `command:` and `args:`. With a Node version manager, both paths belong to one
+Node version: after you remove it, run the commands again and update the entry.
 
 <Cards>
   <Card label="Next" title="Coaching in your agent" to="/usage/coaching">

@@ -2,9 +2,9 @@
 // and the coaching loop playing next to it.
 //
 // The install box asks one question, "which agent do you use?", and each answer shows that agent's
-// shortest route and what it gets (lessons by themselves, or when you ask). The routes that install
-// the `devcoach` command instead (Homebrew, Windows, npx / npm) are one line of links under it:
-// they are a second choice, and the Install page compares them. Commands mirror the install pages.
+// one route and what it gets (lessons by themselves, or when you ask). The `devcoach` command
+// (Homebrew, Windows, npm), which most agents do not need, is one line of links under it; the
+// Install page says what each agent gets. Commands mirror the install pages.
 import Link from "@docusaurus/Link";
 import CodeBlock from "@theme/CodeBlock";
 import TabItem from "@theme/TabItem";
@@ -55,18 +55,19 @@ function InstallTabs(): ReactNode {
         </TabItem>
         <TabItem value="gemini" label="Gemini CLI">
           <Gets auto beta />
-          <CodeBlock language="bash">{"npm install -g devcoach\ndevcoach install --gemini"}</CodeBlock>
+          <CodeBlock language="bash">{"brew install UltimaPhoenix/tap/devcoach\ndevcoach install --gemini"}</CodeBlock>
           <p className={styles.hint}>
-            Needs Node.js 24 or newer. Have the <code>devcoach</code> command already? Skip the first line.{" "}
-            <Link to="/install/gemini-cli">Gemini CLI guide →</Link>
+            On macOS and Linux; Homebrew brings Node.js. Have the <code>devcoach</code> command already? Skip
+            the first line. <Link to="/install/gemini-cli">Gemini CLI guide →</Link>
           </p>
         </TabItem>
         <TabItem value="codex" label="Codex CLI">
           <Gets auto beta />
-          <CodeBlock language="bash">{"npm install -g devcoach\ndevcoach install --codex"}</CodeBlock>
+          <CodeBlock language="bash">{"brew install UltimaPhoenix/tap/devcoach\ndevcoach install --codex"}</CodeBlock>
           <p className={styles.hint}>
-            Needs Node.js 24 or newer. Have the <code>devcoach</code> command already? Skip the first line. Then
-            trust its two hooks when Codex asks. <Link to="/install/codex">Codex CLI guide →</Link>
+            On macOS and Linux; Homebrew brings Node.js. Have the <code>devcoach</code> command already? Skip
+            the first line. Then trust its two hooks when Codex asks.{" "}
+            <Link to="/install/codex">Codex CLI guide →</Link>
           </p>
         </TabItem>
         <TabItem value="other" label="Other agents">
@@ -81,9 +82,9 @@ function InstallTabs(): ReactNode {
         </TabItem>
       </Tabs>
       <p className={styles.more}>
-        Want the <code>devcoach</code> command too? <Link to="/install/homebrew">Homebrew</Link> ·{" "}
-        <Link to="/install/windows">Windows</Link> · <Link to="/install/npx">npx / npm</Link>.{" "}
-        <Link to="/install">Compare all methods →</Link>
+        Want the <code>devcoach</code> command in your terminal? <Link to="/install/homebrew">Homebrew</Link> ·{" "}
+        <Link to="/install/windows">Windows</Link> · <Link to="/install/npx">npm</Link>.{" "}
+        <Link to="/install#what-each-agent-gets">What each agent gets →</Link>
       </p>
     </>
   );

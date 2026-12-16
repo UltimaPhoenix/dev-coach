@@ -1,8 +1,8 @@
 ---
 title: Homebrew
 sidebar_label: Homebrew
-description: Install devcoach with Homebrew on macOS or Linux. Homebrew brings Node.js and the devcoach command; devcoach install then connects Claude Code and Claude Desktop.
-keywords: [devcoach homebrew, brew install devcoach, homebrew tap, devcoach macOS, devcoach linux, claude code mcp server, claude desktop mcp server]
+description: Get the devcoach command on macOS or Linux with Homebrew, which brings Node.js too. Then devcoach install connects Claude Code, Claude Desktop, Gemini CLI or Codex CLI.
+keywords: [devcoach homebrew, brew install devcoach, homebrew tap, devcoach macOS, devcoach linux, devcoach command]
 ---
 
 import { Card, Cards } from "@site/src/components/Cards";
@@ -10,76 +10,63 @@ import FileTree from "@site/src/components/FileTree";
 import Terminal from "@site/src/components/Terminal";
 import cli from "@site/src/data/cli-output.json";
 
-
 # Homebrew
+
+The `devcoach` command on macOS and Linux. Homebrew brings Node.js with it.
 
 ## What you get here
 
-Homebrew installs devcoach and the `devcoach` command. `devcoach install` then connects it to Claude
-Code and Claude Desktop:
-
 <Cards columns={3}>
-  <Card label="Automatic lessons" title="Claude Code">
-    Two hooks bring a lesson when one is due after a task, with the devcoach skill and all 32 tools.
-  </Card>
-  <Card label="Lessons on request" title="Claude Desktop">
-    All 32 tools. Say *set up devcoach* once, then ask for a lesson when you want one.
-  </Card>
   <Card label="In your terminal" title="The devcoach command">
-    The command line, and `devcoach ui` for the web dashboard. No `npx` prefix.
+    Your lessons, stats and backups, the check of your setup, and `devcoach ui` for the dashboard.
+  </Card>
+  <Card label="devcoach install" title="Claude Code and Claude Desktop">
+    Lessons by themselves in Claude Code. In Claude Desktop, when you ask.
+  </Card>
+  <Card label="--gemini · --codex" title="Gemini CLI and Codex CLI">
+    Lessons by themselves, both in beta: [Gemini CLI](./gemini-cli.md), [Codex CLI](./codex.md).
   </Card>
 </Cards>
 
-`devcoach install --gemini` or `--codex` adds [Gemini CLI](./gemini-cli.md) or [Codex CLI](./codex.md)
-*(beta)*. Another agent? See [what each agent gets](./index.md).
+Claude Code and Claude Desktop do not need the command: the [plugin](./claude-code-plugin.md) and the
+[extension](./claude-desktop.md) work without it. [Which one is for you?](./index.md)
 
 ## You need
 
 - **macOS or Linux with [Homebrew](https://brew.sh).**
-- **Nothing else for Node.js.** devcoach needs Node.js 24 or newer, and the formula depends on
-  Homebrew's `node`, so `brew install` installs it for you.
-- **Claude Code, Claude Desktop, or both** on this computer.
+- **Nothing else.** devcoach runs on Node.js 24 or newer, and Homebrew installs its own `node` for it.
 
 ## Install
 
 ```bash
-# 1. Add the tap (github.com/UltimaPhoenix/homebrew-tap)
-brew tap UltimaPhoenix/tap
-
-# 2. Trust the devcoach formula: Homebrew 6 and later load nothing untrusted from a tap
-brew trust --formula UltimaPhoenix/tap/devcoach
-
-# 3. Install devcoach, and Homebrew's Node with it
-brew install devcoach
-
-# 4. Connect Claude Code and Claude Desktop
+brew install UltimaPhoenix/tap/devcoach
 devcoach install
 ```
 
-Then restart Claude Desktop and start a new Claude Code session: both load devcoach when they start.
+The first line adds the tap, trusts this formula and no other, and installs devcoach. The second
+connects Claude Code and Claude Desktop. Then restart Claude Desktop and start a new Claude Code
+session: both load devcoach when they start.
 
-Using Claude Code? The [plugin](./claude-code-plugin.md) can do the coaching while Homebrew only adds
-the `devcoach` command: then skip step 4 ([why](#with-the-claude-code-plugin)). Claude Desktop is then
-not connected either: `devcoach install --claude-desktop` afterwards.
+For another agent, name it: `devcoach install --gemini`, `devcoach install --codex`. The flags combine,
+and only the agents you name are connected.
 
-`brew tap` and `brew trust` are one-time. Since Homebrew 6.0.0, a tap outside Homebrew's own needs
-that trust by default. Homebrew advises trusting only the formula you install;
-`brew trust --tap UltimaPhoenix/tap` would also let it load every future formula of that tap. In one
-command instead, `brew install UltimaPhoenix/tap/devcoach` taps, trusts this formula only and
-installs it; then run `devcoach install`.
+### With the Claude Code plugin {/* #with-the-claude-code-plugin */}
+
+`devcoach install` sees the [plugin](./claude-code-plugin.md) and leaves Claude Code alone. The plugin and
+the command share your lessons.
 
 ## Check it worked
 
-Run `devcoach doctor`. It checks each part of the wiring:
+Run `devcoach doctor`:
 
 <Terminal
   command="devcoach doctor"
   output={cli.brewDoctor}
-  caption="Right after install, in a test home (home shown as ~). Homebrew sits under ~/.linuxbrew there, so that it fits in that home: yours is /opt/homebrew on a Mac. Your Node line shows the version Homebrew installed. Every line is a check; a ✗ line says what to run."
+  caption="Right after install, in a test home (home shown as ~). Homebrew sits under ~/.linuxbrew there, so that it fits in that home: yours is /opt/homebrew on a Mac."
 />
 
-What to look for: a ✓ on the two hooks, the skill and the server, and under each agent **command
-resolves to** your Homebrew `bin/devcoach`. **no database yet** is normal before your first lesson.
+Look for a ✓ on the two hooks, the server and the skill. **no database yet** is normal before your
+first lesson. A ✗ line says what to run.
 
 ## First run
 
@@ -87,28 +74,10 @@ After your first task devcoach offers to set up your profile and asks how: **Aut
 (recommended), **Automatic (Deep)**, **Guided** or **Import backup**. In Claude Desktop, say *set up
 devcoach* once, then ask for a lesson when you want one (*teach me something from what we just did*).
 
-From then on, when your agent finishes a task and a lesson is due, devcoach teaches one short lesson
-on something that task touched. The pace is yours to set:
-[Coaching in your agent](../usage/coaching.md).
-
-**You're set.** The rest of this page is for later:
-[what the install changed](#what-it-set-up), [updating](#update), [removing](#remove),
-[fixes](#if-it-doesnt-work) and [Homebrew next to the plugin](#with-the-claude-code-plugin).
+**You're set.** How a lesson looks and how to change the pace:
+[Coaching in your agent](../usage/coaching.md). The rest of this page is for later.
 
 ## What it set up
-
-`devcoach install` says what it wrote:
-
-<Terminal
-  command="devcoach install"
-  output={cli.brewInstall}
-  caption="In a test home (home shown as ~), with devcoach laid out as the formula installs it and Homebrew under ~/.linuxbrew so that it fits in that home. On a Mac the path is /opt/homebrew/bin/devcoach."
-/>
-
-Agents start it as `/opt/homebrew/bin/devcoach mcp` (`/usr/local/bin` on Intel Macs,
-`/home/linuxbrew/.linuxbrew/bin` on Linux): an absolute path that `brew upgrade` keeps valid, and that
-does not depend on the PATH an agent sees. The hooks call the same path. Here is every file it
-touched:
 
 <FileTree
   root="~/"
@@ -116,7 +85,7 @@ touched:
     { name: ".claude.json", note: <>Claude Code's server entry <code>devcoach</code>, for all your projects</> },
     { name: ".claude/", children: [
       { name: "settings.json", note: <>the two hooks: <code>…/bin/devcoach stop-hook</code> and <code>prompt-hook</code></> },
-      { name: "skills/devcoach/", note: <>the devcoach skill: <code>SKILL.md</code>, five <code>references/</code>, a version stamp</> },
+      { name: "skills/devcoach/", note: "the devcoach skill's files" },
     ] },
     { name: "Library/Application Support/Claude/", children: [
       { name: "claude_desktop_config.json", note: <>Claude Desktop's server entry (Linux: <code>~/.config/Claude/</code>)</> },
@@ -126,76 +95,53 @@ touched:
   caption="What devcoach install writes. devcoach uninstall removes all of it except ~/.devcoach/."
 />
 
+Your agents start `/opt/homebrew/bin/devcoach` (`/usr/local/bin` on Intel Macs,
+`/home/linuxbrew/.linuxbrew/bin` on Linux), a path that stays valid after `brew upgrade`.
+
+<details>
+<summary>What does the install print?</summary>
+
+<Terminal
+  command="devcoach install"
+  output={cli.brewInstall}
+  caption="In the same test home. On a Mac the path is /opt/homebrew/bin/devcoach."
+/>
+
+</details>
+
 ## Update
 
 ```bash
 brew upgrade devcoach
-# refresh the devcoach skill (skip this with the plugin)
 devcoach install
 ```
 
-The server entries and the hooks call `/opt/homebrew/bin/devcoach`, so their next start runs the new
-version. The devcoach skill is a copy that Homebrew knows nothing about: `devcoach install` compares it
-with the new version file by file, says what differs and offers to update it (Enter is yes; no
-`--force` needed), and repairs the hooks too if a release changes them. An update leaves exactly the
-new version's files. `devcoach stats` and `devcoach doctor` say when the copy is out of date.
+Your agents run the new version at their next start. The second line updates their copy of the devcoach
+skill: it says what differs and asks first (Enter is yes). For Gemini CLI and Codex CLI, add their flag.
+An install from long ago: [Upgrade an older install](./upgrade.md).
 
 ## Remove
 
-Homebrew formulae have no uninstall hook, so `brew uninstall` cannot undo what `devcoach install`
-wrote. Run devcoach's own uninstaller first, then remove the package (`brew info devcoach` prints the
-same reminder):
+Take devcoach out of your agents first, because `brew uninstall` cannot:
 
 ```bash
-# remove the server, hooks and skill from Claude Code and Claude Desktop
-devcoach uninstall
+devcoach uninstall        # add --all for Gemini CLI and Codex CLI
 brew uninstall devcoach
-# optional: drop the tap too
-brew untap UltimaPhoenix/tap
 ```
 
-Then restart Claude Desktop to drop the server. Your lessons, profile, notebook and courses stay in `~/.devcoach/`. Two options of `devcoach uninstall`:
-
-- `--data` deletes them too, after asking. Back up first with `devcoach backup` if you might come back.
-- `--all` also removes devcoach from Gemini CLI and Codex CLI.
+Then restart Claude Desktop. Your lessons, profile, notebook and courses stay in `~/.devcoach/`. To
+delete them too, use `devcoach uninstall --data`: it asks first. Back up with `devcoach backup` if you
+might come back.
 
 ## If it doesn't work
 
-**`brew install devcoach` fails on an untrusted tap.** Homebrew 6 and later load no formula from a tap
-you have not trusted: run step 2, or install with the full name `UltimaPhoenix/tap/devcoach`.
+| What you see | What to do |
+|---|---|
+| `brew install devcoach` fails on an untrusted tap | Use the full name: `brew install UltimaPhoenix/tap/devcoach` |
+| A hook error on every turn after `brew uninstall devcoach` | The hooks still call the removed program: [take them out](../troubleshooting.md#uninstalling) |
+| A ✗ line in `devcoach doctor` | Run the command it names |
 
-<details>
-<summary>A hook error on every turn, after <code>brew uninstall devcoach</code>?</summary>
-
-The hooks still call the removed program: Claude Code shows `Failed with non-blocking status code:`
-and your shell's message, such as `/bin/sh: 1: …/bin/devcoach: not found` on Linux. Put devcoach back
-and remove it in the right order:
-
-```bash
-brew install UltimaPhoenix/tap/devcoach
-devcoach uninstall
-brew uninstall devcoach
-```
-
-(`brew uninstall` also removes Homebrew's `node` when nothing else needs it. With another Node.js 24
-or newer, `npx -y devcoach uninstall` alone removes the leftover entries.)
-
-</details>
-
-**`devcoach doctor` shows a ✗.** Run the command it names. Anything else:
-[Troubleshooting](../troubleshooting.md).
-
-## With the Claude Code plugin
-
-The [plugin](./claude-code-plugin.md) can bring the coaching to Claude Code while Homebrew brings only
-the `devcoach` command. Both read the same `~/.devcoach/`. Skip step 4 then: next to the plugin,
-`devcoach install` skips the hooks and the skill but registers a second devcoach server
-([more](./claude-code-plugin.md#the-cli-next-to-the-plugin)). Claude Desktop is then not
-connected either: `devcoach install --claude-desktop` afterwards.
-
-`brew upgrade devcoach` updates the command. Claude Code leaves auto-update off for the plugin's
-marketplace: turn it on in `/plugin` → **Marketplaces** → `ultimaphoenix`, or update the plugin
-yourself.
+Anything else: [Troubleshooting](../troubleshooting.md).
 
 <Cards>
   <Card label="Next" title="Coaching in your agent" to="/usage/coaching">

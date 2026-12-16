@@ -17,9 +17,10 @@
 </div>
 
 AI agents now write much of our code, which makes it easy to ship more while understanding less.
-devcoach works inside Claude Code, Gemini CLI and Codex CLI: when your agent finishes a task and a
-lesson is due, it teaches you one short lesson on something that task touched and you don't know yet,
-pitched at your level. Free, open source and local: no account, no telemetry.
+devcoach has your agent teach you one short lesson on something its last task touched and you don't
+know yet, pitched at your level. In Claude Code, Gemini CLI and Codex CLI a lesson comes by itself when
+one is due; in Claude Desktop, Cursor and other agents you ask for one. Free, open source and local: no
+account, no telemetry.
 
 **Install in Claude Code** (needs Node.js 24 or newer). Type both lines in Claude Code:
 
@@ -28,7 +29,7 @@ pitched at your level. Free, open source and local: no account, no telemetry.
 /plugin install devcoach@ultimaphoenix
 ```
 
-Another agent, or the `devcoach` command line? See [Install](#install).
+You use another agent? [Find yours](#install).
 
 <p align="center">
   <img src="docs/screenshots/lesson-loop.gif" alt="A Claude Code session: the agent adds a Redis cache, then devcoach appends a short lesson on cache stampedes and the developer answers with one key" width="640">
@@ -36,46 +37,40 @@ Another agent, or the `devcoach` command line? See [Install](#install).
 
 ## Install
 
-The plugin, npx and npm need Node.js 24 or newer on your PATH. Homebrew, Scoop and the Windows
-installer install Node.js for you; the Claude Desktop extension runs on Claude Desktop's own. Agents
-on one computer share the same profile and lessons.
+One way for each agent. Find yours:
 
-**[Claude Code plugin](https://ultimaphoenix.github.io/dev-coach/install/claude-code-plugin)** (recommended): the two lines above.
+| You use | Do this | Lessons come |
+|---|---|---|
+| **[Claude Code](https://ultimaphoenix.github.io/dev-coach/install/claude-code-plugin)** | The plugin: the two lines above | By themselves |
+| **[Claude Desktop](https://ultimaphoenix.github.io/dev-coach/install/claude-desktop)** *(beta)* | The extension: download `devcoach-<version>.mcpb` from the [latest release](https://github.com/UltimaPhoenix/dev-coach/releases/latest) and double-click it | When you ask |
+| **[Gemini CLI](https://ultimaphoenix.github.io/dev-coach/install/gemini-cli)** *(beta)* | Get the `devcoach` command (below), then run `devcoach install --gemini` | By themselves |
+| **[Codex CLI](https://ultimaphoenix.github.io/dev-coach/install/codex)** *(beta)* | Get the `devcoach` command (below), run `devcoach install --codex`, then trust its hooks in Codex | By themselves |
+| **[Cursor, Windsurf, Cline, Continue, Zed](https://ultimaphoenix.github.io/dev-coach/install/other-agents)** | Add one entry to the agent's MCP settings: it runs `npx -y devcoach mcp` | When you ask |
+| **claude.ai in the browser** | [Not supported](https://ultimaphoenix.github.io/dev-coach/install#claude-ai-web): it cannot reach devcoach on your computer. Use Claude Desktop | |
 
-**[Homebrew](https://ultimaphoenix.github.io/dev-coach/install/homebrew)** (macOS, Linux), with the `devcoach` command line:
+Where you ask for lessons, say *set up devcoach* once, then *teach me something from what we just did*.
+Agents on one computer share the same profile and lessons.
+
+### The `devcoach` command
+
+Gemini CLI and Codex CLI need it. Claude Code and Claude Desktop do not.
+
+**macOS, Linux**: [Homebrew](https://ultimaphoenix.github.io/dev-coach/install/homebrew), which brings Node.js:
 
 ```bash
-brew tap UltimaPhoenix/tap
-brew trust --tap UltimaPhoenix/tap
-brew install devcoach
-devcoach install   # skip this line if you use the Claude Code plugin
+brew install UltimaPhoenix/tap/devcoach
 ```
 
-**[Windows](https://ultimaphoenix.github.io/dev-coach/install/windows)** *(beta)*: one PowerShell line installs devcoach, its own Node.js and the `devcoach` command line, then connects Claude Code and Claude Desktop (or use [Scoop](https://ultimaphoenix.github.io/dev-coach/install/windows#scoop)):
+With your own Node.js 24 or newer, `npm install -g devcoach` does the same ([npm](https://ultimaphoenix.github.io/dev-coach/install/npx)).
+
+**Windows** *(beta)*: [one PowerShell line](https://ultimaphoenix.github.io/dev-coach/install/windows), which brings its own Node.js and
+connects Claude Code and Claude Desktop (or use [Scoop](https://ultimaphoenix.github.io/dev-coach/install/windows#scoop)):
 
 ```powershell
 irm https://ultimaphoenix.github.io/dev-coach/install.ps1 | iex
 ```
 
-With the Claude Code plugin, run `$env:DEVCOACH_SKIP_CONNECT = "1"` first, in the same window, so the
-line skips `devcoach install`; then `devcoach install --claude-desktop` connects Claude Desktop.
-
-| Also on | How |
-|---|---|
-| **[npx / npm](https://ultimaphoenix.github.io/dev-coach/install/npx)** (any OS) | `npx -y devcoach install` connects Claude Code and Claude Desktop |
-| **[Claude Desktop](https://ultimaphoenix.github.io/dev-coach/install/claude-desktop)** | The `.mcpb` extension *(beta)* from the [latest release](https://github.com/UltimaPhoenix/dev-coach/releases/latest), or any `devcoach install` above |
-| **[Gemini CLI](https://ultimaphoenix.github.io/dev-coach/install/gemini-cli)** *(beta)* | `devcoach install --gemini`, with the `devcoach` command from above or `npm install -g devcoach` |
-| **[Codex CLI](https://ultimaphoenix.github.io/dev-coach/install/codex)** *(beta)* | `devcoach install --codex`, with the `devcoach` command; its hooks run once you trust them in Codex |
-| **[Cursor, Windsurf, Cline, Continue, Zed](https://ultimaphoenix.github.io/dev-coach/install/other-agents)** | `npx -y devcoach mcp` in the agent's MCP config (the guide has the file and key for each), or `io.github.UltimaPhoenix/devcoach` from the [MCP Registry](https://registry.modelcontextprotocol.io) |
-| **claude.ai web** | Not supported: claude.ai cannot run a local MCP server |
-
-devcoach wires automatic lessons only into Claude Code, Gemini CLI and Codex CLI. In Claude Desktop
-and the other agents, say *set up devcoach* once, then ask for a lesson when you want one (*teach me
-something from what we just did*).
-
-With the plugin, don't run `devcoach install`: it would add a second devcoach server next to the
-plugin's. After `brew upgrade`, `scoop update devcoach` or an npm update, run `devcoach install`
-again to refresh the hooks and the skill (the Windows one-liner does it for you).
+Already have an older devcoach? → [Upgrade an older install](https://ultimaphoenix.github.io/dev-coach/install/upgrade)
 
 ## What happens next
 
@@ -116,14 +111,14 @@ devcoach becomes part of its conversation with its model.
 
 The guides live at **[ultimaphoenix.github.io/dev-coach](https://ultimaphoenix.github.io/dev-coach/)**:
 
+- **[Why devcoach](https://ultimaphoenix.github.io/dev-coach/why)** · **[How it works](https://ultimaphoenix.github.io/dev-coach/how-it-works)**: the coaching loop, how a lesson is chosen and how deep it goes
+- **[Install](https://ultimaphoenix.github.io/dev-coach/install)**: agent by agent, and what each one gets
 - **[Coaching in your agent](https://ultimaphoenix.github.io/dev-coach/usage/coaching)**: onboarding, your first lesson, the feedback loop, what to expect
-- **[Courses](https://ultimaphoenix.github.io/dev-coach/usage/courses)** · **[Sharing lessons](https://ultimaphoenix.github.io/dev-coach/usage/sharing)** · **[Web dashboard](https://ultimaphoenix.github.io/dev-coach/usage/web-ui)** · **[Command line (CLI)](https://ultimaphoenix.github.io/dev-coach/usage/cli)**
-- **[Install](https://ultimaphoenix.github.io/dev-coach/install)**: every method, agent by agent
-- **[Configuration](https://ultimaphoenix.github.io/dev-coach/reference/configuration)**: settings, pacing, where your data lives, backups, environment variables
-- **[How it works](https://ultimaphoenix.github.io/dev-coach/how-it-works)**: the coaching loop, how a lesson is chosen, depth calibration
+- **[Courses](https://ultimaphoenix.github.io/dev-coach/usage/courses)** · **[Sharing lessons](https://ultimaphoenix.github.io/dev-coach/usage/sharing)** · **[Web dashboard](https://ultimaphoenix.github.io/dev-coach/usage/web-ui)** · **[Your own app](https://ultimaphoenix.github.io/dev-coach/usage/app)** *(experimental)* · **[Command line (CLI)](https://ultimaphoenix.github.io/dev-coach/usage/cli)**
+- **[Configuration](https://ultimaphoenix.github.io/dev-coach/reference/configuration)**: the settings, the pacing rules, environment variables
+- **[Your data](https://ultimaphoenix.github.io/dev-coach/reference/data)** · **[Privacy & security](https://ultimaphoenix.github.io/dev-coach/reference/privacy)** · **[MCP server reference](https://ultimaphoenix.github.io/dev-coach/reference/mcp-server)**
 - **[Troubleshooting](https://ultimaphoenix.github.io/dev-coach/troubleshooting)**: `devcoach doctor`, common errors, known limitations, uninstalling
-- **[MCP server reference](https://ultimaphoenix.github.io/dev-coach/reference/mcp-server)** · **[Privacy & security](https://ultimaphoenix.github.io/dev-coach/reference/privacy)** · **[FAQ](https://ultimaphoenix.github.io/dev-coach/faq)**
-- **[Why devcoach](https://ultimaphoenix.github.io/dev-coach/why)** · **[Vision & roadmap](https://ultimaphoenix.github.io/dev-coach/vision)**: free, local, not commercialized; ideas we're exploring next
+- **[FAQ](https://ultimaphoenix.github.io/dev-coach/faq)** · **[Glossary](https://ultimaphoenix.github.io/dev-coach/glossary)** · **[Vision & roadmap](https://ultimaphoenix.github.io/dev-coach/vision)**: free, local, not commercialized; ideas we're exploring next
 
 ## Community & contributing
 

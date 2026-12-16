@@ -47,7 +47,7 @@ They live in the `settings` table of the database and travel in every backup.
 | `nudge_every` | How many interactions (replies of your agent) come between two lesson cues. `1` means a cue on every reply, within the two limits above. `0` turns lesson cues off: no cue, and no lesson you did not ask for; *teach me something* still gets you one.<br/>Allowed: 0 to 1000. | default 10 |
 | `nudge_scope` | Count interactions per chat session, or all your sessions together.<br/>Allowed: `session`, `global`. | default session |
 | `nudge_in_course` | What lesson cues do while a [course](../usage/courses.md) is in progress. `continue`: they keep coming, a course silences nothing. `pause`: they wait, without counting, until the course is completed or abandoned.<br/>Allowed: `continue`, `pause`. | default continue |
-| `lesson_format` | How the lesson card is written in the chat. `quote-color`: one quote, shown with a rail and a label in devcoach's teal where devcoach can paint. `boxed`: the same quote, shown inside a closed teal frame where devcoach can paint. `quote`: the plain quote, never painted. `bands`: two dash bands, the card of earlier versions. devcoach can paint in Claude Code with the devcoach plugin; everywhere else `quote-color` and `boxed` are the plain quote. | default `quote-color` |
+| `lesson_format` | How the lesson card looks in the chat. `quote-color`: a quote with a teal rail. `boxed`: the same quote in a closed teal frame. `quote`: the plain quote. `bands`: two dash bands. [Where you see the teal](../usage/coaching.md#choosing-how-the-card-looks) depends on your agent.<br/>Allowed: those four names. | default `quote-color` |
 | `language` | The language lessons and [courses](../usage/courses.md) are written in. `auto`: the language you write to your agent in. A language tag (`it`, `en`, `pt-BR`, …): every lesson and course in that language, whatever you write in; code and the card's labels stay as they are. A course keeps the language it was written in. Stored in canonical form (`IT` becomes `it`).<br/>Allowed: `auto` or a language tag. | default `auto` |
 | `share_name` | The name put on lessons you share. Empty: your git `user.name`, else anonymous. Sharing with `devcoach share --by <name>` while it is empty also sets it.<br/>Allowed: up to 80 characters. | default empty |
 | `ui_theme` | The dashboard's colours. `system` follows your OS. Dashboard only.<br/>Allowed: `system`, `light`, `dark`. | default system |
@@ -59,43 +59,33 @@ They live in the `settings` table of the database and travel in every backup.
 
 <Cards columns={3}>
   <Card title="Ask your agent" label="Agent">
-    Say *set my max lessons per day to 3*. Its `update_settings` tool checks the range. The first eight
-    settings.
+    Say *set my max lessons per day to 3*. The first eight settings.
   </Card>
   <Card title="In a terminal" label="CLI">
     `devcoach set max_per_day 3`, and `devcoach settings` to list them. The first eight settings.
   </Card>
   <Card title="On the dashboard" label="Web">
-    The Settings page of `devcoach ui`. All ten; the gap is a list of 12 presets, from none to 24 hours.
+    The Settings page of the [web dashboard](../usage/web-ui.md). All ten.
   </Card>
 </Cards>
 
-Your agent sends one key and its value as a string: `{ "key": "max_per_day", "value": "3" }`.
-`devcoach ui` starts the dashboard on port 7860 of `127.0.0.1` only, so other machines cannot reach
-it: <code style={{ whiteSpace: "nowrap" }}>{"--port <n>"}</code> picks another port,
-<code style={{ whiteSpace: "nowrap" }}>--open</code> opens your browser,
-<code style={{ whiteSpace: "nowrap" }}>--stop</code> stops the dashboard running on that port. More on the [web dashboard](../usage/web-ui.md) page.
+A number out of its range, or a word that is not allowed, is refused in all three places: the old value
+stays, and you are told what to use. With no value, `devcoach set lesson_format` shows the four formats
+and lets you pick one.
 
-:::warning[Three things to know before you change a setting]
+:::warning[`0` turns lesson cues off]
 
-- **`0` turns lesson cues off.** `devcoach set nudge_every 0`, or the words for it:
-  `devcoach set nudge off`. `devcoach set nudge on` goes back to 10, the default; any number brings
-  the cues back at your own pace. For a cue on every reply the value is 1. For fewer lessons while
-  they stay on, raise `nudge_every` or lower `max_per_day`.
-- **`devcoach set` does not check ranges.** It checks only that `nudge_every` starts with a whole
-  number of 0 or more (`1.5` and `12abc` pass), that `nudge_scope` is `session` or `global`, that
-  `nudge_in_course` is `continue` or `pause`, that `lesson_format` is one of its four names, that `language` is `auto` or a language tag, and that `share_name` is at most 80 characters. Anything else is stored as typed, and a value outside its
-  range, or a word, can stop lessons or remove a limit. Your agent's tool and the dashboard do check.
-- **The dashboard's gap is a list of presets.** With another value set elsewhere (say 100 minutes), the
-  list shows *No cooldown*, and saving the form stores 0. Pick the gap again before you save.
+`devcoach set nudge_every 0`, or the words for it, `devcoach set nudge off`. `devcoach set nudge on`
+goes back to 10, the default; any number brings the cues back at your own pace. For a cue on every reply
+the value is 1. For fewer lessons while they stay on, raise `nudge_every` or lower `max_per_day`.
 
 :::
 
 ### How pacing works {/* #rate-limits */}
 
-devcoach wires automatic lessons only into Claude Code, Gemini CLI (beta) and Codex CLI (beta). Their
-hooks run each time the agent finishes a reply. In Claude Desktop and other MCP agents nothing is
-counted: you ask for a lesson. Short sessions may end with no lesson at all; that is by design.
+Where lessons come by themselves ([which agents](../install/index.md#what-each-agent-gets)), a hook runs
+each time your agent finishes a reply. Elsewhere nothing is counted: you ask for a lesson. A short
+session may end with no lesson at all; that is by design.
 
 **Each reply your agent finishes is one interaction.** It adds one to the counter of its chat session
 (with `nudge_scope` set to `global`, the counters of all sessions add up). These replies do not count:
@@ -109,7 +99,7 @@ counted: you ask for a lesson. Short sessions may end with no lesson at all; tha
 | **any reply before onboarding** | The hook offers onboarding instead. |
 | **any reply while `nudge_every` is 0** | You turned lesson cues off. The count stays where it was and resumes when you turn them on. |
 | **any reply while a course is in progress, if `nudge_in_course` is `pause`** | You asked for no cue until the course is over. Counting resumes when you complete or abandon it. By default a course changes nothing. |
-| **any reply while this devcoach can only read the database** | It cannot save anything ([two versions](data.md#two-versions)). |
+| **any reply while this devcoach can only read the database** | A newer devcoach upgraded it ([two versions](data.md#two-versions)). |
 
 </RefTable>
 
@@ -120,7 +110,7 @@ still counts, so the cue comes with the first reply the limit allows. With `nudg
 reply that counts gets a cue, within the rate limit. At 0 no cue comes at all.
 
 **A cue, and the lesson or the skip that answers it, restart the counter of the session that was
-asked**, and of no other. With `nudge_scope` set to `global` there is one count, and they restart it.
+asked**, and of no other. The next count starts at 0. With `nudge_scope` set to `global` there is one count, and they restart it.
 What comes next:
 
 <RefTable>
@@ -190,8 +180,7 @@ devcoach set nudge_every 10
 
 ### Environment variables {/* #environment-variables */}
 
-Every variable devcoach reads, and who it is for. Two more, one used only by tests and one the Claude
-Code plugin sets for its own server, are folded under the table.
+Every variable devcoach reads, and who it is for. Two more are folded under the table.
 
 <RefTable>
 
@@ -202,8 +191,8 @@ Code plugin sets for its own server, are folded under the table.
 | `FORCE_COLOR` | Colours even when the output goes to a pipe or a file. `0` or `false` turn colours off. `NO_COLOR` wins over it. | *you* |
 | `FORCE_HYPERLINK=1` | Clickable links on a terminal devcoach does not recognise, even with `NO_COLOR` or a pipe. | *you* |
 | `COLUMNS` | When the output is not a terminal: the width of the `── title ──` lines in `devcoach lesson`, `course` and `setup` (otherwise 80, at most 100). Tables always fit their content. | *you* |
-| `DEVCOACH_TRANSPORT` | Which setup a devcoach process speaks for: `cli` (the agent runs `devcoach api` in its shell, no MCP server) or `mcp`, the default. `devcoach install` reads it for an agent it sets up for the first time; a hook that `install --transport cli` wrote names its setup itself, with `--transport cli` after the command. See [Without an MCP server](../usage/cli.md#full-cli-setup). | *you*, wrappers |
-| `DEVCOACH_COMMAND` | The name devcoach gives its own command in what it tells the agent, `devcoach` when not set. For a wrapper that brings the command under another name. | wrappers |
+| `DEVCOACH_TRANSPORT` | `cli` or `mcp` (the default): the setup `devcoach install` gives an agent it sets up for the first time, as `--transport` does. See [devcoach with no MCP server](../install/no-server.md). | *you*, wrappers |
+| `DEVCOACH_COMMAND` | For the setup with no server: the name of the command your agent runs, `devcoach` when not set. For a wrapper that brings the command under another name. | wrappers |
 | `DEVCOACH_DIR` | Moves the data folder (database, notebook, courses, `hook.log`) away from `~/.devcoach`. `DEVCOACH_DIR=$(mktemp -d) devcoach stats` leaves your real data untouched. | tests, sandboxes |
 | `CLAUDE_CONFIG_DIR` | Claude Code's own variable. When it is set, the onboarding scan reads Claude Code's history inside this folder (`~/.claude` and `~/.claude.json` by default). `devcoach install` writes its hooks and skill to `~/.claude` either way. | Claude Code |
 | `HOME` | Where `~` is: the data folder and every agent config devcoach reads or writes (`USERPROFILE` on Windows). `HOME=$(mktemp -d) devcoach …` is a full sandbox. | your system |

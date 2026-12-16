@@ -26,7 +26,11 @@ All three must pass before opening a PR.
 
 See [CLAUDE.md](CLAUDE.md) for the full project structure, stack, and conventions. The critical ones:
 
-- `core/` must never import from `mcp/`, `cli/`, or `web/`
+- One-way dependencies (a test scans them): `core/` never imports from `api/`, `mcp/`, `cli/` or `web/`;
+  `api/` never imports from `mcp/` or `cli/`
+- Everything an agent can ask devcoach is one operation in `src/api/operations/`. The MCP server offers
+  each one as a tool and `devcoach api` runs each one as a command: add or change it there, once, and
+  update the [MCP server reference](docs/reference/mcp-server.md)
 - Every DB access must be wrapped in try/catch — never crash the MCP server
 - Paths always derived from `os.homedir()/.devcoach`, never hardcoded — the only overrides are the
   `DEVCOACH_DIR` env var (sandboxing) and `DEVCOACH_CLAUDE_DIR`/`CLAUDE_CONFIG_DIR` (where the
@@ -35,6 +39,7 @@ See [CLAUDE.md](CLAUDE.md) for the full project structure, stack, and convention
   `plugin/skills/` and `gemini-extension/skills/` are synced mirrors: never edit them directly,
   run `npm run plugin:sync` (tests assert byte-identity with `assets/`; it also pins the
   plugin, Gemini-extension and `server.json` versions to `package.json`)
+- The plugin is built: the `plugin/` folder has no devcoach in it and does not run by itself
 
 ## Submitting a PR
 
@@ -74,6 +79,14 @@ the maintainer the right to license your contribution under **both** AGPL and co
 [CLA Assistant](.github/workflows/cla.yml) bot handles this automatically on your first PR.
 
 See also: [Code of Conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md) · [License](LICENSE).
+
+## Trying the Claude Code plugin
+
+```bash
+npm run plugin:build                                 # → dist-plugin/devcoach, the plugin as a user gets it
+claude --plugin-dir dist-plugin/devcoach             # a session with it (your real ~/.devcoach, unless DEVCOACH_DIR is set)
+claude plugin validate dist-plugin/devcoach --strict # the checks an install runs
+```
 
 ## Testing with the MCP inspector
 

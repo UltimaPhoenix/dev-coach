@@ -33,12 +33,13 @@ agent runs.
   `learning-state.md`, your [courses](../usage/courses.md) under `courses/`, and `hook.log` if you turn
   on hook tracing.
 - **devcoach writes elsewhere only when you ask:** its entries and the devcoach skill in your agents'
-  folders (`devcoach install`; `devcoach uninstall` removes them), a backup, a shared
-  `.devcoach.md` file.
+  folders (`devcoach install`; `devcoach uninstall` removes them), a backup you ask for in a terminal or
+  in the chat, a shared `.devcoach.md` file.
 - **No account, no telemetry, no update check.** Installing or updating devcoach uses the network like
-  any install.
+  any install. The Claude Code plugin downloads nothing when it runs.
 - **Nothing listens on the network.** devcoach talks to your agent over stdio. The optional dashboard
-  listens on `127.0.0.1` only.
+  listens on `127.0.0.1` only. Set up without an MCP server, devcoach runs as a command in your agent's
+  shell: the data is the same, in the same place.
 
 ```mermaid
 ---
@@ -384,4 +385,4 @@ backup holds and what a restore does: [Your data](data.md#backup-strategy).
 claude.ai web connects only to remote MCP servers that it reaches over the internet. devcoach keeps
 your data in your home directory, so it has to run on your computer: that local-only constraint is the
 whole point. claude.ai web is therefore not supported:
-[use Claude Desktop or Claude Code instead](../install/claude-ai.md).
+[use Claude Desktop or Claude Code instead](../install/index.md#claude-ai-web).

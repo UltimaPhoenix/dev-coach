@@ -36,7 +36,7 @@ export const faq = [
       {
         id: "what-is-a-course",
         q: "What is a course?",
-        a: "A course is a step-by-step path through one topic, for a lesson that was too much for one session. Answer ❌ (*couldn't follow*) under a lesson and the coach offers one. You can also ask for one any time; with the Claude Code plugin, that is `/devcoach:course`. The coach asks what you already know, then writes the course as one HTML document in `~/.devcoach/courses/`. Then it asks whether to open it: you follow it in the dashboard at your own pace, or in the chat when you ask for that. Lesson cues keep coming for the rest of your work, unless you pause them for the length of a course.",
+        a: "A course is a step-by-step path through one topic, for a lesson that was too much for one session. Answer ❌ (*couldn't follow*) under a lesson and the coach offers one. You can also ask for one any time; with the Claude Code plugin, that is `/devcoach:course`. The coach asks what you already know, then writes the course as one HTML document in `~/.devcoach/courses/`. Then it asks whether to open it. You follow it in the dashboard at your own pace, or in the chat when you ask for that. Lesson cues keep coming for the rest of your work, unless you pause them for the length of a course.",
         more: { label: "Courses", to: "/usage/courses" },
       },
     ],
@@ -48,7 +48,7 @@ export const faq = [
       {
         id: "why-no-lesson-yet",
         q: "Why haven't I had a lesson yet?",
-        a: "Your profile comes first: after your first task, devcoach offers to set it up. Then the pace is quiet on purpose. By default a lesson is cued about every 10 interactions in a chat session. The defaults also allow at most 2 lessons a day, at least 4 hours apart. Only Claude Code, Gemini CLI and Codex CLI get lessons automatically. `devcoach doctor` says why the next turn would or would not bring one. With the Claude Code plugin, `/devcoach:setup` runs the same check.",
+        a: "Your profile comes first: after your first task, devcoach offers to set it up. Then the pace is quiet on purpose. By default a lesson is cued about every 10 interactions in a chat session. The defaults also allow at most 2 lessons a day, at least 4 hours apart. Only Claude Code, Gemini CLI and Codex CLI get lessons automatically. `devcoach doctor` says why the next turn would or would not bring one. With the Claude Code plugin, `/devcoach:doctor` runs the same check.",
         more: { label: "Troubleshooting: no lessons appear", to: "/troubleshooting#coaching-isnt-firing--no-lessons-appear" },
       },
       {
@@ -84,7 +84,7 @@ export const faq = [
       {
         id: "where-is-my-data-and-how-do-i-back-it-up",
         q: "Where is my data, and how do I back it up?",
-        a: "Your coaching data lives in `~/.devcoach/`: a SQLite database (`coaching.db`), the coaching notebook (`learning-state.md`) and your course files (`courses/`). `devcoach backup` writes a zip of your settings, knowledge map, lessons, notebook and courses. The zip is not encrypted. `devcoach restore <zip>` brings it back, on this computer or another one. The web dashboard's Settings page does both too.",
+        a: "Your coaching data lives in `~/.devcoach/`: a SQLite database (`coaching.db`), the coaching notebook (`learning-state.md`) and your course files (`courses/`). `devcoach backup` writes a zip of your settings, knowledge map, lessons, notebook and courses. The zip is not encrypted. `devcoach restore <zip>` brings it back, on this computer or another one. The web dashboard's Settings page does both too, and so does your agent when you ask.",
         more: { label: "Your data: backups", to: "/reference/data#backup-strategy" },
       },
       {
@@ -102,25 +102,31 @@ export const faq = [
       {
         id: "which-ai-agents-and-tools-does-devcoach-work-with",
         q: "Which AI agents and tools does devcoach work with?",
-        a: "devcoach wires automatic lessons only into Claude Code, Gemini CLI (beta) and Codex CLI (beta). In Codex CLI they start once you trust its hooks. Claude Desktop and other MCP agents (Cursor, Windsurf, Cline, Continue, Zed) get devcoach's tools but no automatic lessons. There, say *set up devcoach* once. Then ask for a lesson, for example *teach me something from what we just did*. On the web, claude.ai is not supported, because it cannot run a local MCP server.",
-        more: { label: "What each agent gets", to: "/install" },
+        a: "Lessons come by themselves in Claude Code, Gemini CLI (beta) and Codex CLI (beta). In Codex CLI they start once you trust its hooks. In Claude Desktop and other MCP agents (Cursor, Windsurf, Cline, Continue, Zed) you ask for a lesson. There, say *set up devcoach* once, then for example *teach me something from what we just did*. claude.ai in the browser is not supported: it cannot reach devcoach on your computer.",
+        more: { label: "What each agent gets", to: "/install#what-each-agent-gets" },
       },
       {
         id: "how-do-i-install-devcoach",
         q: "How do I install devcoach?",
-        a: "In Claude Code, add the plugin with two slash commands. On macOS or Linux, use Homebrew. On [Windows (beta)](/install/windows), use the one-line PowerShell installer or Scoop. Anywhere with Node.js 24 or newer, run `npx -y devcoach install`. Claude Desktop, Gemini CLI, Codex CLI and other MCP agents each have a short page of their own. The MCP Registry also lists devcoach, as `io.github.UltimaPhoenix/devcoach`.",
+        a: "It depends on the agent you use. In Claude Code, add the [plugin](/install/claude-code-plugin) with two slash commands. In Claude Desktop, download the [extension (beta)](/install/claude-desktop) and double-click it. For Gemini CLI and Codex CLI, install the `devcoach` command first, then run `devcoach install --gemini` or `devcoach install --codex`. The command comes from Homebrew or npm on macOS and Linux. On [Windows (beta)](/install/windows), one PowerShell line or Scoop installs it. Cursor and the other MCP agents take one entry in their settings.",
         more: { label: "Choose your setup", to: "/install" },
       },
       {
         id: "what-do-i-need-to-run-it",
         q: "What do I need to run it?",
-        a: "macOS, Linux or [Windows (beta)](/install/windows), and Node.js 24 or newer. With npx, a global npm install or the Claude Code plugin, devcoach uses the `node` on your PATH. Homebrew, Scoop and the Windows installer install Node for you. The Claude Desktop extension runs on Claude Desktop's built-in Node.",
+        a: "macOS, Linux or [Windows (beta)](/install/windows), and Node.js 24 or newer. The Claude Code plugin and an npm install use the `node` on your PATH. Homebrew, Scoop and the Windows installer install Node for you. The Claude Desktop extension runs on Claude Desktop's built-in Node.",
         more: { label: "Choose your setup", to: "/install" },
+      },
+      {
+        id: "can-i-use-it-without-an-mcp-server",
+        q: "Can I use it without an MCP server?",
+        a: "Yes, in Claude Code, Gemini CLI (beta) and Codex CLI (beta). Your agent then runs devcoach as a command in its shell, instead of talking to a server. Lessons, courses, sharing, the dashboard and your data are the same. Choose it when MCP servers are not allowed where you work, or when you want none running. Claude Desktop and the other MCP agents need the server.",
+        more: { label: "devcoach with no MCP server", to: "/install/no-server" },
       },
       {
         id: "how-do-i-pause-or-uninstall-it",
         q: "How do I pause or uninstall it?",
-        a: "Turn lesson cues off with `devcoach set nudge off`, or by setting *Interactions between lessons* to 0 on the dashboard's Settings page: no lesson comes on its own, asking for one still works, and `devcoach set nudge on` brings them back. For fewer lessons instead, lower `max_per_day` or raise `nudge_every`. The Claude Code plugin can be disabled from `/plugin` and enabled again later. To remove devcoach, run `devcoach uninstall` before you remove the program. For the plugin, run `/plugin uninstall devcoach@ultimaphoenix` instead. Your data in `~/.devcoach/` stays. Adding `--data` to `devcoach uninstall` deletes it, and the command asks first. So run `devcoach backup` before that if you may want your data back.",
+        a: "To pause, turn lesson cues off: run `devcoach set nudge off`, or ask your agent. No lesson then comes on its own, and asking for one still works. `devcoach set nudge on` brings them back. The dashboard's Settings page does the same, with *Interactions between lessons* at 0. For fewer lessons instead, lower `max_per_day` or raise `nudge_every`. To remove the Claude Code plugin, run `/plugin uninstall devcoach@ultimaphoenix`. Otherwise run `devcoach uninstall` before you remove the program. Your data in `~/.devcoach/` stays. Adding `--data` to `devcoach uninstall` deletes it, and the command asks first. So run `devcoach backup` before that if you may want your data back.",
         more: { label: "Choose your setup", to: "/install" },
       },
     ],

@@ -64,8 +64,11 @@ would keep the data itself.
 <Terminal command="devcoach backup devcoach-backup.zip" output={cli.backup} />
 
 Without a file name, `devcoach backup` writes `devcoach-backup.zip` in the current folder. The count
-covers lessons and topics; the zip holds the notebook and courses too. The dashboard's Settings page has
-the same backup (*Download backup*) and restore (*Restore backup*).
+covers lessons and topics; the zip holds the notebook and courses too.
+
+Two other ways do the same. On the dashboard, the Settings page has *Download backup* and *Restore
+backup*. In the chat, say *back up devcoach to ~/devcoach-backup.zip*, or *restore devcoach from* that
+file: your agent never writes a backup over a file that exists.
 
 ```bash
 # Every day, from a script or a scheduled task
@@ -96,7 +99,8 @@ The pacing counters and `hook.log` are never in a backup.
 <Terminal command="devcoach restore ~/Downloads/devcoach-backup.zip" output={cli.restore} />
 
 Courses are restored too; the command prints no line for them. The same restore runs from the
-dashboard, from the first step of `devcoach setup`, and when you pick *Import backup* at onboarding.
+dashboard, from your agent, from the first step of `devcoach setup`, and when you pick *Import backup*
+at onboarding.
 
 ## Reset {/* #reset */}
 
@@ -120,9 +124,7 @@ devcoach backup before-reset.zip   # optional
 rm -r ~/.devcoach
 ```
 
-Deleting only `coaching.db` would leave the notebook and the courses behind. With the Gemini CLI
-extension, the folder also holds the extension's copy of devcoach, which the extension installs again.
-Removing devcoach as well? `devcoach uninstall --data` takes it out of your agents and deletes
+Deleting only `coaching.db` would leave the notebook and the courses behind. Removing devcoach as well? `devcoach uninstall --data` takes it out of your agents and deletes
 `~/.devcoach` after asking.
 
 ## Two devcoach versions, one database {/* #two-versions */}
@@ -312,11 +314,11 @@ CREATE INDEX IF NOT EXISTS idx_lessons_topic_id ON lessons (topic_id);
   is `github`, `gitlab`, `bitbucket` or `local`; `imported` = 1 marks a lesson shared with you, and
   `shared_by` holds its sender's name (NULL when anonymous). `timestamp` is ISO 8601 in UTC, stamped
   by devcoach when a lesson is saved, and shown in your timezone.
-- `courses` (schema version 5, devcoach 2.5.0): `prerequisites` is a JSON array of `{concept, known}`
+- `courses`: `prerequisites` is a JSON array of `{concept, known}`
   from the questions before a course.
 - `course_steps`: `kind` is `concept`, `example`, `practice` or `check`; `anchor` is the id of the
   step's section in the course document, one step per section.
-- The schema is at version 6 (`PRAGMA user_version`). Two rows of `settings`, `schema_app_version`
+- The schema is at version 8 (`PRAGMA user_version`). Two rows of `settings`, `schema_app_version`
   and `schema_min_app_version`, record which devcoach last upgraded it and the oldest one that may
   write to it.
 

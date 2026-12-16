@@ -1,113 +1,85 @@
 ---
-title: npx / npm
-sidebar_label: npx / npm
-description: Run devcoach with npx, or install it globally with npm, then connect Claude Code and Claude Desktop with one command. Needs Node.js 24 or newer.
-keywords: [devcoach npx, npm install -g devcoach, devcoach node 24, claude code mcp server, claude desktop mcp server, claude mcp add, nvm]
+title: npm
+sidebar_label: npm
+description: Get the devcoach command with npm on your own Node.js 24, then connect your agents with devcoach install. Or run one devcoach command with npx, without installing.
+keywords: [npm install -g devcoach, devcoach npm, devcoach npx, devcoach node 24, devcoach command not found, nvm]
 ---
 
+import Link from "@docusaurus/Link";
 import { Card, Cards } from "@site/src/components/Cards";
 import FileTree from "@site/src/components/FileTree";
 import Terminal from "@site/src/components/Terminal";
 import cli from "@site/src/data/cli-output.json";
-import Tabs from "@theme/Tabs";
-import TabItem from "@theme/TabItem";
 
+# npm
 
-# npx / npm
+The `devcoach` command on your own Node.js. No Node.js 24 yet? [Homebrew](./homebrew.md) and the
+[Windows installer](./windows.md) bring it with them.
 
 ## What you get here
 
-npx runs devcoach without installing it, and npm can install it with the `devcoach` command.
-`devcoach install` then connects it to Claude Code and Claude Desktop:
-
 <Cards columns={3}>
-  <Card label="Automatic lessons" title="Claude Code">
-    Two hooks bring a lesson when one is due after a task, with the devcoach skill and all 32 tools.
+  <Card label="In your terminal" title="The devcoach command">
+    Your lessons, stats and backups, the check of your setup, and `devcoach ui` for the dashboard.
   </Card>
-  <Card label="Lessons on request" title="Claude Desktop">
-    All 32 tools. Say *set up devcoach* once, then ask for a lesson when you want one.
+  <Card label="devcoach install" title="Claude Code and Claude Desktop">
+    Lessons by themselves in Claude Code. In Claude Desktop, when you ask.
   </Card>
-  <Card label="Installed globally" title="The devcoach command">
-    The command line, and `devcoach ui` for the web dashboard. Through npx, type `npx -y devcoach …`.
+  <Card label="--gemini · --codex" title="Gemini CLI and Codex CLI">
+    Lessons by themselves, both in beta: [Gemini CLI](./gemini-cli.md), [Codex CLI](./codex.md).
   </Card>
 </Cards>
 
-`devcoach install --gemini` or `--codex` adds [Gemini CLI](./gemini-cli.md) or [Codex CLI](./codex.md)
-*(beta)*. Another agent? See [what each agent gets](./index.md), and
-[Other MCP agents](./other-agents.md) for Cursor, Windsurf and the rest.
+Claude Code and Claude Desktop do not need the command: the [plugin](./claude-code-plugin.md) and the
+[extension](./claude-desktop.md) work without it. [Which one is for you?](./index.md)
 
 ## You need
 
-- **Node.js 24 or newer** with npm (`node --version`). devcoach uses Node's built-in SQLite; Node 20
-  and 22 cannot run it.
-- **macOS, Linux or Windows.** On Windows, prefer a global install or the
-  [Windows installer](./windows.md): through npx, Claude Code's hooks need Git Bash.
-- **Claude Code, Claude Desktop, or both** on this computer.
+- **Node.js 24 or newer**, with npm (`node --version`). Node 20 and 22 cannot run devcoach.
+- **macOS, Linux or Windows.**
 
 ## Install
-
-```bash
-npx -y devcoach install
-```
-
-Or install devcoach globally first, for the `devcoach` command and starts that skip npm:
 
 ```bash
 npm install -g devcoach
 devcoach install
 ```
 
-Then restart Claude Desktop and start a new Claude Code session: both load devcoach when they start.
+The second line connects Claude Code and Claude Desktop. Then restart Claude Desktop and start a new
+Claude Code session: both load devcoach when they start.
 
-Using Claude Code? The [plugin](./claude-code-plugin.md) can do the coaching while a global install
-only adds the `devcoach` command: then skip `devcoach install` ([why](./claude-code-plugin.md#install)).
-Claude Desktop is then not connected either: `devcoach install --claude-desktop` afterwards.
+For another agent, name it: `devcoach install --gemini`, `devcoach install --codex`. Only the agents you
+name are connected. `devcoach install` sees the Claude Code [plugin](./claude-code-plugin.md) and leaves
+Claude Code alone.
 
-<details id="through-npx-or-installed-globally">
-<summary>Through npx or installed globally?</summary>
+## Run one command without installing {/* #npx */}
 
-| | Through npx | Installed globally |
-|---|---|---|
-| Agents run | `npx -y devcoach mcp` | devcoach's full path (see [below](#check-it-worked)) |
-| Each start | asks the npm registry first | runs devcoach directly |
-| Offline | slow: over a minute of npm retries in our test | works |
-| Command | no `devcoach`: type `npx -y devcoach …` | `devcoach` |
-| Update | refresh the skill ([how](#update)) | `npm install -g devcoach`, then `devcoach install` |
+<Link id="through-npx-or-installed-globally" style={{ display: "block", scrollMarginTop: "calc(var(--ifm-navbar-height) + 0.5rem)" }} />
 
-The full path means an agent with a shorter PATH than your shell (Claude Desktop) still finds devcoach.
-On Windows a global install registers `node.exe` and devcoach's script instead.
+With the plugin or the extension you can still run a devcoach command now and then. Put `npx -y` in front:
 
-</details>
+```bash
+npx -y devcoach doctor
+npx -y devcoach backup
+```
+
+Don't use `npx -y devcoach install`: your agents then ask npm at every start, and without a network no
+lesson comes. Did that already? [Move to npm or to the plugin](./upgrade.md#npx). Cursor, Windsurf and
+the rest do start devcoach through npx: [Other MCP agents](./other-agents.md).
 
 ## Check it worked
 
-Run `devcoach doctor` (through npx: `npx -y devcoach doctor`). It checks each part of the wiring:
-
-<Tabs groupId="npx-or-global">
-<TabItem value="npx" label="Through npx" default>
-
-<Terminal
-  command="npx -y devcoach doctor"
-  output={cli.doctorNpx}
-  caption="Right after npx -y devcoach install, in a test home (home shown as ~), Node from nvm. Every line is a check; a ✗ line says what to run."
-/>
-
-</TabItem>
-<TabItem value="global" label="Installed globally">
+Run `devcoach doctor`:
 
 <Terminal
   command="devcoach doctor"
   output={cli.doctorGlobal}
-  caption="Right after npm install -g devcoach and devcoach install, Node from nvm, same kind of test home. Every line is a check; a ✗ line says what to run."
+  caption="Right after the install, in a test home (home shown as ~), with Node from nvm."
 />
 
-</TabItem>
-</Tabs>
-
-What to look for: a ✓ on the two hooks, the skill and the server. Through npx, the yellow **runs via
-npx** lines are the trade-off [above](#through-npx-or-installed-globally), not errors. Installed
-globally, **bound to Node** appears only with a Node version manager ([below](#node-version-managers)).
-**no database yet** is normal before your first lesson.
+Look for a ✓ on the two hooks, the server and the skill. **bound to Node** shows only with a Node
+version manager ([what it means](#node-version-managers)), and **no database yet** is normal before your
+first lesson. A ✗ line says what to run.
 
 ## First run
 
@@ -115,181 +87,109 @@ After your first task devcoach offers to set up your profile and asks how: **Aut
 (recommended), **Automatic (Deep)**, **Guided** or **Import backup**. In Claude Desktop, say *set up
 devcoach* once, then ask for a lesson when you want one (*teach me something from what we just did*).
 
-From then on, when your agent finishes a task and a lesson is due, devcoach teaches one short lesson
-on something that task touched. The pace is yours to set:
-[Coaching in your agent](../usage/coaching.md).
-
-**You're set.** The rest of this page is for later:
-[what the install changed](#what-it-set-up), [updating](#update), [removing](#remove),
-[fixes](#if-it-doesnt-work), [Node version managers](#node-version-managers) and
-[wiring it by hand](#wire-it-by-hand).
+**You're set.** How a lesson looks and how to change the pace:
+[Coaching in your agent](../usage/coaching.md). The rest of this page is for later.
 
 ## What it set up
-
-`devcoach install` writes these files:
 
 <FileTree
   root="~/"
   items={[
     { name: ".claude.json", note: <>Claude Code's server entry <code>devcoach</code>, for all your projects</> },
     { name: ".claude/", children: [
-      { name: "settings.json", note: <>the two hooks: <code>npx -y devcoach stop-hook</code> and <code>prompt-hook</code></> },
-      { name: "skills/devcoach/", note: <>the devcoach skill: <code>SKILL.md</code>, five <code>references/</code>, a version stamp</> },
+      { name: "settings.json", note: <>the two hooks: <code>…/devcoach stop-hook</code> and <code>prompt-hook</code></> },
+      { name: "skills/devcoach/", note: "the devcoach skill's files" },
     ] },
     { name: "Library/Application Support/Claude/", children: [
       { name: "claude_desktop_config.json", note: <>Claude Desktop's server entry (Linux: <code>~/.config/Claude/</code>; Windows: <code>%APPDATA%\Claude\</code>)</> },
     ] },
-    { name: ".npm/_npx/", note: "npx's own copy of devcoach: temporary, npm manages it" },
     { name: ".devcoach/", note: "your lessons, profile, notebook and courses, created when devcoach first runs" },
   ]}
-  caption="What npx -y devcoach install writes. devcoach uninstall removes all of it except ~/.devcoach/ (and npx's copy)."
+  caption="What devcoach install writes. devcoach uninstall removes all of it except ~/.devcoach/."
 />
+
+Your agents start devcoach by its full path, so they find it even when their PATH is shorter than your
+shell's. On Windows they start `node.exe` with devcoach's script.
 
 ## Update
 
-<Tabs groupId="npx-or-global">
-<TabItem value="npx" label="Through npx" default>
-
-npx fetches each new release by itself. Refresh the devcoach skill after a release (skip this with the
-plugin):
-
-```bash
-npx -y devcoach install
-```
-
-</TabItem>
-<TabItem value="global" label="Installed globally">
-
 ```bash
 npm install -g devcoach
-# refresh the devcoach skill (skip this with the plugin)
 devcoach install
 ```
 
-</TabItem>
-</Tabs>
-
-The devcoach skill is a copy: `install` compares it with the new version file by file, says what
-differs and offers to update it (Enter is yes; without a terminal it updates, no `--force` needed),
-and repairs the hooks too if a release changes them. An update leaves exactly the new version's files.
-`devcoach stats` and `devcoach doctor` say when the copy is out of date.
-
-**From npx to a global install**, run `npm install -g devcoach`, then `devcoach install --force`: without
-that flag your agents keep starting `npx -y devcoach mcp`, and only the hooks move.
+Your agents run the new version at their next start. The second line updates their copy of the devcoach
+skill: it says what differs and asks first (Enter is yes). For Gemini CLI and Codex CLI, add their flag.
 
 <details>
 <summary>Want the unreleased version?</summary>
 
-Every change merged into the `develop` branch is published to npm under the `next` tag, documented at
-[ultimaphoenix.github.io/dev-coach/next](https://ultimaphoenix.github.io/dev-coach/next/). `latest`
-stays the last release. `npx -y devcoach@next` runs it from a terminal. For your agents, install it
-globally:
+Every change merged into the `develop` branch is published to npm under the `next` tag, and documented
+at [ultimaphoenix.github.io/dev-coach/next](https://ultimaphoenix.github.io/dev-coach/next/):
 
 ```bash
 npm install -g devcoach@next
-devcoach install --force
+devcoach install
 ```
 
-`npx -y devcoach@next install` is not enough: it registers `npx -y devcoach mcp`, which starts the
-release.
+`npm install -g devcoach@latest` goes back to the release. If the unreleased version upgraded your
+database in between, the release can only read it ([why](../reference/data.md#two-versions)).
 
 </details>
 
 ## Remove
 
-<Tabs groupId="npx-or-global">
-<TabItem value="npx" label="Through npx" default>
+Take devcoach out of your agents first, because `npm uninstall` cannot:
 
 ```bash
-# remove the server, hooks and skill from Claude Code and Claude Desktop
-npx -y devcoach uninstall
-```
-
-</TabItem>
-<TabItem value="global" label="Installed globally">
-
-```bash
-# remove the server, hooks and skill from Claude Code and Claude Desktop
-devcoach uninstall
+devcoach uninstall        # add --all for Gemini CLI and Codex CLI
 npm uninstall -g devcoach
 ```
 
-</TabItem>
-</Tabs>
-
-Then restart Claude Desktop to drop the server. Your lessons, profile, notebook and courses stay in `~/.devcoach/`. Two options of `devcoach uninstall`:
-
-- `--data` deletes them too, after asking. Back up first with `devcoach backup` if you might come back.
-- `--all` also removes devcoach from Gemini CLI and Codex CLI.
+Then restart Claude Desktop. Your lessons, profile, notebook and courses stay in `~/.devcoach/`. To
+delete them too, use `devcoach uninstall --data`: it asks first. Back up with `devcoach backup` if you
+might come back.
 
 ## If it doesn't work
 
-**`devcoach <version> needs Node 24 or newer`.** The `node` on your PATH is older. Make Node 24 or newer
-the default, then restart your agent. The hooks stay silent on an older Node, so if lessons never
-come, check `node --version` in a new terminal.
+| What you see | What to do |
+|---|---|
+| `devcoach <version> needs Node 24 or newer` | The `node` on your PATH is older. Make 24 or newer the default, then restart your agent |
+| `devcoach: command not found` after you changed Node version | [Node version managers](#node-version-managers) |
+| No lesson ever comes | On an older Node the hooks stay silent: check `node --version` in a new terminal, then run `devcoach doctor` |
+| A ✗ line in `devcoach doctor` | Run the command it names |
 
-**Lessons stop when you are offline.** Through npx each hook waits out npm's network retries. Install
-devcoach globally.
-
-**`devcoach: command not found` after you changed Node versions.** See
-[Node version managers](#node-version-managers).
-
-**`devcoach doctor` shows a ✗.** Run the command it names. Anything else:
-[Troubleshooting](../troubleshooting.md).
+Anything else: [Troubleshooting](../troubleshooting.md).
 
 ## Node version managers {/* #node-version-managers */}
 
-With nvm, nvm-windows, fnm, asdf or mise, each Node version keeps its own global packages: `npm install -g`
-puts devcoach inside the current version's directory (`~/.nvm/versions/node/v24.22.3/…` with nvm).
-
-- **Another Node version** has no devcoach: `devcoach: command not found`.
-- **Your agents** start the path `devcoach install` wrote, so they keep working while that version
-  exists. `install` and `doctor` name it: **bound to Node**.
-- **Remove that version** and they cannot start devcoach: `doctor` reports `… is not found`, and the
-  hooks fail with `/bin/sh: 1: …/bin/devcoach: not found`.
-
-To move to another version for good, run under that version:
+With nvm, nvm-windows, fnm, asdf or mise, each Node version has its own global packages. devcoach is
+**bound to** the version you installed it on: switch, and your terminal does not find `devcoach`; remove that
+version, and your agents cannot start it. To move to another version, run this on the new one:
 
 ```bash
 npm install -g devcoach
-# point your agents at the new copy
 devcoach install --force
 ```
 
-Through npx none of this applies: npx runs devcoach on whichever Node is current.
-
 ## Wire it by hand
 
-To keep your config files under your own control, write the entries `devcoach install` writes
-through npx yourself.
+To write your config files yourself instead of running `devcoach install`:
 
 <details>
 <summary>What to write, and where</summary>
 
-**The server**, for all your projects (user scope, like the hooks below; without `--scope user`
-Claude Code registers it for the current project only):
+Use devcoach's full path, which `command -v devcoach` prints. On Windows, copy the form shown in
+[How Claude Code is wired on Windows](./windows.md#how-claude-code-is-wired-on-windows).
+
+**The server**, for all your projects:
 
 ```bash
-claude mcp add --scope user devcoach npx -- -y devcoach mcp
+claude mcp add --scope user devcoach "$(command -v devcoach)" -- mcp
 ```
 
-Or add it to `~/.claude.json` yourself:
-
-```json
-{
-  "mcpServers": {
-    "devcoach": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "devcoach", "mcp"]
-    }
-  }
-}
-```
-
-**The hooks**, in `~/.claude/settings.json` (skip them with the [plugin](./claude-code-plugin.md): it
-already provides them). `stop-hook` decides after each turn whether a lesson is due; `prompt-hook`
-primes the model up front when one is:
+**The hooks**, in `~/.claude/settings.json`. `stop-hook` decides after each turn whether a lesson is
+due; `prompt-hook` tells your agent in advance when one is:
 
 ```json
 {
@@ -299,7 +199,7 @@ primes the model up front when one is:
         "hooks": [
           {
             "type": "command",
-            "command": "npx -y devcoach stop-hook",
+            "command": "/full/path/to/devcoach stop-hook",
             "timeout": 60
           }
         ]
@@ -310,7 +210,7 @@ primes the model up front when one is:
         "hooks": [
           {
             "type": "command",
-            "command": "npx -y devcoach prompt-hook",
+            "command": "/full/path/to/devcoach prompt-hook",
             "timeout": 30
           }
         ]
@@ -320,12 +220,8 @@ primes the model up front when one is:
 }
 ```
 
-**No skill.** The manual route has no devcoach skill, so the Stop hook falls back to its short
-built-in instruction. `devcoach install` is what writes `~/.claude/skills/devcoach/`.
-
-With a global install, use devcoach's full path in place of `npx -y devcoach` (no npx cache or network
-needed at hook time). `devcoach install` picks the best command automatically, and repairs older
-two-entry layouts. Run `devcoach doctor` to check the wiring.
+**No skill.** Only `devcoach install` writes `~/.claude/skills/devcoach/`. Without it the stop hook
+falls back to a short instruction of its own. Run `devcoach doctor` to check your entries.
 
 </details>
 
