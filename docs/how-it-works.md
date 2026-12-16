@@ -164,7 +164,8 @@ Two lines can come before check 1: `hook-forced continuation`, for the extra tur
 the stop hook starts (never counted), and one starting `error: SchemaTooNewError:`, when a newer
 devcoach has upgraded your database (the hooks then stay silent).
 
-`devcoach doctor` shows the count and the limits for your next reply under **Verdict**.
+`devcoach doctor` says under **Verdict** which of these would stop your next reply: cues turned off, a
+course they wait for, the count or a limit.
 
 </details>
 

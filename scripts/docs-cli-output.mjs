@@ -263,7 +263,6 @@ const KIT = [
   ["courses", ["courses"]],
   ["course", ["course", COURSE_ID]],
   ["settings", ["settings"]],
-  ["shareLast", ["share", "--last"]],
   ["backup", ["backup", "devcoach-backup.zip"]],
   ["installGemini", ["install", "--gemini"]],
   ["installCodex", ["install", "--codex"]],
@@ -287,8 +286,6 @@ function kit(shared) {
     const run = runner(at, [nodeBin, localBin]);
     const output = {};
     for (const [key, args] of KIT) {
-      // A share name for the share capture, as the screenshots use (the fixture keeps it empty).
-      if (key === "shareLast") run("devcoach", ["set", "share_name", "Alex"]);
       const real = args.map((a) => (a.startsWith("~/") ? join(home, a.slice(2)) : a));
       output[key] = run("devcoach", real, `devcoach ${args.join(" ")}`);
     }
@@ -315,27 +312,6 @@ function npmGlobalScene(shared) {
     const run = runner(at, [nodeBin, linkClaude(home)]);
     run("devcoach", ["install"]);
     return { doctorGlobal: run("devcoach", ["doctor"]) };
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
-}
-
-/** `npx -y devcoach`: nothing installed, npx keeps the package in its own cache. */
-function npxScene(shared) {
-  const at = newHome();
-  const { home } = at;
-  try {
-    const nodeBin = nvmNode(home, { npm: true });
-    const run = runner(at, [nodeBin, linkClaude(home)]);
-    // The tarball stands for the package on npm: npx unpacks it under ~/.npm/_npx all the same.
-    const npx = (command) =>
-      run(
-        "npx",
-        ["-y", "--package", shared.tarball, "devcoach", command],
-        `npx -y devcoach ${command}`,
-      );
-    npx("install");
-    return { doctorNpx: npx("doctor") };
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -462,7 +438,6 @@ function geminiExtensionScene() {
 
 const SCENES = [
   ["npm install -g", npmGlobalScene],
-  ["npx", npxScene],
   ["Homebrew", homebrewScene],
   ["Gemini CLI", (shared) => betaAgentScene(shared, "gemini")],
   ["Codex CLI", (shared) => betaAgentScene(shared, "codex", addCodexServer)],

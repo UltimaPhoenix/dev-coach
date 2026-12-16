@@ -1,6 +1,6 @@
 ---
 title: Windows
-sidebar_label: Windows
+sidebar_label: Windows (beta)
 description: Get the devcoach command on Windows with one PowerShell line or with Scoop. Both bring Node.js; devcoach install connects Claude Code and Claude Desktop.
 keywords: [devcoach windows, install devcoach powershell, scoop devcoach, claude code windows, claude code hooks windows]
 ---

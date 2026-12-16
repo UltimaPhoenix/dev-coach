@@ -203,7 +203,8 @@ ask for it as the turn starts.
 ## No lesson appears {/* #no-lessons */}
 
 Most replies end without a lesson, on purpose. By default one can come about every 10 replies in a chat,
-at most 2 a day and at least 4 hours apart. When a task ends, the hooks run nine checks in this order and
+at most 2 a day and at least 4 hours apart. When a task ends, the hooks run the seven checks of
+[How it works](./how-it-works.md#why-no-lesson-this-time), once the first two lines here are right, and
 stop at the first one that fails:
 
 <div className="row">
@@ -212,8 +213,8 @@ stop at the first one that fails:
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 10, "rankSpacing": 14, "padding": 6}}}%%
 flowchart TD
-    T(["Task ends"]) --> W("1–2 · Wired") --> S("3 · Set up") --> F("4–6 · Free")
-    F --> N("7 · Your turn") --> A("8–9 · Allowed") --> L(["Lesson"]):::primary
+    T(["Task ends"]) --> W("First · Wired") --> S("1 · Set up") --> F("2–4 · Free")
+    F --> N("5 · Your turn") --> A("6–7 · Allowed") --> L(["Lesson"]):::primary
 ```
 
 </div>
@@ -221,21 +222,21 @@ flowchart TD
 
 | Check | Where it stops: what you see → what to do |
 |---|---|
-| 1 · Hooks wired | doctor: `✗ no devcoach hooks` → run `devcoach install` |
-| 2 · Database not from a newer devcoach | `error: SchemaTooNewError` → [update this install](#database-newer) |
-| 3 · Profile set up | `onboarding cue` → answer the setup question |
-| 4 · Not in plan mode | `plan mode` → leave plan mode |
-| 5 · Lesson cues on | `lesson cues are off` → `devcoach set nudge on` |
-| 6 · Cues not set to wait for a course | `course in progress` → finish or abandon the course, or `devcoach set nudge_in_course continue` |
-| 7 · 10th counted reply (3rd after an unanswered cue) | `paced (4/10)` → keep working, or lower `nudge_every` |
-| 8 · Under 2 lessons in 24 hours | `rate limited: Daily limit reached` → wait, or raise `max_per_day` |
-| 9 · 4 hours since the last one | `rate limited: Too soon` → wait, or lower `min_gap_minutes` |
+| First · Hooks wired | doctor: `✗ no devcoach hooks` → run `devcoach install` |
+| First · Database not from a newer devcoach | `error: SchemaTooNewError` → [update this install](#database-newer) |
+| 1 · Profile set up | `onboarding cue` → answer the setup question |
+| 2 · Not in plan mode | `plan mode` → leave plan mode |
+| 3 · Lesson cues on | `lesson cues are off` → `devcoach set nudge on` |
+| 4 · Cues not set to wait for a course | `course in progress` → finish or abandon the course, or `devcoach set nudge_in_course continue` |
+| 5 · 10th counted reply (3rd after an unanswered cue) | `paced (4/10)` → keep working, or lower `nudge_every` |
+| 6 · Under 2 lessons in 24 hours | `rate limited: Daily limit reached` → wait, or raise `max_per_day` |
+| 7 · 4 hours since the last one | `rate limited: Too soon` → wait, or lower `min_gap_minutes` |
 | All passed | `cue (10/10)` → a lesson, or nothing when the task had nothing to teach |
 
 </div>
 </div>
 
-`devcoach doctor` shows check 1 and ends with the answer for your next reply. The other messages are in the
+`devcoach doctor` shows the hooks and ends with the answer for your next reply. The other messages are in the
 [hook log](#hook-trace). What each check is for: [How it works](./how-it-works.md). To change the pace:
 [How often lessons come](./usage/coaching.md#staying-unobtrusive).
 
