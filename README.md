@@ -42,7 +42,7 @@ One way for each agent. Find yours:
 | You use | Do this | Lessons come |
 |---|---|---|
 | **[Claude Code](https://ultimaphoenix.github.io/dev-coach/install/claude-code-plugin)** | The plugin: the two lines above | By themselves |
-| **[Claude Desktop](https://ultimaphoenix.github.io/dev-coach/install/claude-desktop)** *(beta)* | The extension: download `devcoach-<version>.mcpb` from the [latest release](https://github.com/UltimaPhoenix/dev-coach/releases/latest) and double-click it | When you ask |
+| **[Claude Desktop](https://ultimaphoenix.github.io/dev-coach/install/claude-desktop)** | The extension *(beta)*: download `devcoach-<version>.mcpb` from the [latest release](https://github.com/UltimaPhoenix/dev-coach/releases/latest) and double-click it | When you ask |
 | **[Gemini CLI](https://ultimaphoenix.github.io/dev-coach/install/gemini-cli)** *(beta)* | Get the `devcoach` command (below), then run `devcoach install --gemini` | By themselves |
 | **[Codex CLI](https://ultimaphoenix.github.io/dev-coach/install/codex)** *(beta)* | Get the `devcoach` command (below), run `devcoach install --codex`, then trust its hooks in Codex | By themselves |
 | **[Cursor, Windsurf, Cline, Continue, Zed](https://ultimaphoenix.github.io/dev-coach/install/other-agents)** | Add one entry to the agent's MCP settings: it runs `npx -y devcoach mcp` | When you ask |
@@ -53,7 +53,8 @@ Agents on one computer share the same profile and lessons.
 
 ### The `devcoach` command
 
-Gemini CLI and Codex CLI need it. Claude Code and Claude Desktop do not.
+Gemini CLI and Codex CLI need it (Gemini's [extension](https://ultimaphoenix.github.io/dev-coach/install/gemini-cli#or-the-gemini-extension) does
+without). Claude Code and Claude Desktop do not.
 
 **macOS, Linux**: [Homebrew](https://ultimaphoenix.github.io/dev-coach/install/homebrew), which brings Node.js:
 
@@ -80,7 +81,7 @@ Already have an older devcoach? → [Upgrade an older install](https://ultimapho
    more. → [Onboarding](https://ultimaphoenix.github.io/dev-coach/usage/coaching#onboarding)
 2. **A lesson when one is due.** The pace is yours to set. By default devcoach looks for a lesson
    about every 10 interactions in a chat session and teaches at most 2 a day, at least 4 hours apart,
-   never in plan mode. → [Configuration](https://ultimaphoenix.github.io/dev-coach/reference/configuration)
+   never while Claude Code or Codex CLI is in plan mode. → [Configuration](https://ultimaphoenix.github.io/dev-coach/reference/configuration)
 3. **One key to answer.** `y` knew it (on a lesson above your level, that topic goes up a point) ·
    `u` understood (no change) · `n` couldn't follow (the lesson becomes the seed of a step-by-step
    [course](https://ultimaphoenix.github.io/dev-coach/usage/courses), which the coach offers once).
@@ -103,8 +104,8 @@ link or a file.
 
 **Local by design.** Your coaching data lives in `~/.devcoach/`: a SQLite database, your coaching
 notebook and your course files. No account, no telemetry, no update check. It leaves your machine
-only when you share a lesson or publish a course; as in any session, what your agent reads from
-devcoach becomes part of its conversation with its model.
+only when you share a lesson, publish a course, or ask Claude inside your own devcoach app; as in any
+session, what your agent reads from devcoach becomes part of its conversation with its model.
 → [Privacy & security](https://ultimaphoenix.github.io/dev-coach/reference/privacy)
 
 ## Documentation

@@ -117,8 +117,8 @@ question, a chat), declines with `skip_lesson`, and you see nothing. Either answ
 count. If your agent does neither, devcoach asks again after 3 more replies instead of 10.
 
 In Claude Code the line *"🎓 devcoach: checking whether a lesson is due…"* shows that the stop hook
-has asked. Claude Code older than 2.1.163 does not pass that request on: there, a lesson comes only
-through the prompt hook ([Troubleshooting](./troubleshooting.md#stop-hook-error)).
+has asked. Claude Code older than 2.1.163 does not pass that request on: there, say *set up
+devcoach* yourself, and a lesson comes only through the prompt hook ([Troubleshooting](./troubleshooting.md#stop-hook-error)).
 
 ## Why no lesson this time?
 

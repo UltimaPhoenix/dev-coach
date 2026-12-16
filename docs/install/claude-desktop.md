@@ -35,7 +35,7 @@ lessons.
 
 ## You need
 
-**Claude Desktop on macOS or Windows**, and nothing else: the extension runs on the Node.js inside
+**Claude Desktop**, and nothing else: the extension runs on the Node.js inside
 Claude Desktop ([if that one is too old](#installed-as-the-extension)).
 
 ## Install
@@ -141,8 +141,6 @@ Claude Code and Claude Desktop. It skips Claude Desktop when it finds the extens
   output={doctorDesktop}
   caption="devcoach installed with npm under nvm, in a test home (home shown as ~), the other sections cut (…)."
 />
-
-If you do not use Claude Code, ignore the ✗ lines about it.
 
 ## What it set up
 

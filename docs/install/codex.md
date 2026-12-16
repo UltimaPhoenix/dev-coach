@@ -73,8 +73,7 @@ needs. Rather not edit that file? [devcoach with no MCP server](./no-server.md) 
   caption="After the install, on a computer with Codex CLI and no Claude Code. The → line about trust always shows: doctor cannot see whether you trusted the hooks."
 />
 
-Look for four ✓: the two hooks, the server and the skill. If you don't use Claude Code, ignore its
-lines, the red ✗ included.
+Look for four ✓: the two hooks, the server and the skill.
 
 In a Codex session, `/mcp` lists devcoach's tools, `/hooks` the two hooks and whether they need review, and
 `/skills` the devcoach skill.

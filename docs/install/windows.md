@@ -41,6 +41,8 @@ untested on Windows.
 - **No administrator rights, Git for Windows or Node.js.** The line installs a private Node, Scoop its
   `nodejs-lts`. The line runs in memory, so no execution policy applies.
 - **The network:** github.com for devcoach, nodejs.org for Node.js.
+- **With Claude Code: version 2.1.163 or newer** (`claude --version`). On an older one devcoach cannot ask
+  for your profile: say *set up devcoach* yourself.
 
 ## Install
 

@@ -161,7 +161,9 @@ Answer the question under the card. A bare `y`, `u` or `n` is enough:
   <Card label="n · no" title="❌ couldn't follow">Too much for this session. Nothing changes, and the coach offers once to turn the lesson into a step-by-step [course](./courses.md).</Card>
 </Cards>
 
-**Anything else, or no reply:** nothing is recorded, and you carry on.
+**Anything else, or no reply:** nothing is recorded, and you carry on. In the chat, a ✅ on a topic already
+at the lesson's level is not recorded either. The dashboard and the terminal record every answer, and there
+✅ always adds the point.
 
 **Every ten lessons** the coach looks at the last ten and may move a topic one point: up when its
 answers were all ✅ or 💡, down when it had two or more lessons and a ❌. It may also add a topic that

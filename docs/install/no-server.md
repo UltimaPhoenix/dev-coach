@@ -31,7 +31,7 @@ setup is not tested there yet.
 <Tabs groupId="no-server-route">
 <TabItem value="plugin" label="Claude Code, plugin" default>
 
-You need Node.js 24 or newer on the PATH Claude Code is started with.
+You need Node.js 24 or newer on the PATH Claude Code is started with, and Claude Code 2.1.163 or newer.
 
 ```text title="Type in Claude Code"
 /plugin marketplace add UltimaPhoenix/claude-plugins-marketplace
@@ -40,15 +40,18 @@ You need Node.js 24 or newer on the PATH Claude Code is started with.
 
 Choose **Install for you (user scope)**, then type **`/devcoach-cli:setup`**. It asks about
 [one permission](#permission), then sets up your profile. The other commands are `/devcoach-cli:doctor`,
-`:ui`, `:share`, `:import`, `:course` and `:app`.
+`:ui`, `:share`, `:import`, `:course` and `:app` (the app itself [needs the server](#limits) in Claude Desktop).
+
+This plugin does not give you a `devcoach` command in your terminal.
 
 Is the `devcoach` plugin installed? [Uninstall it first](#switch).
 
 </TabItem>
 <TabItem value="command" label="With the devcoach command">
 
-You need the `devcoach` command, from [Homebrew](./homebrew.md) or [npm](./npx.md). `npx` is not enough:
-your agent must find `devcoach` in its shell.
+You need the `devcoach` command, from [Homebrew](./homebrew.md#install) or [npm](./npx.md#install). Run only
+the first line there: the second, `devcoach install`, adds an MCP server. `npx` is not enough: your agent must
+find `devcoach` in its shell.
 
 ```bash
 devcoach install --transport cli            # Claude Code
@@ -111,7 +114,8 @@ Claude Code. They share your lessons.
 Each agent has one setup at a time. Your lessons stay as they are.
 
 - **From the server to this one:** run the command of [Install](#install) again. It also removes the
-  server an earlier `devcoach install` added.
+  server an earlier `devcoach install` added to that agent. The one in Claude Desktop stays: to take it out,
+  run `devcoach uninstall --claude-desktop`.
 - **Back to the server:** `devcoach install --claude-code --transport mcp`. It also removes the permission
   rule. For Gemini CLI or Codex CLI, use `--gemini` or `--codex`, and both together if you have both.
 - **With the plugins:** uninstall one, then install the other. With both on, every turn counts twice.

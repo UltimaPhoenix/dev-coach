@@ -80,7 +80,7 @@ The rest depends on the agent:
 
 | Agent | Lessons | The lesson card | Coaching rules | Courses | Your own app *(experimental)* |
 |---|---|---|---|---|---|
-| **Claude Code** · plugin *(recommended)* | <Yes>Automatic</Yes> | <Yes>Drawn in teal</Yes> | <Yes>In the plugin</Yes> | <Yes>Yes</Yes> | <Partly>You build it here<Ref n={3} to="app" /></Partly> |
+| **Claude Code** · plugin *(recommended)* | <Yes>Automatic</Yes> | <Yes>Drawn in teal (Claude Code 2.1.287 or newer)</Yes> | <Yes>In the plugin</Yes> | <Yes>Yes</Yes> | <Partly>You build it here<Ref n={3} to="app" /></Partly> |
 | **Claude Code** · `devcoach install` | <Yes>Automatic</Yes> | <Partly>Plain quote</Partly> | <Partly>A copy<Ref n={1} to="copy" /></Partly> | <Yes>Yes</Yes> | <Partly>You build it here<Ref n={3} to="app" /></Partly> |
 | **Claude Desktop** | <No>When you ask</No> | <Yes>devcoach's own card</Yes> | <Partly>A tool or a prompt<Ref n={2} to="rules" /></Partly> | <Partly>Read them in the dashboard</Partly> | <Yes>Runs here<Ref n={3} to="app" /></Yes> |
 | **Gemini CLI** *(beta)* | <Yes>Automatic</Yes> | <Partly>Plain quote</Partly> | <Partly>A copy<Ref n={1} to="copy" />, or in the extension; Gemini asks you to allow it</Partly> | <Yes>Yes</Yes> | <No>No</No> |

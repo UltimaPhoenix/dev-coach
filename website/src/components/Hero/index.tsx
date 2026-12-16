@@ -38,8 +38,9 @@ function InstallTabs(): ReactNode {
             {"/plugin marketplace add UltimaPhoenix/claude-plugins-marketplace\n/plugin install devcoach@ultimaphoenix"}
           </CodeBlock>
           <p className={styles.hint}>
-            Type both lines in Claude Code, then choose <strong>Install for you (user scope)</strong>. Needs
-            Node.js 24 or newer. <Link to="/install/claude-code-plugin">Plugin guide →</Link>
+            Type both lines in Claude Code and choose <strong>Install for you (user scope)</strong>, then type{" "}
+            <code>/devcoach:setup</code>. Needs Node.js 24 or newer.{" "}
+            <Link to="/install/claude-code-plugin">Plugin guide →</Link>
           </p>
         </TabItem>
         <TabItem value="desktop" label="Claude Desktop">
@@ -84,6 +85,7 @@ function InstallTabs(): ReactNode {
       <p className={styles.more}>
         Want the <code>devcoach</code> command in your terminal? <Link to="/install/homebrew">Homebrew</Link> ·{" "}
         <Link to="/install/windows">Windows</Link> · <Link to="/install/npx">npm</Link>.{" "}
+        <Link to="/install/upgrade">Have an older devcoach? →</Link>{" "}
         <Link to="/install#what-each-agent-gets">What each agent gets →</Link>
       </p>
     </>
@@ -163,8 +165,8 @@ export function Closing(): ReactNode {
         <h2 className={styles.closingTitle}>Private by design</h2>
         <p>
           Your coaching data stays on your computer, in <code>~/.devcoach</code>. No account, no telemetry, no
-          update check. It leaves only when you share a lesson or publish a course; your agent's model sees
-          what the agent reads, as in any session. Profile setup reads project metadata and short notes, not
+          update check. It leaves only when you share a lesson, publish a course, or ask Claude inside your own
+          devcoach app; your agent's model sees what the agent reads, as in any session. Profile setup reads project metadata and short notes, not
           your conversations, unless you choose Automatic (Deep).
         </p>
         <Link to="/reference/privacy">Privacy &amp; security →</Link>

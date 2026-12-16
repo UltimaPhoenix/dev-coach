@@ -22,8 +22,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   built from a page devcoach ships, tested against its own tools, and it is yours: ask your
   agent to change it. Before building, the coach says what is uploaded (the page's code, never
   your lessons) and waits for a yes. The app reads devcoach through the Claude desktop app,
-  keeps nothing itself, asks for no access to your files, and cannot deliver a lesson, change
-  the pacing or delete anything. Courses still open in the dashboard. Its icon is drawn for each
+  keeps nothing itself, asks for no access to your files, and cannot deliver a lesson or delete
+  anything. Courses still open in the dashboard. Its icon is drawn for each
   system: a teal tile in the Mac's Dock, the cap on its own on Windows.
 - **Seven new tools for your agent.** Ask in words for what only the command line could do: *back up
   devcoach to ~/devcoach-backup.zip*. `export_backup` never overwrites a file. `restore_backup`

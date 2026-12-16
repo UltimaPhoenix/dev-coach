@@ -29,6 +29,13 @@ devcoach itself and downloads nothing when it runs.
 
 ## Install
 
+:::warning[Did you run `devcoach install` on this computer?]
+
+Then Claude Code already has devcoach. Run `devcoach uninstall --claude-code` first, or every turn counts
+twice ([more](./upgrade.md#twice)). The `devcoach` command and Claude Desktop stay as they are.
+
+:::
+
 ```text title="Type in Claude Code"
 /plugin marketplace add UltimaPhoenix/claude-plugins-marketplace
 /plugin install devcoach@ultimaphoenix
@@ -186,7 +193,7 @@ Are MCP servers not allowed where you work? Use [devcoach with no MCP server](./
 ### Coaching never starts
 
 Run `/devcoach:doctor`: the report ends with a **Verdict**, whether the next turn would bring a lesson
-and why. The pace is quiet on purpose: by default one cue about every 10 interactions in a chat, at most
+and why. No Verdict, and *no database yet*? You have no profile: run `/devcoach:setup`. The pace is quiet on purpose: by default one cue about every 10 interactions in a chat, at most
 2 lessons a day, at least 4 hours apart. Each one is a [setting](../reference/configuration.md#settings).
 
 <Cards>

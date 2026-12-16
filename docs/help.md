@@ -18,7 +18,8 @@ is wrong, and why the next task would or would not bring a lesson.
 |---|---|
 | The Claude Code plugin | `/devcoach:doctor`, in Claude Code |
 | The `devcoach` command | `devcoach doctor`, in a terminal |
-| Neither | `npx -y devcoach doctor`, in a terminal, with Node.js 24 or newer |
+| Claude Desktop, Cursor or another agent | Ask in the chat: *check my devcoach setup*. No devcoach tools there? See [your agent's page](./install/index.md) |
+| None of these | `npx -y devcoach doctor`, in a terminal, with Node.js 24 or newer |
 
 [How to read what it prints →](./troubleshooting.md#doctor)
 
@@ -34,14 +35,14 @@ is wrong, and why the next task would or would not bring a lesson.
   <Card title="Node is too old" to="/troubleshooting#node-version-error">
     A message that devcoach needs Node 24 or newer.
   </Card>
-  <Card title="devcoach is there twice" to="/install/upgrade#twice">
-    The check says TWICE: an older install is still there beside the plugin.
+  <Card title="devcoach is there twice" to="/troubleshooting#hooks-twice">
+    The check says TWICE: two installs in one agent.
   </Card>
   <Card title="A newer devcoach upgraded the database" to="/troubleshooting#database-newer">
     Reading works; saving is refused.
   </Card>
   <Card title="Something else" to="/troubleshooting#symptoms">
-    Every message devcoach shows, and where its fix is.
+    The messages devcoach shows, and where each fix is.
   </Card>
 </Cards>
 

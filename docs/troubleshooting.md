@@ -43,7 +43,8 @@ with [`devcoach doctor`](#doctor).
 ## Reading `devcoach doctor` {/* #doctor */}
 
 `devcoach doctor` checks your whole setup, changes nothing, and ends with a **Verdict**: would the next
-reply bring a lesson, and why. With the Claude Code plugin, type **`/devcoach:doctor`**: it shows the
+reply bring a lesson, and why. Before your profile is set up there is no Verdict, only *no database yet*: say
+*set up devcoach*. With the Claude Code plugin, type **`/devcoach:doctor`**: it shows the
 same report. Without the `devcoach` command, run `npx -y devcoach doctor`.
 
 <Tabs>
@@ -85,7 +86,8 @@ same report. Without the `devcoach` command, run `npx -y devcoach doctor`.
 | **✗** | Broken: that part cannot work. The line says what to run |
 
 - **`bound to Node v24.22.3 (nvm)`**: devcoach lives inside that one Node version. After removing or
-  switching it, install devcoach again on the Node you use, then run `devcoach install --force`.
+  switching it, install devcoach again on the Node you use, then run `devcoach install --force`, adding
+  `--gemini` or `--codex` for those agents.
 - **Verdict** (the last lines): `→ the next eligible stop would NOT cue a lesson` with
   `· pacing: next stop would be 1/10` is normal between lessons.
 
@@ -128,7 +130,7 @@ depending on how you installed devcoach:
 
 | Installed with | After upgrading Node |
 |---|---|
-| `npm install -g` under nvm | Install devcoach again on Node 24, then run `devcoach install --force` |
+| `npm install -g` under nvm | Install devcoach again on Node 24, then run `devcoach install --force` (add `--gemini` or `--codex` for those agents) |
 | Homebrew, Scoop, the Windows installer | Not affected: they bring their own Node |
 | The Claude Desktop extension | It runs on Claude Desktop's built-in Node: update Claude Desktop |
 
@@ -162,7 +164,8 @@ after it: devcoach never ran. The log is `~/Library/Logs/Claude/mcp-server-devco
 
 1. Run **`devcoach doctor`**. Under each agent, a `✗` line says what fails: the command is not
    found, the Node behind it is missing or older than 24, or it runs another devcoach version.
-2. Run **`devcoach install --force`**: it registers the full path of the `devcoach` on your PATH.
+2. Run **`devcoach install --force`** with the flag of that agent (`--claude-code`, `--claude-desktop`,
+   `--gemini` or `--codex`): it registers the full path of the `devcoach` on your PATH.
 3. Restart the agent.
 
 Claude Desktop step by step, with its log: [When devcoach does not start](./install/claude-desktop.md#when-devcoach-does-not-start).
@@ -228,7 +231,7 @@ flowchart TD
 | 2 · Not in plan mode | `plan mode` → leave plan mode |
 | 3 · Lesson cues on | `lesson cues are off` → `devcoach set nudge on` |
 | 4 · Cues not set to wait for a course | `course in progress` → finish or abandon the course, or `devcoach set nudge_in_course continue` |
-| 5 · 10th counted reply (3rd after an unanswered cue) | `paced (4/10)` → keep working, or lower `nudge_every` |
+| 5 · 10th counted reply (3rd after an unanswered cue) | `paced (4/10)` → keep working, or lower `nudge_every`. Many short chats never reach 10: `devcoach set nudge_scope global` counts them together |
 | 6 · Under 2 lessons in 24 hours | `rate limited: Daily limit reached` → wait, or raise `max_per_day` |
 | 7 · 4 hours since the last one | `rate limited: Too soon` → wait, or lower `min_gap_minutes` |
 | All passed | `cue (10/10)` → a lesson, or nothing when the task had nothing to teach |
@@ -241,7 +244,7 @@ flowchart TD
 [How often lessons come](./usage/coaching.md#staying-unobtrusive).
 
 **In Codex CLI** the hooks run only after you [trust them](./install/codex.md#first-run). **Claude Desktop
-and other MCP agents** have no hooks: you [ask for a lesson](./install/index.md#what-each-agent-gets).
+and other MCP agents** have no hooks: you [ask for a lesson](./usage/coaching.md#your-first-lesson).
 
 ### Trace every hook run {/* #hook-trace */}
 
@@ -351,7 +354,8 @@ Homebrew, npm and Scoop cannot undo what devcoach wrote into your agents. The Wi
 uninstaller does, and so does `/plugin uninstall` for the plugin. The steps of each:
 [Homebrew](./install/homebrew.md#remove), [npm](./install/npx.md#remove),
 [Windows](./install/windows.md#uninstall), [plugin](./install/claude-code-plugin.md#remove),
-[Claude Desktop](./install/claude-desktop.md#remove).
+[Claude Desktop](./install/claude-desktop.md#remove), [Gemini CLI](./install/gemini-cli.md#remove),
+[Codex CLI](./install/codex.md#remove), [no MCP server](./install/no-server.md#remove).
 :::
 
 ## "Failed to install plugin devcoach@ultimaphoenix: … invalid manifest" {/* #invalid-manifest */}

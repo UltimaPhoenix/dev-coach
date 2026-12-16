@@ -34,7 +34,9 @@ Claude Code and Claude Desktop do not need the command: the [plugin](./claude-co
 ## You need
 
 - **macOS or Linux with [Homebrew](https://brew.sh).**
-- **Nothing else.** devcoach runs on Node.js 24 or newer, and Homebrew installs its own `node` for it.
+- **No Node.js of your own.** devcoach runs on Node.js 24 or newer, and Homebrew installs its own for it.
+- **With Claude Code: version 2.1.163 or newer** (`claude --version`). On an older one devcoach cannot ask
+  for your profile: say *set up devcoach* yourself.
 
 ## Install
 
@@ -130,8 +132,8 @@ brew uninstall devcoach
 ```
 
 Then restart Claude Desktop. Your lessons, profile, notebook and courses stay in `~/.devcoach/`. To
-delete them too, use `devcoach uninstall --data`: it asks first. Back up with `devcoach backup` if you
-might come back.
+delete them too, make the first line `devcoach uninstall --data`: it asks before deleting. Run
+`devcoach backup` before that if you might come back.
 
 ## If it doesn't work
 

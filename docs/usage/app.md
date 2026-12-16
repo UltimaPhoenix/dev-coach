@@ -31,7 +31,8 @@ complete place for your data, with every agent.
 
 - **devcoach in [Claude Desktop](../install/claude-desktop.md)**, however you set up Claude Code.
   Your own app works with the extension. It works with the entry that `devcoach install` writes, too.
-- **An agent that can publish an artifact** to your Claude account, to make the page.
+- **Claude, in a session that can publish an artifact** to your account, to make the page: Claude Code or
+  the Claude desktop app. One that cannot says so and sends you to the other.
 
 Claude Desktop lets a page reach devcoach on your computer only for the person who owns the page. That
 is why the app is made for you and not downloaded.
@@ -99,7 +100,7 @@ ask for something else, the coach says so.
 |---|---|
 | **It reads** | Your lessons, knowledge, courses, counts and settings. |
 | **It changes, on your click** | A star, your answer to a lesson, a new course. Claude Desktop may ask you to confirm. |
-| **It never does** | Deliver or log a lesson, change the pace, rewrite your profile, delete anything. |
+| **It never does** | Deliver or log a lesson, rewrite your profile, delete anything. As it comes it does not change the pace either; ask, and it can get a control for it. |
 | **It cannot reach** | Your files and your programs: it asks for no such permission. |
 
 What leaves your computer is on the [privacy page](../reference/privacy.md#your-own-app). The tools it

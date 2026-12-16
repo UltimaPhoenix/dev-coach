@@ -31,7 +31,7 @@ Your coaching data lives in `~/.devcoach/`: a SQLite database (`coaching.db`), t
     },
     {
       name: "learning-state.md",
-      note: "the coaching notebook. Your agent writes it at onboarding and updates it at notebook checkpoints. The dashboard's Settings page shows it, read-only; to change it, edit this file.",
+      note: "the coaching notebook. Your agent writes it at onboarding and updates it every ten lessons. The dashboard's Settings page shows it, read-only; to change it, edit this file.",
     },
     {
       name: "courses/",
@@ -51,7 +51,7 @@ Your coaching data lives in `~/.devcoach/`: a SQLite database (`coaching.db`), t
 
 devcoach has no account, no telemetry and no update check. It makes one kind of network request, and
 only when you ask: importing a lesson from a web address downloads that page. Your data leaves the
-machine only when you share a lesson or publish a course; as with anything in a session, what your agent
+machine only when you share a lesson, publish a course, or ask Claude inside your own app; as with anything in a session, what your agent
 reads from devcoach becomes part of its conversation with its model. Every guarantee, with its limits,
 is on [Privacy & security](privacy.md).
 
@@ -124,8 +124,8 @@ devcoach backup before-reset.zip   # optional
 rm -r ~/.devcoach
 ```
 
-Deleting only `coaching.db` would leave the notebook and the courses behind. Removing devcoach as well? `devcoach uninstall --data` takes it out of your agents and deletes
-`~/.devcoach` after asking.
+Deleting only `coaching.db` would leave the notebook and the courses behind. Removing devcoach as well? `devcoach uninstall --all --data` takes it out of
+every agent and deletes `~/.devcoach` after asking.
 
 ## Two devcoach versions, one database {/* #two-versions */}
 

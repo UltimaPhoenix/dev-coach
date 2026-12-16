@@ -46,7 +46,7 @@ devcoach ui --port 8080  # another port
 ```
 
 With the [Claude Code plugin](../install/claude-code-plugin.md), type `/devcoach:ui`, or
-`/devcoach:ui 8080` for another port. In any agent, say *open the devcoach dashboard*. No `devcoach`
+`/devcoach:ui 8080` for another port. In any agent, say *open the devcoach dashboard* (not tested yet with the Claude Desktop extension). No `devcoach`
 command? `npx -y devcoach ui` starts it too.
 
 - **Local only.** The dashboard listens on `127.0.0.1`, so no other computer can reach it.
@@ -222,7 +222,7 @@ From top to bottom:
 6. **Where it happened:** project, repo, branch, commit, folder. The repository and the commit open
    on GitHub, GitLab or Bitbucket; the folder and a local repository open in VS Code.
 7. **Feedback buttons,** gone once you answer. **✓ I knew this** raises your confidence in the topic by
-   one point, and **Clear** takes it back ([the three answers](./coaching.md#the-feedback-loop)).
+   one point, always, and **Clear** takes it back ([the three answers](./coaching.md#the-feedback-loop)).
 8. **ID,** for `devcoach lesson <id>` and the other commands that take one.
 
 ## Courses {/* #courses-courses */}

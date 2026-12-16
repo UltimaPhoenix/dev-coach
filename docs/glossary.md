@@ -72,12 +72,13 @@ and title, its text, and a senior tip when there is one, with one line under it 
 What you reply on the line under a lesson card. One letter is enough:
 
 - ✅ **knew it** (`y`): your confidence on the topic goes up one point, so its next lessons go
-  deeper. In the agent, the coach records it only while the topic is rated below the lesson's level.
+  deeper. In the chat this counts only while the topic is rated below the lesson's level; on the
+  dashboard and in the terminal it always does.
 - 💡 **understood** (`u`): nothing changes. The level was right.
 - ❌ **couldn't follow** (`n`): nothing changes for now. The lesson is kept as the seed of a
   step-by-step course, which the coach offers once.
 
-Later, at a notebook checkpoint, the coach looks at your last ten answers and may move a topic one
+Every ten lessons, the coach looks at your last ten answers and may move a topic one
 point up or down. [The feedback loop →](./usage/coaching.md#the-feedback-loop)
 
 ## Your profile {/* #your-profile */}
@@ -114,7 +115,7 @@ can say *set up devcoach*. [Onboarding →](./usage/coaching.md#onboarding)
 ### Coaching notebook {/* #notebook */}
 
 Your agent's notes on how you learn, kept in `~/.devcoach/learning-state.md`. It writes them at
-onboarding and updates them at notebook checkpoints. The file is yours to edit.
+onboarding and updates them every ten lessons. The file is yours to edit.
 [The coaching notebook →](./usage/coaching.md#the-coaching-notebook)
 
 ## When lessons come {/* #when-lessons-come */}
@@ -202,7 +203,8 @@ The folder your coaching data lives in: a SQLite database (`coaching.db`), the c
 
 ### `devcoach doctor` {/* #doctor */}
 
-The command that checks your whole setup and changes nothing. It ends with a Verdict: would the next
-turn bring a lesson, and why. With the Claude Code plugin, type `/devcoach:doctor`; with neither, run
-`npx -y devcoach doctor`.
+The command that checks your whole setup and changes nothing. Once you have a profile it ends with a
+Verdict: would the next turn bring a lesson, and why. With the Claude Code plugin, type
+`/devcoach:doctor`; in Claude Desktop or another agent, ask *check my devcoach setup*; with none of these,
+run `npx -y devcoach doctor`.
 [How to read what it prints →](./troubleshooting.md#doctor)

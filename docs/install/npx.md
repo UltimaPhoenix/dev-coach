@@ -37,6 +37,8 @@ Claude Code and Claude Desktop do not need the command: the [plugin](./claude-co
 
 - **Node.js 24 or newer**, with npm (`node --version`). Node 20 and 22 cannot run devcoach.
 - **macOS, Linux or Windows.**
+- **With Claude Code: version 2.1.163 or newer** (`claude --version`). On an older one devcoach cannot ask
+  for your profile: say *set up devcoach* yourself.
 
 ## Install
 
@@ -147,8 +149,8 @@ npm uninstall -g devcoach
 ```
 
 Then restart Claude Desktop. Your lessons, profile, notebook and courses stay in `~/.devcoach/`. To
-delete them too, use `devcoach uninstall --data`: it asks first. Back up with `devcoach backup` if you
-might come back.
+delete them too, make the first line `devcoach uninstall --data`: it asks before deleting. Run
+`devcoach backup` before that if you might come back.
 
 ## If it doesn't work
 
@@ -163,13 +165,13 @@ Anything else: [Troubleshooting](../troubleshooting.md).
 
 ## Node version managers {/* #node-version-managers */}
 
-With nvm, nvm-windows, fnm, asdf or mise, each Node version has its own global packages. devcoach is
+With nvm, nvm-windows, fnm, volta, asdf or mise, each Node version has its own global packages. devcoach is
 **bound to** the version you installed it on: switch, and your terminal does not find `devcoach`; remove that
 version, and your agents cannot start it. To move to another version, run this on the new one:
 
 ```bash
 npm install -g devcoach
-devcoach install --force
+devcoach install --force   # Claude Code and Claude Desktop; or --gemini, --codex
 ```
 
 ## Wire it by hand

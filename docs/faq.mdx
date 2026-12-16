@@ -78,7 +78,7 @@ export const faq = [
       {
         id: "does-devcoach-send-my-data-anywhere",
         q: "Does devcoach send my data anywhere?",
-        a: "Not on its own. There is no account, no telemetry and no update check. Its one network request is one you ask for: importing a lesson from a web address. Your data leaves your machine only when you share a lesson or publish a course. As with anything in a session, what your agent reads from devcoach becomes part of its conversation with its model.",
+        a: "Not on its own. There is no account, no telemetry and no update check. Its one network request is one you ask for: importing a lesson from a web address. Your data leaves your machine only when you share a lesson, publish a course, or ask Claude inside your own devcoach app. As with anything in a session, what your agent reads from devcoach becomes part of its conversation with its model.",
         more: { label: "Privacy & security", to: "/reference/privacy" },
       },
       {
@@ -126,8 +126,8 @@ export const faq = [
       {
         id: "how-do-i-pause-or-uninstall-it",
         q: "How do I pause or uninstall it?",
-        a: "To pause, turn lesson cues off: run `devcoach set nudge off`, or ask your agent. No lesson then comes on its own, and asking for one still works. `devcoach set nudge on` brings them back. The dashboard's Settings page does the same, with *Interactions between lessons* at 0. For fewer lessons instead, lower `max_per_day` or raise `nudge_every`. To remove the Claude Code plugin, run `/plugin uninstall devcoach@ultimaphoenix`. Otherwise run `devcoach uninstall` before you remove the program. Your data in `~/.devcoach/` stays. Adding `--data` to `devcoach uninstall` deletes it, and the command asks first. So run `devcoach backup` before that if you may want your data back.",
-        more: { label: "Choose your setup", to: "/install" },
+        a: "To pause, turn lesson cues off: run `devcoach set nudge off`, or ask your agent. No lesson then comes on its own, and asking for one still works. `devcoach set nudge on` brings them back. The dashboard's Settings page does the same, with *Interactions between lessons* at 0. For fewer lessons instead, lower `max_per_day` or raise `nudge_every`. To remove the Claude Code plugin, run `/plugin uninstall devcoach@ultimaphoenix`. With the `devcoach` command, run `devcoach uninstall --all` before you remove the program: it takes devcoach out of every agent. An extension is removed in its own app. Your data in `~/.devcoach/` stays. Adding `--data` deletes it, and the command asks first. So run `devcoach backup` before that if you may want your data back.",
+        more: { label: "Removing devcoach, step by step", to: "/troubleshooting#uninstalling" },
       },
     ],
   },

@@ -79,8 +79,7 @@ can count twice.
   caption="Right after the install, on a computer with Gemini CLI and no Claude Code."
 />
 
-Look for four ✓: the two hooks, the server and the skill. If you don't use Claude Code, ignore its
-lines, the red ✗ included.
+Look for four ✓: the two hooks, the server and the skill.
 
 </TabItem>
 <TabItem value="extension" label="Extension">
@@ -97,8 +96,7 @@ node ~/.gemini/extensions/devcoach/dist/bin.js doctor
   caption={<>The extension's own devcoach. The server comes from the extension, so the line about <code>settings.json</code> is expected.</>}
 />
 
-Read the **Gemini CLI wiring** section. If you don't use Claude Code, ignore its lines, the red ✗
-included.
+Read the **Gemini CLI wiring** section.
 
 </TabItem>
 </Tabs>

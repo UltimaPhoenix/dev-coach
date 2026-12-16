@@ -15,8 +15,10 @@ help when the first was too much. A course is a step-by-step path that starts wh
 stand, and devcoach finds that starting point by asking.
 
 Your agent writes the course as a file, so it takes an agent that can write files: Claude Code, Gemini
-CLI *(beta)* or Codex CLI *(beta)* ([what each agent can do](../install/index.md#what-each-agent-gets)).
-You follow it on the dashboard, at your own pace.
+CLI *(beta)*, Codex CLI *(beta)*, or an editor's agent such as Cursor's
+([what each agent can do](../install/index.md#what-each-agent-gets)). In Claude Desktop,
+[your own app](./app.md) *(experimental)* can have one written. You follow it on the dashboard, at your own
+pace.
 
 ## From ❌ to a course
 

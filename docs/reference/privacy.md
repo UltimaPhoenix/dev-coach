@@ -23,7 +23,7 @@ agent runs.
     Setup reads project paths, file names, dependency lists, activity counts and up to 1200 characters of each `MEMORY.md`, and never keeps your prompts. Conversation text only with Automatic (Deep), read by your agent.
   </Card>
   <Card label="What leaves" title="What you hand over" to="#sharing-is-explicit">
-    A lesson you share, a course you publish, and what your agent sends its model. devcoach's one download: a lesson URL you paste.
+    A lesson you share, a course you publish, what your agent sends its model, and what you ask Claude inside your own app. devcoach's one download: a lesson URL you paste.
   </Card>
 </Cards>
 
@@ -36,7 +36,8 @@ agent runs.
   folders (`devcoach install`; `devcoach uninstall` removes them), a backup you ask for in a terminal or
   in the chat, a shared `.devcoach.md` file.
 - **No account, no telemetry, no update check.** Installing or updating devcoach uses the network like
-  any install. The Claude Code plugin downloads nothing when it runs.
+  any install, and where an agent starts devcoach through `npx`, npx asks npm at each start. The Claude
+  Code plugin downloads nothing when it runs.
 - **Nothing listens on the network.** devcoach talks to your agent over stdio. The optional dashboard
   listens on `127.0.0.1` only. Set up without an MCP server, devcoach runs as a command in your agent's
   shell: the data is the same, in the same place.
@@ -51,7 +52,7 @@ config:
 ---
 flowchart LR
     accTitle: Where devcoach data goes
-    accDescr: On your machine, your AI agent talks to devcoach over stdio, devcoach uses the ~/.devcoach folder, and the dashboard on 127.0.0.1 reads it. Four dashed arrows cross the machine's edge. In both directions, the one page devcoach downloads when you import a lesson from a URL. Out, a lesson you share and a course you publish. In both directions, your agent's conversation with its model.
+    accDescr: On your machine, your AI agent talks to devcoach over stdio, devcoach uses the ~/.devcoach folder, and the dashboard on 127.0.0.1 reads it. Four dashed arrows cross the machine's edge. In both directions, the one page devcoach downloads when you import a lesson from a URL. Out, a lesson you share and a course you publish. In both directions, your agent's conversation with its model, and the same goes for a question asked inside your own app.
     subgraph machine["Your machine"]
         direction TB
         agent["Your AI agent"]

@@ -33,6 +33,7 @@ More than one row can be yours. Do each of them.
 | **The plugin, and you ran `devcoach install` too** | `npx -y devcoach uninstall --claude-code` ([why](#twice)) |
 | **The plugin from `UltimaPhoenix/dev-coach`** | Move to the current marketplace ([four lines](#old-marketplace)) |
 | **Homebrew, npm or Windows** | Upgrade it, then `devcoach install` ([commands](#commands)) |
+| **Homebrew, npm or Windows, and you want the plugin** | `devcoach uninstall --claude-code`, then [install the plugin](./claude-code-plugin.md#install). The command stays |
 | **`npx -y devcoach install`** | Move to the plugin, or install the command ([how](#npx)) |
 | **The Claude Desktop extension** | Install the new file ([more](#desktop)) |
 | **The Gemini CLI extension** | Unzip the new release into the same folder, then `gemini extensions update devcoach` ([more](#gemini)) |
@@ -81,9 +82,6 @@ scoop update devcoach        # Windows, with Scoop
 Then run `devcoach install`: it updates the hooks and the devcoach skill. For Gemini CLI and Codex CLI, run
 `devcoach install --gemini` and `devcoach install --codex`. On Windows without Scoop, run the
 [PowerShell line](./windows.md#updating) again: it does both steps.
-
-**Want the plugin in Claude Code instead?** Run `devcoach uninstall --claude-code`, then
-[install the plugin](./claude-code-plugin.md#install). The `devcoach` command stays.
 
 ### npx {/* #npx */}
 
@@ -137,6 +135,6 @@ it once a newer one has upgraded it ([more](../reference/data.md#two-versions)).
     How a lesson looks, your answers, and the pace.
   </Card>
   <Card label="A message you don't know" title="Troubleshooting" to="/troubleshooting">
-    Every message devcoach shows, and its fix.
+    The messages devcoach shows, and their fixes.
   </Card>
 </Cards>
