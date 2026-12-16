@@ -43,9 +43,7 @@ function prompt({ x, top, bottom, reach, width, line, square = false }) {
   ].join(" ");
 }
 
-const TILE =
-  "M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z";
-const [WHITE, MINT, AQUA] = ["#ffffff", "#ccfbf1", "#5eead4"];
+const WHITE = "#ffffff";
 
 /** The logo's two colours, cap then terminal: the ones of "coach" and "dev" beside it. */
 export const COLOURS = { light: ["#0d9488", "#111827"], dark: ["#5eead4", "#eceef1"] };
@@ -101,51 +99,63 @@ export const mark16 = (cap, terminal) => [
   [`${TERMINAL_16} ${PROMPT_16}`, terminal],
 ];
 
-/** On its own tile, edge to edge: the extension's icon, 48 px and up. */
-export const large = [
+/** The tile behind the logo where the colour underneath is not ours, top to bottom. */
+const TILE = { dark: ["#2b2d30", "#17181b"], light: ["#ffffff", "#e9edf0"] };
+
+/** The 24 px drawing made `k` times its size and centred on the square. */
+function centred(k, [cap, terminal]) {
+  const x = (value) => 50 + (value - 50) * k;
+  const y = (value) => 50 + (value - 52.75) * k;
+  const size = (...values) => values.map((value) => Number(n(value * k)));
+  const place = (left, top) => [Number(n(x(left))), Number(n(y(top)))];
+  const [lineX, lineY] = place(51, 79.4);
+  return [
+    [[...place(87.5, 33.4), ...size(4.17, 21), 0], cap],
+    [[...place(83.33, 53.4), ...size(12.5, 20.83, 3.1)], cap],
+    [board(50, y(32.57), 48 * k, 22.9 * k), cap],
+    [
+      `${body(x(22.92), x(77.08), y(47.9), y(95.83), 15 * k)} ${prompt({ x: x(34.3), top: y(64.4), bottom: y(83.2), reach: 10 * k, width: 7.8 * k, line: [lineX, lineY, 18 * k, 7.29 * k] })}`,
+      terminal,
+    ],
+  ];
+}
+
+/** The logo on its own: the extension's icon, an avatar; 48 px and up. */
+export const icon = (theme) => [
   [
     [0, 0, 100, 100, 23],
-    ["#12a696", "#0c6a62", 0, 100],
+    [...TILE[theme], 0, 100],
   ],
-  [[81.6, 36, 4.4, 20, 0], AQUA],
-  [[78.5, 55, 10.6, 16, 1.7], AQUA],
-  [board(50, 36, 39.5, 19.4), WHITE],
-  [
-    `${body(26.5, 73.5, 50, 84, 5)} ${prompt({ x: 35.2, top: 63.5, bottom: 76.3, reach: 7.6, width: 5.4, line: [49.5, 73.6, 16, 5.4] })}`,
-    MINT,
-  ],
+  ...centred(0.88, COLOURS[theme]),
 ];
 
-/**
- * The same for 16 to 40 px: the browser's tab, page headers, the lesson card. 16 pixels: one is
- * 6.25 units, and the prompt runs through the pixels' centres.
- */
-export const small = [
-  [
-    [0, 0, 100, 100, 22],
-    ["#12a696", "#0c6a62", 0, 100],
-  ],
-  [[81.25, 29, 6.25, 20, 0], AQUA],
-  [[78.12, 47.75, 12.5, 18.75, 1.5], AQUA],
-  [board(43.75, 29, 40.5, 19.5), WHITE],
-  [
-    `${body(18.75, 68.75, 45, 87.5, 5)} ${prompt({ x: 28.13, top: 59.38, bottom: 78.13, reach: 9.38, width: 7.6, line: [43.75, 75, 15.63, 6.25], square: true })}`,
-    MINT,
-  ],
-];
+/** The same for the browser's tab, 16 and 32 px: on whole pixels, and fuller. */
+export const iconSmall = (theme) => {
+  const [cap, terminal] = COLOURS[theme];
+  return [
+    [
+      [0, 0, 100, 100, 22],
+      [...TILE[theme], 0, 100],
+    ],
+    [[81.25, 27.5, 6.25, 18.75, 0], cap],
+    [[78.13, 44.69, 12.5, 18.75, 1.2], cap],
+    [board(43.75, 27.5, 41.25, 20.63), cap],
+    [
+      `${body(18.75, 68.75, 44.38, 93.75, 9.38)} ${prompt({ x: 28.13, top: 59.38, bottom: 84.38, reach: 12.5, width: 7.4, line: [43.75, 81.25, 18.75, 6.25], square: true })}`,
+      terminal,
+    ],
+  ];
+};
 
 /** The installed app: the Mac's Dock and menu bar, the Windows taskbar and notification area. */
 export const desktop = {
-  // The tile keeps the margin of the system's own icons.
+  // The tile keeps the margin and the corners of the system's own icons.
   macApp: [
-    [TILE, ["#12a696", "#0c6a62", 9.77, 90.23]],
-    [[75.4, 38.5, 3.5, 16, 0], AQUA],
-    [[72.9, 53.7, 8.5, 12.9, 1.4], AQUA],
-    [board(50, 38.5, 31.8, 15.6), WHITE],
     [
-      `${body(31, 69, 49.8, 77.2, 4)} ${prompt({ x: 38.1, top: 60.7, bottom: 71, reach: 6.1, width: 4.4, line: [49.6, 68.8, 12.8, 4.4] })}`,
-      MINT,
+      "M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z",
+      [...TILE.dark, 9.77, 90.23],
     ],
+    ...centred(0.7, COLOURS.dark),
   ],
   // Black on nothing, the system gives it its colour. 18 points: one is 5.56 units. In one colour
   // only the gap holds the cap and the terminal apart, so it is wider here.

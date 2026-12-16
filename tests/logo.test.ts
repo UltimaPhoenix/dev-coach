@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_PAGE, appPage, LOGO_FILES } from "../scripts/logo/build.mjs";
-import { COLOURS, desktop, large, mark, mark16, small, svg } from "../scripts/logo/shapes.mjs";
+import { COLOURS, desktop, icon, iconSmall, mark, mark16, svg } from "../scripts/logo/shapes.mjs";
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, "..", file), "utf8");
 
@@ -38,7 +38,7 @@ describe("the logo", () => {
   });
 
   it("stays a picture: no script, no link, no number that is not one", () => {
-    const all = [small, large, mark("#000", "#fff"), mark16("#000", "#fff")];
+    const all = [icon("dark"), iconSmall("light"), mark("#000", "#fff"), mark16("#000", "#fff")];
     for (const shapes of [...all, ...Object.values(desktop)]) {
       expect(svg(shapes)).not.toMatch(/<script|href|NaN|undefined/);
     }

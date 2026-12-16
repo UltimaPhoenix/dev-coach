@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { COLOURS, desktop, large, mark, mark16, small, svg } from "./shapes.mjs";
+import { COLOURS, desktop, icon, iconSmall, mark, mark16, svg } from "./shapes.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const file = (shapes, title = "devcoach") => `${svg(shapes, "", title)}\n`;
@@ -23,8 +23,10 @@ const BRAND = {
   "logo/devcoach-white": white(mark("", "")),
   "logo-16px/devcoach-16-light": mark16(...COLOURS.light),
   "logo-16px/devcoach-16-dark": mark16(...COLOURS.dark),
-  "icon/devcoach-icon": large,
-  "icon/devcoach-icon-small": small,
+  "icon/devcoach-icon": icon("dark"),
+  "icon/devcoach-icon-small": iconSmall("dark"),
+  "icon/devcoach-icon-white": icon("light"),
+  "icon/devcoach-icon-white-small": iconSmall("light"),
   "icon/mac-dock": desktop.macApp,
   "icon/mac-menu-bar": desktop.macBar,
   "icon/windows-taskbar": desktop.windowsApp,
@@ -32,11 +34,11 @@ const BRAND = {
 };
 
 export const LOGO_FILES = {
-  "assets/static/favicon.svg": `${svg(small)}\n`,
-  "website/static/img/favicon.svg": `${svg(small)}\n`,
+  "assets/static/favicon.svg": `${svg(iconSmall("dark"))}\n`,
+  "website/static/img/favicon.svg": `${svg(iconSmall("dark"))}\n`,
   "website/static/img/logo.svg": file(mark(...COLOURS.light)),
   "website/static/img/logo-dark.svg": file(mark(...COLOURS.dark)),
-  "mcpb/icon.svg": `${svg(large, 'width="512" height="512"', "devcoach")}\n`,
+  "mcpb/icon.svg": `${svg(icon("dark"), 'width="512" height="512"', "devcoach")}\n`,
   "src/web/logo.ts": `// Written by scripts/logo/build.mjs (npm run logo): change scripts/logo/shapes.mjs, not this.\nexport const LOGO =\n  '${inline("rgb(var(--dc-logo))")}';\n`,
   ...Object.fromEntries(
     Object.entries(BRAND).map(([name, shapes]) => [`brand/${name}.svg`, file(shapes)]),
@@ -67,6 +69,8 @@ const PNGS = {
   "logo-16px/devcoach-16-dark": [16],
   "icon/devcoach-icon": [1024, 512, 256, 128],
   "icon/devcoach-icon-small": [48, 32, 16],
+  "icon/devcoach-icon-white": [1024, 512, 256, 128],
+  "icon/devcoach-icon-white-small": [48, 32, 16],
   "icon/mac-dock": [1024],
   "icon/mac-menu-bar": [36, 18],
   "icon/windows-taskbar": [256, 48, 24],
@@ -90,7 +94,7 @@ async function drawPngs() {
     );
     await page.screenshot({ path: join(root, path), omitBackground: true });
   };
-  await shot(svg(large), 512, "mcpb/icon.png");
+  await shot(svg(icon("dark")), 512, "mcpb/icon.png");
   for (const [name, sizes] of Object.entries(PNGS)) {
     mkdirSync(join(root, "brand", dirname(name), "png"), { recursive: true });
     for (const size of sizes) {
