@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { OPERATIONS } from "../src/api/operations";
+import { DEVCOACH_DIR } from "../src/core/db";
 import { SYNTAX_TOKENS } from "../src/core/highlighter";
 
 // The user's own devcoach app (assets/references/app.md): an artifact in their Claude account,
@@ -42,7 +44,7 @@ const NEVER = [
 
 describe("the app template and the tools it may call", () => {
   it("the declaration, the template and the server name the same tools", () => {
-    expect(serverTools).toHaveLength(32);
+    expect(serverTools).toHaveLength(33);
     expect(declared.filter((tool) => !serverTools.includes(tool))).toEqual([]);
     expect([...used].sort()).toEqual([...declared].sort());
   });
@@ -165,6 +167,60 @@ describe("the app template and the tools it may call", () => {
   });
 });
 
+describe("create_app: the page, ready on disk", () => {
+  type Made = { path: string; bytes: number; sha256: string; declaration: object };
+  const run = async (args: object) => {
+    const operation = OPERATIONS.find((candidate) => candidate.name === "create_app");
+    const answer = await operation?.run(operation.input.parse(args));
+    if (!answer?.ok) throw new Error(`create_app failed: ${answer?.error}`);
+    const made = answer.result as Made;
+    return { ...made, page: readFileSync(made.path, "utf8").replace(/\r\n/g, "\n") };
+  };
+  const differing = (page: string) => {
+    const lines = template.split("\n");
+    return page.split("\n").filter((line, i) => line !== lines[i]);
+  };
+
+  it("with nothing asked, it is the template, with its declaration", async () => {
+    const { page, path, bytes, sha256, declaration: declared } = await run({});
+    expect(path).toBe(join(DEVCOACH_DIR, "app", "index.html"));
+    expect(differing(page)).toEqual([]);
+    expect(declared).toEqual(declaration);
+    const file = readFileSync(path);
+    expect(bytes).toBe(file.length);
+    expect(sha256).toBe(createHash("sha256").update(file).digest("hex"));
+  });
+
+  it("what was asked goes into the configuration and nowhere else", async () => {
+    const made = await run({
+      views: ["lessons", "today"],
+      ask: false,
+      courses: false,
+      menu_bar: false,
+      icon: "white",
+      server: "coach",
+    });
+    expect(differing(made.page)).toEqual([
+      '<script type="application/json" id="claude-artifacts-manifest">{"permissions":[]}</script>',
+      '<script type="application/json" id="devcoach-app-config">{"server":"host:coach",' +
+        '"views":["lessons","today"],"ask":false,"courses":false,"menuBar":false,"icon":"white"}</script>',
+    ]);
+    const { sample, ...rest } = JSON.parse(
+      JSON.stringify(declaration).replaceAll("host:devcoach", "host:coach"),
+    );
+    expect(sample).toEqual({});
+    expect(made.declaration).toEqual(rest); // an app that never asks Claude does not declare it
+  });
+
+  it("a chat with the server alone is told it exists, before it writes a page of its own", () => {
+    const server = read("src", "mcp", "server.ts");
+    expect(flat(server.replace(/" \+\s+"/g, ""))).toContain("call create_app first");
+    const operation = OPERATIONS.find((candidate) => candidate.name === "create_app");
+    expect(operation?.description).toContain("Call this FIRST");
+    expect(operation?.description).toContain("make me a devcoach app");
+  });
+});
+
 describe("the skill that builds the app", () => {
   it("is reached from SKILL.md and from /devcoach:app", () => {
     expect(flat(read("assets", "SKILL.md"))).toContain(
@@ -183,13 +239,13 @@ describe("the skill that builds the app", () => {
     expect(flat(command)).toContain("the page's code is uploaded to claude.ai");
   });
 
-  it("has the template copied, never retyped, and only its configuration changed", () => {
+  it("has the page prepared by create_app and published as it is, never written by hand", () => {
     const text = flat(reference);
-    expect(text).toContain("**Copy the file as it is**");
-    expect(text).toContain("Do not retype it");
-    expect(text).toContain("**Change only the `devcoach-app-config` block**");
-    expect(flat(command)).toContain("Never retype it");
-    expect(flat(command)).toContain("Change only its `devcoach-app-config` block");
+    expect(text).toContain("**Call `create_app`**");
+    expect(text).toContain("**Publish that file as it is**");
+    expect(text).toContain("**a page written by hand is not this app.**");
+    expect(flat(command)).toContain("call `create_app`");
+    expect(flat(command)).toContain("never retyped and never restyled");
   });
 
   it("keeps the app user-initiated, without full access, and never a nag", () => {

@@ -1,6 +1,6 @@
 // The golden record of what the MCP server puts on the wire: `tools/list` whole (names, titles,
 // descriptions, input and output JSON Schemas, annotations, in order) and the raw result of a
-// scripted run of `tools/call` over the 32 tools — every shape a tool answers with, and every
+// scripted run of `tools/call` over the 33 tools — every shape a tool answers with, and every
 // kind of failure (not found, validation by the SDK and by the tool, a database newer than this
 // build, a database that throws). The snapshots in tests/golden/ were taken from the server as
 // it was before the tools moved into the operations registry: a refactor of the server passes
@@ -212,7 +212,7 @@ describe("the MCP wire, as recorded", () => {
   it("tools/list: every tool, its schemas and its annotations", async () => {
     await client.listTools();
     const listed = lastResult();
-    expect((listed.tools as Json[]).length).toBe(32);
+    expect((listed.tools as Json[]).length).toBe(33);
     await expect(pretty(scrub(listed))).toMatchFileSnapshot(golden("mcp-tools-list.json"));
   });
 
@@ -491,6 +491,10 @@ describe("the MCP wire, as recorded", () => {
     await call("get_skill", { file: "formats/boxed.md" });
     await call("get_skill", { file: "references/no-such-file.md" });
     await call("get_skill", { file: "../SKILL.md" }); // refused by the schema (the SDK answers)
+    await call("create_app", { views: ["lessons"], courses: false, icon: "black" });
+    // The page's size and sum change with the page: tests/app.test.ts holds them.
+    const app = recorded.at(-1)?.result as { structuredContent: JsonObject };
+    Object.assign(app.structuredContent, { bytes: "<its size>", sha256: "<its sum>" });
     const backup = join(HOME, "devcoach-backup.zip");
     const saved = await call("export_backup", { path: backup });
     // The zip's size follows what was saved a moment ago (timestamps): held here, not recorded.

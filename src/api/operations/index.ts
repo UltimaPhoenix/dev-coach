@@ -3,6 +3,7 @@
 // the coaching skill names them in assets/SKILL.md. The names are a contract with the skill,
 // the hook cues and the plugin commands; the order is the order a client lists them in.
 import type { Operation } from "../operation";
+import { createApp } from "./app";
 import { exportBackup, restoreBackup } from "./backup";
 import {
   addCourseStep,
@@ -58,6 +59,7 @@ export const OPERATIONS: readonly Operation[] = [
   getSettings,
   getStats,
   getDiagnostics,
+  createApp,
   getSkill,
   exportBackup,
   restoreBackup,

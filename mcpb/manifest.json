@@ -145,6 +145,10 @@
       "description": "The coaching skill, for a client with no skill folder"
     },
     {
+      "name": "create_app",
+      "description": "Prepare your own devcoach desktop app, ready to publish"
+    },
+    {
       "name": "export_backup",
       "description": "Write a full backup zip to a path"
     },

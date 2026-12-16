@@ -2907,6 +2907,130 @@
       }
     },
     {
+      "name": "create_app",
+      "title": "Create the devcoach App",
+      "description": "The user's own devcoach app: a desktop app (an artifact they install) with their lessons, knowledge and courses. Call this FIRST whenever the user asks for a devcoach app, or for a page, a dashboard or a widget of their own over their devcoach data ('make me a devcoach app'). devcoach ships the page, designed and tested: this writes a ready copy on this machine and returns its path, what to declare and the steps. Never write such a page yourself.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "views": {
+            "description": "The tabs, in order. Omit for all four: today, lessons, knowledge, courses",
+            "anyOf": [
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "today",
+                    "lessons",
+                    "knowledge",
+                    "courses"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ask": {
+            "description": "The panel that asks Claude about the lessons (default on)",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "courses": {
+            "description": "The form that has a new course written (default on)",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "menu_bar": {
+            "description": "An item in the menu bar, or by the clock on Windows (default on)",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "icon": {
+            "description": "auto (default) follows the system's light or dark theme",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "black",
+                  "white"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server": {
+            "description": "devcoach's name among the Claude desktop app's local servers (default devcoach)",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Create the devcoach App",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "declaration": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "reply_check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "bytes",
+          "sha256",
+          "declaration",
+          "reply_check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_skill",
       "title": "Get Coaching Skill",
       "description": "The devcoach coaching skill, for an agent that has no devcoach skill to load: the rules for delivering a lesson, onboarding, courses and sharing. Call it with no arguments for the main instructions, then with `file` for a file those instructions name (references/onboarding.md, formats/quote.md, app/index.html: the app template, …). An agent that has the skill loads that and never needs this.",
