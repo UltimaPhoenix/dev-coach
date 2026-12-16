@@ -38,7 +38,8 @@ export interface CardPreview {
 
 const LABEL = "🎓 devcoach";
 const PAINT_NOTE =
-  "Painted by devcoach in Claude Code with the devcoach plugin. Everywhere else: the plain quote.";
+  "Painted by devcoach in Claude Code with the devcoach plugin, and drawn by it in Claude Desktop. " +
+  "Everywhere else: the plain quote.";
 
 function quoteLines(): PreviewLine[] {
   const { topic, level, title, paragraphs, tip } = PREVIEW_LESSON;

@@ -13,7 +13,7 @@ const releases = "https://github.com/UltimaPhoenix/dev-coach/releases/download";
 export const manifest = {
   version,
   description:
-    "Progressive technical coach for AI coding agents — the devcoach MCP server + CLI (Claude Code, Claude Desktop, Gemini CLI, Codex CLI)",
+    "Learn from the code your AI writes: one short, local lesson on what you don't know yet.",
   homepage: "https://ultimaphoenix.github.io/dev-coach/",
   license: "AGPL-3.0-only",
   url: `${releases}/v${version}/devcoach-${version}-standalone.zip`,
