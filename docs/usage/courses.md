@@ -100,7 +100,7 @@ Either way the coach tells you how to open it from then on:
 | Way | What happens |
 |---|---|
 | **Say it** | *open my course*, to your agent. It opens on the first step you have not done |
-| **Type it** | `/devcoach:course continue` in Claude Code with the plugin. In a terminal, `devcoach ui --open`: the course is under **Courses** |
+| **Type it** | `/devcoach:course continue` in Claude Code with the plugin. In a terminal, `devcoach ui --open` (`npx -y devcoach ui --open` without the command): the course is under **Courses** |
 | **Open the file** | The coach gives it as a link. It opens in any browser without the dashboard, and keeps no progress |
 
 You can also decide in advance: ask for the course *and open it when it is ready*, and the coach does

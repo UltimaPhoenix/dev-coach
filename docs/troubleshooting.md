@@ -43,8 +43,8 @@ with [`devcoach doctor`](#doctor).
 ## Reading `devcoach doctor` {/* #doctor */}
 
 `devcoach doctor` checks your whole setup, changes nothing, and ends with a **Verdict**: would the next
-reply bring a lesson, and why. Before your profile is set up there is no Verdict, only *no database yet*: say
-*set up devcoach*. With the Claude Code plugin, type **`/devcoach:doctor`**: it shows the
+reply bring a lesson, and why. Before your profile is set up it says *no database yet* or *onboarding not complete*:
+say *set up devcoach*. With the Claude Code plugin, type **`/devcoach:doctor`**: it shows the
 same report. Without the `devcoach` command, run `npx -y devcoach doctor`.
 
 <Tabs>

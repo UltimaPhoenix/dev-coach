@@ -112,9 +112,8 @@ devcoach backup before-reset.zip
 # then ask your agent: redo onboarding
 ```
 
-In a terminal, `devcoach setup` also replaces every topic and group, with two differences. It asks
-again for the lessons per day and the gap, offering 2 and 240 (not your current values), so pressing
-Enter resets them. And it leaves the notebook as it was.
+In a terminal, `devcoach setup` also replaces every topic and group. It asks again for the lessons per day,
+the gap and the lesson card, and Enter keeps what you have. It leaves the notebook as it was.
 
 **Start from nothing.** Deleting the folder removes the database, the notebook and the courses; on your
 next task, devcoach offers onboarding again (in an agent with hooks; elsewhere say *set up devcoach*).

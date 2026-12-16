@@ -86,7 +86,7 @@ first lesson. A ✗ line says what to run.
 ## First run
 
 After your first task devcoach offers to set up your profile and asks how: **Automatic**
-(recommended), **Automatic (Deep)**, **Guided** or **Import backup**. In Claude Desktop, say *set up
+(recommended), **Guided** or **Import backup**. In Claude Desktop, say *set up
 devcoach* once, then ask for a lesson when you want one (*teach me something from what we just did*).
 
 **You're set.** How a lesson looks and how to change the pace:
@@ -165,7 +165,7 @@ Anything else: [Troubleshooting](../troubleshooting.md).
 
 ## Node version managers {/* #node-version-managers */}
 
-With nvm, nvm-windows, fnm, volta, asdf or mise, each Node version has its own global packages. devcoach is
+With nvm, nvm-windows, fnm, asdf or mise, each Node version has its own global packages. devcoach is
 **bound to** the version you installed it on: switch, and your terminal does not find `devcoach`; remove that
 version, and your agents cannot start it. To move to another version, run this on the new one:
 

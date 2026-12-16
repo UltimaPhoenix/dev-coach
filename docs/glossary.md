@@ -109,7 +109,7 @@ touched something that changed in the last six months or so.
 ### Onboarding {/* #onboarding */}
 
 Setting up your profile. Where lessons come on their own, devcoach offers it after your first task
-and asks how: Automatic (recommended), Automatic (Deep), Guided or Import backup. In any agent you
+and asks how: Automatic (recommended), Guided or Import backup. In any agent you
 can say *set up devcoach*. [Onboarding →](./usage/coaching.md#onboarding)
 
 ### Coaching notebook {/* #notebook */}

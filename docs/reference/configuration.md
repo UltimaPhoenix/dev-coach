@@ -126,7 +126,8 @@ What comes next:
 
 **A lesson you ask for** ("teach me something") comes even when the rate limit says no, and with
 `nudge_every` at 0: the devcoach skill tells your agent to go ahead. It then counts like any other
-lesson toward the rate limit, and it restarts no counter. How a cue turns into a lesson
+lesson toward the rate limit. It restarts no counter, unless `nudge_scope` is `global`: then it restarts the
+one count. How a cue turns into a lesson
 card is on [How it works](../how-it-works.md).
 
 #### Where to see the current state
@@ -136,8 +137,8 @@ card is on [How it works](../how-it-works.md).
   output={doctorPacing}
   caption={
     <>
-      Its last two blocks; the three before them (your Node, and how Claude Code and Claude Desktop
-      start devcoach) are cut here. <em>Database &amp; pacing</em> shows your settings, how many replies
+      Its last two blocks; the four before them (your Node, how Claude Code and Claude Desktop start
+      devcoach, and the devcoach skill) are cut here. <em>Database &amp; pacing</em> shows your settings, how many replies
       have been counted and the rate limit. <em>Verdict</em> says whether the next reply would get a
       cue, and why. It also says when cues are off (<code>nudge_every=0</code>) or waiting for a course
       (<code>nudge_in_course=pause</code>).

@@ -70,8 +70,9 @@ which adjusts as you work. What the scan reads, exactly:
 
 ### Automatic (Deep)
 
-For a finer map, your agent also reads what you discussed with Claude Code. It tells you what that means
-before you choose:
+For a finer map, your agent also reads what you discussed with Claude Code. The question after your first
+task does not offer it: say *set up devcoach with Automatic (Deep)*, or run `/devcoach:setup`. It tells you
+what that means before you choose:
 
 ```mermaid
 flowchart TD

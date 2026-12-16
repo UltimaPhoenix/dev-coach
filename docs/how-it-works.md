@@ -34,15 +34,16 @@ your agent ask how to set one up:
 flowchart TD
     A(["Your first task ends"]) --> B["The stop hook finds no profile"]
     B --> C["Your agent asks how<br/>to set up your profile"]:::primary
-    C --> D["Automatic (recommended)<br/>Automatic (Deep) · Guided<br/>Import backup"]
+    C --> D["Automatic (recommended)<br/>Guided · Import backup"]
     D --> E(["Profile saved, notebook written,<br/>no lesson in this turn"])
 ```
 
 **Automatic** is the one to take if you use Claude Code on real projects: it builds your topics from
 the projects you worked on lately, saves them and shows you the result, which you can change.
-[Onboarding](./usage/coaching.md#onboarding) describes all four ways.
+A fourth way, *Automatic (Deep)*, is there when you ask for it: [Onboarding](./usage/coaching.md#onboarding)
+describes them all.
 
-Until a profile exists, devcoach asks again at the end of every task. To start it yourself, say *"set
+Until a profile exists, devcoach asks again at the end of every reply, except in plan mode. To start it yourself, say *"set
 up devcoach"*, or run `/devcoach:setup` with the Claude Code plugin.
 
 ## One coached turn {/* #coaching-loop */}
@@ -218,7 +219,7 @@ teaches below your level and, when in doubt, aims higher. Its notes in the
 
 | Your answer | What changes |
 |---|---|
-| ✅ knew it (`y`) | If the topic is rated below the lesson's level, your confidence in it goes up one point, so its next lessons go deeper |
+| ✅ knew it (`y`) | If the topic is rated below the lesson's level, your confidence in it goes up one point, so its next lessons go deeper. On the dashboard and in a terminal it always goes up |
 | 💡 understood (`u`) | Nothing: the level was right |
 | ❌ couldn't follow (`n`) | Nothing for now. The lesson is kept as the start of a step-by-step course, which the coach offers once |
 

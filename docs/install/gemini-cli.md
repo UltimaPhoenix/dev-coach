@@ -108,7 +108,7 @@ In a Gemini session, `/mcp list` shows devcoach as **Connected**, `/skills list`
 
 Start a new `gemini` session in a project folder you trust: in a folder it does not trust, Gemini starts
 no MCP server. After your first task devcoach offers to set up your profile and asks how: **Automatic**
-(recommended), **Automatic (Deep)**, **Guided** or **Import backup**.
+(recommended), **Guided** or **Import backup**.
 
 :::note[Gemini asks you first]
 

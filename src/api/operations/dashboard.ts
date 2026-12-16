@@ -1,5 +1,6 @@
 // The web dashboard: starting it in the background, stopping whichever one listens on a port.
 import { spawn } from "node:child_process";
+import type { Server } from "node:http";
 import { z } from "zod";
 import * as courses from "../../core/courses";
 import * as db from "../../core/db";
@@ -31,6 +32,27 @@ function readCourse(id: string): ReturnType<typeof courses.getCourse> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Start the dashboard so that it outlives this call: a second devcoach, detached, run by the
+ * program that runs this one. Under Claude Desktop's extension that program is Claude itself, and
+ * Claude refuses to act as Node (Electron's RunAsNode is off): the child would die unseen. There
+ * the dashboard runs in this process instead, silent (stdout is the protocol's), ending with it.
+ */
+async function startDashboard(port: number): Promise<void> {
+  if (process.versions.electron) {
+    const { startUi } = await import("../../web/app");
+    const server = startUi(port, { handleSignals: false, quiet: true, onListenError: () => {} });
+    (server as Partial<Server>).unref?.(); // an open dashboard never keeps a closed chat alive
+    return;
+  }
+  const child = spawn(process.execPath, [process.argv[1] ?? "", "ui", "--port", String(port)], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true, // a detached child would open its own console window on Windows
+  });
+  child.unref();
 }
 
 const DASHBOARD_START_MS = 5000;
@@ -117,14 +139,7 @@ export const openUi = defineOperation({
     // A detached child on a busy port would just die unseen (stdio is ignored) — say so instead.
     const { pingUi } = await import("../../web/app");
     const running = Boolean(await pingUi(port));
-    if (!running) {
-      const child = spawn(process.execPath, [process.argv[1] ?? "", "ui", "--port", String(port)], {
-        detached: true,
-        stdio: "ignore",
-        windowsHide: true, // a detached child would open its own console window on Windows
-      });
-      child.unref();
-    }
+    if (!running) await startDashboard(port);
     // A browser pointed at a port nothing answers on shows an error page, and one pointed at
     // another program's port shows that program: open only what a devcoach dashboard serves.
     let opened = false;

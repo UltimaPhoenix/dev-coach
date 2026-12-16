@@ -162,7 +162,7 @@ Claude Code and Claude Desktop. It skips Claude Desktop when it finds the extens
 installed from a file.
 
 **`devcoach install`:** update devcoach the way you installed it, then restart Claude Desktop. With a
-Node version manager (nvm, fnm, volta, asdf, mise), devcoach sits inside one Node version: after you
+Node version manager (nvm, fnm, asdf, mise), devcoach sits inside one Node version: after you
 change Node, [write the entry again](#write-an-absolute-command).
 
 ## Remove

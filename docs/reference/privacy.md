@@ -97,6 +97,7 @@ devcoach passes none of them your coaching data:
   agent calls `open_ui`.
 - The server command your agent is configured with, and its Node, which `devcoach doctor` runs with
   `--version`.
+- In the setup with no server, `devcoach api --help`, to check that your agent's shell finds it.
 
 </details>
 
@@ -219,8 +220,8 @@ your agent's model. Automatic and Guided do not ask your agent to read your conv
 
 ## Sharing is explicit
 
-Your data leaves your machine when you hand it over: a [lesson you share](../usage/sharing.md) or a course
-you publish (next section). A shared lesson carries the lesson (title, summary, body, topic, categories
+Your data leaves your machine when you hand it over: a [lesson you share](../usage/sharing.md), a course
+you publish (next section), or a question you ask Claude inside [your own app](#your-own-app). A shared lesson carries the lesson (title, summary, body, topic, categories
 and level), and:
 
 - **Your name goes with the lesson unless you remove it.** It comes from the `share_name` setting,
@@ -337,6 +338,8 @@ before it builds anything.
 - **What goes to Claude:** when you ask the coach inside the app, or have it write a course,
   your question and the lessons it looks at are sent to Claude, on your account. That happens
   only when you press a button.
+- **What it downloads:** two small libraries from `cdn.jsdelivr.net`, which turn a lesson's text into
+  formatted text. The request carries none of your data.
 - **What it cannot reach:** your files and your programs. The app asks for no such permission.
 
 ## A lesson someone shares with you

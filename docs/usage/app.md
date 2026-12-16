@@ -30,9 +30,9 @@ complete place for your data, with every agent.
 ## What you need
 
 - **devcoach in [Claude Desktop](../install/claude-desktop.md)**, however you set up Claude Code.
-  Your own app works with the extension. It works with the entry that `devcoach install` writes, too.
+  It has been tried with the entry that `devcoach install` writes, not yet with the extension.
 - **Claude, in a session that can publish an artifact** to your account, to make the page: Claude Code or
-  the Claude desktop app. One that cannot says so and sends you to the other.
+  the Claude desktop app. A session that cannot says so: ask in the Claude desktop app.
 
 Claude Desktop lets a page reach devcoach on your computer only for the person who owns the page. That
 is why the app is made for you and not downloaded.

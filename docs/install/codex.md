@@ -96,7 +96,7 @@ screen:
 | **Continue without trusting** | No lesson comes by itself. `/hooks` can trust them later |
 
 After your first task devcoach offers to set up your profile and asks how: **Automatic**
-(recommended), **Automatic (Deep)**, **Guided** or **Import backup**.
+(recommended), **Guided** or **Import backup**.
 
 Codex trusts each hook's exact command. When an install changes the command, for example when you move
 from npx to Homebrew, Codex shows this screen again.

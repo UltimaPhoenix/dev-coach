@@ -76,7 +76,7 @@ Already have an older devcoach? → [Upgrade an older install](https://ultimapho
 ## What happens next
 
 1. **One question to start.** After your first task, devcoach asks how to build your profile:
-   Automatic (recommended), Automatic (Deep), Guided, or Import backup. Automatic reads your local
+   Automatic (recommended), Guided, or Import backup. Automatic reads your local
    Claude Code history (projects, their files and activity; never what you typed) and asks nothing
    more. → [Onboarding](https://ultimaphoenix.github.io/dev-coach/usage/coaching#onboarding)
 2. **A lesson when one is due.** The pace is yours to set. By default devcoach looks for a lesson

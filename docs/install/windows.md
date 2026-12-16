@@ -164,7 +164,7 @@ devcoach: run `devcoach install` again, as it says.
 ## First run
 
 Start a new Claude Code session and restart Claude Desktop. After your first task devcoach offers to
-set up your profile and asks how: **Automatic** (recommended), **Automatic (Deep)**, **Guided** or
+set up your profile and asks how: **Automatic** (recommended), **Guided** or
 **Import backup**. In Claude Desktop, say *set up devcoach* once, then ask for a lesson when you want
 one (*teach me something from what we just did*).
 

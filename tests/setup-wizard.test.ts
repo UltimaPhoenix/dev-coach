@@ -131,6 +131,22 @@ describe("setup wizard", () => {
     db.withConnection((c) => db.setSetting(c, "lesson_format", "quote-color"));
   });
 
+  it("run again, Enter keeps the pace and the card the user chose", async () => {
+    db.withConnection((c) => {
+      db.setSetting(c, "max_per_day", "5");
+      db.setSetting(c, "min_gap_minutes", "45");
+      db.setSetting(c, "lesson_format", "boxed");
+    });
+    await runSetup(["", "m", "python 7", "", "n", "", "", ""]);
+    const kept = db.withConnection((c) => db.getSettings(c));
+    expect(kept).toMatchObject({ max_per_day: 5, min_gap_minutes: 45, lesson_format: "boxed" });
+    db.withConnection((c) => {
+      db.setSetting(c, "max_per_day", "2");
+      db.setSetting(c, "min_gap_minutes", "240");
+      db.setSetting(c, "lesson_format", "quote-color");
+    });
+  });
+
   it("import mode restores from a backup zip", async () => {
     const zip = db.withConnection((c) => {
       db.upsertKnowledge(c, "go", 6);

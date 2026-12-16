@@ -143,7 +143,7 @@ Your lessons, profile, notebook and courses stay in `~/.devcoach/`.
 | `devcoach` is not on this shell's PATH | Install the command with [Homebrew](./homebrew.md) or [npm](./npx.md), then run the install again |
 | The `devcoach` on this shell's PATH has no `api` command | An older devcoach comes first on your PATH: upgrade or remove it |
 | Claude Code asks before every devcoach command, or refuses it | Add [the rule](#permission) |
-| `both setups are wired` in `devcoach doctor` | Run `devcoach install` again: it removes the server |
+| `both setups are wired` in `devcoach doctor` | Run the command that line names: it removes the server. For Gemini CLI or Codex CLI, `devcoach install` with its flag |
 | `2 devcoach plugins enabled` in `devcoach doctor` | Keep one, in `/plugin` |
 
 Anything else: [Troubleshooting](../troubleshooting.md).

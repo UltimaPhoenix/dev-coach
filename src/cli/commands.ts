@@ -11,7 +11,6 @@ import * as db from "../core/db";
 import { detectStack, mergeStacks } from "../core/detect";
 import { detectGitContext, detectGitUserName } from "../core/git";
 import {
-  DEFAULT_LESSON_FORMAT,
   isNumberSetting,
   LESSON_FORMATS,
   type LessonFormat,
@@ -857,9 +856,9 @@ async function cmdSetup(): Promise<void> {
       log(c.red(`Must be ${lo}–${hi}.`));
     }
   };
-  const askLessonFormat = async (): Promise<LessonFormat> => {
+  const askLessonFormat = async (current: LessonFormat): Promise<LessonFormat> => {
     for (;;) {
-      const parsed = LessonFormatSchema.safeParse(await ask("Format", DEFAULT_LESSON_FORMAT));
+      const parsed = LessonFormatSchema.safeParse(await ask("Format", current));
       if (parsed.success) return parsed.data;
       log(c.red(`Use: ${LESSON_FORMATS.join(" | ")}`));
     }
@@ -964,9 +963,11 @@ async function cmdSetup(): Promise<void> {
     }
 
     log(`\n${c.bold("Step 4")} — Rate-limit settings`);
+    // Enter keeps what is there: the defaults the first time, the user's own values after that.
+    const current = db.withConnection((conn) => db.getSettings(conn));
     const askSetting = (msg: string, key: NumberSetting): Promise<number> => {
       const range = NUMBER_SETTINGS[key];
-      return askInt(msg, range.default, range.min, range.max);
+      return askInt(msg, current[key], range.min, range.max);
     };
     const maxPerDay = await askSetting("Max lessons per day", "max_per_day");
     const minGap = await askSetting("Min gap between lessons (minutes)", "min_gap_minutes");
@@ -976,7 +977,7 @@ async function cmdSetup(): Promise<void> {
     log(c.dim("  boxed        a quote, in a closed teal frame where your client can paint it"));
     log(c.dim("  quote        the plain quote"));
     log(c.dim("  bands        two dash bands, the card of earlier versions"));
-    const lessonFormat = await askLessonFormat();
+    const lessonFormat = await askLessonFormat(current.lesson_format);
     logLessonFormatPreview(lessonFormat);
     log(c.dim("\n  Change it later, with a preview of each: devcoach set lesson_format"));
 

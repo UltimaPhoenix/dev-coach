@@ -876,6 +876,8 @@ export interface StartUiOptions {
   handleSignals?: boolean;
   /** Called when the port cannot be bound (default: print the message and exit with `exitCode`). */
   onListenError?: (failure: ListenFailure) => void;
+  /** Print nothing: in the MCP server's own process stdout belongs to the protocol. */
+  quiet?: boolean;
 }
 
 /** Why `startUi` could not listen, already worded for the terminal. */
@@ -957,7 +959,7 @@ export function startUi(port: number, opts: StartUiOptions = {}): ServerType {
       return;
     }
     stopping = true;
-    if (process.stdout.isTTY) console.log(c.dim(`devcoach UI stopping (${why})…`));
+    if (process.stdout.isTTY && !opts.quiet) console.log(c.dim(`devcoach UI stopping (${why})…`));
     void gracefulShutdown(server).then(() => {
       if (exitAfter) process.exit(0);
     });
@@ -965,8 +967,10 @@ export function startUi(port: number, opts: StartUiOptions = {}): ServerType {
   const app = createApp({ onShutdown: () => stop("stop requested", false) });
   const server = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, (info) => {
     const url = `http://localhost:${info.port}`;
-    console.log(`devcoach UI running at ${c.cyan(trustedLink(url))}`);
-    if (process.stdout.isTTY) console.log(c.dim("Press Ctrl+C to stop"));
+    if (!opts.quiet) {
+      console.log(`devcoach UI running at ${c.cyan(trustedLink(url))}`);
+      if (process.stdout.isTTY) console.log(c.dim("Press Ctrl+C to stop"));
+    }
     opts.onReady?.(url);
   });
   const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;

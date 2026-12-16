@@ -73,7 +73,7 @@ first lesson. A ✗ line says what to run.
 ## First run
 
 After your first task devcoach offers to set up your profile and asks how: **Automatic**
-(recommended), **Automatic (Deep)**, **Guided** or **Import backup**. In Claude Desktop, say *set up
+(recommended), **Guided** or **Import backup**. In Claude Desktop, say *set up
 devcoach* once, then ask for a lesson when you want one (*teach me something from what we just did*).
 
 **You're set.** How a lesson looks and how to change the pace:

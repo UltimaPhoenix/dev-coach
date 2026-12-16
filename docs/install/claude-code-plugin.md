@@ -193,7 +193,8 @@ Are MCP servers not allowed where you work? Use [devcoach with no MCP server](./
 ### Coaching never starts
 
 Run `/devcoach:doctor`: the report ends with a **Verdict**, whether the next turn would bring a lesson
-and why. No Verdict, and *no database yet*? You have no profile: run `/devcoach:setup`. The pace is quiet on purpose: by default one cue about every 10 interactions in a chat, at most
+and why. *No database yet*, or *onboarding not complete*? You have no profile: run
+`/devcoach:setup`. The pace is quiet on purpose: by default one cue about every 10 interactions in a chat, at most
 2 lessons a day, at least 4 hours apart. Each one is a [setting](../reference/configuration.md#settings).
 
 <Cards>
