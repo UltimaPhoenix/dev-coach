@@ -51,15 +51,18 @@ Say *make me a devcoach app*, or type `/devcoach:app` with the Claude Code plugi
 devcoach ships the page, tested against its own tools. The coach publishes it with your choices: which
 tabs, the chat panel, the course form, the menu bar item.
 
-**The app asks for your permission** three times, each the first time it needs it: to use devcoach, to
-show its menu bar item, and to ask Claude. A new version of the app asks again.
+**The app asks for your permission** three times: to use devcoach, when you press **Show in the menu
+bar**, and the first time you ask Claude. A new version of the app asks again.
+
+**Its icon follows your system's theme**, light or dark, when the app opens and while it is open. With
+the app closed it keeps the last one.
 
 ## What is in it
 
 | Where | What you do there |
 |---|---|
 | **Today** | Lesson counts, today's lessons, the lessons waiting for your answer (✅ 💡 ❌), the course in progress with its next step. |
-| **Lessons** | Search and filter (starred, couldn't follow, shared with you), read a lesson, star it, answer it. |
+| **Lessons** | Each level in its colour. Search, filter (starred, couldn't follow, shared with you, level) or click a tag, then read a lesson with its code in colour, star it, answer it. |
 | **Knowledge** | Your topics by group, each with its confidence. |
 | **Courses** | Every course with its steps and progress. **Open course** opens it on the [dashboard](./courses.md#the-dashboard). |
 | **Menu bar** (the tray on Windows) | While the app is open: today's count and the next step of your course. It never reminds you of anything. |

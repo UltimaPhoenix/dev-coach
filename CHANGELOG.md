@@ -24,7 +24,7 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   your lessons) and waits for a yes. The app reads devcoach through the Claude desktop app,
   keeps nothing itself, asks for no access to your files, and cannot deliver a lesson or delete
   anything. Courses still open in the dashboard. Its icon is the new
-  logo, drawn for each system: on a dark tile in the Mac's Dock, on its own on Windows.
+  logo, drawn for the Mac and for Windows, and it follows the system's light or dark theme.
 - **Seven new tools for your agent.** Ask in words for what only the command line could do: *back up
   devcoach to ~/devcoach-backup.zip*. `export_backup` never overwrites a file. `restore_backup`
   replaces your settings, your topics' confidence and your notebook with the backup's, adds its
