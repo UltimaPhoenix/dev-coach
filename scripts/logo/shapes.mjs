@@ -75,20 +75,20 @@ export const mark = (cap, terminal) => [
 ];
 
 // The same for 16 px: every edge on a whole pixel (6.25 units), `>` through the pixels' centres.
-const TERMINAL_16 = body(18.75, 68.75, 45.31, 93.75, 9.38);
+const TERMINAL_16 = body(25, 75, 45.31, 93.75, 9.38);
 const PROMPT_16 = prompt({
-  x: 28.13,
+  x: 34.38,
   top: 59.38,
   bottom: 84.38,
   reach: 12.5,
   width: 7.6,
-  line: [43.75, 81.25, 18.75, 6.25],
+  line: [50, 81.25, 18.75, 6.25],
   square: true,
 });
 const CAP_16 = {
   cord: [81.25, 26.56, 6.25, 18.75, 0],
-  tassel: [78.13, 43.75, 12.5, 18.75, 1.2],
-  board: board(43.75, 26.56, 43.75, 21.88),
+  tassel: [81.25, 43.75, 12.5, 18.75, 1.2],
+  board: board(50, 26.56, 43.75, 21.88),
 };
 
 /** The logo at 16 px. */
@@ -129,23 +129,14 @@ export const icon = (theme) => [
   ...centred(0.88, COLOURS[theme]),
 ];
 
-/** The same for the browser's tab, 16 and 32 px: on whole pixels, and fuller. */
-export const iconSmall = (theme) => {
-  const [cap, terminal] = COLOURS[theme];
-  return [
-    [
-      [0, 0, 100, 100, 22],
-      [...TILE[theme], 0, 100],
-    ],
-    [[81.25, 27.5, 6.25, 18.75, 0], cap],
-    [[78.13, 44.69, 12.5, 18.75, 1.2], cap],
-    [board(43.75, 27.5, 41.25, 20.63), cap],
-    [
-      `${body(18.75, 68.75, 44.38, 93.75, 9.38)} ${prompt({ x: 28.13, top: 59.38, bottom: 84.38, reach: 12.5, width: 7.4, line: [43.75, 81.25, 18.75, 6.25], square: true })}`,
-      terminal,
-    ],
-  ];
-};
+/** The same for the browser's tab, 16 and 32 px: the drawing for 16 px, which fills the tile. */
+export const iconSmall = (theme) => [
+  [
+    [0, 0, 100, 100, 22],
+    [...TILE[theme], 0, 100],
+  ],
+  ...mark16(...COLOURS[theme]),
+];
 
 /** The installed app: the Mac's Dock and menu bar, the Windows taskbar and notification area. */
 export const desktop = {
@@ -161,10 +152,10 @@ export const desktop = {
   // only the gap holds the cap and the terminal apart, so it is wider here.
   macBar: [
     [[83.33, 30.56, 5.56, 22.22, 0], "#000000"],
-    [[80.56, 50, 11.11, 19.44, 1.4], "#000000"],
-    [board(44.44, 30.56, 44.44, 22.22), "#000000"],
+    [[83.33, 50, 11.11, 19.44, 1.4], "#000000"],
+    [board(50, 30.56, 44.44, 22.22), "#000000"],
     [
-      `${body(16.67, 72.22, 47.22, 94.44, 13.33)} ${prompt({ x: 25, top: 63.89, bottom: 86.11, reach: 11.11, width: 7.2, line: [44.44, 83.33, 16.67, 5.56], square: true })}`,
+      `${body(22.22, 77.78, 47.22, 94.44, 13.33)} ${prompt({ x: 30.56, top: 63.89, bottom: 86.11, reach: 11.11, width: 7.2, line: [50, 83.33, 16.67, 5.56], square: true })}`,
       "#000000",
     ],
   ],

@@ -44,6 +44,22 @@ describe("the logo", () => {
     }
   });
 
+  it("every drawing is centred: the same margin left and right", () => {
+    const edges = (shapes: ReturnType<typeof mark>) => {
+      const xs = shapes.flatMap(([shape]) =>
+        typeof shape === "string"
+          ? [...shape.matchAll(/[MLQ]([\d.]+) /g)].map((m) => Number(m[1]))
+          : [shape[0], shape[0] + shape[2]],
+      );
+      return Math.min(...xs) + Math.max(...xs);
+    };
+    const small = iconSmall("dark").slice(1);
+    const all = { small, mark: mark("", ""), mark16: mark16("", ""), ...desktop };
+    for (const [name, shapes] of Object.entries(all)) {
+      expect(Math.abs(edges(shapes) - 100), name).toBeLessThan(3);
+    }
+  });
+
   it("the menu bar's drawing is one black shape, which the Mac recolours", () => {
     expect(new Set(desktop.macBar.map(([, colour]) => colour))).toEqual(new Set(["#000000"]));
   });
