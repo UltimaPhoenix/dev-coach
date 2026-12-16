@@ -200,8 +200,8 @@ export function layout(o: {
   <nav class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-6 py-3 flex items-center gap-6">
     <!-- Brand wordmark, mirrors the docs site (website/src/css/custom.css): "dev" in the
          theme foreground, "coach" in the teal accent (#0d9488 / #5eead4 = teal-600/300). -->
-    <a href="/" class="font-extrabold text-lg tracking-tight text-gray-900 dark:text-gray-100 hover:opacity-80 transition"
-      >🎓 dev<span class="text-teal-600 dark:text-teal-300">coach</span></a
+    <a href="/" class="inline-flex items-center gap-2 font-extrabold text-lg tracking-tight text-gray-900 dark:text-gray-100 hover:opacity-80 transition"
+      ><img src="/static/favicon.svg" alt="" width="24" height="24" /><span>dev<span class="text-teal-600 dark:text-teal-300">coach</span></span></a
     >
     ${link("/knowledge", "Profile", o.currentPath === "/knowledge")}
     ${link("/lessons", "Lessons", o.currentPath.includes("/lessons"))}

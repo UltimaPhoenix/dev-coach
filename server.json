@@ -8,6 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://ultimaphoenix.github.io/dev-coach/",
+  "icons": [
+    {
+      "src": "https://ultimaphoenix.github.io/dev-coach/img/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
   "version": "2.14.0-test.12",
   "packages": [
     {

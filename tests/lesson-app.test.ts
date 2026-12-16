@@ -57,11 +57,11 @@ describe("the lesson card's markup (scripts/lesson-app/card.mjs)", () => {
 
   it("draws the format's own shape: a class per format, bands instead of a header", () => {
     expect(cardHtml(lesson, "")).toContain('<article class="card boxed">');
-    expect(cardHtml({ ...lesson, format: "quote-color" }, "")).toContain(
-      'class="label">🎓 devcoach',
+    expect(cardHtml({ ...lesson, format: "quote-color" }, "")).toMatch(
+      /class="label"><svg [^>]*class="logo" aria-hidden="true">.*<\/svg>devcoach<\/span>/,
     );
     const bands = cardHtml({ ...lesson, format: "bands" }, "");
-    expect(bands).toContain('<p class="band">🎓 devcoach</p>');
+    expect(bands).toMatch(/<p class="band"><span><svg .*<\/svg>devcoach<\/span><\/p>/);
     expect(bands).toContain('<p class="band">redis · senior</p>');
     expect(bands).not.toContain('class="head"');
   });
@@ -94,7 +94,7 @@ describe("the lesson card's markup (scripts/lesson-app/card.mjs)", () => {
 
   it("a lesson being written is drawn as far as it goes, and says so", () => {
     const nothing = cardHtml(draftOf(undefined), "");
-    expect(nothing).toContain("🎓 devcoach");
+    expect(nothing).toContain("</svg>devcoach");
     expect(nothing).toContain('role="status"');
     expect(nothing).not.toContain("<h1"); // no title yet: no empty line in its place
     const half = draftOf({

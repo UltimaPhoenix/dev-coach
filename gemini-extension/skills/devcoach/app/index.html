@@ -42,7 +42,7 @@
   button.on { border-color: var(--accent); color: var(--accent); }
   input, textarea, select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 7px; padding: 6px 9px; }
   .bar { display: flex; align-items: center; gap: 14px; padding: 9px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { font-weight: 700; } .brand span { color: var(--accent); }
+  .brand { font-weight: 700; } .brand canvas { width: 22px; height: 22px; margin-right: 7px; vertical-align: -5px; } .brand span { color: var(--accent); }
   .tabs { display: flex; gap: 2px; flex: 1; }
   .tabs button { border: 0; background: transparent; padding: 6px 11px; color: var(--muted); }
   .tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
@@ -115,7 +115,7 @@
 </head>
 <body>
 <div class="bar">
-  <div class="brand">🎓 dev<span>coach</span></div>
+  <div class="brand" id="brand">dev<span>coach</span></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <button type="button" id="ask-toggle" hidden></button>
   <button type="button" id="refresh" class="ghost" title="Refresh">↻</button>
@@ -694,39 +694,48 @@ function courseSheet(draft) {
 }
 
 // ── The installed app: icon, window, menu bar ───────────────────────────────────────────────
-// One cap, drawn for each place: on a tile for the Mac's Dock, on its own for Windows, whose
-// icons stand without one. The Mac's menu bar recolours a black shape; Windows shows its
+// devcoach's logo, drawn for each place: on a tile for the page's header and the Mac's Dock, on
+// its own for Windows, whose icons stand without one. The Mac's menu bar recolours a black shape; Windows shows its
 // notification icon as it is, on a dark bar or a light one, so there it is teal.
 // Each shape on a 100-unit square: a path, or [x, y, width, height, corner]; then its colour, or
 // [top, bottom, from y, to y] for a gradient.
 const ICONS = {
+  mark: [
+    [[0, 0, 100, 100, 22], ["#12a696", "#0c6a62", 0, 100]],
+    [[81.25, 29, 6.25, 20, 0], "#5eead4"],
+    [[78.12, 47.75, 12.5, 18.75, 1.5], "#5eead4"],
+    ["M40.51 11.06 Q43.75 9.5 46.99 11.06 L81.01 27.44 Q84.25 29 81.01 30.56 L46.99 46.94 Q43.75 48.5 40.51 46.94 L6.49 30.56 Q3.25 29 6.49 27.44 Z", "#ffffff"],
+    ["M18.75 45 L43.75 57.5 L68.75 45 V82.5 Q68.75 87.5 63.75 87.5 H23.75 Q18.75 87.5 18.75 82.5 Z M30.82 56.69 A3.8 3.8 0 0 0 25.44 62.07 L32.13 68.76 L25.44 75.44 A3.8 3.8 0 0 0 30.82 80.82 L40.2 71.44 A3.8 3.8 0 0 0 40.2 66.07 Z M43.75 75 L43.75 81.25 H59.38 L59.38 75 Z", "#ccfbf1"],
+  ],
   macApp: [
     ["M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z", ["#12a696", "#0c6a62", 9.77, 90.23]],
-    [[72.2, 42.5, 3.6, 16, 0], "#5eead4"],
-    [[69.75, 57.5, 8.5, 13, 1.4], "#5eead4"],
-    ["M47.1 28.7 Q49.5 27.5 51.9 28.7 L77.1 41.3 Q79.5 42.5 77.1 43.7 L51.9 56.3 Q49.5 57.5 47.1 56.3 L21.9 43.7 Q19.5 42.5 21.9 41.3 Z", "#ffffff"],
-    ["M33 54.9 Q33 53.25 34.5 54 L47.1 60.3 Q49.5 61.5 51.9 60.3 L64.5 54 Q66 53.25 66 54.9 V64 C66 75 33 75 33 64 Z", "#ccfbf1"],
+    [[75.4, 38.5, 3.5, 16, 0], "#5eead4"],
+    [[72.9, 53.7, 8.5, 12.9, 1.4], "#5eead4"],
+    ["M47.46 24.15 Q50 22.9 52.54 24.15 L79.26 37.25 Q81.8 38.5 79.26 39.75 L52.54 52.85 Q50 54.1 47.46 52.85 L20.74 39.75 Q18.2 38.5 20.74 37.25 Z", "#ffffff"],
+    ["M31 49.8 L50 59.3 L69 49.8 V73.2 Q69 77.2 65 77.2 H35 Q31 77.2 31 73.2 Z M39.52 59.02 A2.2 2.2 0 0 0 36.68 62.38 L40.79 65.85 L36.68 69.32 A2.2 2.2 0 0 0 39.52 72.68 L45.62 67.53 A2.2 2.2 0 0 0 45.62 64.17 Z M51.8 68.8 A2.2 2.2 0 0 0 51.8 73.2 H60.2 A2.2 2.2 0 0 0 60.2 68.8 Z", "#ccfbf1"],
   ],
   macBar: [
-    [[83.33, 36.1, 5.56, 20.5, 0], "#000000"],
-    [[77.78, 55.56, 16.67, 22.22, 1.2], "#000000"],
-    ["M44.8 13.7 Q47.2 12.5 49.6 13.7 L92 34.9 Q94.4 36.1 92 37.3 L49.6 58.5 Q47.2 59.7 44.8 58.5 L2.4 37.3 Q0 36.1 2.4 34.9 Z", "#000000"],
-    ["M22.2 55.6 L47.2 68.1 L72.2 55.6 V72 C72.2 87 22.2 87 22.2 72 Z", "#000000"],
+    [[83.33, 30, 5.56, 17, 0], "#000000"],
+    [[77.78, 44.44, 16.67, 22.22, 1.2], "#000000"],
+    ["M40.88 7.36 Q44.44 5.58 48 7.36 L85.32 26 Q88.88 27.78 85.32 29.56 L48 48.2 Q44.44 49.98 40.88 48.2 L3.56 29.56 Q0 27.78 3.56 26 Z", "#000000"],
+    ["M16.67 43.5 L41.67 56 L66.67 43.5 V86.67 Q66.67 91.67 61.67 91.67 H21.67 Q16.67 91.67 16.67 86.67 Z M27.62 58.49 A3.7 3.7 0 0 0 22.38 63.73 L29.49 70.84 L22.38 77.94 A3.7 3.7 0 0 0 27.62 83.18 L37.34 73.45 A3.7 3.7 0 0 0 37.34 68.22 Z M44.44 77.78 L44.44 83.34 H58.33 L58.33 77.78 Z", "#000000"],
   ],
   windowsApp: [
-    [[87.5, 37.5, 4.17, 17.7, 0], "#14b8a6"],
-    [[83.33, 54.17, 12.5, 20.83, 1.5], "#14b8a6"],
-    ["M47.4 14.8 Q50 13.5 52.6 14.8 L95.3 36.2 Q97.9 37.5 95.3 38.8 L52.6 60.2 Q50 61.5 47.4 60.2 L4.7 38.8 Q2.1 37.5 4.7 36.2 Z", ["#14b0a0", "#0d8a7e", 13.5, 61.5]],
-    ["M25 57.2 Q25 55.2 26.9 56.15 L47.4 66.4 Q50 67.7 52.6 66.4 L73.1 56.15 Q75 55.2 75 57.2 V70.83 C75 87.5 25 87.5 25 70.83 Z", "#0e7a70"],
+    [[89.58, 30, 4.17, 17, 0], "#14b8a6"],
+    [[85.42, 45.83, 12.5, 20.84, 1.5], "#14b8a6"],
+    ["M46.16 7.67 Q50 5.8 53.84 7.67 L94.16 27.33 Q98 29.2 94.16 31.07 L53.84 50.73 Q50 52.6 46.16 50.73 L5.84 31.07 Q2 29.2 5.84 27.33 Z", ["#14b0a0", "#0d8a7e", 5.8, 52.6]],
+    ["M20.83 45.2 L50 59.79 L79.17 45.2 V85.67 Q79.17 91.67 73.17 91.67 H26.83 Q20.83 91.67 20.83 85.67 Z", "#0e7a70"],
+    ["M35.15 59.51 A4 4 0 0 0 29.85 65.49 L35.87 70.84 L29.85 76.18 A4 4 0 0 0 35.15 82.16 L44.55 73.83 A4 4 0 0 0 44.55 67.84 Z M54.17 75 A4.17 4.17 0 0 0 54.17 83.33 H64.58 A4.17 4.17 0 0 0 64.58 75 Z", "#ffffff"],
   ],
   windowsBar: [
-    [[81.25, 36.2, 6.25, 14.8, 0], "#14b8a6"],
-    [[75, 50, 18.75, 25, 1.2], "#14b8a6"],
-    ["M41.75 13.5 Q43.75 12.5 45.75 13.5 L85.5 33.4 Q87.5 34.4 85.5 35.4 L45.75 55.25 Q43.75 56.25 41.75 55.25 L2 35.4 Q0 34.4 2 33.4 Z", "#0d9488"],
-    ["M18.75 53.1 L43.75 65.6 L68.75 53.1 V70 C68.75 85 18.75 85 18.75 70 Z", "#0d9488"],
+    [[81.25, 30, 6.25, 16, 0], "#14b8a6"],
+    [[78.13, 43.75, 12.5, 25, 1.2], "#14b8a6"],
+    ["M40.25 7.95 Q43.75 6.2 47.25 7.95 L84 26.35 Q87.5 28.1 84 29.85 L47.25 48.25 Q43.75 50 40.25 48.25 L3.5 29.85 Q0 28.1 3.5 26.35 Z", "#0d9488"],
+    ["M18.75 45 L43.75 57.5 L68.75 45 V82.5 Q68.75 87.5 63.75 87.5 H23.75 Q18.75 87.5 18.75 82.5 Z", "#0d9488"],
+    ["M30.82 56.69 A3.8 3.8 0 0 0 25.44 62.07 L32.13 68.76 L25.44 75.44 A3.8 3.8 0 0 0 30.82 80.82 L40.2 71.44 A3.8 3.8 0 0 0 40.2 66.07 Z M43.75 75 L43.75 81.25 H59.38 L59.38 75 Z", "#ffffff"],
   ],
 };
-function drawIcon(name, size) {
+function iconCanvas(name, size) {
   const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
   const c = canvas.getContext("2d");
   c.scale(size / 100, size / 100);
@@ -742,8 +751,9 @@ function drawIcon(name, size) {
     }
     c.fill(path);
   }
-  return canvas.toDataURL("image/png");
+  return canvas;
 }
+const drawIcon = (name, size) => iconCanvas(name, size).toDataURL("image/png");
 let onWindows = false;
 let trayAllowed = false;
 function updateTray() {
@@ -786,6 +796,7 @@ async function setUpDesktop() {
 }
 
 // ── Start ───────────────────────────────────────────────────────────────────────────────────
+$("brand").prepend(iconCanvas("mark", 88));
 $("refresh").title = T.refresh;
 $("refresh").onclick = () => refresh();
 $("ask-title").textContent = T.askTitle;

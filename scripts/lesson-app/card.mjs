@@ -1,5 +1,8 @@
 // The lesson card as HTML, for the MCP App that draws it in chat clients (Claude Desktop).
-// Pure functions: no DOM, no imports, so the tests load this file as it is.
+// Pure functions, no DOM: the tests load this file as it is.
+import { small, svg } from "../logo/shapes.mjs";
+
+const LABEL = `${svg(small, 'class="logo" aria-hidden="true"')}devcoach`;
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -67,7 +70,7 @@ export function cardHtml(lesson, bodyHtml) {
   if (lesson.format === "bands") {
     return [
       `<article class="card bands">`,
-      `<p class="band">🎓 devcoach${writing}</p>`,
+      `<p class="band"><span>${LABEL}</span>${writing}</p>`,
       title,
       body,
       `<p class="band">${meta}</p>`,
@@ -77,7 +80,7 @@ export function cardHtml(lesson, bodyHtml) {
   const sep = meta ? ` · ${meta}` : "";
   return [
     `<article class="card ${lesson.format}">`,
-    `<p class="head"><span class="label">🎓 devcoach</span><span class="meta">${sep}</span>${writing}</p>`,
+    `<p class="head"><span class="label">${LABEL}</span><span class="meta">${sep}</span>${writing}</p>`,
     title,
     body,
     `</article>`,

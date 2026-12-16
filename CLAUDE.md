@@ -135,6 +135,9 @@ dev-coach/
 │                           #   by "Ada" + 2 demo courses with SVG charts; the zip keeps the highlighter placeholder — filled on
 │                           #   restore). Course pages: viewport sized to the page (OOPIF + fullPage clips). The docs site's
 │                           #   share page is captured from website/build (the workflow builds it; /ping stubbed via page.route)
+├── scripts/logo/           # the logo (a cap with `>_` cut into it): shapes.mjs = one drawing per place and size, `npm run logo`
+│                           #   writes favicon.svg (dashboard + site), mcpb/icon.svg and the lesson card; the app template carries
+│                           #   the same shapes (tests/logo.test.ts). Text surfaces (terminal, chat card) keep the 🎓
 ├── mcpb/                   # Claude Desktop Extension: manifest.json (v0.4, server.type node) + icon.png/svg
 ├── scripts/build-mcpb.mjs  # stages scripts/lib/self-contained.mjs (tsup.mcpb.config.ts, deps inlined; guards: no bare imports,
 │                           #   CLI + MCP initialize from outside the repo) → validate → pack via @anthropic-ai/mcpb
