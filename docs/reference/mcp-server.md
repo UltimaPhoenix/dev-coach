@@ -7,9 +7,9 @@ import { Card, Cards } from "@site/src/components/Cards";
 import RefTable, { Tag } from "@site/src/components/RefTable";
 import ToolFlow from "@site/src/components/ToolFlow";
 
-export const oldAddress = { display: "block", scrollMarginTop: "calc(var(--ifm-navbar-height) + 0.5rem)" };
-
 # MCP server reference
+
+export const oldAddress = { display: "block", scrollMarginTop: "calc(var(--ifm-navbar-height) + 0.5rem)" };
 
 devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach mcp`
 ([client configuration](#client-configuration)) and is built on the official
