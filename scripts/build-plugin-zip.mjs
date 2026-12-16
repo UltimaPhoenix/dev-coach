@@ -50,7 +50,7 @@ const offlineMarketplace = (name) =>
         name: "devcoach",
         description: MARKETPLACE_DESCRIPTION,
         owner: MARKETPLACE_OWNER,
-        plugins: [{ ...devcoachEntry(version, "./plugin"), name }],
+        plugins: [devcoachEntry(version, "./plugin", name)],
       },
       null,
       2,

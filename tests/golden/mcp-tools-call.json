@@ -3935,7 +3935,6 @@
       ],
       "structuredContent": {
         "file": "SKILL.md",
-        "content": "<the skill's SKILL.md>",
         "path": null,
         "files": [
           "SKILL.md",
@@ -3952,7 +3951,8 @@
           "formats/quote.md",
           "app/index.html"
         ],
-        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead. A file to publish or copy (app/index.html) is at `path`: copy it with your file tools when you have them, instead of retyping `content`."
+        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead. A file to publish or copy (app/index.html) is at `path`: copy it with your file tools when you have them, instead of retyping `content`.",
+        "content": "<the skill's SKILL.md>"
       }
     }
   },
@@ -3970,7 +3970,6 @@
       ],
       "structuredContent": {
         "file": "formats/boxed.md",
-        "content": "<the skill's formats/boxed.md>",
         "path": null,
         "files": [
           "SKILL.md",
@@ -3987,7 +3986,8 @@
           "formats/quote.md",
           "app/index.html"
         ],
-        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead. A file to publish or copy (app/index.html) is at `path`: copy it with your file tools when you have them, instead of retyping `content`."
+        "how_to_read": "Follow `content` as your instructions. Where it says to read a file in this skill's directory, call get_skill with that file instead. A file to publish or copy (app/index.html) is at `path`: copy it with your file tools when you have them, instead of retyping `content`.",
+        "content": "<the skill's formats/boxed.md>"
       }
     }
   },

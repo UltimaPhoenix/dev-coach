@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { homedir, platform } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { currentTransport, type Transport } from "../api/transport";
+import { currentTransport, devcoachCommand, type Transport } from "../api/transport";
 import {
   claudeDesktopConfigPath,
   devcoachDesktopExtension,
@@ -810,14 +810,49 @@ async function installApiPermission(allow: boolean | null): Promise<void> {
   else step(added);
 }
 
-/** Take devcoach's permission rule out of Claude Code's settings; null when it was not there. */
-function dropApiPermission(): string | null {
+/** Take `command`'s permission rule out of Claude Code's settings; null when it was not there. */
+function dropApiPermission(command = "devcoach"): string | null {
   const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
-  if (!read.ok || !existsSync(CLAUDE_CODE_SETTINGS) || !removeApiPermission(read.data)) return null;
+  if (!read.ok || !existsSync(CLAUDE_CODE_SETTINGS)) return null;
+  if (!removeApiPermission(read.data, command)) return null;
   writeFileSync(CLAUDE_CODE_SETTINGS, `${JSON.stringify(read.data, null, 2)}\n`);
   return (
-    `${c.green("✓")} Removed ${API_PERMISSION_RULE} from permissions.allow in ` +
+    `${c.green("✓")} Removed ${apiPermissionRule(command)} from permissions.allow in ` +
     displayPath(CLAUDE_CODE_SETTINGS)
+  );
+}
+
+/**
+ * `devcoach allow-api [--remove]`: the rule and nothing else, for whoever has the plugin with no
+ * server and never runs `install`. The rule is for the command's own name (`devcoach-cli` there).
+ * It is a command apart, outside `devcoach api`, on purpose: no rule covers it, so when an agent
+ * runs it Claude Code asks the user, and no agent can widen its own permissions unseen.
+ */
+export function cmdAllowApi(opts: { remove: boolean }): void {
+  const command = devcoachCommand();
+  const rule = apiPermissionRule(command);
+  const shown = displayPath(CLAUDE_CODE_SETTINGS);
+  if (opts.remove) {
+    log(dropApiPermission(command) ?? `${rule} is not in ${shown}: nothing to remove`);
+    return;
+  }
+  const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
+  if (!read.ok) {
+    log(read.error);
+    process.exit(1);
+  }
+  const covering = apiPermissionIn(read.data, command);
+  if (covering) {
+    log(`${c.green("✓")} Already allowed by ${covering} in ${shown}`);
+    return;
+  }
+  addApiPermission(read.data, command);
+  mkdirSync(dirname(CLAUDE_CODE_SETTINGS), { recursive: true });
+  writeFileSync(CLAUDE_CODE_SETTINGS, `${JSON.stringify(read.data, null, 2)}\n`);
+  log(`${c.green("✓")} Added ${rule} to permissions.allow in ${shown}`);
+  log(
+    `Claude Code runs \`${command} api …\` without asking: every coaching operation, deleting a ` +
+      `lesson or a topic included, and no other command. Take it back: ${c.bold(`${command} allow-api --remove`)}`,
   );
 }
 
@@ -912,6 +947,34 @@ async function installCodexCli(o: InstallOpts, skills: SkillRun): Promise<void> 
   );
 }
 
+/**
+ * The `MCP server…` step beside a plugin or an extension, which brings what its agent needs to
+ * reach devcoach: one registered as well offers every tool twice. None is added, and the one an
+ * earlier install left is offered for removal, as the second skill copy is.
+ */
+async function leaveServerTo(
+  bringer: string,
+  second: { in: string; remove: () => string; byHand: string },
+  force: boolean,
+): Promise<void> {
+  const step = (said: string): void => log(`  MCP server…  ${said}`);
+  step(`${c.yellow("Skipped")} — ${bringer} brings what it needs to reach devcoach`);
+  if (!hasMcpEntry(second.in)) return;
+  log(
+    `${UNDER}${c.yellow("→")} ${displayPath(second.in)} registers a second devcoach server: ` +
+      "every tool is offered twice",
+  );
+  if (!force && !process.stdin.isTTY) {
+    log(`${UNDER}Left in place (no terminal to ask) — remove it: ${c.bold(second.byHand)}`);
+    return;
+  }
+  if (!force && !(await askYes(`${UNDER}Remove it? [Y/n] `))) {
+    log(`${UNDER}${c.yellow("Kept")} — devcoach doctor will keep showing it`);
+    return;
+  }
+  log(`${UNDER}${second.remove()}`);
+}
+
 export async function cmdInstall(o: InstallOpts): Promise<void> {
   // Bare `devcoach install` keeps its original meaning: the Claude pair. The beta
   // targets (--gemini, --codex) are opt-in and can be combined with any other flag.
@@ -946,13 +1009,26 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
   } else if (doCode) {
     log(c.bold("Claude Code"));
     // "user" scope = all projects — matches the user-level Stop hooks (~/.claude/settings.json).
-    let msg = installViaClaudeCli("user", o.force);
-    if (!msg) {
-      const codeConfig = join(homedir(), ".claude.json");
-      msg = installTo(codeConfig, { type: "stdio", env: {}, ...m }, o.force);
-      needsRestart = true;
+    const codeConfig = join(homedir(), ".claude.json");
+    if (claudePluginEnabled()) {
+      const byHand = ["mcp", "remove", "--scope", "user", "devcoach"];
+      await leaveServerTo(
+        "the devcoach plugin",
+        {
+          in: codeConfig,
+          remove: () => removeViaClientCli("claude", byHand) || removeMcpEntry(codeConfig),
+          byHand: `claude ${byHand.join(" ")}`,
+        },
+        o.force,
+      );
+    } else {
+      let msg = installViaClaudeCli("user", o.force);
+      if (!msg) {
+        msg = installTo(codeConfig, { type: "stdio", env: {}, ...m }, o.force);
+        needsRestart = true;
+      }
+      log(`  MCP server…  ${msg}`);
     }
-    log(`  MCP server…  ${msg}`);
     if (!o.skipHook) log(`  Hooks…       ${installHook(method, "mcp")}`);
     await installClaudeCodeSkill(skills, "mcp");
     // Back from the CLI setup: the rule that let the agent run `devcoach api` unasked goes too.
@@ -1005,13 +1081,26 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
     });
     if (conflict) log(`  ${conflict}`);
     else {
-      let msg = installViaClientCli(
-        "gemini",
-        ["mcp", "add", "-s", "user", "devcoach", m.command, ...m.args],
-        o.force ? ["mcp", "remove", "-s", "user", "devcoach"] : null,
-      );
-      if (!msg) msg = installTo(GEMINI_SETTINGS, m, o.force);
-      log(`  MCP server…  ${msg}`);
+      const byHand = ["mcp", "remove", "-s", "user", "devcoach"];
+      if (geminiExtensionActive()) {
+        await leaveServerTo(
+          "the devcoach Gemini extension",
+          {
+            in: GEMINI_SETTINGS,
+            remove: () => removeViaClientCli("gemini", byHand) || removeMcpEntry(GEMINI_SETTINGS),
+            byHand: `gemini ${byHand.join(" ")}`,
+          },
+          o.force,
+        );
+      } else {
+        const msg =
+          installViaClientCli(
+            "gemini",
+            ["mcp", "add", "-s", "user", "devcoach", m.command, ...m.args],
+            o.force ? byHand : null,
+          ) || installTo(GEMINI_SETTINGS, m, o.force);
+        log(`  MCP server…  ${msg}`);
+      }
       if (!o.skipHook) log(`  Hooks…       ${installGeminiHook("mcp")}`);
       await installGeminiSkill(skills, "mcp");
     }
@@ -1202,8 +1291,9 @@ function doctorCliPlugin(r: Reporter, settings: HooksFile): void {
   else
     r.warn(
       `no permission rule for \`${CLI_PLUGIN_COMMAND} api\`: Claude Code asks before a call made ` +
-        `outside the skill's turn — answer "Yes, and don't ask again" once, or add ` +
-        `"${apiPermissionRule(CLI_PLUGIN_COMMAND)}" to permissions.allow in ` +
+        `outside the skill's turn, and refuses it where nobody can answer — run ` +
+        `${c.bold(`/${CLI_PLUGIN_COMMAND}:setup`)}, which offers ` +
+        `"${apiPermissionRule(CLI_PLUGIN_COMMAND)}" for permissions.allow in ` +
         displayPath(CLAUDE_CODE_SETTINGS),
     );
 }
@@ -1589,6 +1679,17 @@ function doctorSkills(r: Reporter, plugins: string[]): void {
   }
 }
 
+/** True when devcoach is set up in an agent that is not Claude Code. */
+function wiredInAnotherAgent(): boolean {
+  return (
+    hasDevcoachHooks(GEMINI_SETTINGS, "AfterAgent") ||
+    geminiExtensionActive() ||
+    hasDevcoachHooks(CODEX_HOOKS_JSON, "Stop") ||
+    hasDesktopConfigEntry() ||
+    devcoachDesktopExtension() !== null
+  );
+}
+
 /**
  * Read-only diagnosis of the devcoach ⇄ agent wiring (Claude Code always; Gemini CLI
  * and Codex CLI when their config dirs exist), ending with a verdict on whether the
@@ -1627,6 +1728,9 @@ export function cmdDoctor(): void {
     const plugins = enabledDevcoachPlugins(read.data);
     // Only the CLI flavour is on: no server is expected, and one registered is the other setup.
     const cliPluginOnly = plugins.length ? plugins.every(isCliPlugin) : fromCliPlugin;
+    const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
+    const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
+    const notInClaudeCode = !pluginOn && !ours.length && !codeEntry && wiredInAnotherAgent();
     if (plugins.length > 1) {
       // Release + beta channel both on, or both flavours: each ships the pacing hooks, so every
       // stop counts twice — and with both flavours the agent is also told two ways to call.
@@ -1644,15 +1748,23 @@ export function cmdDoctor(): void {
     if (pluginOn && ours.length) {
       bad(
         "devcoach hooks are registered TWICE (plugin + settings.json) — interactions are " +
-          `double-counted. Keep the plugin and remove the ${ours.length} devcoach ` +
-          `${ours.length === 1 ? "entry" : "entries"} under "hooks" in ${displayPath(CLAUDE_CODE_SETTINGS)} ` +
-          `(${[...new Set(ours.map((o) => o.event))].join(", ")}), or disable the plugin.`,
+          `double-counted. Keep the plugin and run ${c.bold("devcoach uninstall --claude-code")}: it ` +
+          `removes the ${ours.length} devcoach ${ours.length === 1 ? "entry" : "entries"} under "hooks" in ` +
+          `${displayPath(CLAUDE_CODE_SETTINGS)} (${[...new Set(ours.map((o) => o.event))].join(", ")}) ` +
+          "and leaves the plugin alone. Or disable the plugin.",
       );
       doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
     } else if (pluginOn) {
       doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
     } else if (!ours.length) {
-      bad(`no devcoach hooks in ${CLAUDE_CODE_SETTINGS} — run ${c.bold("devcoach install")}`);
+      // Someone who works in another agent has nothing to fix here.
+      if (notInClaudeCode)
+        log(
+          c.dim(
+            "    not set up here. If you use Claude Code, install the devcoach plugin, or run ",
+          ) + c.bold("devcoach install --claude-code"),
+        );
+      else bad(`no devcoach hooks in ${CLAUDE_CODE_SETTINGS} — run ${c.bold("devcoach install")}`);
     } else {
       const legacy = ours.filter(({ cmd }) => /onboard-hook|lesson-ready/.test(hookText(cmd)));
       const stopCount = ours.filter((o) => o.event === "Stop").length;
@@ -1676,8 +1788,6 @@ export function cmdDoctor(): void {
       checkHookCommands(r, ours, "devcoach install");
     }
 
-    const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
-    const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
     if (pluginOn && cliPluginOnly) {
       doctorCliPlugin(r, read.data);
     } else if (codeEntry && pluginOn) {
@@ -1692,7 +1802,7 @@ export function cmdDoctor(): void {
     } else if (codeEntry) {
       ok("MCP server registered (user scope)");
       report(r, checkServerCommand(codeEntry, { pathSource: "this shell's PATH" }));
-    } else if (!pluginOn)
+    } else if (!pluginOn && !notInClaudeCode)
       warn(
         "MCP server not found in ~/.claude.json — it may be registered elsewhere " +
           `(check with ${c.bold("claude mcp get devcoach")})`,
@@ -1906,9 +2016,11 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
     log(`  MCP server…  ${msg}`);
     log(`  Hooks…       ${removeOwnedHooks(CLAUDE_CODE_SETTINGS)}`);
     log(`  Skill…       ${removeSkillDir(CLAUDE_CODE_SKILL_DIR)}`);
-    // The CLI setup's rule, when install added it: what let the agent run `devcoach api` unasked.
-    const dropped = dropApiPermission();
-    if (dropped) log(`  Permission…  ${dropped}`);
+    // The CLI setup's rules, when devcoach added them: what let the agent run `… api` unasked.
+    for (const command of ["devcoach", CLI_PLUGIN_COMMAND]) {
+      const dropped = dropApiPermission(command);
+      if (dropped) log(`  Permission…  ${dropped}`);
+    }
     log();
   }
 

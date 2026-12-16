@@ -23,7 +23,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   agent to change it. Before building, the coach says what is uploaded (the page's code, never
   your lessons) and waits for a yes. The app reads devcoach through the Claude desktop app,
   keeps nothing itself, asks for no access to your files, and cannot deliver a lesson, change
-  the pacing or delete anything. Courses still open in the dashboard.
+  the pacing or delete anything. Courses still open in the dashboard. Its icon is drawn for each
+  system: a teal tile in the Mac's Dock, the cap on its own on Windows.
 - **Seven new tools for your agent.** Ask in words for what only the command line could do: *back up
   devcoach to ~/devcoach-backup.zip*. `export_backup` never overwrites a file. `restore_backup`
   replaces your settings, your topics' confidence and your notebook with the backup's, adds its
@@ -62,9 +63,10 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   run it again, and `--transport mcp` goes back. In Claude Code, `install` offers the one
   permission rule that lets the agent run `devcoach api` without asking,
   `Bash(devcoach api *)`; it adds it only when you type `y` (Enter leaves it out) or pass
-  `--allow-api`, and `uninstall` removes it. `devcoach doctor` says which setup each agent has, checks that the
-  agent's shell finds a `devcoach` with the `api` command, and names the case where both setups
-  are wired at once.
+  `--allow-api`, and `uninstall` removes it. The plugin with no server offers the same rule in
+  `/devcoach-cli:setup` (`devcoach-cli allow-api`, `--remove` to take it back). `devcoach doctor`
+  says which setup each agent has, checks that the agent's shell finds a `devcoach` with the `api`
+  command, and names the case where both setups are wired at once.
 - **`devcoach api`: every coaching operation as a command.** `devcoach api` lists the operations,
   `devcoach api --json` prints the schema of what each one takes, and
   `devcoach api <operation> '<json>'` runs one (`-` reads the JSON from stdin). The answer is one
@@ -119,6 +121,14 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   from the command line, your agent and the dashboard alike, and `2.5` is no longer read as 2. The
   dashboard says which number it did not change. A value that is not a number already in your
   database reads as the default.
+- **`devcoach install` beside a plugin adds no second server.** It skipped the hooks and the skill
+  and still registered the server, which the doctor then reported as registered twice. It now
+  leaves the server to the Claude Code plugin, or to the Gemini extension, and offers to remove
+  the one an earlier install left.
+- **devcoach names the command that works where you are.** The dashboard sent plugin users to the
+  setup instead of `/devcoach:doctor`, and people on Scoop or the Windows installer to `npx`. The
+  doctor no longer marks Claude Code in red when devcoach is set up in another agent only. An
+  install from the MCP Registry starts the server instead of printing the help.
 - **The dashboard keeps a gap that is not on its list.** With `min_gap_minutes` set to 45 from the
   command line, the Settings page showed *No cooldown*, and saving any other setting stored that.
 - **Stopping the dashboard leaves other programs alone.** `devcoach ui --stop` and `stop_ui` sent a

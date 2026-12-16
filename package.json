@@ -1,6 +1,6 @@
 {
   "name": "devcoach",
-  "version": "2.14.0-test.7",
+  "version": "2.14.0-test.9",
   "mcpName": "io.github.UltimaPhoenix/devcoach",
   "description": "Learn from the code your AI writes: one short lesson at a time on what you don't know yet, drawn from a task your agent just finished. Free and 100% local.",
   "license": "AGPL-3.0-only",
@@ -55,7 +55,7 @@
     "docs:clips": "npm run build && node scripts/docs-clips.mjs",
     "plugin:sync": "node scripts/sync-plugin.mjs",
     "plugin:build": "node scripts/sync-plugin.mjs && node scripts/build-plugin.mjs",
-    "plugin:zip": "node scripts/sync-plugin.mjs && node scripts/build-plugin-zip.mjs",
+    "plugin:zip": "node scripts/sync-plugin.mjs && node scripts/build-plugin-zip.mjs --flavour mcp --flavour cli",
     "gemini:zip": "node scripts/sync-plugin.mjs && node scripts/build-gemini-extension.mjs",
     "prepack": "npm run build",
     "app:build": "node scripts/build-lesson-app.mjs",

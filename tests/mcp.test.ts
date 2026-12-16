@@ -1039,6 +1039,13 @@ describe("courseHowToOpen — the hand-over's tip, in this install's words", () 
     const ways = courseHowToOpen("js-closures", "claude-plugin");
     expect(ways.prompt).toBe("open my course");
     expect(ways.slash_command).toBe("/devcoach:course continue");
+    process.env.DEVCOACH_COMMAND = "devcoach-cli"; // the plugin with no server
+    try {
+      const cli = courseHowToOpen("js-closures", "claude-plugin");
+      expect(cli.slash_command).toBe("/devcoach-cli:course continue");
+    } finally {
+      delete process.env.DEVCOACH_COMMAND;
+    }
     expect(ways.terminal).toBe("npx -y devcoach ui --open");
     expect(ways.page).toBe("http://localhost:7860/courses/js-closures");
   });

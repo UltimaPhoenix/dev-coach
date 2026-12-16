@@ -295,15 +295,18 @@ jobs:
           VERSION="${{ needs.prerelease.outputs.version }}"
           # The plugin-root layout (build-plugin-zip.mjs): an `archive` source wants plugin.json
           # at the top of the zip, not the offline-marketplace layout of devcoach-plugin-<v>.zip.
-          ASSET="devcoach-plugin-archive-${VERSION}.zip"
-          # Download what the prerelease actually published: the URL is verified and the digest
-          # is taken from the bytes users will fetch.
-          gh release download next -p "$ASSET" --dir dl
-          SHA="$(sha256sum "dl/$ASSET" | cut -d' ' -f1)"
-          URL="https://github.com/UltimaPhoenix/dev-coach/releases/download/next/${ASSET}"
           . scripts/ci/git-token-auth.sh
           git clone --depth 1 https://github.com/UltimaPhoenix/claude-plugins-marketplace-beta.git mkt
-          node scripts/update-beta-marketplace.mjs "$VERSION" "$URL" "$SHA" mkt/.claude-plugin/marketplace.json
+          # Both plugins: with the MCP server, and the one that runs devcoach in the shell.
+          for PLUGIN in devcoach devcoach-cli; do
+            ASSET="${PLUGIN}-plugin-archive-${VERSION}.zip"
+            # Download what the prerelease actually published: the URL is verified and the digest
+            # is taken from the bytes users will fetch.
+            gh release download next -p "$ASSET" --dir dl
+            SHA="$(sha256sum "dl/$ASSET" | cut -d' ' -f1)"
+            URL="https://github.com/UltimaPhoenix/dev-coach/releases/download/next/${ASSET}"
+            node scripts/update-beta-marketplace.mjs "$VERSION" "$URL" "$SHA" mkt/.claude-plugin/marketplace.json "$PLUGIN"
+          done
           cd mkt
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -507,7 +510,7 @@ jobs:
           npm sbom --sbom-format cyclonedx --omit dev > dist-mcpb/devcoach.cdx.json
           # Stage the plugin + gemini-extension zips next to the .mcpb so one checksum file
           # covers every release asset.
-          cp dist-plugin/devcoach-plugin-*.zip dist-mcpb/
+          cp dist-plugin/*-plugin-*.zip dist-mcpb/
           cp dist-gemini/devcoach-gemini-extension-*.zip dist-mcpb/
           cp dist-standalone/devcoach-*-standalone.zip dist-mcpb/
           # Checksums over every release asset (.mcpb + zip + SBOM); run inside the dir so paths are bare.
@@ -649,14 +652,17 @@ jobs:
           VERSION="${VERSION#v}"
           . scripts/ci/git-token-auth.sh
           git clone --depth 1 https://github.com/UltimaPhoenix/claude-plugins-marketplace.git mkt
-          # The plugin-root zip of this release: downloaded, so the URL is verified and the
-          # digest is taken from the bytes users will fetch.
-          ASSET="devcoach-plugin-archive-${VERSION}.zip"
-          gh release download "v${VERSION}" -p "$ASSET" --dir dl
-          SHA="$(sha256sum "dl/$ASSET" | cut -d' ' -f1)"
-          URL="https://github.com/UltimaPhoenix/dev-coach/releases/download/v${VERSION}/${ASSET}"
-          # Surgical merge: updates only the devcoach entry, leaving other plugins untouched.
-          node scripts/update-marketplace.mjs "$VERSION" "$URL" "$SHA" mkt/.claude-plugin/marketplace.json
+          # Both plugins: with the MCP server, and the one that runs devcoach in the shell.
+          for PLUGIN in devcoach devcoach-cli; do
+            # The plugin-root zip of this release: downloaded, so the URL is verified and the
+            # digest is taken from the bytes users will fetch.
+            ASSET="${PLUGIN}-plugin-archive-${VERSION}.zip"
+            gh release download "v${VERSION}" -p "$ASSET" --dir dl
+            SHA="$(sha256sum "dl/$ASSET" | cut -d' ' -f1)"
+            URL="https://github.com/UltimaPhoenix/dev-coach/releases/download/v${VERSION}/${ASSET}"
+            # Surgical merge: updates only this entry, leaving other plugins untouched.
+            node scripts/update-marketplace.mjs "$VERSION" "$URL" "$SHA" mkt/.claude-plugin/marketplace.json "$PLUGIN"
+          done
           cd mkt
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

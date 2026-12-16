@@ -6,6 +6,7 @@ import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ServerType, serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
+import { devcoachCommand } from "../api/transport";
 import { c, trustedLink } from "../cli/term";
 import * as coach from "../core/coach";
 import * as courses from "../core/courses";
@@ -199,7 +200,10 @@ export interface AppOptions {
 
 export function createApp(opts: AppOptions = {}): Hono {
   const app = new Hono();
-  const doctor = doctorHint(opts.channel ?? describeRuntime().where.channel);
+  const doctor = doctorHint(
+    opts.channel ?? describeRuntime().where.channel,
+    devcoachCommand(), // the plugin with no server goes by a name of its own
+  );
 
   // A write refused because a newer devcoach upgraded the database: say so, with both versions,
   // instead of a bare 500. Everything else keeps Hono's default behaviour.

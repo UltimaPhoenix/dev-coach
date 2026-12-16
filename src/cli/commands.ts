@@ -39,7 +39,7 @@ import { stripControlCharsDeep } from "../core/text";
 import { isDateBound, localDate, localDateTime } from "../core/time";
 import { VERSION } from "../version";
 import { pickLessonFormat, renderCardPreview } from "./format-picker";
-import { cmdDoctor, cmdInstall, cmdUninstall, skillHint } from "./install";
+import { cmdAllowApi, cmdDoctor, cmdInstall, cmdUninstall, skillHint } from "./install";
 import { openInBrowser } from "./open";
 import { ask as askOn, cancellationNote, INTERRUPTED, orCancelled } from "./prompt";
 import {
@@ -1350,6 +1350,14 @@ function buildProgram(): Command {
           yes: Boolean(opts.yes),
         }),
     );
+
+  program
+    .command("allow-api")
+    .description(
+      "CLI setup: let Claude Code run devcoach api without asking (one rule in its settings)",
+    )
+    .option("--remove", "Take the rule back")
+    .action((opts: { remove?: boolean }) => cmdAllowApi({ remove: Boolean(opts.remove) }));
 
   program
     .command("doctor")

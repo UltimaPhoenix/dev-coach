@@ -4,7 +4,8 @@
 // asking depends on how it calls). The source says:
 //
 //   operations: open_ui, stop_ui      the operations the command runs → the flavour's
-//   tools: Bash(node:*)               `allowed-tools`, after any tool the command needs anyway
+//   tools: Read(*)                    `allowed-tools`, after any tool the command needs anyway: never
+//                                   a shell (`Bash(node:*)` is any program at all)
 //   <!-- devcoach:transport -->       → one sentence: how an operation is run on this transport
 //   <!-- devcoach:only mcp -->        lines for one transport alone (a server to reconnect, …),
 //   <!-- devcoach:end -->             in the body or in the front matter (a `tools:` line)
@@ -47,9 +48,16 @@ export function composeCommand(source, flavour) {
     .map((s) => s.trim())
     .filter(Boolean);
   const allowed = [...always, ...commandOperations(own).flatMap((operation) => tools(operation))];
-  return own
-    .replace(line("tools"), "")
-    .replace(line("operations"), `allowed-tools: ${[...new Set(allowed)].join(", ")}\n`)
-    .replace(COMMAND_SLOT, how)
-    .replaceAll("/devcoach:", `/${flavour.name}:`);
+  return (
+    own
+      .replace(line("tools"), "")
+      .replace(line("operations"), `allowed-tools: ${[...new Set(allowed)].join(", ")}\n`)
+      .replace(COMMAND_SLOT, how)
+      .replaceAll("/devcoach:", `/${flavour.name}:`)
+      // a command typed in the shell goes by the flavour's own name
+      .replace(
+        /\bdevcoach (api|allow-api)\b/g,
+        (_, sub) => `${flavour.command ?? "devcoach"} ${sub}`,
+      )
+  );
 }

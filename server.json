@@ -8,12 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://ultimaphoenix.github.io/dev-coach/",
-  "version": "2.14.0-test.7",
+  "version": "2.14.0-test.9",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "devcoach",
-      "version": "2.14.0-test.7",
+      "version": "2.14.0-test.9",
+      "packageArguments": [{ "type": "positional", "value": "mcp" }],
       "transport": { "type": "stdio" }
     }
   ]

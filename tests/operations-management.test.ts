@@ -91,6 +91,11 @@ describe("get_skill", () => {
   });
 
   it("hands over a file the skill names, and refuses anything else with the list", async () => {
+    // A client that shows only the first lines of a long answer must still show where the file is.
+    const template = await answer("get_skill", { file: "app/index.html" });
+    expect(JSON.stringify(template).slice(0, 2000)).toContain('"path":"/');
+    expect(Object.keys(template).at(-1)).toBe("content");
+
     const format = await answer("get_skill", { file: "formats/quote.md" });
     expect(format.content).toBe(readFileSync(join("assets", "formats", "quote.md"), "utf8"));
     expect(await refusal("get_skill", { file: "references/absent.md" })).toContain(

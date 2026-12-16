@@ -1,8 +1,5 @@
 ---
 description: Check why devcoach is not coaching (the server, Node, the wiring, the database, the pacing)
-<!-- devcoach:only mcp -->
-tools: Bash(node:*)
-<!-- devcoach:end -->
 operations: get_diagnostics
 ---
 
@@ -15,8 +12,9 @@ Diagnose devcoach, and do nothing else.
    `text` to the user as it is, in a code block. Then name, in one line each, the lines whose
    level is `bad` and what each one says to do.
 2. If no devcoach tool is available, the server is what failed, and it cannot answer. Run
-   `node "${CLAUDE_PLUGIN_ROOT}/dist/bin.js" doctor` with the Bash tool and show its output as it
-   is, in a code block: it is the same report, made without the server.
+   `node "${CLAUDE_PLUGIN_ROOT}/dist/bin.js" doctor` with the Bash tool (Claude Code may ask the
+   user first) and show its output as it is, in a code block: it is the same report, made without
+   the server.
    - If that command does not start (`node` not found), say exactly that: devcoach needs Node 24
      or newer on the PATH Claude Code was started with, and nothing else can work until then.
    - If it prints one sentence about the Node version, show that sentence: it names the Node

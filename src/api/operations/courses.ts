@@ -16,6 +16,7 @@ import { type Channel, dashboardCommand, describeRuntime } from "../../core/runt
 import { courseForModel, stepForModel } from "../for-model";
 import { defineOperation, fail, ok, READ_ONLY } from "../operation";
 import { languageOutput, languagePayload } from "../state";
+import { devcoachCommand } from "../transport";
 import { courseOutput, courseStepOutput } from "./shapes";
 
 /** The port `devcoach ui` listens on when none is given. */
@@ -24,13 +25,14 @@ const DEFAULT_UI_PORT = 7860;
 /**
  * The ways back into a course, for the hand-over: what to say, what to type, what to click.
  * Data and not prose, because none of it can be guessed: the terminal command depends on how
- * this devcoach was installed, the slash command exists only in the Claude Code plugin, and a
+ * this devcoach was installed, the slash command exists only in the Claude Code plugins (each
+ * has its own name, which is its shell command's too), and a
  * path becomes a link only as a real file URL.
  */
 export function courseHowToOpen(courseId: string, channel: Channel) {
   return {
     prompt: "open my course",
-    slash_command: channel === "claude-plugin" ? "/devcoach:course continue" : null,
+    slash_command: channel === "claude-plugin" ? `/${devcoachCommand()}:course continue` : null,
     terminal: dashboardCommand(channel),
     page: `http://localhost:${DEFAULT_UI_PORT}/courses/${encodeURIComponent(courseId)}`,
     file: pathToFileURL(courses.documentPath(courseId)).href,

@@ -512,7 +512,6 @@ describe("claude code plugin packaging", () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: literal plugin-root placeholder, not a template
     expect(cmd).toContain('node "${CLAUDE_PLUGIN_ROOT}/dist/bin.js" doctor');
     expect(cmd).not.toContain("launch.mjs");
-    expect(cmd).toMatch(/^allowed-tools: Bash\(node:\*\)/m);
     const order = ["**Server.**", "**Profile.**"].map((s) => cmd.indexOf(s));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -525,12 +524,20 @@ describe("claude code plugin packaging", () => {
   it("/devcoach:doctor asks the server, and runs the bundle's own doctor when there is no server", () => {
     const cmd = read("plugin", "commands", "doctor.md");
     const allowed = cmd.match(/^allowed-tools: (.+)$/m)?.[1] ?? "";
-    expect(allowed).toContain("Bash(node:*)");
     expect(allowed).toContain("mcp__plugin_devcoach_devcoach__get_diagnostics");
     expect(allowed).toContain("mcp__devcoach__get_diagnostics");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: literal plugin-root placeholder, not a template
     expect(cmd).toContain('node "${CLAUDE_PLUGIN_ROOT}/dist/bin.js" doctor');
     expect(cmd.indexOf("get_diagnostics")).toBeLessThan(cmd.indexOf("dist/bin.js"));
+  });
+
+  // `Bash(node:*)` is any program at all. The one command that runs the bundle by path, when the
+  // server is down, is rare: the user is asked for it.
+  it("no slash command allows itself a shell", () => {
+    for (const file of readdirSync(join(root, "plugin", "commands"))) {
+      const allowed = read("plugin", "commands", file).match(/^allowed-tools: (.+)$/m)?.[1] ?? "";
+      expect(allowed, file).not.toMatch(/\bBash\b/);
+    }
   });
 
   // The pacing hooks are calls on the plugin's own server, by the name Claude Code gives it.
