@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { OPERATIONS } from "../src/api/operations";
+import { SYNTAX_TOKENS } from "../src/core/highlighter";
 
 // The user's own devcoach app (assets/references/app.md): an artifact in their Claude account,
 // built from the template the skill ships (assets/app/index.html) and installed from the Claude
@@ -72,6 +73,7 @@ describe("the app template and the tools it may call", () => {
       ask: true,
       courses: true,
       menuBar: true,
+      icon: "auto",
     });
     expect(declaration.mcp.servers[0].server).toBe(config.server);
   });
@@ -81,7 +83,10 @@ describe("the app template and the tools it may call", () => {
     expect(scripts).toEqual([
       "https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js",
       "https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js",
+      "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/highlight.min.js",
     ]);
+    // the same highlight.js the dashboard serves
+    expect(read("assets", "static", "vendor", "highlight.min.js")).toContain("v11.10.0");
     expect(template).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|localStorage|indexedDB/);
     expect(template).not.toMatch(/<link[^>]+href="http/);
   });
@@ -93,6 +98,13 @@ describe("the app template and the tools it may call", () => {
     expect(writes).toHaveLength(1);
     expect(writes[0]).toContain("DOMPurify.sanitize(marked.parse(");
     expect(template).not.toMatch(/document\.write|\beval\(|new Function\(/);
+  });
+
+  it("code has devcoach's own colours, light and dark", () => {
+    for (const tokens of [SYNTAX_TOKENS.light, SYNTAX_TOKENS.dark]) {
+      const line = Object.entries(tokens).map(([name, value]) => `--syn-${name}: ${value};`);
+      expect(template).toContain(line.join(" "));
+    }
   });
 
   it("is a page the platform publishes: a title, and what it is right after it", () => {

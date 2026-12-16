@@ -14,14 +14,17 @@
   ask      the chat panel that asks Claude about the lessons
   courses  the form that has Claude write a new course
   menuBar  an item in the menu bar (macOS) or the tray (Windows) while the app is open
+  icon     auto (it follows the system's theme, light or dark), or always black, or always white
 -->
-<script type="application/json" id="devcoach-app-config">{"server": "host:devcoach", "views": ["today", "lessons", "knowledge", "courses"], "ask": true, "courses": true, "menuBar": true}</script>
+<script type="application/json" id="devcoach-app-config">{"server": "host:devcoach", "views": ["today", "lessons", "knowledge", "courses"], "ask": true, "courses": true, "menuBar": true, "icon": "auto"}</script>
 <style>
   /* Neutrals follow the devcoach dashboard, the accent is its teal. Light, then dark. */
   :root {
     --bg: #f9fafb; --panel: #ffffff; --line: #e5e7eb; --line-strong: #d1d5db;
     --text: #111827; --muted: #6b7280; --accent: #0f766e; --accent-soft: #ccfbf1; --on-accent: #ffffff;
     --good: #15803d; --warn: #b45309; --bad: #b91c1c; --code: #f3f4f6;
+    --junior: #0f766e; --mid: #b45309; --senior: #be123c; --topic: #0e7490; --star: #d97706; --code-ink: #be185d;
+    --syn-keyword: #0033b3; --syn-string: #067d17; --syn-comment: #5f6672; --syn-number: #1750eb; --syn-title: #00627a; --syn-type: #871094; --syn-attr: #374151; --syn-meta: #7a6a00;
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
@@ -29,6 +32,8 @@
       --bg: #1e1f22; --panel: #2b2d30; --line: #393b40; --line-strong: #43454a;
       --text: #dfe1e5; --muted: #9da0a8; --accent: #5eead4; --accent-soft: #134e4a; --on-accent: #042f2e;
       --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --code: #1e1f22;
+      --junior: #2dd4bf; --mid: #fbbf24; --senior: #fb7185; --topic: #22d3ee; --star: #fbbf24; --code-ink: #f9a8d4;
+      --syn-keyword: #cf8e6d; --syn-string: #6aab73; --syn-comment: #8b8f96; --syn-number: #2aacb8; --syn-title: #56a8f5; --syn-type: #c77dbb; --syn-attr: #bcbec4; --syn-meta: #b3ae60;
     }
   }
   * { box-sizing: border-box; }
@@ -55,16 +60,29 @@
   .numbers { display: flex; gap: 22px; flex-wrap: wrap; }
   .numbers b { display: block; font-size: 24px; line-height: 1.1; }
   .numbers span { color: var(--muted); font-size: 12px; }
-  .row { padding: 8px 6px; border-top: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
-  .row:first-of-type { border-top: 0; }
+  /* A level has its colour everywhere, as in the dashboard: the row's edge, the badge, the filter. */
+  .level-junior { --level: var(--junior); } .level-mid { --level: var(--mid); } .level-senior { --level: var(--senior); }
+  .row { position: relative; padding: 9px 9px 10px 16px; border-radius: 8px; cursor: pointer; } .row + .row { margin-top: 3px; }
+  .row::before { content: ""; position: absolute; left: 5px; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--level, var(--line-strong)); }
   .row:hover, .row[aria-current="true"] { background: var(--accent-soft); }
-  .row .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row .under { display: flex; gap: 8px; align-items: center; margin-top: 3px; }
+  .row .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; line-height: 1.35; }
+  .row .under { display: flex; gap: 9px; align-items: center; margin-top: 5px; min-width: 0; }
+  .row .under .topic-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .under .meta { flex: none; } .row .under .last { margin-left: auto; }
+  .star { color: var(--star); }
+  .topic-id { color: var(--topic); font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
   button.small { font-size: 12px; padding: 3px 8px; }
   .meta, .empty { color: var(--muted); font-size: 12px; }
   .empty { padding: 6px 0; font-size: 13px; }
   .chip { display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: 11px; color: var(--muted); white-space: nowrap; }
   .chip.accent { border-color: var(--accent); color: var(--accent); }
+  .chip.level, .chip.know, .chip.understood, .chip.dont_know { border-color: color-mix(in srgb, var(--level) 42%, transparent); background: color-mix(in srgb, var(--level) 12%, var(--panel)); color: var(--level); font-weight: 600; }
+  .know, .understood { --level: var(--junior); } .dont_know { --level: var(--senior); }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--level); }
+  button.tag { font: 12px ui-monospace, "SF Mono", Menlo, monospace; padding: 2px 8px; border-color: var(--line); border-radius: 5px; background: var(--code); color: var(--muted); }
+  button.tag:hover { color: var(--text); }
+  .tldr { margin: 14px 0 16px; padding: 11px 14px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .tldr b { display: block; margin-bottom: 3px; color: var(--accent); font-size: 11px; letter-spacing: .06em; }
   .tools { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   .tools input { flex: 1; min-width: 160px; }
   .split { display: grid; grid-template-columns: minmax(250px, 340px) 1fr; gap: 14px; align-items: start; }
@@ -72,15 +90,28 @@
   .split .lesson { position: sticky; top: 0; max-height: calc(100vh - 150px); overflow: auto; }
   @media (max-width: 760px) { .split { grid-template-columns: 1fr; } .split .lesson { position: static; max-height: none; } }
   .title code, .lesson h1 code { font: .92em ui-monospace, "SF Mono", Menlo, monospace; }
-  .lesson h1 { margin: 6px 0 10px; font-size: 19px; line-height: 1.3; }
+  .lesson h1 { margin: 0 0 9px; font-size: 21px; line-height: 1.3; } .lesson .tags { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; } .lesson .from { margin: 14px 0 0; }
   .actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
   .md { contain: paint; overflow: auto; } .md :first-child { margin-top: 0; }
   .md pre { background: var(--code); border: 1px solid var(--line); border-radius: 7px; padding: 9px 11px; overflow: auto; }
-  .md code { font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
-  .md :not(pre) > code { background: var(--code); border-radius: 4px; padding: 1px 4px; }
+  .md pre { position: relative; } .md pre[data-language]::after { content: attr(data-language); position: absolute; top: 6px; right: 10px; color: var(--muted); font: 11px ui-monospace, "SF Mono", Menlo, monospace; }
+  .md code { font: 12.5px/1.55 ui-monospace, "SF Mono", Menlo, monospace; }
+  .md :not(pre) > code { background: var(--code); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--code-ink); }
+  .md p, .md li { line-height: 1.6; } .md li::marker { color: var(--accent); }
+  .md h2, .md h3, .md h4 { margin: 18px 0 6px; font-size: 15px; } .md blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--line-strong); color: var(--muted); }
+  .md .tip { margin-top: 16px; padding: 11px 14px; border-left: 3px solid var(--star); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--star) 10%, transparent); }
+  /* highlight.js's classes on devcoach's own code colours (src/core/highlighter.ts). */
+  .hljs-comment, .hljs-quote { color: var(--syn-comment); font-style: italic; }
+  .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag { color: var(--syn-keyword); }
+  .hljs-string, .hljs-regexp, .hljs-addition, .hljs-selector-attr, .hljs-selector-pseudo { color: var(--syn-string); }
+  .hljs-number, .hljs-symbol, .hljs-bullet, .hljs-link { color: var(--syn-number); }
+  .hljs-title, .hljs-section, .hljs-name, .hljs-selector-id, .hljs-selector-class { color: var(--syn-title); }
+  .hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-tag { color: var(--syn-type); }
+  .hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-property, .hljs-params { color: var(--syn-attr); }
+  .hljs-meta, .hljs-deletion, .hljs-subst { color: var(--syn-meta); }
   .md a { color: var(--accent); }
   .md table { border-collapse: collapse; margin: 10px 0; }
-  .md th, .md td { border: 1px solid var(--line); padding: 4px 9px; text-align: left; vertical-align: top; }
+  .md th, .md td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; vertical-align: top; } .md th { background: var(--code); }
   .bar-track { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
   .bar-fill { height: 100%; background: var(--accent); }
   .bar-fill.low { background: var(--bad); } .bar-fill.mid { background: var(--warn); } .bar-fill.high { background: var(--good); }
@@ -112,6 +143,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/highlight.min.js"></script>
 </head>
 <body>
 <div class="bar">
@@ -119,12 +151,13 @@
   <div class="tabs" id="tabs" role="tablist"></div>
   <button type="button" id="ask-toggle" hidden></button>
   <button type="button" id="refresh" class="ghost" title="Refresh">↻</button>
+  <button type="button" id="menu-bar" hidden></button>
   <button type="button" id="install" class="primary" hidden></button>
 </div>
 <div class="job" id="job" role="status" hidden></div>
 <div class="notice" id="notice" hidden></div>
 <div class="shell">
-  <main id="view"></main>
+  <main id="view"><p class="empty"><span class="spin" style="margin-right:8px;vertical-align:-2px"></span>Loading…</p></main>
   <aside id="ask" hidden>
     <header><span id="ask-title"></span><button type="button" class="ghost" id="ask-close">✕</button></header>
     <div class="talk" id="talk"></div>
@@ -186,10 +219,14 @@ const T = {
     not_in_manifest: "This app is not allowed to use devcoach here. Allow it when the Claude app asks, then refresh.",
     approval_required: "This needs your approval in the Claude app.",
     cancelled: "Cancelled.", needs_reauth: "devcoach needs to be connected again in the Claude app.",
-    not_granted: "This view cannot use devcoach.", rate_limited: "Too many requests for now. Try again in a moment.",
+    not_granted: "This view cannot use devcoach.",
+    capability_disabled: "The Claude app has not connected this window to devcoach. Try again; if it stays like this, close the window and open the app again.",
+    server_unavailable: "devcoach did not answer in time.", rate_limited: "Too many requests for now. Try again in a moment.",
     sampling_disabled: "Claude is not available here.", refused: "Claude declined this request.",
   },
   failed: (what) => `That did not work: ${what}`,
+  tldr: "TL;DR", from: "From:", findTag: "Lessons with this tag",
+  slow: "devcoach has not answered yet.", menuBar: "Show in the menu bar", tray: "Show by the clock",
 };
 
 // ── Small helpers ───────────────────────────────────────────────────────────────────────────
@@ -224,11 +261,26 @@ function markdown(text) {
     link.target = "_blank";
     link.rel = "noopener";
   }
+  for (const code of box.querySelectorAll("pre > code")) { // coloured when the lesson says the language: a guess colours prose
+    const language = /\blanguage-([\w+#-]+)/.exec(code.className)?.[1];
+    if (!language) continue;
+    code.parentElement.dataset.language = language;
+    if (window.hljs?.getLanguage(language)) hljs.highlightElement(code);
+  }
+  for (const line of box.querySelectorAll("p")) if (line.textContent.startsWith("💡")) line.className = "tip";
   return box;
 }
 const localDay = (date = new Date()) => date.toLocaleDateString("sv"); // YYYY-MM-DD, local
 /** devcoach's timestamps are already on the user's clock: the date is the one written. */
 const dayOf = (lesson) => String(lesson.timestamp ?? "").slice(0, 10);
+/** That date in a few letters: "13 Dec", with the year when it is another one. */
+function shortDay(lesson) {
+  const [year, month, day] = dayOf(lesson).split("-").map(Number);
+  if (!day) return dayOf(lesson);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { day: "numeric", month: "short", year: year === new Date().getFullYear() ? undefined : "numeric" });
+}
+const LEVELS = ["junior", "mid", "senior"];
+const levelClass = (lesson) => (LEVELS.includes(lesson.level) ? `level-${lesson.level}` : "");
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const clip = (text, max) => (String(text ?? "").length > max ? `${String(text).slice(0, max)}…` : String(text ?? ""));
 const said = (error) => T.errors[error?.code] ?? T.failed(error?.message ?? String(error));
@@ -239,7 +291,7 @@ const [mcp, sample, desktop] = await Promise.all([use("mcp"), use("sample"), use
 
 const state = {
   view: config.views[0], lessons: null, profile: null, courses: null, stats: null, settings: null,
-  errors: {}, tools: new Set(), query: "", filter: "all", lessonId: null,
+  errors: {}, tools: new Set(), query: "", filter: "all", level: null, lessonId: null,
   draft: null, sheet: false, // the course being made, and whether its sheet is on screen: leaving the sheet never stops the work
 };
 const has = (tool) => state.tools.has(tool);
@@ -256,20 +308,62 @@ const READS = [
   ["stats", "get_stats", {}, (p) => p ?? null],
   ["settings", "get_settings", {}, (p) => p ?? null],
 ];
-const DENIED = new Set(["needs_reauth", "server_not_connected", "blocked_by_policy", "approval_required", "not_in_manifest"]);
+/** Refusals: what was read is taken off the page. Any other failure keeps it. */
+const DENIED = new Set(["needs_reauth", "server_not_connected", "blocked_by_policy", "approval_required", "not_in_manifest", "consent_required", "not_granted", "capability_disabled", "capability_removed", "held_export"]);
+/** What stops the whole page: a refusal, or no lessons at all. It is said, never waited out. */
+const blocked = () => Object.values(state.errors).find((error) => DENIED.has(error?.code)) ?? (state.lessons === null ? state.errors.lessons : undefined);
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * The app's window opens while the install is still running, hidden, and for those two or three
+ * seconds every read is refused with capability_disabled. So the first read waits for the window to
+ * be on screen: asking to place it where it is rejects ECANCELED until then.
+ */
+async function onScreen() {
+  for (let tries = 0; tries < 60; tries++) {
+    const hidden = await desktop.window.place({ pin: "top_left" }).then(() => false, (error) => String(error?.message).startsWith("ECANCELED"));
+    if (!hidden) return;
+    await pause(250);
+  }
+}
+let secondTry = true; // one more, should the window show a moment before it is connected
+const watches = [];
+let slow;
+/** Connects the page to devcoach, at the start and on every Try again. */
+async function connect() {
+  for (const stop of watches.splice(0)) stop?.();
+  Object.assign(state, { errors: {}, slow: false });
+  render();
+  clearTimeout(slow);
+  slow = setTimeout(() => { state.slow = true; render(); }, 10000);
+  try {
+    const listed = await mcp.listTools(SERVER);
+    for (const server of listed.servers ?? []) if (server.server === SERVER) for (const tool of server.tools ?? []) state.tools.add(tool.name);
+    if (state.tools.size === 0) throw { code: "server_not_connected" };
+    subscribe();
+  } catch (error) {
+    state.errors.start = { code: error?.code ?? "server_not_connected", message: error?.message };
+  }
+  render();
+}
 function subscribe() {
   for (const [key, tool, input, shape] of READS) {
     if (!has(tool)) continue;
     const onData = (payload) => { state[key] = shape(payload); delete state.errors[key]; render(); };
-    const onError = (error) => { state.errors[key] = error; if (DENIED.has(error?.code)) state[key] = null; render(); };
+    const onError = (error) => {
+      if (error?.code === "capability_disabled" && desktop?.window && secondTry) { secondTry = false; pause(2500).then(connect); }
+      state.errors[key] = error; 
+      if (DENIED.has(error?.code)) state[key] = null;
+      render();
+    };
     if (typeof mcp.watchTool === "function") {
-      mcp.watchTool(SERVER, tool, input, (event) => (event.type === "data" ? onData(event.result?.payload) : onError(event.error)), { refetchInterval: 60000 });
+      watches.push(mcp.watchTool(SERVER, tool, input, (event) => (event.type === "data" ? onData(event.result?.payload) : onError(event.error)), { refetchInterval: 60000 }));
     } else {
       call(tool, input).then(onData, onError);
     }
   }
 }
 async function refresh() {
+  if (blocked()) return connect();
   try { await mcp.invalidate(SERVER); } catch { /* nothing cached */ }
   if (typeof mcp.watchTool !== "function") subscribe();
 }
@@ -281,6 +375,14 @@ async function act(tool, input, ...changed) {
   return payload;
 }
 
+/** Something not read yet: a ring while it is on its way, or what went wrong, with a way out. */
+function pending(key) {
+  const error = state.errors[key];
+  return h("div", { class: "empty" },
+    error ? h("span", { class: "error", text: said(error) }) : [h("span", { class: "spin", style: "margin-right:8px;vertical-align:-2px" }), state.slow ? T.slow : T.loading],
+    error || state.slow ? h("div", { style: "margin-top:10px" }, h("button", { text: T.tryAgain, onclick: () => connect() })) : null);
+}
+
 // ── Views ───────────────────────────────────────────────────────────────────────────────────
 const own = () => (state.lessons ?? []).filter((lesson) => !lesson.imported);
 const activeCourse = () => (state.courses ?? []).find((course) => course.status === "active");
@@ -288,9 +390,10 @@ const nextStep = (course) => course?.steps?.find((step) => step.status === "todo
 const done = (course) => course.steps.filter((step) => step.status !== "todo").length;
 
 function lessonRow(lesson) {
-  return h("div", { class: "row", "aria-current": lesson.id === state.lessonId ? "true" : null, onclick: () => openLesson(lesson.id) },
-    h("div", { class: "title" }, lesson.starred ? "★ " : null, titled(lesson.title)),
-    h("div", { class: "under" }, h("span", { class: "chip", text: lesson.topic_id }), h("span", { class: "meta", text: dayOf(lesson) })));
+  return h("div", { class: `row ${levelClass(lesson)}`, "aria-current": lesson.id === state.lessonId ? "true" : null, onclick: () => openLesson(lesson.id) },
+    h("div", { class: "title" }, lesson.starred ? h("span", { class: "star", text: "★ " }) : null, titled(lesson.title)),
+    h("div", { class: "under" }, h("span", { class: "topic-id", text: lesson.topic_id }), h("span", { class: "chip level", text: lesson.level }),
+      h("span", { class: "meta last", text: [lesson.imported ? "🤝" : "", { know: "✅", understood: "💡", dont_know: "❌" }[lesson.feedback] ?? "", shortDay(lesson)].filter(Boolean).join(" ") })));
 }
 function feedbackButtons(lesson, small) {
   const choice = (value, label) => h("button", {
@@ -351,29 +454,32 @@ const views = {
         course ? courseCard(course, true) : card(T.courseNow, h("p", { class: "empty", text: T.noCourse }))),
       card(T.waiting, waiting.length
         ? waiting.map((lesson) => h("div", { style: "padding:7px 0;border-top:1px solid var(--line)" },
-            h("div", { class: "row", style: "border:0;padding:0 0 6px", onclick: () => openLesson(lesson.id) }, h("div", { class: "title" }, titled(lesson.title))),
-            h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, feedbackButtons(lesson, true))))
+            h("div", { class: `row ${levelClass(lesson)}`, style: "margin-bottom:5px", onclick: () => openLesson(lesson.id) }, h("div", { class: "title" }, titled(lesson.title))),
+            h("div", { style: "display:flex;gap:6px;flex-wrap:wrap;padding-left:16px" }, feedbackButtons(lesson, true))))
         : h("p", { class: "empty", text: T.nothingWaiting })));
   },
   lessons() {
     const filters = { all: () => true, starred: (l) => l.starred, lost: (l) => l.feedback === "dont_know", sharedTab: (l) => l.imported };
     const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
     const shown = (state.lessons ?? []).filter(filters[state.filter]).filter((lesson) => {
-      const text = `${lesson.title} ${lesson.topic_id} ${lesson.summary ?? ""} ${lesson.shared_by ?? ""}`.toLowerCase();
-      return words.every((word) => text.includes(word));
+      const text = `${lesson.title} ${lesson.topic_id} ${(lesson.categories ?? []).join(" ")} ${lesson.summary ?? ""} ${lesson.shared_by ?? ""}`.toLowerCase();
+      return (!state.level || lesson.level === state.level) && words.every((word) => text.includes(word));
     });
     const search = h("input", { type: "search", placeholder: T.search, value: state.query, id: "search",
       oninput: (event) => { state.query = event.target.value; render(); $("search")?.focus(); } });
     const selected = (state.lessons ?? []).find((lesson) => lesson.id === state.lessonId);
     return h("div", {},
       h("div", { class: "tools" }, search, Object.keys(filters).map((name) =>
-        h("button", { class: state.filter === name ? "on" : null, text: T[name], onclick: () => { state.filter = name; render(); } }))),
+        h("button", { class: state.filter === name ? "on" : null, text: T[name], onclick: () => { state.filter = name; render(); } })),
+        LEVELS.map((level) => h("button", { class: `level-${level}${state.level === level ? " on" : ""}`, "aria-pressed": String(state.level === level),
+          onclick: () => { state.level = state.level === level ? null : level; render(); } }, h("span", { class: "dot" }), level))),
       h("div", { class: "split" },
         h("div", { class: "card" }, shown.length ? shown.map(lessonRow) : h("p", { class: "empty", text: T.noLessons })),
         selected ? lessonCard(selected) : h("div", { class: "card" }, h("p", { class: "empty", text: T.pickLesson }))));
   },
   knowledge() {
-    const knowledge = state.profile?.knowledge ?? [];
+    if (!state.profile) return h("div", { class: "card" }, pending("profile"));
+    const knowledge = state.profile.knowledge ?? [];
     if (!knowledge.length) return h("div", { class: "card" }, h("p", { class: "empty", text: T.noTopics }));
     const level = new Map(knowledge.map((entry) => [entry.topic, entry.confidence]));
     const grouped = new Set((state.profile.groups ?? []).flatMap((group) => group.topics));
@@ -391,19 +497,25 @@ const views = {
     return h("div", {},
       canWriteCourses() && (!draft || draft.stage === "ready") ? h("div", { class: "tools" }, h("button", { class: "primary", text: T.newCourse, onclick: () => startCourse({}) })) : null,
       draft ? h("div", { style: "margin-bottom:14px" }, draftCard(draft)) : null,
-      draft && !list.length ? null : list.length ? h("div", { class: "grid" }, list.map((course) => courseCard(course, false)))
+      state.courses === null ? h("div", { class: "card" }, pending("courses")) : draft && !list.length ? null : list.length ? h("div", { class: "grid" }, list.map((course) => courseCard(course, false)))
         : h("div", { class: "card" }, h("p", { class: "empty", text: T.noCourses })));
   },
 };
 
 function lessonCard(lesson) {
+  const find = (word) => { Object.assign(state, { query: word, filter: "all", level: null }); render(); };
+  const from = [lesson.project, lesson.task_context].filter(Boolean).join(" · ");
   return h("div", { class: "card lesson", "data-id": lesson.id },
-    h("div", { style: "display:flex;gap:7px;flex-wrap:wrap;align-items:center" },
-      h("span", { class: "chip accent", text: lesson.topic_id }), h("span", { class: "chip", text: lesson.level }),
+    h("h1", {}, lesson.starred ? h("span", { class: "star", text: "★ " }) : null, titled(lesson.title)),
+    h("div", { class: `tags ${levelClass(lesson)}` },
+      h("span", { class: "chip level", text: lesson.level }), h("span", { class: "topic-id", text: lesson.topic_id }),
       h("span", { class: "meta", text: String(lesson.timestamp ?? "").slice(0, 16).replace("T", " ") }),
-      lesson.shared_by ? h("span", { class: "meta", text: `${T.sharedBy} ${lesson.shared_by}` }) : null),
-    h("h1", {}, titled(lesson.title)),
+      lesson.shared_by ? h("span", { class: "meta", text: `🤝 ${T.sharedBy} ${lesson.shared_by}` }) : null,
+      lesson.feedback ? h("span", { class: `chip ${lesson.feedback}`, text: { know: T.knew, understood: T.understood, dont_know: T.couldnt }[lesson.feedback] }) : null),
+    lesson.categories?.length ? h("div", { class: "tags" }, lesson.categories.map((tag) => h("button", { class: "tag", text: tag, title: T.findTag, onclick: () => find(tag) }))) : null,
+    lesson.body && lesson.summary ? h("div", { class: "tldr" }, h("b", { text: T.tldr }), lesson.summary) : null,
     markdown(lesson.body || lesson.summary),
+    from ? h("p", { class: "meta from", text: `${T.from} ${from}` }) : null,
     h("div", { class: "actions" },
       h("button", { class: lesson.starred ? "on" : null, text: lesson.starred ? T.unstar : T.star,
         onclick: (event) => run(event.target, () => act("star_lesson", { lesson_id: lesson.id, starred: !lesson.starred }, "get_lessons")) }),
@@ -430,11 +542,11 @@ function render() {
   $("tabs").replaceChildren(...config.views.map((name) =>
     h("button", { role: "tab", "aria-selected": String(current === name), onclick: () => go(name) }, T.tabs[name],
       name === "courses" && draft && isBusy(draft) ? h("span", { class: "dot" }) : null)));
-  const blocking = Object.values(state.errors).find((error) => DENIED.has(error?.code));
+  const blocking = blocked();
   $("notice").hidden = !blocking;
-  if (blocking) $("notice").textContent = desktop?.window ? said(blocking) : T.outside;
+  if (blocking) $("notice").replaceChildren(h("p", { style: "margin:0 0 9px", text: desktop?.window || !DENIED.has(blocking.code) ? said(blocking) : T.outside }), h("button", { text: T.tryAgain, onclick: () => connect() }));
   const body = sheet && draft ? courseSheet(draft) : blocking && !state.lessons?.length ? ""
-    : state.lessons === null ? h("p", { class: "empty" }, h("span", { class: "spin", style: "margin-right:8px;vertical-align:-2px" }), T.loading) : views[state.view]();
+    : state.lessons === null ? pending("lessons") : views[state.view]();
   // Fresh data draws the page again: whoever is half way through a lesson stays there.
   const reading = $("view").querySelector(".lesson");
   const at = reading?.dataset.id === state.lessonId ? reading.scrollTop : 0;
@@ -695,18 +807,24 @@ function courseSheet(draft) {
 
 // ── The installed app: icon, window, menu bar ───────────────────────────────────────────────
 // devcoach's logo, drawn for each place (scripts/logo/shapes.mjs, written here by npm run logo):
-// on a tile for the Mac's Dock, on its own for Windows, whose icons stand without one. The Mac's
-// menu bar recolours a black shape; Windows shows its notification icon as it is, on a dark bar or
-// a light one, so there it is teal.
+// on a tile for the Mac's Dock, on its own for Windows, whose icons stand without one, each for the
+// dark theme and for the light one. The Mac's menu bar recolours a black shape.
 // Each shape on a 100-unit square: a path, or [x, y, width, height, corner]; then its colour, or
 // [top, bottom, from y, to y] for a gradient.
 const ICONS = {
-  macApp: [
+  macDark: [
     ["M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z", ["#2b2d30", "#17181b", 9.77, 90.23]],
     [[76.25, 36.46, 2.92, 14.7, 0], "#5eead4"],
     [[73.33, 50.46, 8.75, 14.58, 2.17], "#5eead4"],
     ["M47.31 21.13 Q50 19.84 52.69 21.13 L80.91 34.59 Q83.6 35.87 80.91 37.16 L52.69 50.62 Q50 51.9 47.31 50.62 L19.09 37.16 Q16.4 35.87 19.09 34.59 Z", "#5eead4"],
     ["M31.04 46.61 L50 56.08 L68.96 46.61 V69.66 A10.5 10.5 0 0 1 58.46 80.16 H41.54 A10.5 10.5 0 0 1 31.04 69.66 Z M40.88 56.17 A2.73 2.73 0 0 0 37.14 60.14 L42.02 64.74 L37.14 69.33 A2.73 2.73 0 0 0 40.88 73.3 L47.88 66.72 A2.73 2.73 0 0 0 47.88 62.75 Z M53.25 68.66 A2.55 2.55 0 0 0 53.25 73.76 H60.75 A2.55 2.55 0 0 0 60.75 68.66 Z", "#eceef1"],
+  ],
+  macLight: [
+    ["M33.6 9.77 H66.4 C82.03 9.77 90.23 17.97 90.23 33.6 V66.4 C90.23 82.03 82.03 90.23 66.4 90.23 H33.6 C17.97 90.23 9.77 82.03 9.77 66.4 V33.6 C9.77 17.97 17.97 9.77 33.6 9.77 Z", ["#ffffff", "#e9edf0", 9.77, 90.23]],
+    [[76.25, 36.46, 2.92, 14.7, 0], "#0d9488"],
+    [[73.33, 50.46, 8.75, 14.58, 2.17], "#0d9488"],
+    ["M47.31 21.13 Q50 19.84 52.69 21.13 L80.91 34.59 Q83.6 35.87 80.91 37.16 L52.69 50.62 Q50 51.9 47.31 50.62 L19.09 37.16 Q16.4 35.87 19.09 34.59 Z", "#0d9488"],
+    ["M31.04 46.61 L50 56.08 L68.96 46.61 V69.66 A10.5 10.5 0 0 1 58.46 80.16 H41.54 A10.5 10.5 0 0 1 31.04 69.66 Z M40.88 56.17 A2.73 2.73 0 0 0 37.14 60.14 L42.02 64.74 L37.14 69.33 A2.73 2.73 0 0 0 40.88 73.3 L47.88 66.72 A2.73 2.73 0 0 0 47.88 62.75 Z M53.25 68.66 A2.55 2.55 0 0 0 53.25 73.76 H60.75 A2.55 2.55 0 0 0 60.75 68.66 Z", "#111827"],
   ],
   macBar: [
     [[83.33, 30.56, 5.56, 22.22, 0], "#000000"],
@@ -714,19 +832,33 @@ const ICONS = {
     ["M46.44 10.12 Q50 8.34 53.56 10.12 L90.88 28.78 Q94.44 30.56 90.88 32.34 L53.56 51 Q50 52.78 46.44 51 L9.12 32.34 Q5.56 30.56 9.12 28.78 Z", "#000000"],
     ["M22.22 47.22 L50 61.11 L77.78 47.22 V81.11 A13.33 13.33 0 0 1 64.45 94.44 H35.55 A13.33 13.33 0 0 1 22.22 81.11 Z M33.11 61.34 A3.6 3.6 0 0 0 28.01 66.44 L36.58 75 L28.01 83.56 A3.6 3.6 0 0 0 33.11 88.66 L44.22 77.55 A3.6 3.6 0 0 0 44.22 72.45 Z M50 83.33 L50 88.89 H66.67 L66.67 83.33 Z", "#000000"],
   ],
-  windowsApp: [
-    [[87.5, 33.4, 4.17, 21, 0], "#14b8a6"],
-    [[83.33, 53.4, 12.5, 20.83, 3.1], "#14b8a6"],
-    ["M46.16 11.5 Q50 9.67 53.84 11.5 L94.16 30.74 Q98 32.57 94.16 34.4 L53.84 53.64 Q50 55.47 46.16 53.64 L5.84 34.4 Q2 32.57 5.84 30.74 Z", ["#14b0a0", "#0d8a7e", 9.67, 55.47]],
-    ["M22.92 47.9 L50 61.44 L77.08 47.9 V80.83 A15 15 0 0 1 62.08 95.83 H37.92 A15 15 0 0 1 22.92 80.83 Z", "#0e7a70"],
-    ["M36.97 61.56 A3.9 3.9 0 0 0 31.63 67.24 L38.61 73.8 L31.63 80.36 A3.9 3.9 0 0 0 36.97 86.04 L46.97 76.64 A3.9 3.9 0 0 0 46.97 70.96 Z M54.65 79.4 A3.65 3.65 0 0 0 54.65 86.69 H65.36 A3.65 3.65 0 0 0 65.36 79.4 Z", "#ffffff"],
+  windowsDark: [
+    [[87.5, 33.4, 4.17, 21, 0], "#5eead4"],
+    [[83.33, 53.4, 12.5, 20.83, 3.1], "#5eead4"],
+    ["M46.16 11.5 Q50 9.67 53.84 11.5 L94.16 30.74 Q98 32.57 94.16 34.4 L53.84 53.64 Q50 55.47 46.16 53.64 L5.84 34.4 Q2 32.57 5.84 30.74 Z", "#5eead4"],
+    ["M22.92 47.9 L50 61.44 L77.08 47.9 V80.83 A15 15 0 0 1 62.08 95.83 H37.92 A15 15 0 0 1 22.92 80.83 Z", "#eceef1"],
+    ["M36.97 61.56 A3.9 3.9 0 0 0 31.63 67.24 L38.61 73.8 L31.63 80.36 A3.9 3.9 0 0 0 36.97 86.04 L46.97 76.64 A3.9 3.9 0 0 0 46.97 70.96 Z M54.65 79.4 A3.65 3.65 0 0 0 54.65 86.69 H65.36 A3.65 3.65 0 0 0 65.36 79.4 Z", "#111827"],
   ],
-  windowsBar: [
-    [[81.25, 26.56, 6.25, 18.75, 0], "#14b8a6"],
-    [[81.25, 43.75, 12.5, 18.75, 1.2], "#14b8a6"],
+  windowsLight: [
+    [[87.5, 33.4, 4.17, 21, 0], "#0d9488"],
+    [[83.33, 53.4, 12.5, 20.83, 3.1], "#0d9488"],
+    ["M46.16 11.5 Q50 9.67 53.84 11.5 L94.16 30.74 Q98 32.57 94.16 34.4 L53.84 53.64 Q50 55.47 46.16 53.64 L5.84 34.4 Q2 32.57 5.84 30.74 Z", "#0d9488"],
+    ["M22.92 47.9 L50 61.44 L77.08 47.9 V80.83 A15 15 0 0 1 62.08 95.83 H37.92 A15 15 0 0 1 22.92 80.83 Z", "#111827"],
+    ["M36.97 61.56 A3.9 3.9 0 0 0 31.63 67.24 L38.61 73.8 L31.63 80.36 A3.9 3.9 0 0 0 36.97 86.04 L46.97 76.64 A3.9 3.9 0 0 0 46.97 70.96 Z M54.65 79.4 A3.65 3.65 0 0 0 54.65 86.69 H65.36 A3.65 3.65 0 0 0 65.36 79.4 Z", "#eceef1"],
+  ],
+  windowsBarDark: [
+    [[81.25, 26.56, 6.25, 18.75, 0], "#5eead4"],
+    [[81.25, 43.75, 12.5, 18.75, 1.2], "#5eead4"],
+    ["M46.5 6.43 Q50 4.68 53.5 6.43 L90.25 24.81 Q93.75 26.56 90.25 28.31 L53.5 46.69 Q50 48.44 46.5 46.69 L9.75 28.31 Q6.25 26.56 9.75 24.81 Z", "#5eead4"],
+    ["M25 45.31 L50 57.81 L75 45.31 V84.37 A9.38 9.38 0 0 1 65.62 93.75 H34.38 A9.38 9.38 0 0 1 25 84.37 Z", "#eceef1"],
+    ["M37.07 56.69 A3.8 3.8 0 0 0 31.69 62.07 L41.51 71.88 L31.69 81.69 A3.8 3.8 0 0 0 37.07 87.07 L49.57 74.57 A3.8 3.8 0 0 0 49.57 69.19 Z M50 81.25 L50 87.5 H68.75 L68.75 81.25 Z", "#111827"],
+  ],
+  windowsBarLight: [
+    [[81.25, 26.56, 6.25, 18.75, 0], "#0d9488"],
+    [[81.25, 43.75, 12.5, 18.75, 1.2], "#0d9488"],
     ["M46.5 6.43 Q50 4.68 53.5 6.43 L90.25 24.81 Q93.75 26.56 90.25 28.31 L53.5 46.69 Q50 48.44 46.5 46.69 L9.75 28.31 Q6.25 26.56 9.75 24.81 Z", "#0d9488"],
-    ["M25 45.31 L50 57.81 L75 45.31 V84.37 A9.38 9.38 0 0 1 65.62 93.75 H34.38 A9.38 9.38 0 0 1 25 84.37 Z", "#0d9488"],
-    ["M37.07 56.69 A3.8 3.8 0 0 0 31.69 62.07 L41.51 71.88 L31.69 81.69 A3.8 3.8 0 0 0 37.07 87.07 L49.57 74.57 A3.8 3.8 0 0 0 49.57 69.19 Z M50 81.25 L50 87.5 H68.75 L68.75 81.25 Z", "#ffffff"],
+    ["M25 45.31 L50 57.81 L75 45.31 V84.37 A9.38 9.38 0 0 1 65.62 93.75 H34.38 A9.38 9.38 0 0 1 25 84.37 Z", "#111827"],
+    ["M37.07 56.69 A3.8 3.8 0 0 0 31.69 62.07 L41.51 71.88 L31.69 81.69 A3.8 3.8 0 0 0 37.07 87.07 L49.57 74.57 A3.8 3.8 0 0 0 49.57 69.19 Z M50 81.25 L50 87.5 H68.75 L68.75 81.25 Z", "#eceef1"],
   ],
 };
 function drawIcon(name, size) {
@@ -748,6 +880,12 @@ function drawIcon(name, size) {
   return canvas.toDataURL("image/png");
 }
 let onWindows = false;
+const night = matchMedia("(prefers-color-scheme: dark)");
+/** An installed app has one icon, a picture: the page changes it with the theme, at every start and while it is open. */
+const themed = (place) => `${place}${(config.icon === "black" || config.icon === "white" ? config.icon === "black" : night.matches) ? "Dark" : "Light"}`;
+function setIcon() {
+  desktop.app?.dock?.setIcon(onWindows ? drawIcon(themed("windows"), 768) : drawIcon(themed("mac"), 1024)).catch(() => {});
+}
 let trayAllowed = false;
 function updateTray() {
   if (!trayAllowed || !desktop?.tray) return;
@@ -756,7 +894,7 @@ function updateTray() {
   const step = nextStep(course);
   const show = () => desktop.window.show().catch(() => {});
   desktop.tray.set({
-    ...(onWindows ? { icon: drawIcon("windowsBar", 64), iconIsTemplate: false } : { icon: drawIcon("macBar", 72) }), title: today ? String(today) : "", toolTip: `devcoach · ${today} ${T.today}`,
+    ...(onWindows ? { icon: drawIcon(themed("windowsBar"), 64), iconIsTemplate: false } : { icon: drawIcon("macBar", 72) }), title: today ? String(today) : "", toolTip: `devcoach · ${today} ${T.today}`,
     menu: [
       ...(state.draft && state.draft.stage !== "topic" ? [{ label: clip(`${state.draft.stage === "ready" ? "✓" : "…"} ${nameOf(state.draft)}`, 60), click: () => { state.sheet = true; render(); show(); } }] : []),
       { label: `${today} ${T.today}`, click: () => { go(config.views.includes("today") ? "today" : config.views[0]); show(); } },
@@ -775,17 +913,20 @@ async function setUpDesktop() {
     return;
   }
   onWindows = (await desktop.os?.platform?.().catch(() => "")) === "win32";
-  desktop.app?.dock?.setIcon(onWindows ? drawIcon("windowsApp", 768) : drawIcon("macApp", 1024)).catch(() => {});
+  setIcon();
+  night.addEventListener("change", () => { setIcon(); updateTray(); });
   desktop.window.setOptions({ width: 1080, height: 720, minWidth: 760, minHeight: 520 }).catch(() => {});
   addEventListener("focus", () => desktop.app?.dock?.setBadge?.("").catch(() => {}));
   if (!config.menuBar || !desktop.tray || !desktop.permissions) return;
-  // A permission is asked from something the person did, never on load.
+  // Asked from its own button, so that it is clear what the Claude app's question is about.
   const permission = await desktop.permissions.state("menu-bar").catch(() => "unavailable");
   if (permission === "granted") { trayAllowed = true; updateTray(); }
-  else if (permission === "prompt") document.addEventListener("click", async () => {
+  else if (permission === "prompt") Object.assign($("menu-bar"), { hidden: false, textContent: onWindows ? T.tray : T.menuBar, onclick: async () => {
     const answer = await desktop.permissions.request(["menu-bar"]).catch(() => null);
-    trayAllowed = answer?.["menu-bar"] === "granted"; updateTray();
-  }, { once: true });
+    trayAllowed = answer?.["menu-bar"] === "granted";
+    $("menu-bar").hidden = answer?.["menu-bar"] !== "prompt" && answer !== null;
+    updateTray();
+  } });
 }
 
 // ── Start ───────────────────────────────────────────────────────────────────────────────────
@@ -800,21 +941,16 @@ $("ask-form").onsubmit = (event) => { event.preventDefault(); if (asking) return
 $("ask-box").onkeydown = (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("ask-form").requestSubmit(); } };
 if (config.ask && sample) Object.assign($("ask-toggle"), { hidden: false, textContent: T.ask, onclick: () => { $("ask").hidden = !$("ask").hidden; if (!$("ask").hidden) $("ask-box").focus(); } });
 
+setUpDesktop();
 if (!mcp) {
+  $("view").replaceChildren();
   Object.assign($("notice"), { hidden: false, textContent: T.outside });
 } else {
-  try {
-    const listed = await mcp.listTools(SERVER);
-    for (const server of listed.servers ?? []) if (server.server === SERVER) for (const tool of server.tools ?? []) state.tools.add(tool.name);
-    if (state.tools.size === 0) throw { code: "server_not_connected" };
-    subscribe();
-  } catch (error) {
-    state.errors.start = { code: error?.code ?? "server_not_connected", message: error?.message };
-    state.lessons = [];
-  }
-  render();
+  if (desktop?.window) await onScreen();
+  // Back at the window, perhaps from connecting devcoach in the Claude app: look again.
+  addEventListener("focus", () => { if (["capability_disabled", "server_not_connected"].includes(blocked()?.code)) connect(); });
+  await connect();
 }
-setUpDesktop();
 </script>
 </body>
 </html>

@@ -97,6 +97,13 @@ function runtime(SERVER, DECLARED, demoCourse, demoSteps) {
     return { ...answer, payload };
   };
   const watchers = [];
+  // ?refuse=<code>: every call is refused with that code, until the test clears it; "hang" = no
+  // answer at all. A window opened by the install itself is refused with capability_disabled.
+  const query = new URLSearchParams(location.search);
+  window.__refuse = query.get("refuse");
+  // ?installing=<ms>: the window the install opens, hidden and not connected for that long.
+  const born = Date.now();
+  const installing = () => Date.now() - born < Number(query.get("installing") ?? 0);
   const calls = [];
   window.__calls = calls;
   const asked = [];
@@ -121,6 +128,12 @@ function runtime(SERVER, DECLARED, demoCourse, demoSteps) {
       };
     },
     async callTool(server, tool, input) {
+      if (installing()) {
+        window.__tooEarly = (window.__tooEarly ?? 0) + 1;
+        throw { code: "capability_disabled", server, message: "not connected" };
+      }
+      if (window.__refuse === "hang") return new Promise(() => {});
+      if (window.__refuse) throw { code: window.__refuse, server, message: "refused" };
       if (server !== SERVER)
         throw { code: "server_not_connected", server, message: "no such server" };
       if (!DECLARED.includes(tool))
@@ -219,10 +232,23 @@ function runtime(SERVER, DECLARED, demoCourse, demoSteps) {
     };
   const desktop = {
     install: { state: async () => "installed" },
-    permissions: { state: async () => "granted", request: async () => ({ "menu-bar": "granted" }) },
-    window: { setOptions: record("window.setOptions"), show: record("window.show") },
+    permissions: {
+      state: async () => query.get("menu") ?? "granted",
+      request: async () => {
+        desktopLog.push({ name: "permissions.request" });
+        return { "menu-bar": "granted" };
+      },
+    },
+    window: {
+      setOptions: record("window.setOptions"),
+      show: record("window.show"),
+      place: async () => {
+        if (installing()) throw new Error("ECANCELED: the window is hidden");
+        return { width: 1080, height: 720 };
+      },
+    },
     app: { dock: { setIcon: record("dock.setIcon") } },
-    os: { platform: async () => new URLSearchParams(location.search).get("platform") ?? "darwin" },
+    os: { platform: async () => query.get("platform") ?? "darwin" },
     tray: { set: record("tray.set"), remove: record("tray.remove") },
   };
   const capabilities = { mcp, sample, desktop };
@@ -330,6 +356,32 @@ if (!flag("--check") && !flag("--shots")) {
         "lesson markdown is sanitized HTML",
         (await view.locator(".lesson .md p, .lesson .md pre").count()) > 0,
       );
+
+      check(
+        "its code is coloured, its level and its tags are there",
+        (await view.locator(".lesson pre .hljs-keyword").count()) > 0 &&
+          (await view.locator(".lesson .chip.level").count()) === 1 &&
+          (await view.locator(".lesson button.tag").count()) === before[0].categories.length,
+      );
+      const tag = before[0].categories[0];
+      await view.locator(".lesson button.tag").first().click();
+      check(
+        "a tag finds the lessons that carry it",
+        (await view.locator(".row").count()) ===
+          before.filter((l) =>
+            `${l.title} ${l.topic_id} ${l.categories.join(" ")} ${l.summary} ${l.shared_by ?? ""}`
+              .toLowerCase()
+              .includes(tag.toLowerCase()),
+          ).length,
+        tag,
+      );
+      await view.locator("#search").fill("");
+      await view.locator(".tools").getByRole("button", { name: "senior" }).click();
+      check(
+        "a level filters the list, each level in its colour",
+        (await view.locator(".row").count()) === before.filter((l) => l.level === "senior").length,
+      );
+      await view.locator(".tools").getByRole("button", { name: "senior" }).click();
 
       const first = before[0];
       await view.getByRole("button", { name: first.starred ? "★ Starred" : "☆ Star" }).click();
@@ -497,6 +549,68 @@ if (!flag("--check") && !flag("--shots")) {
       );
       // Each system gets its own drawing; Windows does not recolour the one near its clock.
       const icons = {};
+      // The install opens the window hidden and not connected yet: the page waits, then just works.
+      const born = await browser.newPage();
+      await born.goto(`${BASE}/?installing=2600&menu=prompt`);
+      const works = await born.waitForSelector(".numbers b", { timeout: 8000 }).then(
+        () => true,
+        () => false,
+      );
+      const early = await born.evaluate(() => window.__tooEarly ?? 0);
+      check("opened by its own install, it waits and then works by itself", works && early === 0);
+      await born.locator(".numbers").first().click();
+      const requested = () =>
+        born.evaluate(() => window.__desktop.some((c) => c.name === "permissions.request"));
+      const unasked = !(await requested());
+      await born.getByRole("button", { name: "Show in the menu bar" }).click();
+      await born.waitForFunction(() => window.__desktop.some((c) => c.name === "tray.set"));
+      check(
+        "the menu bar is asked for from its own button, not from any click",
+        unasked && (await requested()) && (await born.locator("#menu-bar").isHidden()),
+      );
+      await born.close();
+
+      // Any other refusal of the first reads: say so, and recover.
+      for (const code of ["capability_disabled", "server_not_connected", "upstream_error"]) {
+        const refused = await browser.newPage();
+        await refused.goto(`${BASE}/?refuse=${code}`);
+        const again = refused.locator("#notice").getByRole("button", { name: "Try again" });
+        const told = await again.waitFor({ timeout: 4000 }).then(
+          () => true,
+          () => false,
+        );
+        check(
+          `refused with ${code}, it says so instead of loading for ever`,
+          told && (await refused.locator("#view .spin").count()) === 0,
+          ((await refused.locator("#notice").textContent()) ?? "").slice(0, 60),
+        );
+        if (told) {
+          await refused.evaluate(() => {
+            window.__refuse = null;
+          });
+          await again.click();
+          const back = await refused.waitForSelector(".numbers b", { timeout: 4000 }).then(
+            () => true,
+            () => false,
+          );
+          check(
+            "…and Try again brings it back",
+            back && (await refused.locator("#notice").isHidden()),
+          );
+        }
+        await refused.close();
+      }
+      const slow = await browser.newPage();
+      await slow.clock.install();
+      await slow.goto(`${BASE}/?refuse=hang`);
+      await slow.waitForSelector("#view .spin");
+      await slow.clock.fastForward(11_000);
+      check(
+        "no answer at all: after ten seconds it offers to try again",
+        (await slow.locator("#view").getByRole("button", { name: "Try again" }).count()) === 1,
+      );
+      await slow.close();
+
       for (const platform of ["darwin", "win32"]) {
         const app = await browser.newPage();
         await app.goto(`${BASE}/?platform=${platform}`);
@@ -534,6 +648,26 @@ if (!flag("--check") && !flag("--shots")) {
         !win32.template && win32.coloured && win32.app !== darwin.app,
         `${Math.round(win32.app.length / 1024)} KB`,
       );
+      for (const platform of ["darwin", "win32"]) {
+        const app = await browser.newPage({ colorScheme: "light" });
+        await app.goto(`${BASE}/?platform=${platform}`);
+        const shown = () =>
+          app.evaluate(() =>
+            window.__desktop.filter((c) => c.name === "dock.setIcon").map((c) => c.values[0]),
+          );
+        await app.waitForFunction(() => window.__desktop.some((c) => c.name === "dock.setIcon"));
+        await app.emulateMedia({ colorScheme: "dark" });
+        await app
+          .waitForFunction(
+            () => window.__desktop.filter((c) => c.name === "dock.setIcon").length > 1,
+            null,
+            { timeout: 3000 },
+          )
+          .catch(() => {});
+        const [light, dark] = await shown();
+        check(`${platform}: the icon follows the theme while it is open`, dark && light !== dark);
+        await app.close();
+      }
       check("no page error", errors.length === 0, errors.join(" | "));
 
       const outside = await browser.newPage();

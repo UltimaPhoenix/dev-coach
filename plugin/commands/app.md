@@ -17,7 +17,7 @@ machine; what they ask the coach inside the app goes to Claude on their account.
 template as it is: `app/index.html` in the skill's directory, or the `path` that `get_skill` with
 `file: "app/index.html"` returns. Never retype it. Change only its `devcoach-app-config` block
 (`server` is `host:devcoach` unless devcoach has another name in the Claude desktop app; `views`,
-`ask`, `courses`, `menuBar` as they asked). Publish it with the title `devcoach`, then declare what
+`ask`, `courses`, `menuBar`, `icon` as they asked). Publish it with the title `devcoach`, then declare what
 the page may use with the declaration in `references/app.md`, adding no tool to its list: never
 `log_lesson`, `skip_lesson` or `complete_onboarding`, and no `full-access` permission. Hand it over
 in a few lines: the link, *open it in the Claude desktop app and choose Install as app*, and that

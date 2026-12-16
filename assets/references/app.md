@@ -59,6 +59,10 @@ its `path`.
      say. Fewer tabs does not mean no Claude: `ask` and `courses` stay on unless the user says
      to leave Claude out.
 
+   - `icon`: `auto`. The icon follows the system's theme when the app opens and while it is open
+     (an installed app has one picture: with the app closed it keeps the last). `black` or `white`
+     when the user wants the same one always.
+
    With `menuBar` off, empty the list in the `claude-artifacts-manifest` line above it as well
    (`{"permissions": []}`): an app asks for no permission it does not use.
 3. **Publish it** (title `devcoach`), then **declare what the page may use**. The whole
@@ -98,7 +102,7 @@ its `path`.
    `desktop`, `mcp` and `sample`: its rules are its own, and newer than this file.
 4. **Hand it over** in a few lines: the link; *open it in the Claude desktop app and choose
    **Install as app*** (the artifact's menu, or the button in the page); the app asks once to
-   use devcoach, and asks again the first time it shows its menu bar item and the first time
+   use devcoach, and asks again when they press *Show in the menu bar* and the first time
    it asks Claude; a click that changes something (a star, an answer to a lesson, a new
    course) may ask for a confirmation in the app.
 
