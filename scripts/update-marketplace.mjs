@@ -31,9 +31,10 @@ if (!isArchivePin(url, sha256)) {
 
 // Entry metadata comes from plugin/.claude-plugin/plugin.json (see marketplace-entry.mjs); only
 // the source is specific to a release.
-const entry = {
-  ...devcoachEntry(version, { source: "archive", url, sha256: sha256.toLowerCase() }),
-  ...(name ? { name } : {}),
-};
+const entry = devcoachEntry(
+  version,
+  { source: "archive", url, sha256: sha256.toLowerCase() },
+  name,
+);
 mergeMarketplaceEntry(file, entry, { name: "ultimaphoenix", description: MARKETPLACE_DESCRIPTION });
 console.log(`updated ${file} → ${entry.name} ${version} (${url})`);

@@ -55,7 +55,7 @@
     "docs:clips": "npm run build && node scripts/docs-clips.mjs",
     "plugin:sync": "node scripts/sync-plugin.mjs",
     "plugin:build": "node scripts/sync-plugin.mjs && node scripts/build-plugin.mjs",
-    "plugin:zip": "node scripts/sync-plugin.mjs && node scripts/build-plugin-zip.mjs",
+    "plugin:zip": "node scripts/sync-plugin.mjs && node scripts/build-plugin-zip.mjs --flavour mcp --flavour cli",
     "gemini:zip": "node scripts/sync-plugin.mjs && node scripts/build-gemini-extension.mjs",
     "prepack": "npm run build",
     "app:build": "node scripts/build-lesson-app.mjs",
