@@ -48,8 +48,9 @@ Say *make me a devcoach app*, or type `/devcoach:app` with the Claude Code plugi
   <Say who="coach">It is published: open the link in the Claude desktop app and choose **Install as app**.</Say>
 </Chat>
 
-devcoach ships the page, tested against its own tools. The coach publishes it with your choices: which
-tabs, the chat panel, the course form, the menu bar item.
+devcoach ships the page, tested against its own tools, and prepares it with your choices. The coach
+publishes it and writes none of it. You choose the tabs, the chat panel, the course form and the menu bar
+item.
 
 **The app asks for your permission** three times: to use devcoach, when you press **Show in the menu
 bar**, and the first time you ask Claude. A new version of the app asks again.

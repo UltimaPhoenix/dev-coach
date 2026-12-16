@@ -1,5 +1,5 @@
 ---
-description: The 32 tools, 12 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
+description: The 33 tools, 12 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
 ---
 
 import Link from "@docusaurus/Link";
@@ -17,7 +17,7 @@ devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach
 [Model Context Protocol](https://modelcontextprotocol.io).
 
 <Cards columns={3}>
-  <Card title="32 tools" label="Actions" to="#tools">
+  <Card title="33 tools" label="Actions" to="#tools">
     Lessons, feedback and the knowledge map, onboarding, sharing, courses, the dashboard, backups and the diagnosis.
   </Card>
   <Card title="12 resources" label="Read-only data" to="#resources">
@@ -34,7 +34,7 @@ devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach
 
 ## Tools {/* #tools */}
 
-There are 32. Each one declares a title and MCP annotations, and checks its arguments with a Zod
+There are 33. Each one declares a title and MCP annotations, and checks its arguments with a Zod
 schema. A result that is an object also comes back as `structuredContent`; `get_lessons` returns its
 list as JSON text.
 
@@ -155,6 +155,7 @@ Each name links to the tool's entry under [Tool details](#tool-details).
 | [`restore_backup`](#restore_backup) | Restore your data from a backup zip | **destructive** |
 | [`get_diagnostics`](#get_diagnostics) | The report `devcoach doctor` prints | *read-only* |
 | [`get_skill`](#get_skill) | The devcoach skill's files, for a client that cannot load the skill | *read-only* |
+| [`create_app`](#create_app) | Prepare [your own app](../usage/app.md)'s page, ready to publish | write |
 
 </RefTable>
 
@@ -173,7 +174,7 @@ call only the ones its declaration lists. The same split holds for any client th
 |---|---|
 | **The app's template calls** | `get_lessons`, `get_profile`, `get_courses`, `get_stats`, `get_settings`, `get_skill`; on a click: `star_lesson`, `submit_feedback`, `open_ui`, `create_course`, `save_course_document`, `add_course_step` |
 | **An app may add** | `update_course_progress`, `update_settings`, `add_topic` |
-| **Never from an app** | `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`: they move the lesson pacing or rewrite the profile. `delete_lesson`, `remove_topic`, `remove_group`, `import_lesson`, `stop_ui`, `export_backup`, `restore_backup`: the dashboard and the chat do these. |
+| **Never from an app** | `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`: they move the lesson pacing or rewrite the profile. `delete_lesson`, `remove_topic`, `remove_group`, `import_lesson`, `stop_ui`, `export_backup`, `restore_backup`, `create_app`: the dashboard and the chat do these. |
 
 </RefTable>
 
@@ -531,6 +532,16 @@ name, such as `references/course.md` or `formats/quote.md`; any other path is re
 - `path`: where the file is on this computer, for `app/index.html` (the app's template), so that a
   caller with file tools copies it; `null` for the others
 - `how_to_read`: what to do with the content
+
+#### `create_app` <Tag>write</Tag> {/* #create_app */}
+
+Writes the page of [your own app](../usage/app.md) to `~/.devcoach/app/index.html`, with your choices in
+it, so that your agent publishes devcoach's page and writes none itself. All its arguments are optional:
+`views`, `ask`, `courses`, `menu_bar`, `icon` (`auto`, `black`, `white`) and `server`. Returns:
+
+- `path`, `bytes` and `sha256` of the file
+- `title`, and `declaration`: what the page may use
+- `reply_check`: the steps that follow, starting with your yes
 
 ### When a call fails
 

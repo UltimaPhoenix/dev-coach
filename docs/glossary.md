@@ -21,7 +21,7 @@ profile and lessons. [What each agent gets →](./install/index.md#what-each-ag
 ### MCP server {/* #mcp-server */}
 
 MCP is the Model Context Protocol, the open standard an AI agent uses to call tools from other
-programs. devcoach's MCP server runs on your computer and gives your agent 32 tools, 12 resources
+programs. devcoach's MCP server runs on your computer and gives your agent 33 tools, 12 resources
 and 1 prompt. [MCP server reference →](./reference/mcp-server.md)
 
 ### Setup with no server {/* #no-server */}
