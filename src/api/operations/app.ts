@@ -35,7 +35,8 @@ const NEXT =
   "In a chat that works in a sandbox, bring the file over first with the tool that copies files " +
   "from the user's device (such as device_stage_files), then publish that copy: it must have " +
   "`bytes` bytes and this `sha256`. If no tool can reach `path`, say so and stop: a page written " +
-  "by hand is not this app. " +
+  "by hand is not this app. If they will publish it themselves, copy the file where they asked " +
+  "(one copy command, nothing else in it) and give them `declaration`. " +
   "3) Declare exactly `declaration` as what the page may use, with no tool added. " +
   "4) Hand it over: the link; open it in the Claude desktop app and choose Install as app; it asks " +
   "for its permissions the first time each is used. A change the user asked for by name is made " +

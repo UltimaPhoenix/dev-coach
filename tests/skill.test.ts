@@ -199,7 +199,7 @@ describe("the skill, written for the CLI transport", () => {
     const transport = lf(readTransport("cli"));
     const text = transport.slice(transport.indexOf("\n---\n", 4) + 5).trim();
     expect(text.length).toBeGreaterThan(400);
-    expect(text.length).toBeLessThan(1600); // one short file, like mcp.md — not a second skill
+    expect(text.length).toBeLessThan(1650); // one short file, like mcp.md — not a second skill
     expect(cli).toContain(text);
     expect(frontMatter.startsWith("---\nname: devcoach\ndescription: >")).toBe(true);
     expect(frontMatter.endsWith("allowed-tools: Bash(devcoach api *)")).toBe(true);

@@ -2,7 +2,7 @@
 allowed-tools: Bash(devcoach api *)
 ---
 - **Each operation is the shell command `devcoach api <operation>`**, run on its own (no `&&`,
-  no pipe). Its arguments are ONE JSON object in single quotes: to call
+  no pipe, no path in front: the permission covers this name). Its arguments are ONE JSON object in single quotes: to call
   `get_lessons({search: "sqlite"})`, run `devcoach api get_lessons '{"search": "sqlite"}'`;
   with no arguments, just `devcoach api get_briefing`.
 - **Between the single quotes the shell touches nothing**: backticks, `$`, `"`, fenced code and
