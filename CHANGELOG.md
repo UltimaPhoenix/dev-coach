@@ -126,6 +126,9 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   starting and nothing came: the extension runs on the Node.js inside Claude Desktop, which does not
   start other programs the way devcoach asked. devcoach now serves the dashboard itself there, for as
   long as Claude Desktop keeps it running.
+- **`devcoach setup`, run again, keeps your pace and your card when you press Enter.** It offered
+  2 lessons a day, 240 minutes and the teal card each time, so Enter put your own values back to
+  those.
 - **The dashboard keeps a gap that is not on its list.** With `min_gap_minutes` set to 45 from the
   command line, the Settings page showed *No cooldown*, and saving any other setting stored that.
 - **Stopping the dashboard leaves other programs alone.** `devcoach ui --stop` and `stop_ui` sent a
