@@ -564,6 +564,18 @@ if (!flag("--check") && !flag("--shots")) {
             () => stored().then((now) => now[key]),
             () => "never saved",
           );
+      await set.getByRole("tab", { name: "Today" }).click();
+      await set.evaluate(() => {
+        const last = window.__desktop.findLast((entry) => entry.name === "tray.set");
+        last.options.menu.find((item) => item.label === "Settings…").click();
+      });
+      const fromIcon = await set.locator(".formats").count();
+      await set.getByRole("tab", { name: "Today" }).click();
+      await set.keyboard.press("Meta+,");
+      check(
+        "settings open from the icon's menu and with the Mac's shortcut too",
+        fromIcon === 1 && (await set.locator(".formats").count()) === 1,
+      );
       await set.getByLabel("Minimum gap between lessons").selectOption("60");
       check("a setting is saved when it changes", (await saved("min_gap_minutes")) === 60);
       await set.getByRole("button", { name: /Quote in a teal frame/ }).click();

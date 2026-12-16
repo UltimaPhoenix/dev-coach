@@ -1008,6 +1008,7 @@ function updateTray() {
       { label: `${today} ${T.today}`, click: () => { go(config.views.includes("today") ? "today" : config.views[0]); show(); } },
       ...(step ? [{ label: clip(`${T.next}: ${step.title}`, 60), click: () => openCourse(course.id).catch(() => {}) }] : []),
       { type: "separator" },
+      ...(canSet() ? [{ label: `${T.settings}…`, click: () => { go("settings"); show(); } }] : []),
       { label: "devcoach", click: show },
     ],
   }).catch(() => {});
@@ -1040,6 +1041,8 @@ async function setUpDesktop() {
 // ── Start ───────────────────────────────────────────────────────────────────────────────────
 $("refresh").title = T.refresh;
 $("refresh").onclick = () => refresh();
+// The Mac's shortcut for an app's settings, and its usual twin on Windows.
+addEventListener("keydown", (event) => { if (event.key === "," && (event.metaKey || event.ctrlKey) && canSet()) { event.preventDefault(); go("settings"); } });
 $("settings").onclick = () => go(state.view === "settings" && !state.sheet ? config.views[0] : "settings");
 $("ask-title").textContent = T.askTitle;
 $("ask-send").textContent = T.send;
