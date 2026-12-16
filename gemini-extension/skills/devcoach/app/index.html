@@ -139,6 +139,16 @@
   .step.now { font-weight: 600; }
   .columns { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
   .stack { display: grid; gap: 14px; min-width: 0; }
+  #settings { font-size: 17px; line-height: 1; } #settings[aria-pressed="true"] { color: var(--accent); }
+  .set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 210px); gap: 2px 16px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+  .set:first-of-type { border-top: 0; } .set label { font-weight: 600; } .set .meta { grid-column: 1; } .set .control { grid-column: 2; grid-row: 1 / span 2; }
+  .set select, .set input { width: 100%; } .saved { color: var(--good); font-size: 12px; font-weight: 400; margin-left: 8px; }
+  .formats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .formats button { padding: 12px; text-align: left; background: var(--bg); } .formats button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .sample { display: block; margin-bottom: 9px; padding: 3px 0 3px 10px; border-left: 3px solid var(--accent); color: var(--text); font-size: 12px; line-height: 1.5; }
+  .sample b { display: block; } .sample .who { color: var(--accent); font-weight: 600; } .sample .quiet { color: var(--muted); }
+  .sample.boxed { border: 1.5px solid var(--accent); border-radius: 8px; padding: 6px 10px; } .sample.quote { border-left-color: var(--line-strong); font-style: italic; } .sample.quote .who { color: var(--muted); }
+  .sample.bands { border: 0; padding-left: 0; } .sample.bands .who { color: var(--text); }
   input:focus, textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
@@ -151,6 +161,7 @@
   <div class="tabs" id="tabs" role="tablist"></div>
   <button type="button" id="ask-toggle" hidden></button>
   <button type="button" id="refresh" class="ghost" title="Refresh">↻</button>
+  <button type="button" id="settings" class="ghost" hidden>⚙︎</button>
   <button type="button" id="menu-bar" hidden></button>
   <button type="button" id="install" class="primary" hidden></button>
 </div>
@@ -226,6 +237,20 @@ const T = {
   },
   failed: (what) => `That did not work: ${what}`,
   tldr: "TL;DR", from: "From:", findTag: "Lessons with this tag",
+  settings: "Settings", saved: "Saved", pacing: "Pacing", cardLook: "Lesson card in the chat", languageAndSharing: "Language and sharing",
+  set: {
+    max_per_day: ["Max lessons per day", "In a 24-hour window."],
+    min_gap_minutes: ["Minimum gap between lessons", "How long the coach waits after a lesson."],
+    nudge_every: ["Interactions between lessons", "How often the coach looks for a lesson. Off: only when you ask for one."],
+    nudge_scope: ["Count interactions", "In each chat on its own, or across all of them."],
+    nudge_in_course: ["While a course is in progress", "A course can last weeks; by default it does not silence the coach."],
+    language: ["Language of lessons and courses", "Auto follows the language you write in."],
+    share_name: ["Your name, for sharing", "Proposed as the sender when you share a lesson. Empty: your git name."],
+  },
+  scopes: [["session", "Per chat session"], ["global", "Globally"]],
+  inCourse: [["continue", "Lesson cues keep coming"], ["pause", "Cues wait until it is over"]],
+  formats: [["quote-color", "Quote in devcoach's teal"], ["boxed", "Quote in a teal frame"], ["quote", "Plain quote"], ["bands", "Dash bands (earlier versions)"]],
+  cues: (n) => (n === 0 ? "Off" : n === 1 ? "Every one" : `Every ${n}`), minutes: (n) => `${n} minutes`, auto: "Auto", otherSettings: "The dashboard's own settings, your backups and the notebook are in the dashboard.",
   slow: "devcoach has not answered yet.", menuBar: "Show in the menu bar", tray: "Show by the clock",
 };
 
@@ -292,6 +317,7 @@ const [mcp, sample, desktop] = await Promise.all([use("mcp"), use("sample"), use
 const state = {
   view: config.views[0], lessons: null, profile: null, courses: null, stats: null, settings: null,
   errors: {}, tools: new Set(), query: "", filter: "all", level: null, lessonId: null,
+  setting: null, shareName: null, // the setting being saved or just saved, and a name being written
   draft: null, sheet: false, // the course being made, and whether its sheet is on screen: leaving the sheet never stops the work
 };
 const has = (tool) => state.tools.has(tool);
@@ -348,7 +374,14 @@ async function connect() {
 function subscribe() {
   for (const [key, tool, input, shape] of READS) {
     if (!has(tool)) continue;
-    const onData = (payload) => { state[key] = shape(payload); delete state.errors[key]; render(); };
+    const onData = (payload) => {
+      const next = shape(payload);
+      // The same answer again draws nothing: an open menu or a half-written name stays as it is.
+      const same = state[key] !== null && !state.errors[key] && JSON.stringify(state[key]) === JSON.stringify(next);
+      state[key] = next;
+      delete state.errors[key];
+      if (!same) render();
+    };
     const onError = (error) => {
       if (error?.code === "capability_disabled" && desktop?.window && secondTry) { secondTry = false; pause(2500).then(connect); }
       state.errors[key] = error; 
@@ -502,6 +535,80 @@ const views = {
   },
 };
 
+// ── Settings ────────────────────────────────────────────────────────────────────────────────
+// The coach's settings, as the dashboard offers them; each is saved when it changes. The
+// dashboard's own (its theme, its home) stay there.
+const GAPS = [[0, "No cooldown"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"], [90, "1 hour 30 min"], [120, "2 hours"], [180, "3 hours"], [240, "4 hours"], [360, "6 hours"], [480, "8 hours"], [720, "12 hours"], [1440, "24 hours"]];
+const LANGUAGES = ["ar", "bn", "bg", "ca", "zh-Hans", "zh-Hant", "hr", "cs", "da", "nl", "en", "fi", "fr", "de", "el", "he", "hi", "hu", "id", "it", "ja", "ko", "no", "fa", "pl", "pt", "pt-BR", "ro", "ru", "sr", "sk", "es", "sv", "th", "tr", "uk", "vi"];
+const CUES = [0, 1, 3, 5, 10, 15, 20, 30, 50];
+const PER_DAY = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20];
+const canSet = () => has("update_settings");
+/** The choices, with the stored one among them: it may have been set elsewhere. */
+function choices(list, stored, name) {
+  if (list.some(([value]) => String(value) === String(stored))) return list;
+  const all = [...list, [stored, name(stored)]];
+  return typeof stored === "number" ? all.sort(([a], [b]) => a - b) : all;
+}
+async function saveSetting(key, value) {
+  state.setting = { key };
+  render();
+  try {
+    const settings = await act("update_settings", { key, value: String(value) }, "get_settings");
+    if (settings?.max_per_day) state.settings = settings;
+    const done = { key, saved: true };
+    state.setting = done;
+    setTimeout(() => { if (state.setting === done) { state.setting = null; render(); } }, 2500);
+  } catch (error) { state.setting = { key, error: said(error) }; }
+  render();
+  $(`set-${key}`)?.focus();
+}
+/** What happened to a setting, next to its name. */
+function settingNote(key) {
+  if (state.setting?.key !== key) return null;
+  const { saved, error } = state.setting;
+  return saved ? h("span", { class: "saved", role: "status", text: `✓ ${T.saved}` }) : error ? h("span", { class: "error meta", role: "alert", style: "margin-left:8px", text: error })
+    : h("span", { class: "spin", style: "margin-left:8px;vertical-align:-2px" });
+}
+const busySetting = (key) => state.setting?.key === key && !state.setting.saved && !state.setting.error;
+function settingRow(key, control) {
+  const [name, hint] = T.set[key];
+  control.id = `set-${key}`;
+  control.disabled = busySetting(key);
+  return h("div", { class: "set" }, h("div", {}, h("label", { for: control.id, text: name }), settingNote(key)), h("span", { class: "meta", text: hint }), h("div", { class: "control" }, control));
+}
+const settingList = (key, list) => settingRow(key, h("select", { onchange: (event) => saveSetting(key, event.target.value) },
+  list.map(([value, name]) => h("option", { value: String(value), selected: String(value) === String(state.settings[key]), text: name }))));
+function sampleCard(format) {
+  const who = format === "bands" ? "──── 🎓 devcoach ────" : "🎓 devcoach";
+  return h("span", { class: `sample ${format}` }, h("span", { class: "who", text: who }), format === "bands" ? null : h("span", { class: "quiet", text: " · redis · senior" }),
+    h("b", { text: "Cache stampede" }), "When a hot key expires, every server asks the database at once.");
+}
+views.settings = () => {
+  const { settings } = state;
+  if (!settings) return h("div", { class: "card" }, pending("settings"));
+  const names = new Intl.DisplayNames(["en"], { type: "language", languageDisplay: "standard" });
+  const languages = LANGUAGES.map((tag) => [tag, names.of(tag)]).sort(([, a], [, b]) => a.localeCompare(b, "en"));
+  const number = (list, name) => list.map((n) => [n, name(n)]);
+  return h("div", { class: "stack" },
+    h("div", { class: "columns" },
+      h("div", { class: "card" }, h("h2", { text: T.pacing }),
+        settingList("max_per_day", choices(number(PER_DAY, String), settings.max_per_day, String)),
+        settingList("min_gap_minutes", choices(GAPS, settings.min_gap_minutes, T.minutes)),
+        settingList("nudge_every", choices(number(CUES, T.cues), settings.nudge_every, T.cues)),
+        settingList("nudge_scope", T.scopes),
+        settingList("nudge_in_course", T.inCourse)),
+      h("div", { class: "card" }, h("h2", { text: T.languageAndSharing }),
+        settingList("language", choices([["auto", T.auto], ...languages], settings.language, (tag) => names.of(tag))),
+        settingRow("share_name", h("input", { type: "text", maxlength: "80", autocomplete: "off", value: state.shareName ?? settings.share_name ?? "",
+          oninput: (event) => { state.shareName = event.target.value; },
+          onchange: async (event) => { await saveSetting("share_name", event.target.value); if (!state.setting?.error) state.shareName = null; } })))),
+    h("div", { class: "card" }, h("h2", {}, T.cardLook, settingNote("lesson_format")),
+      h("div", { class: "formats", id: "set-lesson_format", role: "group", "aria-label": T.cardLook }, T.formats.map(([format, name]) =>
+        h("button", { class: settings.lesson_format === format ? "on" : null, "aria-pressed": String(settings.lesson_format === format), disabled: busySetting("lesson_format"), onclick: () => saveSetting("lesson_format", format) },
+          sampleCard(format), name)))),
+    h("p", { class: "meta" }, T.otherSettings));
+};
+
 function lessonCard(lesson) {
   const find = (word) => { Object.assign(state, { query: word, filter: "all", level: null }); render(); };
   const from = [lesson.project, lesson.task_context].filter(Boolean).join(" · ");
@@ -542,6 +649,7 @@ function render() {
   $("tabs").replaceChildren(...config.views.map((name) =>
     h("button", { role: "tab", "aria-selected": String(current === name), onclick: () => go(name) }, T.tabs[name],
       name === "courses" && draft && isBusy(draft) ? h("span", { class: "dot" }) : null)));
+  Object.assign($("settings"), { hidden: !canSet(), title: T.settings, ariaLabel: T.settings, ariaPressed: String(current === "settings") });
   const blocking = blocked();
   $("notice").hidden = !blocking;
   if (blocking) $("notice").replaceChildren(h("p", { style: "margin:0 0 9px", text: desktop?.window || !DENIED.has(blocking.code) ? said(blocking) : T.outside }), h("button", { text: T.tryAgain, onclick: () => connect() }));
@@ -932,6 +1040,7 @@ async function setUpDesktop() {
 // ── Start ───────────────────────────────────────────────────────────────────────────────────
 $("refresh").title = T.refresh;
 $("refresh").onclick = () => refresh();
+$("settings").onclick = () => go(state.view === "settings" && !state.sheet ? config.views[0] : "settings");
 $("ask-title").textContent = T.askTitle;
 $("ask-send").textContent = T.send;
 $("ask-box").placeholder = T.askHint;

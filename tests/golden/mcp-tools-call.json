@@ -4061,6 +4061,7 @@
                   "star_lesson",
                   "submit_feedback",
                   "open_ui",
+                  "update_settings",
                   "create_course",
                   "save_course_document",
                   "add_course_step"
