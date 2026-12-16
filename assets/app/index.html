@@ -989,7 +989,7 @@ function drawIcon(name, size) {
 }
 let onWindows = false;
 const night = matchMedia("(prefers-color-scheme: dark)");
-/** An installed app has one icon, a picture: the page changes it with the theme, at every start and while it is open. */
+/** An installed app has one icon, a picture: the page changes it with the theme. The Mac's Dock reads it when the app opens, so a change made while it is open shows at the next start. */
 const themed = (place) => `${place}${(config.icon === "black" || config.icon === "white" ? config.icon === "black" : night.matches) ? "Dark" : "Light"}`;
 function setIcon() {
   desktop.app?.dock?.setIcon(onWindows ? drawIcon(themed("windows"), 768) : drawIcon(themed("mac"), 1024)).catch(() => {});

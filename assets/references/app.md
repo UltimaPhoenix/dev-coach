@@ -52,8 +52,9 @@ No yes, no app.
      gave it another there (the devcoach extension and `devcoach install` both call it `devcoach`; a
      character outside `A-Za-z0-9_-` becomes `_`). The plugin's own server name in Claude Code is
      not it.
-   - `icon` is `auto`: it follows the system's theme when the app opens and while it is open (an
-     installed app has one picture: with the app closed it keeps the last). `black` or `white` when
+   - `icon` is `auto`: it follows the system's theme. An installed app has one picture, which the page
+     changes while it runs; after a change of theme the Mac's Dock shows the new one the next time the
+     app opens. `black` or `white` when
      the user wants the same one always.
 2. **Publish that file as it is**, title `devcoach`. Do not retype it, shorten it or improve it: its
    design, its icons and its calls are devcoach's, tested together. Give the path to a tool that
