@@ -549,6 +549,53 @@ if (!flag("--check") && !flag("--shots")) {
       );
       // Each system gets its own drawing; Windows does not recolour the one near its clock.
       const icons = {};
+      const set = await browser.newPage({ viewport: { width: 1180, height: 820 } });
+      set.on("pageerror", (error) => errors.push(error.message));
+      await set.goto(BASE);
+      await set.getByRole("button", { name: "Settings" }).click();
+      const stored = () => tool("get_settings");
+      const saved = (key) =>
+        set
+          .locator(".set, .card h2")
+          .filter({ has: set.locator(".saved") })
+          .first()
+          .waitFor({ timeout: 4000 })
+          .then(
+            () => stored().then((now) => now[key]),
+            () => "never saved",
+          );
+      await set.getByLabel("Minimum gap between lessons").selectOption("60");
+      check("a setting is saved when it changes", (await saved("min_gap_minutes")) === 60);
+      await set.getByRole("button", { name: /Quote in a teal frame/ }).click();
+      await set.waitForFunction(() => document.querySelector(".formats .on .boxed"));
+      check("the card's look is picked by its picture", (await stored()).lesson_format === "boxed");
+      await set.getByLabel("Language of lessons and courses").selectOption("it");
+      await set.waitForFunction(
+        () =>
+          document.querySelector("#set-language")?.value === "it" &&
+          document.querySelector(".saved"),
+      );
+      await set.getByLabel("Your name, for sharing").fill("Ada");
+      await set.getByLabel("Your name, for sharing").press("Enter");
+      await set.waitForFunction(
+        () =>
+          document.querySelector("#set-share_name")?.value === "Ada" &&
+          document.querySelector(".saved"),
+      );
+      const now = await stored();
+      check("language and name are saved too", now.language === "it" && now.share_name === "Ada");
+      await set.evaluate(() => {
+        window.__refuse = "cancelled";
+      });
+      await set.getByLabel("Max lessons per day").selectOption("5");
+      await set.getByRole("alert").waitFor({ timeout: 4000 });
+      check(
+        "a change not confirmed says so, and the setting shows what is stored",
+        (await set.locator("#set-max_per_day").inputValue()) === String(now.max_per_day) &&
+          (await stored()).max_per_day === now.max_per_day,
+      );
+      await set.close();
+
       // The install opens the window hidden and not connected yet: the page waits, then just works.
       const born = await browser.newPage();
       await born.goto(`${BASE}/?installing=2600&menu=prompt`);
@@ -705,6 +752,8 @@ if (!flag("--check") && !flag("--shots")) {
         await tab(view, "Lessons");
         await view.locator(".row").nth(1).click();
         await shot("lesson");
+        await view.getByRole("button", { name: "Settings" }).click();
+        await shot("settings");
         await tab(view, "Courses");
         await view.getByRole("button", { name: "Ask" }).click();
         await view.locator("#ask-box").fill("What did I learn last?");

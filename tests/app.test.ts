@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { OPERATIONS } from "../src/api/operations";
 import { DEVCOACH_DIR } from "../src/core/db";
 import { SYNTAX_TOKENS } from "../src/core/highlighter";
+import { LESSON_FORMATS, NUMBER_SETTINGS } from "../src/core/models";
+import { GAP_OPTIONS, LANGUAGE_SETTING_CHOICES } from "../src/web/views";
 
 // The user's own devcoach app (assets/references/app.md): an artifact in their Claude account,
 // built from the template the skill ships (assets/app/index.html) and installed from the Claude
@@ -107,6 +109,18 @@ describe("the app template and the tools it may call", () => {
       const line = Object.entries(tokens).map(([name, value]) => `--syn-${name}: ${value};`);
       expect(template).toContain(line.join(" "));
     }
+  });
+
+  it("its settings page offers what the dashboard offers", () => {
+    const list = (name: string) =>
+      JSON.parse(new RegExp(`const ${name} = (\\[.*\\]);`).exec(template)?.[1] ?? "null");
+    expect(list("GAPS")).toEqual(GAP_OPTIONS);
+    expect(list("LANGUAGES")).toEqual(LANGUAGE_SETTING_CHOICES);
+    for (const format of LESSON_FORMATS) expect(template).toContain(`["${format}", "`);
+    const { max_per_day: perDay, nudge_every: cues } = NUMBER_SETTINGS;
+    expect(Math.max(...list("PER_DAY"))).toBeLessThanOrEqual(perDay.max);
+    expect(list("PER_DAY")).toContain(perDay.default);
+    expect(list("CUES")).toContain(cues.default);
   });
 
   it("is a page the platform publishes: a title, and what it is right after it", () => {

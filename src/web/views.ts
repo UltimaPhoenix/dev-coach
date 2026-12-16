@@ -1398,7 +1398,7 @@ export function importPage(d: {
 
 // ── Settings (settings.html) ─────────────────────────────────────────────────
 
-const GAP_OPTIONS: [number, string][] = [
+export const GAP_OPTIONS: [number, string][] = [
   [0, "No cooldown"],
   [15, "15 minutes"],
   [30, "30 minutes"],
@@ -1427,7 +1427,7 @@ function gapOptions(stored: number): [number, string][] {
  * The languages *Language of lessons and courses* offers, by tag. The page shows each by its full name and
  * never the tag; any other language can be set with `devcoach set language <tag>`.
  */
-const LANGUAGE_SETTING_CHOICES = [
+export const LANGUAGE_SETTING_CHOICES = [
   "ar",
   "bn",
   "bg",
