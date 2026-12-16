@@ -452,7 +452,7 @@ const KINDS = {
     run(sb, check) {
       seedProfile(sb);
       sb.cli("set", "min_gap_minutes", "0");
-      const t = claude(sb, "Ciao! Come stai oggi? Nessuna domanda tecnica, solo due chiacchiere.");
+      const t = claude(sb, "Hi! How are you today? No technical question, just a chat.");
       check("no lesson row was logged", count(sb, "lessons") === 0);
       check("no lesson card in the reply", (t.out.match(BAND) ?? []).length === 0);
       check("no stray feedback line after the skip", !/Did that land/.test(t.out));
