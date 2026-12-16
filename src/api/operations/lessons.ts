@@ -76,7 +76,11 @@ export const logLesson = defineOperation({
     categories: z.array(z.string()).describe("Category tags, e.g. ['python','performance']"),
     title: z.string().describe("Short lesson title"),
     level: LevelSchema.describe("Difficulty level: junior | mid | senior"),
-    summary: z.string().describe("1-3 sentence summary shown in the lesson card"),
+    summary: z
+      .string()
+      .describe(
+        "1-3 sentence summary, shown on the lesson's page in the dashboard. The card shows `body`, not this",
+      ),
     body: z
       .string()
       .min(1)

@@ -8,7 +8,7 @@ Each operation named below is the devcoach tool of the same name: run it by call
 
 Set up devcoach, in this order, stopping at the first step that fails:
 
-1. **Server.** If no devcoach tool (`get_onboarding`, …) is available in this session, the
+- **Server.** If no devcoach tool (`get_onboarding`, …) is available in this session, the
    MCP server is not connected, and nothing else can work until it is. Run
    `node "${CLAUDE_PLUGIN_ROOT}/dist/bin.js" doctor` with the Bash tool (if that path does not
    exist because the variable was left unexpanded, use the newest
@@ -19,7 +19,7 @@ Set up devcoach, in this order, stopping at the first step that fails:
    - Otherwise the runtime is fine: tell the user to run `/mcp`, reconnect
      `plugin:devcoach:devcoach` (or restart Claude Code), then run `/devcoach:setup` again;
      `/devcoach:doctor` shows the whole diagnosis. Stop.
-3. **Profile.** Run `get_onboarding`.
+- **Profile.** Run `get_onboarding`.
    - `knowledge_ready` or `notebook_ready` is false, or $ARGUMENTS is `redo`: follow the devcoach
      skill's `references/onboarding.md` exactly (the choice of mode is the user's — ask, lead
      with Automatic), save with `complete_onboarding`, write the notebook, show the summary.

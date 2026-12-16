@@ -1748,9 +1748,10 @@ export function cmdDoctor(): void {
     if (pluginOn && ours.length) {
       bad(
         "devcoach hooks are registered TWICE (plugin + settings.json) — interactions are " +
-          `double-counted. Keep the plugin and remove the ${ours.length} devcoach ` +
-          `${ours.length === 1 ? "entry" : "entries"} under "hooks" in ${displayPath(CLAUDE_CODE_SETTINGS)} ` +
-          `(${[...new Set(ours.map((o) => o.event))].join(", ")}), or disable the plugin.`,
+          `double-counted. Keep the plugin and run ${c.bold("devcoach uninstall --claude-code")}: it ` +
+          `removes the ${ours.length} devcoach ${ours.length === 1 ? "entry" : "entries"} under "hooks" in ` +
+          `${displayPath(CLAUDE_CODE_SETTINGS)} (${[...new Set(ours.map((o) => o.event))].join(", ")}) ` +
+          "and leaves the plugin alone. Or disable the plugin.",
       );
       doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
     } else if (pluginOn) {
@@ -1759,8 +1760,9 @@ export function cmdDoctor(): void {
       // Someone who works in another agent has nothing to fix here.
       if (notInClaudeCode)
         log(
-          c.dim("    not set up here. If you use Claude Code, install the devcoach plugin, or run ") +
-            c.bold("devcoach install --claude-code"),
+          c.dim(
+            "    not set up here. If you use Claude Code, install the devcoach plugin, or run ",
+          ) + c.bold("devcoach install --claude-code"),
         );
       else bad(`no devcoach hooks in ${CLAUDE_CODE_SETTINGS} — run ${c.bold("devcoach install")}`);
     } else {

@@ -28,12 +28,14 @@ export const getSkill = defineOperation({
   }),
   output: z.object({
     file: z.string(),
-    content: z.string(),
     // Where a file served as it is (the app template) sits on this machine: a caller with
     // file tools copies it instead of retyping it. Null for a file written per transport.
     path: z.string().nullable(),
     files: z.array(z.string()),
     how_to_read: z.string(),
+    // Last on purpose: a client that cuts a long answer short (Claude Code keeps the first
+    // lines of the app template's 60 KB) still shows everything above, `path` first of all.
+    content: z.string(),
   }),
   annotations: READ_ONLY,
   run(args) {
@@ -44,7 +46,6 @@ export const getSkill = defineOperation({
     if (!wanted) return fail(`get_skill: no file ${args.file}. The files are: ${names.join(", ")}`);
     return ok({
       file: wanted.path,
-      content: wanted.content,
       path: wanted.path.startsWith("app/") ? skillFilePath(wanted.path) : null,
       files: names,
       how_to_read:
@@ -52,6 +53,7 @@ export const getSkill = defineOperation({
         "directory, call get_skill with that file instead. A file to publish or copy " +
         "(app/index.html) is at `path`: copy it with your file tools when you have them, " +
         "instead of retyping `content`.",
+      content: wanted.content,
     });
   },
 });

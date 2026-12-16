@@ -1757,7 +1757,7 @@ describe("skill copies", () => {
       const hooked = await doctor();
       expect(hooked).toContain("devcoach hooks are registered TWICE (plugin + settings.json)");
       expect(hooked).toContain(
-        `remove the 2 devcoach entries under "hooks" in ${displayPath(settings)} (Stop, UserPromptSubmit)`,
+        `devcoach uninstall --claude-code: it removes the 2 devcoach entries under "hooks" in ${displayPath(settings)} (Stop, UserPromptSubmit)`,
       );
     } finally {
       rmSync(plugins, { recursive: true, force: true });

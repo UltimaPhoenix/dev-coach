@@ -38,7 +38,7 @@
           },
           "summary": {
             "type": "string",
-            "description": "1-3 sentence summary shown in the lesson card"
+            "description": "1-3 sentence summary, shown on the lesson's page in the dashboard. The card shows `body`, not this"
           },
           "body": {
             "type": "string",
@@ -2942,9 +2942,6 @@
           "file": {
             "type": "string"
           },
-          "content": {
-            "type": "string"
-          },
           "path": {
             "type": [
               "string",
@@ -2959,14 +2956,17 @@
           },
           "how_to_read": {
             "type": "string"
+          },
+          "content": {
+            "type": "string"
           }
         },
         "required": [
           "file",
-          "content",
           "path",
           "files",
-          "how_to_read"
+          "how_to_read",
+          "content"
         ],
         "additionalProperties": false
       }
