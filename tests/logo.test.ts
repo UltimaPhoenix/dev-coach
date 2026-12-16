@@ -1,19 +1,34 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LOGO_FILES } from "../scripts/logo/build.mjs";
-import { desktop, large, small, svg } from "../scripts/logo/shapes.mjs";
+import { APP_PAGE, appPage, LOGO_FILES } from "../scripts/logo/build.mjs";
+import { COLOURS, desktop, icon, iconSmall, mark, mark16, svg } from "../scripts/logo/shapes.mjs";
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, "..", file), "utf8");
 
 describe("the logo", () => {
   it("every tracked file is the one drawn from shapes.mjs (else: npm run logo)", () => {
     for (const [file, text] of Object.entries(LOGO_FILES)) expect(read(file), file).toBe(text);
+    expect(appPage(read(APP_PAGE)), APP_PAGE).toBe(read(APP_PAGE));
   });
 
-  it("the app template draws the same shapes", () => {
-    const source = /const ICONS = (\{.*?\n\});/s.exec(read("assets/app/index.html"))?.[1];
-    expect(new Function(`return ${source}`)()).toEqual({ mark: small, ...desktop });
+  it("the app's page carries the logo in its theme's colours, and the icons", () => {
+    const page = read(APP_PAGE);
+    expect(page).toContain('<path d="M46.16 11.5');
+    expect(page.match(/<svg[^>]*class="logo".*?<\/svg>/)?.[0]).toContain('fill="var(--accent)"');
+    const source = /const ICONS = (\{.*?\n\});/s.exec(page)?.[1];
+    expect(new Function(`return ${source}`)()).toEqual(desktop);
+  });
+
+  it("beside the name it has the name's two colours, so the theme reaches it", () => {
+    const views = read("src/web/logo.ts");
+    expect(views).toContain('fill="rgb(var(--dc-logo))"');
+    expect(views).toContain('fill="currentColor"');
+    const css = read("assets/static/style.css");
+    const rgb = (hex: string) =>
+      [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(" ");
+    expect(css).toContain(`--dc-logo: ${rgb(COLOURS.light[0])};`);
+    expect(css).toContain(`--dc-logo: ${rgb(COLOURS.dark[0])};`);
   });
 
   it("the extension's icon is a 512 px PNG with see-through corners", () => {
@@ -23,7 +38,8 @@ describe("the logo", () => {
   });
 
   it("stays a picture: no script, no link, no number that is not one", () => {
-    for (const shapes of [small, large, ...Object.values(desktop)]) {
+    const all = [icon("dark"), iconSmall("light"), mark("#000", "#fff"), mark16("#000", "#fff")];
+    for (const shapes of [...all, ...Object.values(desktop)]) {
       expect(svg(shapes)).not.toMatch(/<script|href|NaN|undefined/);
     }
   });
