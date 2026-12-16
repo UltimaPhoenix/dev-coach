@@ -1679,6 +1679,17 @@ function doctorSkills(r: Reporter, plugins: string[]): void {
   }
 }
 
+/** True when devcoach is set up in an agent that is not Claude Code. */
+function wiredInAnotherAgent(): boolean {
+  return (
+    hasDevcoachHooks(GEMINI_SETTINGS, "AfterAgent") ||
+    geminiExtensionActive() ||
+    hasDevcoachHooks(CODEX_HOOKS_JSON, "Stop") ||
+    hasDesktopConfigEntry() ||
+    devcoachDesktopExtension() !== null
+  );
+}
+
 /**
  * Read-only diagnosis of the devcoach ⇄ agent wiring (Claude Code always; Gemini CLI
  * and Codex CLI when their config dirs exist), ending with a verdict on whether the
@@ -1717,6 +1728,9 @@ export function cmdDoctor(): void {
     const plugins = enabledDevcoachPlugins(read.data);
     // Only the CLI flavour is on: no server is expected, and one registered is the other setup.
     const cliPluginOnly = plugins.length ? plugins.every(isCliPlugin) : fromCliPlugin;
+    const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
+    const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
+    const notInClaudeCode = !pluginOn && !ours.length && !codeEntry && wiredInAnotherAgent();
     if (plugins.length > 1) {
       // Release + beta channel both on, or both flavours: each ships the pacing hooks, so every
       // stop counts twice — and with both flavours the agent is also told two ways to call.
@@ -1742,7 +1756,13 @@ export function cmdDoctor(): void {
     } else if (pluginOn) {
       doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
     } else if (!ours.length) {
-      bad(`no devcoach hooks in ${CLAUDE_CODE_SETTINGS} — run ${c.bold("devcoach install")}`);
+      // Someone who works in another agent has nothing to fix here.
+      if (notInClaudeCode)
+        log(
+          c.dim("    not set up here. If you use Claude Code, install the devcoach plugin, or run ") +
+            c.bold("devcoach install --claude-code"),
+        );
+      else bad(`no devcoach hooks in ${CLAUDE_CODE_SETTINGS} — run ${c.bold("devcoach install")}`);
     } else {
       const legacy = ours.filter(({ cmd }) => /onboard-hook|lesson-ready/.test(hookText(cmd)));
       const stopCount = ours.filter((o) => o.event === "Stop").length;
@@ -1766,8 +1786,6 @@ export function cmdDoctor(): void {
       checkHookCommands(r, ours, "devcoach install");
     }
 
-    const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
-    const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
     if (pluginOn && cliPluginOnly) {
       doctorCliPlugin(r, read.data);
     } else if (codeEntry && pluginOn) {
@@ -1782,7 +1800,7 @@ export function cmdDoctor(): void {
     } else if (codeEntry) {
       ok("MCP server registered (user scope)");
       report(r, checkServerCommand(codeEntry, { pathSource: "this shell's PATH" }));
-    } else if (!pluginOn)
+    } else if (!pluginOn && !notInClaudeCode)
       warn(
         "MCP server not found in ~/.claude.json — it may be registered elsewhere " +
           `(check with ${c.bold("claude mcp get devcoach")})`,

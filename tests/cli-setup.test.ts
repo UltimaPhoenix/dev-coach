@@ -518,6 +518,28 @@ describe("install --transport cli: Claude Code", () => {
   });
 });
 
+describe("doctor, where Claude Code is not the agent in use", () => {
+  it("says it is not set up, with no red mark, when another agent is; red when none is", async () => {
+    const claudeCode = async () => {
+      const out = (await run(["doctor"], devcoachOnPath())).out;
+      const from = out.indexOf("Claude Code wiring");
+      return out.slice(from, out.indexOf("\n\n", from));
+    };
+    for (const path of [settings(), claudeJson(), geminiSettings(), codexHooks()])
+      rmSync(path, { force: true });
+    expect(await claudeCode()).toContain("✗ no devcoach hooks");
+
+    writeJson(geminiSettings(), {
+      hooks: {
+        AfterAgent: [{ hooks: [{ type: "command", command: "devcoach gemini-stop-hook" }] }],
+      },
+    });
+    const wiring = await claudeCode();
+    expect(wiring).toContain("not set up here. If you use Claude Code");
+    expect(wiring).not.toMatch(/✗|MCP server not found/);
+  });
+});
+
 // The plugin's CLI flavour (`devcoach-cli@<marketplace>`): the same hooks and skill as the
 // other plugin, no server, and a command of its own name. Install stays out of its way and the
 // doctor reads it for what it is.
