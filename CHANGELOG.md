@@ -17,7 +17,7 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 - **Your own devcoach app.** Experimental. Say *make me a devcoach app* (`/devcoach:app` with
   the plugin) and the coach publishes a page to your Claude account that you install from the
   Claude desktop app: your lessons, your knowledge and your courses in a window of their own.
-  You read a lesson, star it and answer it there, and Claude is inside: a panel to ask about
+  You read a lesson, star it, answer it and change the coach's settings there, and Claude is inside: a panel to ask about
   what you learned, and a form that has a new course planned, written and stored. The app is
   built from a page devcoach ships, tested against its own tools, and it is yours: ask your
   agent to change it. Before building, the coach says what is uploaded (the page's code, never

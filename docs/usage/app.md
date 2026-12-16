@@ -66,12 +66,19 @@ the app closed it keeps the last one.
 | **Lessons** | Each level in its colour. Search, filter (starred, couldn't follow, shared with you, level) or click a tag, then read a lesson with its code in colour, star it, answer it. |
 | **Knowledge** | Your topics by group, each with its confidence. |
 | **Courses** | Every course with its steps and progress. **Open course** opens it on the [dashboard](./courses.md#the-dashboard). |
+| **Settings** (the gear) | Pacing, the look of the lesson card, language, your name for sharing. Each change is saved at once. |
 | **Menu bar** (the tray on Windows) | While the app is open: today's count and the next step of your course. It never reminds you of anything. |
 
 <ThemedShot
   alt="The app's Lessons tab: the list on the left, a lesson shared by someone else open on the right with its text and code"
   light={require("../screenshots/app-lesson-light.png").default}
   dark={require("../screenshots/app-lesson-dark.png").default}
+/>
+
+<ThemedShot
+  alt="The app's Settings page: the pacing of the lessons, their language, your name for sharing, and a picture of each lesson card to choose from"
+  light={require("../screenshots/app-settings-light.png").default}
+  dark={require("../screenshots/app-settings-dark.png").default}
 />
 
 ## Claude inside
@@ -103,8 +110,8 @@ ask for something else, the coach says so.
 | The app | What that covers |
 |---|---|
 | **It reads** | Your lessons, knowledge, courses, counts and settings. |
-| **It changes, on your click** | A star, your answer to a lesson, a new course. Claude Desktop may ask you to confirm. |
-| **It never does** | Deliver or log a lesson, rewrite your profile, delete anything. As it comes it does not change the pace either; ask, and it can get a control for it. |
+| **It changes, on your click** | A star, your answer to a lesson, a setting, a new course. Claude Desktop may ask you to confirm. |
+| **It never does** | Deliver or log a lesson, rewrite your profile, delete anything. |
 | **It cannot reach** | Your files and your programs: it asks for no such permission. |
 
 What leaves your computer is on the [privacy page](../reference/privacy.md#your-own-app). The tools it
