@@ -60,6 +60,9 @@
     "prepack": "npm run build",
     "app:build": "node scripts/build-lesson-app.mjs",
     "logo": "node scripts/logo/build.mjs && npm run app:build",
+    "logo:sheet": "node scripts/logo/sheet.mjs",
+    "battery": "node scripts/battery/run.mjs",
+    "lab": "node scripts/battery/lab.mjs",
     "test:mod": "node scripts/test-mod.mjs"
   },
   "dependencies": {

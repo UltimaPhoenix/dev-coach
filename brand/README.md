@@ -42,6 +42,7 @@ Every SVG has PNGs beside it, in `png/`, with a transparent background; the numb
 ```sh
 npm run logo                          # the SVGs, the app's page, the lesson card
 node scripts/logo/build.mjs --png     # the PNGs too (needs Playwright)
+npm run logo:sheet                    # a picture of them all in place, light and dark (the same)
 ```
 
 `tests/logo.test.ts` fails when a file is stale.

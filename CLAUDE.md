@@ -116,6 +116,8 @@ dev-coach/
 │                           #   (plugin-tree, plugin-market, mcp-entry, homebrew) × session kinds (fresh-cue, fresh-explicit,
 │                           #   lesson, skip, plan-mode, restored, course). `npm run test:e2e` = smoke (4 calls);
 │                           #   `-- --all` = 28 scenarios; `-- --list`, `-- --only a:b`; one sandbox per scenario
+├── scripts/battery/        # the hand-run test battery (`npm run battery`) and the install lab (`npm run lab`): README.md there,
+│                           #   and "Trying a build on this computer" below. No token unless `sessions`; state in ~/devcoach-lab
 ├── scripts/app-harness.mjs # the app template outside Claude: a stand-in runtime over a real `devcoach mcp` (--check, --shots)
 ├── scripts/build-standalone.mjs # devcoach-<v>-standalone.zip: the same self-contained bundle + scripts/standalone/
 │                       #   {devcoach.cmd, devcoach} launchers — what install.ps1 and the Scoop bucket download
@@ -1183,6 +1185,8 @@ npm run dev -- ui                  # web dashboard from source
 npm run lint && npm run typecheck && npm run test:cov
 npm run build                      # tsup → dist/bin.js + code-split chunks (lean hook path)
 npm run test:e2e                   # local-only: real `claude -p` sessions (sandboxed DEVCOACH_DIR)
+npm run battery -- build           # local-only: build every format into ~/devcoach-lab …
+npm run battery -- all             # … and check it all, no tokens (see below)
 npx @modelcontextprotocol/inspector node dist/bin.js mcp   # exercise tools/resources/prompt
 node dist/bin.js --help            # CLI
 node dist/bin.js doctor            # diagnose wiring + pacing (read-only)
@@ -1198,6 +1202,31 @@ and a cue that says "invoke the `devcoach` skill" loads either: a session meant 
 checkout's skill then tests the installed copy (seen 2026-12-09, with a pre-2.12 copy that lacked
 the rules under test). Run `claude -p` with `--setting-sources project,local` to leave the user
 scope out, and check the session's `init` event (`skills`) and the Skill result's "Base directory".
+
+### Trying a build on this computer: the battery, then the lab
+
+`scripts/battery/` (its `README.md` is the full guide, also for an agent asked to "run the
+battery"). By hand only, never in the CI. State lives outside the repository, in `~/devcoach-lab`
+(`DEVCOACH_LAB`), one folder for all the worktrees; the code under test is the checkout the command
+runs from (`DEVCOACH_REPO` names another).
+
+1. `npm run battery -- build`: every format from the code (npm package, plugins + a local
+   marketplace, Gemini extension, `.mcpb`, standalone zip). `--bump` raises a `…-test.N` version.
+2. `npm run battery -- all`: lint/types/tests, the package from scratch, edge cases, hooks for each
+   install method, the lab in a fake home, the app page in a browser, Claude Desktop's wiring, the
+   extension. No tokens, and nothing installed here is touched.
+3. When the skill, a hook or the pacing changed: `npm run battery -- sessions base maps permissions`
+   (real sessions, SPENDS TOKENS, Haiku unless `--model` says otherwise; `--repeat 3` before calling
+   a lone ✗ a defect). Courses, formats or language: `sessions courses config`.
+4. To use it for real: `npm run lab` (macOS) installs the build one way at a time and puts everything
+   back. It changes the real configuration, so an agent never picks a menu action without the
+   user's yes for that time; `--status` and `--dry-run` are free.
+5. What only a person can see (Claude Desktop, Gemini, Codex, Windows) is recorded with
+   `npm run battery -- record <area> …`; `~/devcoach-lab/COVERAGE.md` then says what is checked,
+   broken, or never tried.
+
+A defect the battery missed becomes a check in `scripts/battery/`. These scripts carry no personal
+path, name or date: state a reason, not who found it or when.
 
 ## MCP config (Claude Code / Desktop)
 
