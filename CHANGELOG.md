@@ -162,6 +162,9 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   longer change when one is added, and the old ones still work.
 - **`llms-full.txt` holds every page whole.** The questions of the FAQ and the Claude Desktop page were
   missing from the file AI tools read. A test now fails when a page comes out empty.
+- **The theme no longer flickers with several tabs open.** With three or more tabs of the docs site,
+  changing the theme could leave the pages switching between light and dark without end. A tab now
+  follows the theme picked in another one, and does not store it again.
 
 ## [2.13.0] — 2026-12-12
 
