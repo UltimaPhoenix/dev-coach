@@ -54,11 +54,13 @@ jobs:
         run: npm ci && npm run build
       # The Docusaurus build only transpiles, so tsc is what type-checks the site's TS/TSX.
       # develop only: main only ever receives release commits of develop, already checked here.
-      - name: Type-check + build the next docs (develop) under /next/
+      # The tests run here too: one of them reads Docusaurus's own code, and ci.yml runs them with
+      # nothing installed.
+      - name: Type-check, test + build the next docs (develop) under /next/
         working-directory: next/website
         env:
           DOCS_NEXT: "1"
-        run: npm ci && npm run typecheck && npm run build
+        run: npm ci && npm run typecheck && npm test && npm run build
       - run: cp -r next/website/build release/website/build/next
       - uses: actions/upload-pages-artifact@v5
         with:
