@@ -4,9 +4,15 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/launch.mjs\" stop-hook",
-            "timeout": 60
+            "type": "mcp_tool",
+            "server": "plugin:devcoach:devcoach",
+            "tool": "hook_stop",
+            "input": {
+              "session_id": "${session_id}",
+              "stop_hook_active": "${stop_hook_active}",
+              "permission_mode": "${permission_mode}"
+            },
+            "timeout": 10
           }
         ]
       }
@@ -15,15 +21,18 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/launch.mjs\" prompt-hook",
-            "timeout": 30
+            "type": "mcp_tool",
+            "server": "plugin:devcoach:devcoach",
+            "tool": "hook_prompt",
+            "input": {
+              "session_id": "${session_id}",
+              "permission_mode": "${permission_mode}"
+            },
+            "timeout": 5
           }
         ]
       }
     ]
   },
-  "modules": [
-    "../skills/devcoach/hooks/register.tsx"
-  ]
+  "modules": ["../skills/devcoach/hooks/register.tsx"]
 }

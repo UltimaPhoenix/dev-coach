@@ -1,8 +1,11 @@
 // devcoach CLI entry. The shebang is injected by tsup. Hook subcommands run on EVERY
-// agent stop, so they load the lean hooks chunk (node built-ins + core only); every
-// other subcommand loads the full CLI (Commander/zod/MCP SDK/Hono) via dynamic import,
-// which tsup code-splits into separate chunks. The one static import is `core/runtime`
-// (node:fs + node:os + the version): it must load on ANY Node, to say what is wrong.
+// agent stop, so they load the lean hooks chunk (node built-ins + core only); `api` runs once
+// per operation an agent asks for through its shell, so it loads the operations registry and
+// none of the human CLI; every other subcommand loads the full CLI (Commander/zod/MCP SDK/Hono)
+// via dynamic import, which tsup code-splits into separate chunks. The one static import is
+// `core/runtime` (node:fs + node:os + the version): it must load on ANY Node, to say what is wrong
+// (`cli/transport` beside it imports nothing at all).
+import { adoptTransport } from "./cli/transport";
 import { describeRuntime, describeWhere, nodeProblem } from "./core/runtime";
 
 const cmd = process.argv[2] ?? "";
@@ -44,8 +47,14 @@ for (const stream of [process.stdout, process.stderr]) {
 
 try {
   if (HOOK_CMDS.has(cmd)) {
+    // `stop-hook --transport cli`: the entry names its setup. Adopted before the hooks load,
+    // so that nothing in them can have read the variable first.
+    adoptTransport(process.argv.slice(3));
     const { runHook } = await import("./cli/hooks");
     runHook(cmd);
+  } else if (cmd === "api") {
+    const { runApi } = await import("./cli/api");
+    await runApi();
   } else {
     const { runCli } = await import("./cli/commands");
     await runCli();

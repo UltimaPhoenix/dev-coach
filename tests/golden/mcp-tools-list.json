@@ -1,0 +1,3241 @@
+{
+  "tools": [
+    {
+      "name": "log_lesson",
+      "title": "Log Lesson",
+      "description": "Save a delivered lesson to the coaching log. Git metadata (project, repository, branch, commit_hash, folder, repository_platform) is auto-detected from the workspace when omitted. timestamp is always stamped server-side with the current time — there is no argument for it. Returns the saved Lesson with all resolved fields.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique lesson id (uuid or random string)"
+          },
+          "topic_id": {
+            "type": "string",
+            "description": "Primary topic id, e.g. 'python'"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Category tags, e.g. ['python','performance']"
+          },
+          "title": {
+            "type": "string",
+            "description": "Short lesson title"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "junior",
+              "mid",
+              "senior"
+            ],
+            "description": "Difficulty level: junior | mid | senior"
+          },
+          "summary": {
+            "type": "string",
+            "description": "1-3 sentence summary, shown on the lesson's page in the dashboard. The card shows `body`, not this"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The lesson exactly as the card will show it under the title, as clean markdown: the prose and, when the lesson has one, its `💡 **Senior tip:**` as the last line. The card then shows this text word for word, in the same language. NOT the card's chrome: no '>' quote markers, no `🎓 devcoach` header, no title/topic/level line (those are their own fields), no feedback line. Required, non-empty."
+          },
+          "task_context": {
+            "description": "What the user was doing when taught",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "description": "Project name (auto-detected from git if omitted)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository": {
+            "description": "org/repo or path (auto-detected if omitted)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "description": "git branch (auto-detected if omitted)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_hash": {
+            "description": "git commit hash (auto-detected if omitted)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folder": {
+            "description": "workspace folder (auto-detected if omitted)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository_platform": {
+            "description": "github | gitlab | bitbucket | local (auto-detected if omitted)",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "github",
+                  "gitlab",
+                  "bitbucket",
+                  "local"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "topic_id",
+          "categories",
+          "title",
+          "level",
+          "summary",
+          "body"
+        ]
+      },
+      "annotations": {
+        "title": "Log Lesson",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://devcoach/lesson-card.html"
+        }
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "junior",
+              "mid",
+              "senior"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task_context": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository_platform": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "github",
+                  "gitlab",
+                  "bitbucket",
+                  "local"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starred": {
+            "type": "boolean"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "know",
+                  "understood",
+                  "dont_know"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "imported": {
+            "type": "boolean"
+          },
+          "shared_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_check": {
+            "type": "string"
+          },
+          "card_shown": {
+            "type": "boolean",
+            "const": true
+          },
+          "lesson_format": {
+            "type": "string",
+            "enum": [
+              "quote-color",
+              "boxed",
+              "quote",
+              "bands"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "timestamp",
+          "topic_id",
+          "categories",
+          "title",
+          "level",
+          "summary",
+          "body",
+          "task_context",
+          "project",
+          "repository",
+          "branch",
+          "commit_hash",
+          "folder",
+          "repository_platform",
+          "starred",
+          "feedback",
+          "imported",
+          "shared_by",
+          "reply_check",
+          "lesson_format"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_knowledge",
+      "title": "Update Knowledge",
+      "description": "Adjust the confidence score for a topic by delta (e.g. +1 or -1). Returns the new confidence (0-10). Creates the topic at confidence 5 if it does not exist.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Topic id, e.g. 'python'"
+          },
+          "delta": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Signed change to apply, e.g. +1 or -1"
+          }
+        },
+        "required": [
+          "topic",
+          "delta"
+        ]
+      },
+      "annotations": {
+        "title": "Update Knowledge",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_lessons",
+      "title": "Get Lessons",
+      "description": "Query the coaching lesson history, or fetch one lesson by lesson_id. All filters combine. period defaults to all; date_from/date_to override period; limit caps results newest-first (0 = all). Each timestamp is on the user's clock, with its UTC offset: its date is the user's date.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "lesson_id": {
+            "description": "One lesson by its id: the answer holds it alone, or nothing; no other filter applies",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period": {
+            "description": "Whole local calendar days, today included: today, or the last 7 / 30 / 365 days",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "today",
+                  "week",
+                  "month",
+                  "year",
+                  "all"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "description": "Filter by a category tag, e.g. 'python'",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "description": "Filter by difficulty level",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "junior",
+                  "mid",
+                  "senior"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project": {
+            "description": "Fuzzy match on git project",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository": {
+            "description": "Fuzzy match on git repository",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "description": "Fuzzy match on git branch",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit": {
+            "description": "Fuzzy match on commit hash",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starred": {
+            "description": "True to return only starred lessons",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "imported": {
+            "description": "True = only lessons shared with you, false = only your own",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "shared_by": {
+            "description": "Only lessons shared by this person (exact sender name; implies imported)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "feedback": {
+            "description": "Filter by feedback: know (already knew), understood (new, now clear), dont_know (couldn't follow — a course seed), none (no response)",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "know",
+                  "understood",
+                  "dont_know",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "search": {
+            "description": "Full-text search over title, topic_id, summary, body and the sender's name",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date_from": {
+            "description": "Lower bound: a local date (YYYY-MM-DD, from its local midnight) or an ISO date-time (local time unless it ends in Z or an offset)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date_to": {
+            "description": "Upper bound, same forms (a date includes its whole local day)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 10,
+            "description": "Max lessons, newest first. Pass 0 for all.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "annotations": {
+        "title": "Get Lessons",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "star_lesson",
+      "title": "Star Lesson",
+      "description": "Set the starred (favourite) flag on a lesson. Returns true if found and updated. Idempotent.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "lesson_id": {
+            "type": "string",
+            "description": "Lesson id"
+          },
+          "starred": {
+            "type": "boolean",
+            "description": "true to favourite, false to unmark"
+          }
+        },
+        "required": [
+          "lesson_id",
+          "starred"
+        ]
+      },
+      "annotations": {
+        "title": "Star Lesson",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "delete_lesson",
+      "title": "Delete Lesson",
+      "description": "Permanently delete a lesson by id. Returns true if found and deleted.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "lesson_id": {
+            "type": "string",
+            "description": "Lesson id to delete"
+          }
+        },
+        "required": [
+          "lesson_id"
+        ]
+      },
+      "annotations": {
+        "title": "Delete Lesson",
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "submit_feedback",
+      "title": "Submit Feedback",
+      "description": "Record the user's answer under a lesson card. know = already knew it (confidence +1); understood = new and now clear (no confidence change); dont_know = couldn't follow this session (no confidence change; the lesson becomes a course seed); clear = remove the answer. Idempotent — repeating the stored answer changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "lesson_id": {
+            "type": "string",
+            "description": "Lesson id"
+          },
+          "feedback": {
+            "type": "string",
+            "enum": [
+              "know",
+              "understood",
+              "dont_know",
+              "clear"
+            ],
+            "description": "know | understood | dont_know | clear"
+          }
+        },
+        "required": [
+          "lesson_id",
+          "feedback"
+        ]
+      },
+      "annotations": {
+        "title": "Submit Feedback",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "skip_lesson",
+      "title": "Skip Lesson",
+      "description": "Decline a lesson cue: call this when the coaching hook asked for a lesson but the completed work does not warrant one (pure questions, chat, nothing technical). Re-arms the pacing counter so the cue is not repeated immediately. Never call it after delivering a lesson — log_lesson already resolves the cue.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "One line: why no lesson was warranted (shown in `devcoach doctor`)"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "annotations": {
+        "title": "Skip Lesson",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "add_topic",
+      "title": "Add Topic",
+      "description": "Add a topic to the knowledge map, or update its confidence if it exists. Optionally assign to a group (auto-created). Prefer a single-word topic id. Idempotent.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Topic id — prefer a single word, max 3 words"
+          },
+          "confidence": {
+            "default": 5,
+            "description": "Initial confidence 0-10 (default 5)",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "group": {
+            "description": "Optional group name; 'Other' if omitted",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "topic"
+        ]
+      },
+      "annotations": {
+        "title": "Add Topic",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "remove_topic",
+      "title": "Remove Topic",
+      "description": "Remove a topic from the knowledge map entirely. Returns true if it existed.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Topic id to remove"
+          }
+        },
+        "required": [
+          "topic"
+        ]
+      },
+      "annotations": {
+        "title": "Remove Topic",
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "add_group",
+      "title": "Add Group",
+      "description": "Create a new (initially empty) knowledge group. Idempotent — returns true either way.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Group name, e.g. 'Machine Learning'"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "title": "Add Group",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "remove_group",
+      "title": "Remove Group",
+      "description": "Delete a knowledge group. Its topics move to Other. Returns true if it existed.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Group name to delete"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "title": "Remove Group",
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_settings",
+      "title": "Update Settings",
+      "description": "Update a coaching setting. max_per_day: integer 1-20. min_gap_minutes: integer 0-1440 (0 = no cooldown). nudge_every: integer 0-1000 interactions between lesson cues (1 = a cue on every turn; 0 = off: no cue, and no lesson the user did not ask for). nudge_scope: 'session' | 'global'. nudge_in_course: 'continue' (lesson cues keep coming while a course is in progress — the default) | 'pause' (they wait until it is completed or abandoned). lesson_format: how the lesson card is written in the chat — 'quote-color' (the default: a quote, painted in devcoach's teal where the client can), 'boxed' (a quote, painted as a closed teal frame where the client can), 'quote' (the plain quote) or 'bands' (two dash bands, the card of earlier versions). language: the language lessons and courses are written in — a BCP 47 language tag such as 'it', 'en' or 'pt-BR', or 'auto' (the default: none is forced and they follow the user's language). share_name: the sender name proposed when sharing a lesson (max 80 chars, empty clears). Returns the full updated Settings.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "max_per_day",
+              "min_gap_minutes",
+              "nudge_every",
+              "nudge_scope",
+              "nudge_in_course",
+              "lesson_format",
+              "language",
+              "share_name"
+            ],
+            "description": "Setting key"
+          },
+          "value": {
+            "type": "string",
+            "description": "New value (integer string; 'session'|'global' for nudge_scope; 'continue'|'pause' for nudge_in_course; a format name for lesson_format; a language tag or 'auto' for language; free text for share_name)"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      },
+      "annotations": {
+        "title": "Update Settings",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "max_per_day": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "min_gap_minutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "ui_theme": {
+            "type": "string",
+            "enum": [
+              "system",
+              "dark",
+              "light"
+            ]
+          },
+          "ui_home": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "lessons",
+              "knowledge"
+            ]
+          },
+          "nudge_every": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "nudge_scope": {
+            "type": "string",
+            "enum": [
+              "session",
+              "global"
+            ]
+          },
+          "nudge_in_course": {
+            "type": "string",
+            "enum": [
+              "continue",
+              "pause"
+            ]
+          },
+          "lesson_format": {
+            "type": "string",
+            "enum": [
+              "quote-color",
+              "boxed",
+              "quote",
+              "bands"
+            ]
+          },
+          "language": {
+            "type": "string"
+          },
+          "share_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "max_per_day",
+          "min_gap_minutes",
+          "ui_theme",
+          "ui_home",
+          "nudge_every",
+          "nudge_scope",
+          "nudge_in_course",
+          "lesson_format",
+          "language",
+          "share_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "open_ui",
+      "title": "Open UI",
+      "description": "Launch the devcoach web dashboard in the background. port must be 1024-65535. With course_id the address is that course's page (it shows the first step still to do); with open: true the page is also opened in the user's default browser — pass it only when the user asked to see the page.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "port": {
+            "default": 7860,
+            "description": "Port (default 7860)",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "course_id": {
+            "description": "A course id: answer with (and open) that course's page, not the home page",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "default": false,
+            "description": "Also open the page in the user's default browser (default false)",
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Open UI",
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "stop_ui",
+      "title": "Stop UI",
+      "description": "Stop the devcoach web dashboard listening on port (whoever started it — open_ui or a terminal). Graceful: in-flight requests finish first. Reports stopped=false when nothing is running there. port must be 1024-65535.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "port": {
+            "default": 7860,
+            "description": "Port (default 7860)",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "annotations": {
+        "title": "Stop UI",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "complete_onboarding",
+      "title": "Complete Onboarding",
+      "description": "Save the user's initial knowledge profile and mark onboarding complete. Wipes any default-seeded profile. topics: {topic_id: confidence_0_to_10}. groups: {group_name: [topic_id,...]} (topics not in any group go to 'Other'). Ensures learning-state.md exists and is non-empty (a placeholder if needed) — there is no notebook argument here. Write the real personalized notebook yourself right after, directly to the path in devcoach://onboarding's notebook_path field. Returns the updated Profile.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "topics": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "description": "{topic_id: confidence 0-10}"
+          },
+          "groups": {
+            "description": "{group_name: [topic_id, ...]}",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "topics"
+        ]
+      },
+      "annotations": {
+        "title": "Complete Onboarding",
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "knowledge": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "topic",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "topics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "topics"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "compat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "readOnly": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "dbSchema": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "appSchema": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "upgradedBy": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "minApp": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "readOnly",
+                  "dbSchema",
+                  "appSchema",
+                  "upgradedBy",
+                  "minApp"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "knowledge",
+          "groups"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "preview_deep_scan",
+      "title": "Preview Deep Scan",
+      "description": "Cheap, metadata-only pre-check for 'Automatic (Deep)' onboarding. Counts and lists Claude Code projects whose last recorded activity falls within a rolling window (months back from now) — a real date window, not a fixed top-N. Reads no prompt/conversation text, only project paths and activity timestamps. Call this BEFORE spawning the deep-read subagent: over_soft_limit true means there are enough candidates that the user should be asked whether to narrow the window, proceed anyway, or pick specific projects.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "months": {
+            "default": 3,
+            "description": "Rolling window size in months, counting back from now",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          }
+        }
+      },
+      "annotations": {
+        "title": "Preview Deep Scan",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "window_months": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "cutoff": {
+            "type": "string"
+          },
+          "candidate_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "over_soft_limit": {
+            "type": "boolean"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "last_activity": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "prompt_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "name",
+                "path",
+                "last_activity",
+                "prompt_count"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "window_months",
+          "cutoff",
+          "candidate_count",
+          "over_soft_limit",
+          "candidates"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_briefing",
+      "title": "Lesson Briefing",
+      "description": "Everything needed before delivering a lesson, in ONE call: onboarding status, rate limit, taught topics, knowledge profile, the coaching notebook text and its notebook_path, and the user's local time. Same data as the devcoach://briefing resource — call the tool, it needs no server name.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Lesson Briefing",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_onboarding",
+      "title": "Onboarding Status & Detected Stack",
+      "description": "Onboarding status (knowledge_ready, notebook_ready, needs_onboarding), the stack detected across the full Claude Code history with per-project provenance, the default topics, the notebook_path and the user's local time. Same data as the devcoach://onboarding resource.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Onboarding Status & Detected Stack",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_profile",
+      "title": "Knowledge Profile",
+      "description": "Current knowledge map: topics with confidence 0–10 and their groups. Same data as the devcoach://profile resource.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Knowledge Profile",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "knowledge": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "topic",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "topics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "topics"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "compat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "readOnly": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "dbSchema": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "appSchema": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "upgradedBy": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "minApp": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "readOnly",
+                  "dbSchema",
+                  "appSchema",
+                  "upgradedBy",
+                  "minApp"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "knowledge",
+          "groups"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "share_lesson",
+      "title": "Share Lesson",
+      "description": "Hand a lesson to another person. transport 'text' (default) returns the card plus a one-line code to paste anywhere; 'link' a server-less URL that previews the lesson and imports it into their dashboard; 'file' the contents of a .devcoach.md file. Only title, summary, body, topic, categories and level travel unless include_context is true; local paths never do. Pick the lesson with get_lessons first.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "lesson_id": {
+            "type": "string",
+            "description": "Lesson id (from get_lessons)"
+          },
+          "transport": {
+            "default": "text",
+            "description": "text = card + code to paste; link = share URL; file = .devcoach.md contents",
+            "type": "string",
+            "enum": [
+              "text",
+              "link",
+              "file"
+            ]
+          },
+          "include_context": {
+            "default": false,
+            "description": "Include project/branch/commit/task context (off by default — privacy). Local paths are never included.",
+            "type": "boolean"
+          },
+          "shared_by": {
+            "description": "Sender name. Omit → the share_name setting, then git user.name. Empty string → anonymous.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "lesson_id"
+        ]
+      },
+      "annotations": {
+        "title": "Share Lesson",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "transport": {
+            "type": "string",
+            "enum": [
+              "text",
+              "link",
+              "file"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "markdown": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shared_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "include_context": {
+            "type": "boolean"
+          },
+          "reply_check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "transport",
+          "code",
+          "text",
+          "link",
+          "markdown",
+          "filename",
+          "shared_by",
+          "include_context",
+          "reply_check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "import_lesson",
+      "title": "Import Lesson",
+      "description": "Store a lesson someone shared. Pass whatever the user handed you, verbatim: the devcoach:lesson:1:… code, the whole copied card, the share link, a URL to the lesson text, the contents of a .devcoach.md file, or a lessons JSON export. The lesson joins the coaching log as their own (feedback works as usual) but never counts against the daily limit; re-importing the same share is reported as a duplicate, not an error.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "payload": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The code, link, URL, card text, file text or JSON — verbatim"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      },
+      "annotations": {
+        "title": "Import Lesson",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "lessons"
+            ]
+          },
+          "inserted": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "duplicated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "invalid": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lesson": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "timestamp": {
+                    "type": "string"
+                  },
+                  "topic_id": {
+                    "type": "string"
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "junior",
+                      "mid",
+                      "senior"
+                    ]
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "task_context": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "project": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "repository": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "branch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "commit_hash": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "folder": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "repository_platform": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "github",
+                          "gitlab",
+                          "bitbucket",
+                          "local"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "starred": {
+                    "type": "boolean"
+                  },
+                  "feedback": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "know",
+                          "understood",
+                          "dont_know"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "imported": {
+                    "type": "boolean"
+                  },
+                  "shared_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "timestamp",
+                  "topic_id",
+                  "categories",
+                  "title",
+                  "level",
+                  "summary",
+                  "body",
+                  "task_context",
+                  "project",
+                  "repository",
+                  "branch",
+                  "commit_hash",
+                  "folder",
+                  "repository_platform",
+                  "starred",
+                  "feedback",
+                  "imported",
+                  "shared_by"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topic_tracked": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "reply_check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "inserted",
+          "duplicated",
+          "invalid",
+          "lesson",
+          "topic_tracked",
+          "reply_check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_course",
+      "title": "Create Course",
+      "description": "Start a step-by-step course, usually from a lesson the user couldn't follow. Pass the prerequisite chain you explored ([{concept, known}], top-down). Returns the course row, course_dir and document_path — write the document there yourself, then call add_course_step for each section.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Course title, e.g. 'From sums to logarithms'"
+          },
+          "topic_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The lesson-style topic id the course belongs to"
+          },
+          "goal": {
+            "description": "One sentence: what the user will be able to do",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lesson_id": {
+            "description": "The seed lesson's id, when the course grows from one",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prerequisites": {
+            "default": [],
+            "description": "The explored chain, top-down: [{concept, known}]",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "concept": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "known": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "concept",
+                "known"
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "topic_id"
+        ]
+      },
+      "annotations": {
+        "title": "Create Course",
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lesson_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "topic_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "concept": {
+                  "type": "string"
+                },
+                "known": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "concept",
+                "known"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "abandoned"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "course_id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "concept",
+                    "example",
+                    "practice",
+                    "check"
+                  ]
+                },
+                "anchor": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "todo",
+                    "done",
+                    "skipped"
+                  ]
+                },
+                "done_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "course_id",
+                "position",
+                "title",
+                "kind",
+                "anchor",
+                "status",
+                "done_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "course_dir": {
+            "type": "string"
+          },
+          "document_path": {
+            "type": "string"
+          },
+          "seed_context": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "task_context": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "project": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "repository": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "branch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "task_context",
+                  "project",
+                  "repository",
+                  "branch"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "tag": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tag",
+                  "name",
+                  "instructions"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "how_to_open": {
+            "type": "object",
+            "properties": {
+              "prompt": {
+                "type": "string"
+              },
+              "slash_command": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "terminal": {
+                "type": "string"
+              },
+              "page": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "prompt",
+              "slash_command",
+              "terminal",
+              "page",
+              "file"
+            ],
+            "additionalProperties": false
+          },
+          "reply_check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "lesson_id",
+          "topic_id",
+          "title",
+          "goal",
+          "prerequisites",
+          "status",
+          "created_at",
+          "updated_at",
+          "completed_at",
+          "steps",
+          "course_dir",
+          "document_path",
+          "seed_context",
+          "language",
+          "how_to_open",
+          "reply_check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_course_document",
+      "title": "Save Course Document",
+      "description": "Store the HTML document of a course just created, for a caller that has no file tools (an app built on devcoach). Written once: a course that already has its document is refused, never replaced. Returns the section ids found, to register with add_course_step. An agent with file tools writes document_path itself and does not need this.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "description": "Course id (from create_course)"
+          },
+          "html": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The whole document: one <section id=\"step-N\"> per step, self-contained"
+          }
+        },
+        "required": [
+          "course_id",
+          "html"
+        ]
+      },
+      "annotations": {
+        "title": "Save Course Document",
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "course_id": {
+            "type": "string"
+          },
+          "document_path": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "course_id",
+          "document_path",
+          "bytes",
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_course_step",
+      "title": "Add Course Step",
+      "description": "Register a step of a course: the section with id=<anchor> must already exist in the course document. Appended by default; pass `after` to insert it after that step (0 = first) — the following steps are renumbered.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "description": "Course id (from create_course)"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Step title"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "concept",
+              "example",
+              "practice",
+              "check"
+            ],
+            "description": "concept | example | practice | check"
+          },
+          "anchor": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "description": "The section's id in the document, e.g. step-1"
+          },
+          "after": {
+            "description": "Insert after this step number (0 = first); omit to append",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "course_id",
+          "title",
+          "kind",
+          "anchor"
+        ]
+      },
+      "annotations": {
+        "title": "Add Course Step",
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lesson_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "topic_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "concept": {
+                  "type": "string"
+                },
+                "known": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "concept",
+                "known"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "abandoned"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "course_id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "concept",
+                    "example",
+                    "practice",
+                    "check"
+                  ]
+                },
+                "anchor": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "todo",
+                    "done",
+                    "skipped"
+                  ]
+                },
+                "done_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "course_id",
+                "position",
+                "title",
+                "kind",
+                "anchor",
+                "status",
+                "done_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "step": {
+            "type": "object",
+            "properties": {
+              "course_id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "title": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "concept",
+                  "example",
+                  "practice",
+                  "check"
+                ]
+              },
+              "anchor": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "todo",
+                  "done",
+                  "skipped"
+                ]
+              },
+              "done_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "course_id",
+              "position",
+              "title",
+              "kind",
+              "anchor",
+              "status",
+              "done_at"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "lesson_id",
+          "topic_id",
+          "title",
+          "goal",
+          "prerequisites",
+          "status",
+          "created_at",
+          "updated_at",
+          "completed_at",
+          "steps",
+          "step"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_course_progress",
+      "title": "Update Course Progress",
+      "description": "With position: set that step to todo | done | skipped (the course completes itself once every step is done or skipped). Without position: set the course to active | completed | abandoned.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "description": "Course id"
+          },
+          "position": {
+            "description": "Step number (1-based); omit for the course",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Step: todo | done | skipped — course: active | completed | abandoned"
+          }
+        },
+        "required": [
+          "course_id",
+          "status"
+        ]
+      },
+      "annotations": {
+        "title": "Update Course Progress",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lesson_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "topic_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "concept": {
+                  "type": "string"
+                },
+                "known": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "concept",
+                "known"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "abandoned"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "course_id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "concept",
+                    "example",
+                    "practice",
+                    "check"
+                  ]
+                },
+                "anchor": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "todo",
+                    "done",
+                    "skipped"
+                  ]
+                },
+                "done_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "course_id",
+                "position",
+                "title",
+                "kind",
+                "anchor",
+                "status",
+                "done_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "lesson_id",
+          "topic_id",
+          "title",
+          "goal",
+          "prerequisites",
+          "status",
+          "created_at",
+          "updated_at",
+          "completed_at",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_courses",
+      "title": "Get Courses",
+      "description": "List courses with their steps and progress; filter by id, seed lesson or status. 'continue the course' = status active. document says where the course's page stands: ready, writing (a model is on it: do not start it again) or missing (left unfinished).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "course_id": {
+            "description": "One course",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lesson_id": {
+            "description": "Courses seeded by this lesson",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "active | completed | abandoned",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "completed",
+                  "abandoned"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Get Courses",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "courses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lesson_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "topic_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "goal": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "prerequisites": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "concept": {
+                        "type": "string"
+                      },
+                      "known": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "concept",
+                      "known"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "completed",
+                    "abandoned"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "completed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "course_id": {
+                        "type": "string"
+                      },
+                      "position": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "concept",
+                          "example",
+                          "practice",
+                          "check"
+                        ]
+                      },
+                      "anchor": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "todo",
+                          "done",
+                          "skipped"
+                        ]
+                      },
+                      "done_at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "course_id",
+                      "position",
+                      "title",
+                      "kind",
+                      "anchor",
+                      "status",
+                      "done_at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "course_dir": {
+                  "type": "string"
+                },
+                "document": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "writing",
+                    "missing"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "lesson_id",
+                "topic_id",
+                "title",
+                "goal",
+                "prerequisites",
+                "status",
+                "created_at",
+                "updated_at",
+                "completed_at",
+                "steps",
+                "course_dir",
+                "document"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "courses"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_settings",
+      "title": "Get Settings",
+      "description": "The user's coaching settings as they are now: the daily limit and the gap between lessons, how often a lesson is cued (nudge_every, 0 = off) and per what (nudge_scope), the lesson format and language, the dashboard's theme and home, the name used when sharing. update_settings changes one.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Get Settings",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "max_per_day": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "min_gap_minutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "ui_theme": {
+            "type": "string",
+            "enum": [
+              "system",
+              "dark",
+              "light"
+            ]
+          },
+          "ui_home": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "lessons",
+              "knowledge"
+            ]
+          },
+          "nudge_every": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "nudge_scope": {
+            "type": "string",
+            "enum": [
+              "session",
+              "global"
+            ]
+          },
+          "nudge_in_course": {
+            "type": "string",
+            "enum": [
+              "continue",
+              "pause"
+            ]
+          },
+          "lesson_format": {
+            "type": "string",
+            "enum": [
+              "quote-color",
+              "boxed",
+              "quote",
+              "bands"
+            ]
+          },
+          "language": {
+            "type": "string"
+          },
+          "share_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "max_per_day",
+          "min_gap_minutes",
+          "ui_theme",
+          "ui_home",
+          "nudge_every",
+          "nudge_scope",
+          "nudge_in_course",
+          "lesson_format",
+          "language",
+          "share_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_stats",
+      "title": "Coaching Statistics",
+      "description": "Coaching statistics: how many lessons in all, today and in the last 7 days (the user's calendar days), in the last 24 hours (what the daily limit counts), how many were shared with the user, the five weakest and the five strongest topics, and whether a lesson is allowed right now.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Coaching Statistics",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "total_lessons": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons_today": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons_this_week": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons_last_24h": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "imported_lessons": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "weakest_topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "topic",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "strongest_topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "topic",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rate_limit": {
+            "type": "object",
+            "properties": {
+              "allowed": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "allowed",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "total_lessons",
+          "lessons_today",
+          "lessons_this_week",
+          "lessons_last_24h",
+          "imported_lessons",
+          "weakest_topics",
+          "strongest_topics",
+          "rate_limit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_diagnostics",
+      "title": "Diagnose devcoach",
+      "description": "Why devcoach is, or is not, coaching: the runtime it runs on, how each client is wired (hooks, the skill, a second registration), the database and its schema, the pacing counters, and whether the next stop would cue a lesson and why. Reads only. Use it when the user asks why no lesson arrives, or whether devcoach is set up correctly; show `text` as it is and name the lines whose level is `bad`.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Diagnose devcoach",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "ok",
+                          "warn",
+                          "bad",
+                          "info"
+                        ]
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "title",
+                "lines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "problems": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "warnings": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "text",
+          "sections",
+          "problems",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_app",
+      "title": "Create the devcoach App",
+      "description": "The user's own devcoach app: a desktop app (an artifact they install) with their lessons, knowledge and courses. Call this FIRST whenever the user asks for a devcoach app, or for a page, a dashboard or a widget of their own over their devcoach data ('make me a devcoach app'). devcoach ships the page, designed and tested: this writes a ready copy on this machine and returns its path, what to declare and the steps. Never write such a page yourself.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "views": {
+            "description": "The tabs, in order. Omit for all four: today, lessons, knowledge, courses",
+            "anyOf": [
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "today",
+                    "lessons",
+                    "knowledge",
+                    "courses"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ask": {
+            "description": "The panel that asks Claude about the lessons (default on)",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "courses": {
+            "description": "The form that has a new course written (default on)",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "menu_bar": {
+            "description": "An item in the menu bar, or by the clock on Windows (default on)",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "icon": {
+            "description": "auto (default) follows the system's light or dark theme",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "black",
+                  "white"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server": {
+            "description": "devcoach's name among the Claude desktop app's local servers (default devcoach)",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Create the devcoach App",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "declaration": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "reply_check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "bytes",
+          "sha256",
+          "declaration",
+          "reply_check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_skill",
+      "title": "Get Coaching Skill",
+      "description": "The devcoach coaching skill, for an agent that has no devcoach skill to load: the rules for delivering a lesson, onboarding, courses and sharing. Call it with no arguments for the main instructions, then with `file` for a file those instructions name (references/onboarding.md, formats/quote.md, app/index.html: the app template, …). An agent that has the skill loads that and never needs this.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "file": {
+            "description": "A file the skill names, e.g. references/course.md. Omit for SKILL.md",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(references|formats)\\/[a-z-]+\\.md$|^app\\/[a-z-]+\\.html$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Get Coaching Skill",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "how_to_read": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "path",
+          "files",
+          "how_to_read",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_backup",
+      "title": "Export Backup",
+      "description": "Write a full backup of the user's coaching data (settings, knowledge map, lessons, notebook, courses) as one zip at `path`. Never overwrites: a path that already exists is refused. Only when the user asks for a backup; tell them the path it reports.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path of the zip to write, in a folder that exists, e.g. /Users/me/devcoach-backup.zip"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "title": "Export Backup",
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "topics": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "notebook": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "lessons",
+          "topics",
+          "notebook"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "restore_backup",
+      "title": "Restore Backup",
+      "description": "Restore the user's coaching data from a devcoach backup zip at `path`. The backup's settings, topic confidences and notebook REPLACE the current ones; its lessons and courses are added, and those already present are skipped. Nothing is deleted. Only when the user asks to restore, with the file they named.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path of the backup zip to read"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "title": "Restore Backup",
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "topics": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "groups": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lessons": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "invalid": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "learning_state": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "courses": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "settings",
+          "topics",
+          "groups",
+          "lessons",
+          "skipped",
+          "invalid",
+          "learning_state",
+          "courses"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

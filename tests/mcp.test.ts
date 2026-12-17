@@ -1,24 +1,21 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createNetServer } from "node:net";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
-import { openInBrowser } from "../src/cli/open";
+import { courseHowToOpen } from "../src/api/operations/courses";
+import { dashboardAnswers, openUiAnswer } from "../src/api/operations/dashboard";
+import { languagePayload, onboardingNextStep } from "../src/api/state";
 import * as db from "../src/core/db";
+import { openInBrowser } from "../src/core/open";
 import { ShareInputError } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
-import {
-  courseHowToOpen,
-  createServer,
-  dashboardAnswers,
-  languagePayload,
-  onboardingNextStep,
-  openUiAnswer,
-} from "../src/mcp/server";
+import { createServer } from "../src/mcp/server";
 
 // open_ui with `open: true` must never reach a real browser from the test suite.
-vi.mock("../src/cli/open", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/cli/open")>();
+vi.mock("../src/core/open", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/core/open")>();
   return { ...actual, openInBrowser: vi.fn() };
 });
 
@@ -38,20 +35,34 @@ async function connect() {
 const text = (r: any): string => r.content[0].text;
 
 describe("mcp server", () => {
-  it("lists 25 tools, 10 resources + 1 template, 1 prompt", async () => {
+  it("lists 33 tools, 11 resources + 1 template, 1 prompt", async () => {
     const { client, server } = await connect();
     const tools = (await client.listTools()).tools;
-    expect(tools).toHaveLength(25);
+    expect(tools).toHaveLength(33);
     const names = tools.map((t: any) => t.name);
     expect(names).toContain("preview_deep_scan");
     // State reads are tools: tool names resolve in every client, resource reads need the
     // client-specific server name (plugin:devcoach:devcoach vs devcoach).
-    for (const name of ["get_briefing", "get_onboarding", "get_profile"]) {
+    // Every read says so: a client that is not a model (an app) is asked to confirm a call
+    // that is not marked read-only, and can keep a marked one current without asking again.
+    const reads = names.filter((name: string) => name.startsWith("get_"));
+    expect(reads.sort()).toEqual([
+      "get_briefing",
+      "get_courses",
+      "get_diagnostics",
+      "get_lessons",
+      "get_onboarding",
+      "get_profile",
+      "get_settings",
+      "get_skill",
+      "get_stats",
+    ]);
+    for (const name of reads) {
       const tool = tools.find((t: any) => t.name === name);
-      expect(tool?.annotations?.readOnlyHint).toBe(true);
+      expect(tool?.annotations?.readOnlyHint, name).toBe(true);
     }
     expect(names).not.toContain("update_notebook");
-    expect((await client.listResources()).resources).toHaveLength(10);
+    expect((await client.listResources()).resources).toHaveLength(11);
     expect((await client.listResourceTemplates()).resourceTemplates).toHaveLength(1);
     expect((await client.listPrompts()).prompts[0].name).toBe("devcoach_instructions");
     await client.close();
@@ -236,7 +247,7 @@ describe("mcp server", () => {
     const cueState = db.withConnection((c) => db.getCueState(c));
     expect(cueState.pending).toBe(false);
     expect(cueState.last_skip_reason).toBe("pure conversation, nothing technical");
-    expect(db.withConnection((c) => db.peekNudge(c, "s-skip", "session"))).toBe(0);
+    expect(db.withConnection((c) => db.peekNudge(c, "s-skip", "session"))).toBe(-1);
     // …of the session that was asked: another session's counter is its own.
     expect(db.withConnection((c) => db.peekNudge(c, "s-other", "session"))).toBe(1);
 
@@ -257,7 +268,7 @@ describe("mcp server", () => {
         body: "Body.",
       },
     });
-    expect(db.withConnection((c) => db.peekNudge(c, "s-primed", "session"))).toBe(0);
+    expect(db.withConnection((c) => db.peekNudge(c, "s-primed", "session"))).toBe(-1);
     expect(db.withConnection((c) => db.peekNudge(c, "s-other", "session"))).toBe(1);
     await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "t-primed" } });
 
@@ -950,6 +961,35 @@ describe("mcp lesson sharing", () => {
     await server.close();
   });
 
+  it("update_settings takes a whole number within its range, and stores nothing else", async () => {
+    const { client } = await connect();
+    const update = async (key: string, value: string): Promise<any> =>
+      client.callTool({ name: "update_settings", arguments: { key, value } });
+    const stored = () => db.withConnection((c) => db.getSettings(c));
+    const before = stored();
+    for (const [key, range, outside] of [
+      ["max_per_day", "1 and 20", ["0", "21", "-1"]],
+      ["min_gap_minutes", "0 and 1440", ["-1", "1441"]],
+      ["nudge_every", "0 and 1000", ["-1", "1001"]],
+    ] as const) {
+      for (const value of outside) {
+        const res = await update(key, value);
+        expect(res.isError).toBe(true);
+        expect(text(res)).toBe(`${key} must be between ${range}`);
+      }
+      for (const value of ["nope", "", " ", "2.5", "12abc", "1e2"]) {
+        const res = await update(key, value);
+        expect(res.isError, `${key} '${value}'`).toBe(true);
+        expect(text(res)).toBe(`Value must be an integer, got '${value}'`);
+      }
+    }
+    expect(stored()).toEqual(before);
+    expect((await update("min_gap_minutes", " 1440 ")).structuredContent.min_gap_minutes).toBe(
+      1440,
+    );
+    await update("min_gap_minutes", String(before.min_gap_minutes));
+  });
+
   it("update_settings accepts share_name (trimmed, ≤ 80, empty clears)", async () => {
     const { client, server } = await connect();
     const set: any = await client.callTool({
@@ -992,6 +1032,38 @@ describe("mcp open_ui", () => {
       server.close();
     }
   });
+
+  // Claude Desktop runs the extension on the Node inside itself, and its own program does not act
+  // as Node: a child started with it shows nothing, so the dashboard runs in this process.
+  it("under Claude Desktop's own Node it serves the dashboard itself, silently, and stops it", async () => {
+    const free = createNetServer();
+    const port = await new Promise<number>((resolve) =>
+      free.listen(0, "127.0.0.1", () => resolve((free.address() as { port: number }).port)),
+    );
+    await new Promise((resolve) => free.close(resolve));
+    const versions = Object.getOwnPropertyDescriptor(process, "versions") as PropertyDescriptor;
+    Object.defineProperty(process, "versions", {
+      ...versions,
+      value: { ...process.versions, electron: "40.0.0" },
+    });
+    const said = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { pingUi } = await import("../src/web/app");
+    const { client, server: mcp } = await connect();
+    try {
+      const r: any = await client.callTool({ name: "open_ui", arguments: { port } });
+      expect(text(r)).toBe(`devcoach UI starting at http://localhost:${port}`);
+      await vi.waitFor(async () => expect(await pingUi(port)).not.toBeNull());
+      expect(said).not.toHaveBeenCalled(); // stdout carries the protocol
+      const stopped: any = await client.callTool({ name: "stop_ui", arguments: { port } });
+      expect(stopped.structuredContent).toMatchObject({ stopped: true });
+      expect(await pingUi(port)).toBeNull();
+    } finally {
+      Object.defineProperty(process, "versions", versions);
+      said.mockRestore();
+      await client.close();
+      await mcp.close();
+    }
+  });
 });
 
 // A course is read in its document, so the tool that starts the dashboard can also lead there.
@@ -1000,6 +1072,13 @@ describe("courseHowToOpen — the hand-over's tip, in this install's words", () 
     const ways = courseHowToOpen("js-closures", "claude-plugin");
     expect(ways.prompt).toBe("open my course");
     expect(ways.slash_command).toBe("/devcoach:course continue");
+    process.env.DEVCOACH_COMMAND = "devcoach-cli"; // the plugin with no server
+    try {
+      const cli = courseHowToOpen("js-closures", "claude-plugin");
+      expect(cli.slash_command).toBe("/devcoach-cli:course continue");
+    } finally {
+      delete process.env.DEVCOACH_COMMAND;
+    }
     expect(ways.terminal).toBe("npx -y devcoach ui --open");
     expect(ways.page).toBe("http://localhost:7860/courses/js-closures");
   });
@@ -1102,10 +1181,10 @@ describe("mcp open_ui on a course", () => {
       openAsked: true,
       opened: false,
     });
-    expect(silent.structuredContent.dashboard).toBe("not answering");
-    expect(silent.structuredContent.opened).toBe(false);
-    expect(silent.structuredContent.note).toContain("Try another port");
-    expect(silent.content[0].text).toContain("nothing was opened");
+    expect((silent.result as any).dashboard).toBe("not answering");
+    expect((silent.result as any).opened).toBe(false);
+    expect((silent.result as any).note).toContain("Try another port");
+    expect(silent.text?.[0]).toContain("nothing was opened");
 
     // a plain start keeps the sentence it always had, and carries no note
     const started = openUiAnswer({
@@ -1115,8 +1194,8 @@ describe("mcp open_ui on a course", () => {
       openAsked: false,
       opened: false,
     });
-    expect(started.content[0].text).toBe("devcoach UI starting at http://localhost:7860");
-    expect(started.structuredContent).toEqual({
+    expect(started.text?.[0]).toBe("devcoach UI starting at http://localhost:7860");
+    expect(started.result).toEqual({
       url: "http://localhost:7860",
       dashboard: "started",
       opened: false,
@@ -1156,6 +1235,30 @@ describe("mcp stop_ui", () => {
     } finally {
       await client.close();
       await mcp.close();
+    }
+  });
+
+  it("leaves another program on the port alone, and does not claim to have stopped it", async () => {
+    const { createServer: createHttpServer } = await import("node:http");
+    const methods: (string | undefined)[] = [];
+    const other = createHttpServer((req, res) => {
+      methods.push(req.method);
+      res.end("OK"); // 200 to everything, POST /shutdown included
+    });
+    const port = await new Promise<number>((resolve) =>
+      other.listen(0, "127.0.0.1", () => resolve((other.address() as { port: number }).port)),
+    );
+    const { client, server: mcp } = await connect();
+    try {
+      const r: any = await client.callTool({ name: "stop_ui", arguments: { port } });
+      expect(r.isError).toBeFalsy();
+      expect(r.structuredContent).toEqual({ stopped: false, port });
+      expect(text(r)).toBe(`No devcoach UI is running on port ${port}`);
+      expect(methods).not.toContain("POST");
+    } finally {
+      await client.close();
+      await mcp.close();
+      other.close();
     }
   });
 });
@@ -1281,6 +1384,21 @@ describe("mcp courses", () => {
     });
     expect(byLesson.structuredContent.courses).toHaveLength(1);
     expect(byLesson.structuredContent.courses[0].steps).toHaveLength(2);
+    expect(byLesson.structuredContent.courses[0].document).toBe("ready");
+    // created, and its document not there yet: a model is writing it
+    const started: any = await client.callTool({
+      name: "create_course",
+      arguments: { title: "Still being written", topic_id: "math" },
+    });
+    const listed: any = await client.callTool({
+      name: "get_courses",
+      arguments: { course_id: started.structuredContent.id },
+    });
+    expect(listed.structuredContent.courses[0].document).toBe("writing");
+    await client.callTool({
+      name: "update_course_progress",
+      arguments: { course_id: started.structuredContent.id, status: "abandoned" },
+    });
     const active: any = await client.callTool({
       name: "get_courses",
       arguments: { status: "active" },
@@ -1320,5 +1438,146 @@ describe("mcp courses", () => {
       await client.close();
       await server.close();
     }
+  });
+});
+
+describe("mcp tools for a client that is not a model (an app)", () => {
+  it("get_stats and get_settings answer what the resources answer", async () => {
+    const { client, server } = await connect();
+    const resource = async (uri: string) =>
+      JSON.parse(((await client.readResource({ uri })).contents[0] as any).text);
+    const stats: any = await client.callTool({ name: "get_stats", arguments: {} });
+    expect(stats.isError).toBeFalsy();
+    expect(stats.structuredContent).toMatchObject(await resource("devcoach://stats"));
+    expect(Object.keys(stats.structuredContent).sort()).toEqual(
+      expect.arrayContaining([
+        "imported_lessons",
+        "lessons_last_24h",
+        "lessons_this_week",
+        "lessons_today",
+        "strongest_topics",
+        "total_lessons",
+        "weakest_topics",
+      ]),
+    );
+    const settings: any = await client.callTool({ name: "get_settings", arguments: {} });
+    expect(settings.isError).toBeFalsy();
+    expect(settings.structuredContent).toEqual(await resource("devcoach://settings"));
+    expect(settings.structuredContent.nudge_every).toBe(10);
+    await client.close();
+    await server.close();
+  });
+
+  it("get_skill hands over the skill's files: the instructions, a reference, the app template", async () => {
+    const { client, server } = await connect();
+    const main: any = await client.callTool({ name: "get_skill", arguments: {} });
+    expect(main.structuredContent.file).toBe("SKILL.md");
+    expect(main.structuredContent.content).toContain("# devcoach — Progressive Coaching");
+    expect(main.structuredContent.files).toEqual(
+      expect.arrayContaining([
+        "SKILL.md",
+        "references/app.md",
+        "references/course.md",
+        "app/index.html",
+      ]),
+    );
+    const reference: any = await client.callTool({
+      name: "get_skill",
+      arguments: { file: "references/course.md" },
+    });
+    expect(reference.structuredContent.content).toContain("\n## 4. ");
+    const template: any = await client.callTool({
+      name: "get_skill",
+      arguments: { file: "app/index.html" },
+    });
+    expect(template.structuredContent.content.startsWith("<!DOCTYPE html>")).toBe(true);
+    // where the file is, for a caller that can copy it instead of retyping it
+    expect(readFileSync(template.structuredContent.path, "utf8")).toBe(
+      template.structuredContent.content,
+    );
+    expect(template.structuredContent.how_to_read).toContain("instead of retyping");
+    // only the skill's own files, by a path of the skill's own shape
+    for (const file of [
+      "../package.json",
+      "references/../../package.json",
+      "app/index.js",
+      "/etc/passwd",
+    ]) {
+      const refused: any = await client.callTool({ name: "get_skill", arguments: { file } });
+      expect(refused.isError, file).toBe(true);
+    }
+    const unknown: any = await client.callTool({
+      name: "get_skill",
+      arguments: { file: "references/nope.md" },
+    });
+    expect(unknown.isError).toBe(true);
+    expect(text(unknown)).toContain("The files are:");
+    await client.close();
+    await server.close();
+  });
+
+  it("save_course_document stores a course's document once, for a caller with no file tools", async () => {
+    const { client, server } = await connect();
+    const created: any = await client.callTool({
+      name: "create_course",
+      arguments: { title: "Written by an app", topic_id: "javascript" },
+    });
+    const id = created.structuredContent.id;
+    const html =
+      '<!DOCTYPE html><html><body><section id="step-1"><h2>One</h2></section>' +
+      "<section class=\"step\" id='step-2'><h2>Two</h2></section></body></html>";
+
+    const missing: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: "no-such-course", html },
+    });
+    expect(missing.isError).toBe(true);
+    const traversal: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: "../../outside", html },
+    });
+    expect(traversal.isError).toBe(true);
+    const noSections: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: id, html: "<!DOCTYPE html><p>no steps</p>" },
+    });
+    expect(noSections.isError).toBe(true);
+    expect(text(noSections)).toContain("one per step");
+    const tooLarge: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: id, html: html + "x".repeat(db.MAX_COURSE_DOCUMENT_BYTES) },
+    });
+    expect(tooLarge.isError).toBe(true);
+    expect(existsSync(created.structuredContent.document_path)).toBe(false);
+
+    const saved: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: id, html },
+    });
+    expect(saved.isError).toBeFalsy();
+    expect(saved.structuredContent).toEqual({
+      course_id: id,
+      document_path: created.structuredContent.document_path,
+      bytes: Buffer.byteLength(html),
+      sections: ["step-1", "step-2"],
+    });
+    expect(readFileSync(saved.structuredContent.document_path, "utf8")).toBe(html);
+    // the sections it found are what add_course_step registers
+    const step: any = await client.callTool({
+      name: "add_course_step",
+      arguments: { course_id: id, title: "One", kind: "concept", anchor: "step-1" },
+    });
+    expect(step.isError).toBeFalsy();
+
+    // written once: what is there is never replaced from here
+    const again: any = await client.callTool({
+      name: "save_course_document",
+      arguments: { course_id: id, html: html.replace("One", "Other") },
+    });
+    expect(again.isError).toBe(true);
+    expect(text(again)).toContain("written once");
+    expect(readFileSync(saved.structuredContent.document_path, "utf8")).toContain("One");
+    await client.close();
+    await server.close();
   });
 });

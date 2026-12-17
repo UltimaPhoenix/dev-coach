@@ -92,23 +92,24 @@ describe("cli", () => {
         "DELETE FROM knowledge; DELETE FROM knowledge_groups; DELETE FROM knowledge_group_names;",
       ),
     );
-    // No profile → emit a {decision:block} onboarding cue on stdout, exit 0 (not an error).
+    // No profile → emit the onboarding cue on stdout (Claude Code: context added to the Stop
+    // event, which keeps the turn going), exit 0 (not an error).
     const onb = await run(["onboard-hook"]);
     expect(onb.code).toBe(0);
-    expect(onb.out).toContain('"decision":"block"');
+    expect(onb.out).toContain('"hookEventName":"Stop"');
     expect(onb.out).toContain("complete_onboarding");
     db.withConnection((c) => {
       db.upsertKnowledge(c, "python", 4);
       db.setSetting(c, "nudge_every", "1"); // every stop is eligible: pacing out of the way
     });
-    // Profile exists → silent: exit 0 with no decision payload.
+    // Profile exists → silent: exit 0 with no payload.
     const silent = await run(["onboard-hook"]);
     expect(silent.code).toBe(0);
-    expect(silent.out).not.toContain("decision");
-    // Lesson due → {decision:block} cue carrying the self-contained directive.
+    expect(silent.out).not.toContain("hookSpecificOutput");
+    // Lesson due → the cue carrying the self-contained directive.
     const lr = await run(["lesson-ready"]);
     expect(lr.code).toBe(0);
-    expect(lr.out).toContain('"decision":"block"');
+    expect(lr.out).toContain('"hookEventName":"Stop"');
     expect(lr.out).toContain("log_lesson");
     expect(lr.out).toContain("get_briefing");
     expect(lr.out).toContain("notebook");
@@ -150,9 +151,9 @@ describe("cli", () => {
       db.setSetting(c, "nudge_every", "2");
     });
     // 1st eligible stop → counter 1 < 2 → silent
-    expect((await run(["lesson-ready"])).out).not.toContain("decision");
+    expect((await run(["lesson-ready"])).out).not.toContain("hookSpecificOutput");
     // 2nd → counter 2 ≥ 2 → cue
-    expect((await run(["lesson-ready"])).out).toContain('"decision":"block"');
+    expect((await run(["lesson-ready"])).out).toContain('"hookEventName":"Stop"');
   });
 
   it("lesson-ready resets pacing on emission (no cue storm) and retries while pending", async () => {
@@ -163,17 +164,17 @@ describe("cli", () => {
       db.setSetting(c, "min_gap_minutes", "0");
       db.setSetting(c, "max_per_day", "99");
     });
-    expect((await run(["lesson-ready"])).out).not.toContain("decision");
+    expect((await run(["lesson-ready"])).out).not.toContain("hookSpecificOutput");
     const cue = await run(["lesson-ready"]);
-    expect(cue.out).toContain('"decision":"block"');
+    expect(cue.out).toContain('"hookEventName":"Stop"');
     // the new compact cue invokes the skill and offers the explicit no-op path
     expect(cue.out).toContain("devcoach` skill");
     expect(cue.out).toContain("skip_lesson");
     expect(cue.out).toContain("systemMessage");
     // the stop right after a cue is silent again (reset-on-emission)…
-    expect((await run(["lesson-ready"])).out).not.toContain("decision");
+    expect((await run(["lesson-ready"])).out).not.toContain("hookSpecificOutput");
     // …and the unresolved cue re-fires at the retry threshold
-    expect((await run(["lesson-ready"])).out).toContain('"decision":"block"');
+    expect((await run(["lesson-ready"])).out).toContain('"hookEventName":"Stop"');
   });
 
   it("prompt-hook primes only when the next stop reaches the threshold", async () => {
@@ -207,10 +208,10 @@ describe("cli", () => {
     expect(r.out).toContain("onboarding complete");
     expect(r.out).toContain("nudge_every=2");
     expect(r.out).toContain("Verdict");
-    expect(r.out).not.toContain("Runtime:"); // only when a plugin/extension launcher started us
+    // No launcher any more: nothing starts devcoach but the client, and no line names one.
     process.env.DEVCOACH_LAUNCHER = "devcoach plugin · devcoach 9.9.9 · /tmp/runtime/9.9.9";
     try {
-      expect((await run(["doctor"])).out).toContain("Runtime: devcoach plugin · devcoach 9.9.9");
+      expect((await run(["doctor"])).out).not.toContain("Runtime:");
     } finally {
       delete process.env.DEVCOACH_LAUNCHER;
     }
@@ -464,6 +465,48 @@ describe("cli", () => {
     expect((await run(["settings"])).out).not.toMatch(/│ nudge\s+│/);
 
     await run(["set", "nudge_every", String(before)]);
+  });
+
+  it("set refuses a number out of its range, or text that is not one, and stores nothing", async () => {
+    const stored = () => db.withConnection((c) => db.getSettings(c));
+    const before = stored();
+    const refused: [string, string, string[]][] = [
+      ["max_per_day", "from 1 to 20", ["abc", "", " ", "0", "21", "-1", "2.5", "12abc", "1e2"]],
+      ["min_gap_minutes", "from 0 to 1440", ["abc", "", "-1", "1441", "2.5", "12abc"]],
+      ["nudge_every", "from 0 to 1000 (0 = off)", ["abc", "", "-1", "1001", "2.5", "12abc"]],
+    ];
+    for (const [key, range, values] of refused) {
+      for (const value of values) {
+        const { out, code } = await run(["set", key, value]);
+        expect(code, `${key} '${value}'`).toBe(1);
+        expect(out).toContain(`Invalid ${key} '${value}'`);
+        expect(out).toContain(range);
+        expect(out.split("\n")).toHaveLength(1);
+      }
+    }
+    expect(stored()).toEqual(before);
+    // 0 lessons a day reads like "stop the lessons": the line names the setting that does it
+    expect((await run(["set", "max_per_day", "0"])).out).toContain("devcoach set nudge off");
+    expect((await run(["set", "max_per_day", "21"])).out).not.toContain("nudge off");
+  });
+
+  it("set takes both ends of a range, and stores the number without the spaces around it", async () => {
+    const stored = () => db.withConnection((c) => db.getSettings(c));
+    const before = stored();
+    for (const [key, values] of [
+      ["max_per_day", [1, 20]],
+      ["min_gap_minutes", [0, 1440]],
+      ["nudge_every", [0, 1000]],
+    ] as const) {
+      for (const value of values) {
+        const { out, code } = await run(["set", key, ` ${value} `]);
+        expect(code).toBeNull();
+        expect(out).toContain(`Set ${key} = ${value}`);
+        expect(stored()[key]).toBe(value);
+      }
+      db.withConnection((c) => db.setSetting(c, key, String(before[key])));
+    }
+    expect(stored()).toEqual(before);
   });
 
   it("set accepts/validates nudge_in_course, and settings lists it", async () => {
@@ -766,6 +809,45 @@ describe("cli", () => {
     }
   });
 
+  it("install leaves the server to the plugin, and offers to remove a second one", async () => {
+    const settings = cleanClaudeSettings();
+    const config = join(process.env.HOME as string, ".claude.json");
+    const before = existsSync(config) ? readFileSync(config, "utf8") : null;
+    const savedPath = process.env.PATH;
+    // a `claude` that would register or remove anything leaves a trace
+    const trace = join(mkdtempSync(join(tmpdir(), "dc-trace-")), "calls");
+    process.env.PATH = fakeBin("claude", `#!/bin/sh\necho "$@" >> "${trace}"\nexit 0\n`);
+    const calls = () => (existsSync(trace) ? readFileSync(trace, "utf8") : "");
+    try {
+      for (const plugin of ["devcoach@ultimaphoenix", "devcoach-cli@ultimaphoenix"]) {
+        writeFileSync(settings, JSON.stringify({ enabledPlugins: { [plugin]: true } }));
+        writeFileSync(config, JSON.stringify({ mcpServers: { other: { command: "x" } } }));
+        const clean = await run(["install", "--claude-code"]);
+        expect(clean.out).toContain("MCP server…  Skipped — the devcoach plugin brings");
+        expect(clean.out).not.toContain("second devcoach server");
+        expect(calls()).toBe("");
+
+        // one an earlier install left: named, with the command, and only removed when told to
+        writeFileSync(
+          config,
+          JSON.stringify({ mcpServers: { devcoach: { command: "devcoach" } } }),
+        );
+        const twice = await run(["install", "--claude-code"]);
+        expect(twice.out).toContain("registers a second devcoach server");
+        expect(twice.out).toContain("claude mcp remove --scope user devcoach");
+        expect(calls()).toBe("");
+        await run(["install", "--claude-code", "--force"]);
+        expect(calls()).toBe("mcp remove --scope user devcoach\n");
+        rmSync(trace);
+      }
+    } finally {
+      process.env.PATH = savedPath;
+      if (before === null) rmSync(config, { force: true });
+      else writeFileSync(config, before);
+      cleanClaudeSettings(); // no plugin enabled for the tests that follow
+    }
+  });
+
   it("install surfaces an existing/failed `claude mcp add`", async () => {
     const savedPath = process.env.PATH;
     try {
@@ -973,19 +1055,19 @@ describe("cli", () => {
     // No 24h session window any more: an unanswered cue must fire again next stop,
     // so an interrupted onboarding is never silently suppressed.
     const first = await run(["onboard-hook"]);
-    expect(first.out).toContain('"decision":"block"');
+    expect(first.out).toContain('"hookEventName":"Stop"');
     const second = await run(["onboard-hook"]);
-    expect(second.out).toContain('"decision":"block"');
+    expect(second.out).toContain('"hookEventName":"Stop"');
   });
 
   it("hooks never create coaching.db when there is no profile", async () => {
     rmSync(db.DB_PATH, { force: true });
     // onboard-hook cues, lesson-ready stays silent — neither opens (creates) the DB.
     const onb = await run(["onboard-hook"]);
-    expect(onb.out).toContain('"decision":"block"');
+    expect(onb.out).toContain('"hookEventName":"Stop"');
     expect(existsSync(db.DB_PATH)).toBe(false);
     const lr = await run(["lesson-ready"]);
-    expect(lr.out).not.toContain("decision");
+    expect(lr.out).not.toContain("hookSpecificOutput");
     expect(existsSync(db.DB_PATH)).toBe(false);
   });
 
@@ -1477,10 +1559,13 @@ describe("skill copies", () => {
       stale: ["notes/mine.txt", "references/old.md"],
     });
     expect(inspectSkillCopy(join(dir, "elsewhere"))).toEqual({ state: "missing" });
-    // the shipped set is the whole folder: SKILL.md, references/, formats/
+    // the shipped set is the whole folder: SKILL.md, references/, formats/, the app template
     expect(readSkillFiles().map((f) => f.path)).toContain("SKILL.md");
+    expect(readSkillFiles().map((f) => f.path)).toContain("app/index.html");
     expect(
-      readSkillFiles().every((f) => /^(SKILL\.md|(references|formats)\/[^/]+\.md)$/.test(f.path)),
+      readSkillFiles().every((f) =>
+        /^(SKILL\.md|(references|formats)\/[^/]+\.md|app\/[^/]+\.html)$/.test(f.path),
+      ),
     ).toBe(true);
   });
 
@@ -1596,6 +1681,90 @@ describe("skill copies", () => {
     },
   );
 
+  // The plugin is the whole install: the server is its own bundle and the hooks are calls on
+  // it. What can still be beside it is what an earlier `devcoach install` left: doctor names
+  // each leftover and how to remove it without a devcoach command.
+  it("doctor tells how the plugin is wired, and names a plain MCP entry or a settings hook left beside it", async () => {
+    const settings = cleanClaudeSettings();
+    const plugins = join(home(), ".claude", "plugins");
+    const installPath = join(plugins, "cache", "ultimaphoenix", "devcoach", "9.9.9");
+    const installed = (...files: string[]) => {
+      rmSync(installPath, { recursive: true, force: true });
+      mkdirSync(join(installPath, ".claude-plugin"), { recursive: true });
+      writeFileSync(
+        join(installPath, ".claude-plugin", "plugin.json"),
+        JSON.stringify({ name: "devcoach", version: "9.9.9" }),
+      );
+      for (const file of files) {
+        mkdirSync(join(installPath, file, ".."), { recursive: true });
+        writeFileSync(join(installPath, file), "");
+      }
+      writeFileSync(
+        join(plugins, "installed_plugins.json"),
+        JSON.stringify({
+          version: 2,
+          plugins: { "devcoach@ultimaphoenix": [{ scope: "user", installPath, version: "9.9.9" }] },
+        }),
+      );
+    };
+    const enabled = { enabledPlugins: { "devcoach@ultimaphoenix": true } };
+    const doctor = async () => (await run(["doctor"])).out;
+    writeFileSync(settings, JSON.stringify(enabled));
+    try {
+      installed("dist/bin.js");
+      const bundled = await doctor();
+      expect(bundled).toContain(
+        "✓ devcoach@ultimaphoenix 9.9.9: its own bundle is the server, and its hooks are calls " +
+          "on that server (mcp_tool)",
+      );
+      expect(bundled).not.toContain("devcoach install");
+
+      // a plugin from before 3.0: it still works, through its launcher
+      installed("scripts/launch.mjs");
+      expect(await doctor()).toContain(
+        "→ devcoach@ultimaphoenix 9.9.9 starts devcoach through a launcher that installs it from npm",
+      );
+      // neither: the plugin cannot start a server
+      installed();
+      expect(await doctor()).toContain("✗ devcoach@ultimaphoenix 9.9.9 has no devcoach bundle");
+
+      // a plain MCP entry beside the plugin: a second devcoach server
+      installed("dist/bin.js");
+      const claudeJson = join(home(), ".claude.json");
+      writeFileSync(
+        claudeJson,
+        JSON.stringify({
+          mcpServers: { devcoach: { command: "npx", args: ["-y", "devcoach", "mcp"] } },
+        }),
+      );
+      const twice = await doctor();
+      expect(twice).toContain("✗ devcoach is registered TWICE as an MCP server");
+      expect(twice).toContain("claude mcp remove devcoach");
+      expect(twice).not.toContain("MCP server registered (user scope)");
+      rmSync(claudeJson);
+
+      // settings hooks an earlier install left: which entries, and where
+      const hook = (name: string) => ({
+        hooks: [{ type: "command", command: `devcoach ${name}` }],
+      });
+      writeFileSync(
+        settings,
+        JSON.stringify({
+          ...enabled,
+          hooks: { Stop: [hook("stop-hook")], UserPromptSubmit: [hook("prompt-hook")] },
+        }),
+      );
+      const hooked = await doctor();
+      expect(hooked).toContain("devcoach hooks are registered TWICE (plugin + settings.json)");
+      expect(hooked).toContain(
+        `devcoach uninstall --claude-code: it removes the 2 devcoach entries under "hooks" in ${displayPath(settings)} (Stop, UserPromptSubmit)`,
+      );
+    } finally {
+      rmSync(plugins, { recursive: true, force: true });
+      cleanClaudeSettings();
+    }
+  });
+
   it("beside the plugin: install writes no second skill, leaves one already there without a terminal; doctor names both", async () => {
     const settings = cleanClaudeSettings();
     writeFileSync(settings, JSON.stringify({ enabledPlugins: { "devcoach@ultimaphoenix": true } }));
@@ -1631,7 +1800,8 @@ describe("skill copies", () => {
       writeFileSync(join(dir, ".devcoach-version"), "2.10.0\n");
       expect((await run(["doctor"])).out).toContain(
         `→ two devcoach skills in Claude Code: devcoach from ${displayPath(dir)} (written by 2.10.0) ` +
-          "and devcoach:devcoach from the plugin — run devcoach install --claude-code to remove the copy",
+          "and devcoach:devcoach from the plugin — delete that folder (with devcoach on the PATH, " +
+          "devcoach install --claude-code removes it)",
       );
       expect((await run([])).out).toContain("Claude Code loads two devcoach skills");
       const left = await scripted(["install", "--claude-code"]);
@@ -1901,6 +2071,58 @@ describe("cli ui — link, --open, --stop, graceful shutdown", () => {
     );
   });
 
+  it("ui --stop sends nothing to another program on the port, even one that answers 200", async () => {
+    const { createServer } = await import("node:http");
+    const { stopUi } = await import("../src/web/app");
+    const received: string[] = [];
+    const other = createServer((req, res) => {
+      received.push(`${req.method} ${req.url}`);
+      res.end("OK");
+    });
+    const port = await new Promise<number>((resolve) =>
+      other.listen(0, "127.0.0.1", () => resolve((other.address() as { port: number }).port)),
+    );
+    try {
+      expect(await stopUi(port)).toBe(false);
+      expect((await run(["ui", "--stop", "--port", String(port)])).out).toContain(
+        `No devcoach UI is running on port ${port}`,
+      );
+      expect(received).toContain("GET /ping");
+      expect(received.filter((r) => !r.startsWith("GET "))).toEqual([]);
+    } finally {
+      other.close();
+    }
+  });
+
+  it("stopUi returns true only once the port is free again", async () => {
+    const { startUi, stopUi } = await import("../src/web/app");
+    const server = startUi(0, { handleSignals: false });
+    const port = await new Promise<number>((resolve) =>
+      server.once("listening", () => resolve((server.address() as { port: number }).port)),
+    );
+    expect(await stopUi(port)).toBe(true);
+    expect(server.listening).toBe(false);
+  });
+
+  it("stopUi is false for a dashboard that says yes and stays, and the message says it stayed", async () => {
+    const { serve } = await import("@hono/node-server");
+    const { createApp, explainNotStopped, stopUi } = await import("../src/web/app");
+    // No onShutdown wired: POST /shutdown answers ok and nothing closes.
+    const stuck = serve({ fetch: createApp().fetch, port: 0, hostname: "127.0.0.1" });
+    const port = await new Promise<number>((resolve) =>
+      stuck.once("listening", () => resolve((stuck.address() as { port: number }).port)),
+    );
+    try {
+      expect(await stopUi(port, fetch, 200)).toBe(false);
+      expect(await explainNotStopped(port)).toBe(
+        `devcoach UI on port ${port} did not stop: it is still running`,
+      );
+    } finally {
+      stuck.close();
+    }
+    expect(await explainNotStopped(port)).toBe(`No devcoach UI is running on port ${port}`);
+  });
+
   it("startUi on a port held by a running dashboard explains it instead of crashing", async () => {
     const { startUi } = await import("../src/web/app");
     const first = startUi(0, { handleSignals: false });
@@ -1968,6 +2190,9 @@ describe("cli ui — link, --open, --stop, graceful shutdown", () => {
     expect(await pingUi(port)).toBeNull();
     const notOk = async () => new Response(JSON.stringify({ ok: false }), { status: 200 });
     expect(await pingUi(port, notOk as unknown as typeof fetch)).toBeNull();
+    // another program's health check: no version, so not a devcoach dashboard
+    const health = async () => new Response(JSON.stringify({ ok: true }), { status: 200 });
+    expect(await pingUi(port, health as unknown as typeof fetch)).toBeNull();
     const err500 = async () => new Response("nope", { status: 500 });
     expect(await pingUi(port, err500 as unknown as typeof fetch)).toBeNull();
   });

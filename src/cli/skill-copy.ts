@@ -2,7 +2,7 @@
 // (~/.claude/skills/devcoach, ~/.agents/skills/devcoach). Its state is told by its content, byte
 // for byte against the files this devcoach ships; the `.devcoach-version` stamp only says which
 // devcoach wrote it. A write is atomic and leaves exactly the shipped files: it builds the folder
-// beside the copy and renames it into place, as the plugin launcher installs its runtime, so an
+// beside the copy and renames it into place, so an
 // interrupted install never leaves half an old skill and half a new one, nor a file a later
 // version no longer ships. A copy that is a symbolic link was linked on purpose (to a checkout,
 // a dotfiles repo): devcoach reports it and never writes into it.

@@ -69,6 +69,24 @@ export function courseDocument(id: string): string | null {
   }
 }
 
+/** A model takes minutes to write a course; past this, nobody is writing it any more. */
+const WRITING_WINDOW_MS = 30 * 60 * 1000;
+
+export type CourseDocumentState = "ready" | "writing" | "missing";
+
+/**
+ * Where a course's document stands. The course is created first and its document written after, by
+ * a model devcoach cannot see at work: until the file is there, a recent course is being written
+ * and an old one was left unfinished.
+ */
+export function documentState(
+  course: { id: string; created_at: string },
+  now = Date.now(),
+): CourseDocumentState {
+  if (courseDocument(course.id) !== null) return "ready";
+  return now - Date.parse(course.created_at) < WRITING_WINDOW_MS ? "writing" : "missing";
+}
+
 /**
  * Fills the course document's highlighter placeholder with the vendored highlight.js (see
  * core/highlighter.ts). This is the one write devcoach makes to a model-written document, and
@@ -87,6 +105,51 @@ export function ensureHighlighter(id: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** The ids of the document's sections, in order: what a step's anchor can name. */
+export function sectionAnchors(html: string): string[] {
+  return [...html.matchAll(/<section\b[^>]*?\sid=["']([A-Za-z][\w-]*)["']/g)].map(
+    (match) => match[1] as string,
+  );
+}
+
+export interface SavedDocument {
+  path: string;
+  bytes: number;
+  /** The section ids found, in order: each one can be registered as a step. */
+  anchors: string[];
+}
+
+/**
+ * Stores a course's document for a caller that has no file tools (an app built on devcoach):
+ * once. The write is exclusive, so a course whose document path already holds anything (a
+ * file, a link, a document a model wrote and the user edited) is refused and nothing is ever
+ * replaced from here.
+ */
+export function saveDocument(db: DatabaseSync, courseId: string, html: string): SavedDocument {
+  if (!getCourse(db, courseId)) throw new CourseError(`Course '${courseId}' not found`);
+  const bytes = Buffer.byteLength(html);
+  if (bytes > MAX_COURSE_DOCUMENT_BYTES) {
+    throw new CourseError(
+      `The document is ${bytes} bytes: the limit is ${MAX_COURSE_DOCUMENT_BYTES}`,
+    );
+  }
+  const anchors = sectionAnchors(html);
+  if (anchors.length === 0) {
+    throw new CourseError('The document has no <section id="…">: it needs one per step');
+  }
+  const path = documentPath(courseId);
+  mkdirSync(courseDir(courseId), { recursive: true });
+  try {
+    writeFileSync(path, html, { flag: "wx" });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    throw new CourseError(
+      `Course '${courseId}' already has its document (${path}): it is written once`,
+    );
+  }
+  return { path, bytes, anchors };
 }
 
 function uniqueId(db: DatabaseSync, title: string): string {

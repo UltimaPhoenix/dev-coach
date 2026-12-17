@@ -6,6 +6,7 @@ import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ServerType, serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
+import { devcoachCommand } from "../api/transport";
 import { c, trustedLink } from "../cli/term";
 import * as coach from "../core/coach";
 import * as courses from "../core/courses";
@@ -13,10 +14,14 @@ import * as db from "../core/db";
 import { detectGitUserName } from "../core/git";
 import { hasCode, hasHighlighter, highlighterBlock } from "../core/highlighter";
 import {
+  isNumberSetting,
   type KnowledgeEntry,
   type Lesson,
+  NUMBER_SETTINGS,
+  type NumberSetting,
   normalizeLanguage,
   parseLessonFormat,
+  parseNumberSetting,
   type UiHome,
 } from "../core/models";
 import { type Channel, describeRuntime, doctorHint } from "../core/runtime";
@@ -195,7 +200,10 @@ export interface AppOptions {
 
 export function createApp(opts: AppOptions = {}): Hono {
   const app = new Hono();
-  const doctor = doctorHint(opts.channel ?? describeRuntime().where.channel);
+  const doctor = doctorHint(
+    opts.channel ?? describeRuntime().where.channel,
+    devcoachCommand(), // the plugin with no server goes by a name of its own
+  );
 
   // A write refused because a newer devcoach upgraded the database: say so, with both versions,
   // instead of a bare 500. Everything else keeps Hono's default behaviour.
@@ -648,6 +656,7 @@ export function createApp(opts: AppOptions = {}): Hono {
     const data = db.withConnection((conn) => ({
       courses: courses.listCourses(conn).map((course) => ({
         ...course,
+        document: courses.documentState(course),
         lesson_title: course.lesson_id
           ? (db.getLessonById(conn, course.lesson_id)?.title ?? null)
           : null,
@@ -699,7 +708,7 @@ export function createApp(opts: AppOptions = {}): Hono {
       courseDetailPage({
         ...found,
         selected,
-        hasDocument: courses.courseDocument(id) !== null,
+        document: courses.documentState(found.course),
       }),
     );
   });
@@ -774,32 +783,34 @@ export function createApp(opts: AppOptions = {}): Hono {
 
   app.post("/settings", async (c) => {
     const body = await c.req.parseBody();
-    const maxPerDay = Number.parseInt(textField(body, "max_per_day", "2"), 10) || 2;
-    const minGap = Number.parseInt(textField(body, "min_gap_minutes", "240"), 10);
     let theme = textField(body, "ui_theme", "system");
     if (!["system", "dark", "light"].includes(theme)) theme = "system";
     let home = textField(body, "ui_home", "auto");
     if (!["auto", "lessons", "knowledge"].includes(home)) home = "auto";
-    const nudgeEvery = Math.max(0, Number.parseInt(textField(body, "nudge_every", "10"), 10) || 0);
     let nudgeScope = textField(body, "nudge_scope", "session");
     if (nudgeScope !== "session" && nudgeScope !== "global") nudgeScope = "session";
     const nudgeInCourse = textField(body, "nudge_in_course") === "pause" ? "pause" : "continue";
     const lessonFormat = parseLessonFormat(textField(body, "lesson_format"));
-    // A language is typed: one nobody knows is reported, never saved as `auto` in its place.
+    // Numbers and the language are typed: a number out of its range, or a language nobody knows, is
+    // reported and the stored one stays; nothing is saved in its place.
+    const refused = new URLSearchParams();
     const language = normalizeLanguage(textField(body, "language"));
     db.withConnection((conn) => {
-      db.setSetting(conn, "max_per_day", String(maxPerDay));
-      db.setSetting(conn, "min_gap_minutes", String(Number.isNaN(minGap) ? 240 : minGap));
+      for (const key of Object.keys(NUMBER_SETTINGS) as NumberSetting[]) {
+        const number = parseNumberSetting(key, textField(body, key, db.DEFAULT_SETTINGS[key]));
+        if (number === null) refused.append("invalid_number", key);
+        else db.setSetting(conn, key, String(number));
+      }
       db.setSetting(conn, "ui_theme", theme);
       db.setSetting(conn, "ui_home", home);
-      db.setSetting(conn, "nudge_every", String(nudgeEvery));
       db.setSetting(conn, "nudge_scope", nudgeScope);
       db.setSetting(conn, "nudge_in_course", nudgeInCourse);
       db.setSetting(conn, "lesson_format", lessonFormat);
-      if (language !== null) db.setSetting(conn, "language", language);
+      if (language === null) refused.append("invalid_language", "1");
+      else db.setSetting(conn, "language", language);
       db.setSetting(conn, "share_name", db.normalizeShareName(textField(body, "share_name")));
     });
-    return c.redirect(language === null ? "/settings?invalid_language=1" : "/settings", 303);
+    return c.redirect(refused.size > 0 ? `/settings?${refused}` : "/settings", 303);
   });
 
   app.get("/settings", (c) => {
@@ -825,6 +836,7 @@ export function createApp(opts: AppOptions = {}): Hono {
         notebookPath: db.LEARNING_STATE_PATH,
         uiTheme: settings.ui_theme,
         flash,
+        invalidNumbers: (c.req.queries("invalid_number") ?? []).filter(isNumberSetting),
         invalidLanguage: q.invalid_language !== undefined,
       }),
     );
@@ -864,6 +876,8 @@ export interface StartUiOptions {
   handleSignals?: boolean;
   /** Called when the port cannot be bound (default: print the message and exit with `exitCode`). */
   onListenError?: (failure: ListenFailure) => void;
+  /** Print nothing: in the MCP server's own process stdout belongs to the protocol. */
+  quiet?: boolean;
 }
 
 /** Why `startUi` could not listen, already worded for the terminal. */
@@ -885,7 +899,8 @@ export async function pingUi(
     });
     if (!res.ok) return null;
     const body = (await res.json()) as { ok?: unknown; version?: unknown };
-    return body.ok === true ? { version: String(body.version ?? "") } : null;
+    // `{ ok: true }` alone is what any program's health check says; every devcoach adds its version.
+    return body.ok === true && typeof body.version === "string" ? { version: body.version } : null;
   } catch {
     return null;
   }
@@ -944,7 +959,7 @@ export function startUi(port: number, opts: StartUiOptions = {}): ServerType {
       return;
     }
     stopping = true;
-    if (process.stdout.isTTY) console.log(c.dim(`devcoach UI stopping (${why})…`));
+    if (process.stdout.isTTY && !opts.quiet) console.log(c.dim(`devcoach UI stopping (${why})…`));
     void gracefulShutdown(server).then(() => {
       if (exitAfter) process.exit(0);
     });
@@ -952,8 +967,10 @@ export function startUi(port: number, opts: StartUiOptions = {}): ServerType {
   const app = createApp({ onShutdown: () => stop("stop requested", false) });
   const server = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, (info) => {
     const url = `http://localhost:${info.port}`;
-    console.log(`devcoach UI running at ${c.cyan(trustedLink(url))}`);
-    if (process.stdout.isTTY) console.log(c.dim("Press Ctrl+C to stop"));
+    if (!opts.quiet) {
+      console.log(`devcoach UI running at ${c.cyan(trustedLink(url))}`);
+      if (process.stdout.isTTY) console.log(c.dim("Press Ctrl+C to stop"));
+    }
     opts.onReady?.(url);
   });
   const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
@@ -981,15 +998,41 @@ export function startUi(port: number, opts: StartUiOptions = {}): ServerType {
   return server;
 }
 
-/** Ask the dashboard on `port` to shut down; false when nothing answers there. */
-export async function stopUi(port: number, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+const STOP_WAIT_MS = 2000;
+const STOP_POLL_MS = 50;
+
+/**
+ * Stop the dashboard on `port`: true once it no longer answers, false when none is there or it
+ * stayed (`explainNotStopped` tells the two apart).
+ */
+export async function stopUi(
+  port: number,
+  fetchImpl: typeof fetch = fetch,
+  waitMs = STOP_WAIT_MS,
+): Promise<boolean> {
+  // The port may be another program's, and some of those honour POST /shutdown too.
+  if (!(await pingUi(port, fetchImpl))) return false;
   try {
     const res = await fetchImpl(`http://127.0.0.1:${port}/shutdown`, {
       method: "POST",
       signal: AbortSignal.timeout(3000),
     });
-    return res.ok;
+    if (!res.ok) return false;
   } catch {
     return false;
   }
+  // The dashboard answers first and closes just after: "stopped" means the port is free again.
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, STOP_POLL_MS));
+    if (!(await pingUi(port, fetchImpl))) return true;
+  }
+  return false;
+}
+
+/** One line for a `stopUi` that returned false: no dashboard on the port, or one that stayed. */
+export async function explainNotStopped(port: number): Promise<string> {
+  return (await pingUi(port))
+    ? `devcoach UI on port ${port} did not stop: it is still running`
+    : `No devcoach UI is running on port ${port}`;
 }

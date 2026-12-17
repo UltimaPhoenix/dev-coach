@@ -172,7 +172,7 @@ who stay in control of the result.
 
 | Approach | Pros and cons |
 |----------|---------------|
-| **devcoach** | **Pros:** in context, after real work (or when you ask); skips what you already know; paced, and calibrated to your stack and level; runs on your machine.<br />**Cons:** needs an AI agent with MCP support; automatic lessons only in Claude Code, Gemini CLI and Codex CLI (elsewhere you ask); a lesson only when one is due, at most 2 a day by default; written by your agent's model, so a lesson can be wrong too. |
+| **devcoach** | **Pros:** in context, after real work (or when you ask); skips what you already know; paced, and calibrated to your stack and level; runs on your machine.<br />**Cons:** needs an AI agent on your computer; automatic lessons only in Claude Code, Gemini CLI and Codex CLI (elsewhere you ask); a lesson only when one is due, at most 2 a day by default; written by your agent's model, so a lesson can be wrong too. |
 | **Online courses** | **Pros:** comprehensive, structured, often free.<br />**Cons:** deferred, generic, easy to procrastinate on. |
 | **Reading docs / StackOverflow** | **Pros:** fast lookup; official docs are the authoritative source.<br />**Cons:** you only read what you think to look up; nothing tracks what you learned. |
 | **Asking your agent to explain** | **Pros:** immediate, in context.<br />**Cons:** only when you think to ask; the why and the pitfalls only if you ask for them; no memory of what you already know. |

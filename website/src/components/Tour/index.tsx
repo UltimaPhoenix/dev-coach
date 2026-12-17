@@ -139,14 +139,14 @@ export function LessonHosts({ caption = true }: { caption?: boolean }): ReactNod
           Terminal
         </button>
         <button type="button" aria-pressed={host === "desktop"} onClick={() => setHost("desktop")}>
-          Desktop app
+          Claude Code desktop app
         </button>
       </div>
       {host === "terminal" ? <TerminalLesson /> : <DesktopLesson />}
       {caption && (
         <p className={styles.caption}>
           <span>
-            The same card in the terminal and in the desktop app. It appears only when a lesson is due, and
+            The same card in the terminal and in Claude Code's desktop app. It appears only when a lesson is due, and
             you set how often. Answer with one key, or just keep working.
           </span>
           <Link to="/usage/coaching#your-first-lesson">Your first lesson →</Link>

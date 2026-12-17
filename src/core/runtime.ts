@@ -12,6 +12,8 @@ import { VERSION } from "../version";
 /** How this devcoach was installed — read from where its entry script lives. */
 export type Channel =
   | "claude-plugin"
+  /** The same plugin folder installed by Codex CLI: `~/.codex/plugins/cache/…`. */
+  | "codex-plugin"
   | "gemini-extension"
   | "claude-desktop-extension"
   | "npx"
@@ -79,11 +81,17 @@ function versionedDir(p: string): { manager: NodeManager; boundTo: string } | nu
   return null;
 }
 
+const PLUGIN_CACHE = /\/plugins\/cache\/[^/]+\/[^/]+\/[^/]+\/dist\/[^/]+\.js$/;
+
 function channelOf(p: string): Channel {
   const lower = p.toLowerCase();
-  if (lower.includes("/.claude/plugins/data/") || lower.includes("/.claude/plugins/cache/"))
-    return "claude-plugin";
-  if (lower.includes("/.devcoach/gemini-ext/")) return "gemini-extension";
+  // A plugin holds its own bundle: <plugins root>/cache/<marketplace>/<plugin>/<version>/dist/.
+  // Codex CLI installs the same folder under its own home; Claude Code's root follows
+  // CLAUDE_CONFIG_DIR, so the folder's shape decides, not the name `.claude`.
+  if (lower.includes("/.codex/plugins/cache/")) return "codex-plugin";
+  if (lower.includes("/.claude/plugins/") || PLUGIN_CACHE.test(lower)) return "claude-plugin";
+  // The Gemini CLI extension, installed as a copy that holds the bundle.
+  if (lower.includes("/.gemini/extensions/")) return "gemini-extension";
   if (lower.includes("/claude extensions/")) return "claude-desktop-extension";
   if (lower.includes("/_npx/")) return "npx";
   if (lower.includes("/cellar/devcoach/")) return "homebrew";
@@ -193,9 +201,8 @@ function real(path: string): string {
 }
 
 /**
- * `process.argv[1]` is NOT where devcoach runs from: the plugin and Gemini launchers import
- * devcoach's `bin.js` in-process, so argv[1] stays the launcher script. The file this module was
- * loaded from is always the running devcoach — `<package>/dist/<chunk>.js` once bundled,
+ * Where devcoach runs from is the file this module was loaded from, not `process.argv[1]` (a
+ * shim, a symlink or a wrapper may stand there): `<package>/dist/<chunk>.js` once bundled,
  * `src/core/runtime.ts` from source — and its package directory is what a reader wants to see.
  */
 export function describeRuntime(inputs: RuntimeInputs = {}): RuntimeInfo {
@@ -221,15 +228,17 @@ export interface DoctorHint {
 }
 
 /**
- * The one diagnostic a page can point at for this install: the plugin has `/devcoach:setup`
- * (runtime → server → profile), Homebrew and npm-global put `devcoach` on the PATH, and every
- * other channel (npx, the Desktop extension, Gemini, a checkout) has no `devcoach` to call.
+ * The one diagnostic a page can point at for this install: a plugin has its own `:doctor`
+ * (`plugin` is its name, `devcoach` or `devcoach-cli`), an install with a `devcoach` command has
+ * that, and every other channel (npx, the Desktop extension, Gemini, Codex, a checkout) goes
+ * through npx.
  */
-export function doctorHint(channel: Channel): DoctorHint {
-  if (channel === "claude-plugin") return { command: "/devcoach:setup", where: "claude-code" };
-  if (channel === "homebrew" || channel === "npm-global")
-    return { command: "devcoach doctor", where: "terminal" };
-  return { command: "npx -y devcoach doctor", where: "terminal" };
+export function doctorHint(channel: Channel, plugin = "devcoach"): DoctorHint {
+  if (channel === "claude-plugin") return { command: `/${plugin}:doctor`, where: "claude-code" };
+  return {
+    command: `${HAS_COMMAND.has(channel) ? "devcoach" : "npx -y devcoach"} doctor`,
+    where: "terminal",
+  };
 }
 
 /** The installs that put a `devcoach` command on the PATH; every other one is reached with npx. */

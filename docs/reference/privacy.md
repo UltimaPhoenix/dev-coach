@@ -23,7 +23,7 @@ agent runs.
     Setup reads project paths, file names, dependency lists, activity counts and up to 1200 characters of each `MEMORY.md`, and never keeps your prompts. Conversation text only with Automatic (Deep), read by your agent.
   </Card>
   <Card label="What leaves" title="What you hand over" to="#sharing-is-explicit">
-    A lesson you share, a course you publish, and what your agent sends its model. devcoach's one download: a lesson URL you paste.
+    A lesson you share, a course you publish, what your agent sends its model, and what you ask Claude inside your own app. devcoach's one download: a lesson URL you paste.
   </Card>
 </Cards>
 
@@ -31,15 +31,16 @@ agent runs.
 
 - **Your coaching data lives in `~/.devcoach/`**: the database `coaching.db`, the coaching notebook
   `learning-state.md`, your [courses](../usage/courses.md) under `courses/`, and `hook.log` if you turn
-  on hook tracing. With the Gemini CLI extension, the folder also holds the extension's copy of
-  devcoach (`gemini-ext/`).
+  on hook tracing.
 - **devcoach writes elsewhere only when you ask:** its entries and the devcoach skill in your agents'
-  folders (`devcoach install`; `devcoach uninstall` removes them), the Claude Code plugin's copy of
-  devcoach in the plugin's data folder, a backup, a shared `.devcoach.md` file.
+  folders (`devcoach install`; `devcoach uninstall` removes them), a backup you ask for in a terminal or
+  in the chat, a shared `.devcoach.md` file.
 - **No account, no telemetry, no update check.** Installing or updating devcoach uses the network like
-  any install.
+  any install, and where an agent starts devcoach through `npx`, npx asks npm at each start. The Claude
+  Code plugin downloads nothing when it runs.
 - **Nothing listens on the network.** devcoach talks to your agent over stdio. The optional dashboard
-  listens on `127.0.0.1` only.
+  listens on `127.0.0.1` only. Set up without an MCP server, devcoach runs as a command in your agent's
+  shell: the data is the same, in the same place.
 
 ```mermaid
 ---
@@ -51,7 +52,7 @@ config:
 ---
 flowchart LR
     accTitle: Where devcoach data goes
-    accDescr: On your machine, your AI agent talks to devcoach over stdio, devcoach uses the ~/.devcoach folder, and the dashboard on 127.0.0.1 reads it. Four dashed arrows cross the machine's edge. In both directions, the one page devcoach downloads when you import a lesson from a URL. Out, a lesson you share and a course you publish. In both directions, your agent's conversation with its model.
+    accDescr: On your machine, your AI agent talks to devcoach over stdio, devcoach uses the ~/.devcoach folder, and the dashboard on 127.0.0.1 reads it. Four dashed arrows cross the machine's edge. In both directions, the one page devcoach downloads when you import a lesson from a URL. Out, a lesson you share and a course you publish. In both directions, your agent's conversation with its model, and the same goes for a question asked inside your own app.
     subgraph machine["Your machine"]
         direction TB
         agent["Your AI agent"]
@@ -96,8 +97,7 @@ devcoach passes none of them your coaching data:
   agent calls `open_ui`.
 - The server command your agent is configured with, and its Node, which `devcoach doctor` runs with
   `--version`.
-- `npm install` of the pinned devcoach version, once per version, for the Claude Code plugin and the
-  Gemini CLI extension. This is the install step, and it uses the network.
+- In the setup with no server, `devcoach api --help`, to check that your agent's shell finds it.
 
 </details>
 
@@ -220,8 +220,8 @@ your agent's model. Automatic and Guided do not ask your agent to read your conv
 
 ## Sharing is explicit
 
-Your data leaves your machine when you hand it over: a [lesson you share](../usage/sharing.md) or a course
-you publish (next section). A shared lesson carries the lesson (title, summary, body, topic, categories
+Your data leaves your machine when you hand it over: a [lesson you share](../usage/sharing.md), a course
+you publish (next section), or a question you ask Claude inside [your own app](#your-own-app). A shared lesson carries the lesson (title, summary, body, topic, categories
 and level), and:
 
 - **Your name goes with the lesson unless you remove it.** It comes from the `share_name` setting,
@@ -324,6 +324,24 @@ devcoach skill has the coach offer to publish it, once per course:
 - **devcoach keeps no record of it**: no link, no flag in the database. Manage or delete published
   artifacts on claude.ai.
 
+## Your own app {/* #your-own-app */}
+
+[Your own app](../usage/app.md) is an artifact in your Claude account that you install from the
+Claude desktop app. Building it is an upload, like publishing a course, and the coach says so
+before it builds anything.
+
+- **What is uploaded:** the app's page, which is code. It is private to you. It holds none of
+  your lessons, topics or courses.
+- **What stays on your computer:** your data. The app asks devcoach for it each time it opens,
+  through the Claude desktop app, and stores nothing itself. The Claude desktop app lets it call
+  only the tools its declaration lists, and those cannot delete anything.
+- **What goes to Claude:** when you ask the coach inside the app, or have it write a course,
+  your question and the lessons it looks at are sent to Claude, on your account. That happens
+  only when you press a button.
+- **What it downloads:** two small libraries from `cdn.jsdelivr.net`, which turn a lesson's text into
+  formatted text. The request carries none of your data.
+- **What it cannot reach:** your files and your programs. The app asks for no such permission.
+
 ## A lesson someone shares with you
 
 A shared lesson is text someone else wrote, and devcoach treats it that way:
@@ -371,4 +389,4 @@ backup holds and what a restore does: [Your data](data.md#backup-strategy).
 claude.ai web connects only to remote MCP servers that it reaches over the internet. devcoach keeps
 your data in your home directory, so it has to run on your computer: that local-only constraint is the
 whole point. claude.ai web is therefore not supported:
-[use Claude Desktop or Claude Code instead](../install/claude-ai.md).
+[use Claude Desktop or Claude Code instead](../install/index.md#claude-ai-web).

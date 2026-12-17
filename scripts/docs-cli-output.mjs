@@ -37,6 +37,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { buildPlugins } from "./build-plugin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = join(root, "scripts", "screenshots", "fixture.zip");
@@ -262,7 +263,6 @@ const KIT = [
   ["courses", ["courses"]],
   ["course", ["course", COURSE_ID]],
   ["settings", ["settings"]],
-  ["shareLast", ["share", "--last"]],
   ["backup", ["backup", "devcoach-backup.zip"]],
   ["installGemini", ["install", "--gemini"]],
   ["installCodex", ["install", "--codex"]],
@@ -286,8 +286,6 @@ function kit(shared) {
     const run = runner(at, [nodeBin, localBin]);
     const output = {};
     for (const [key, args] of KIT) {
-      // A share name for the share capture, as the screenshots use (the fixture keeps it empty).
-      if (key === "shareLast") run("devcoach", ["set", "share_name", "Alex"]);
       const real = args.map((a) => (a.startsWith("~/") ? join(home, a.slice(2)) : a));
       output[key] = run("devcoach", real, `devcoach ${args.join(" ")}`);
     }
@@ -302,8 +300,7 @@ function kit(shared) {
 // that needs a tool this machine lacks returns null, and the captures it would take are kept
 // as they were. Not here, on purpose: what depends on the machine that captures (the Claude
 // Desktop page's `doctor` against a real Desktop log looks for devcoach on that log's PATH, in
-// real folders) and what needs another Node or no network (the launchers' failure messages).
-// Those stay in their pages, with the version they were captured with.
+// real folders). That one stays in its page, with the version it was captured with.
 
 /** `npm install -g devcoach` on Node from nvm, then `devcoach install`. */
 function npmGlobalScene(shared) {
@@ -315,27 +312,6 @@ function npmGlobalScene(shared) {
     const run = runner(at, [nodeBin, linkClaude(home)]);
     run("devcoach", ["install"]);
     return { doctorGlobal: run("devcoach", ["doctor"]) };
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
-}
-
-/** `npx -y devcoach`: nothing installed, npx keeps the package in its own cache. */
-function npxScene(shared) {
-  const at = newHome();
-  const { home } = at;
-  try {
-    const nodeBin = nvmNode(home, { npm: true });
-    const run = runner(at, [nodeBin, linkClaude(home)]);
-    // The tarball stands for the package on npm: npx unpacks it under ~/.npm/_npx all the same.
-    const npx = (command) =>
-      run(
-        "npx",
-        ["-y", "--package", shared.tarball, "devcoach", command],
-        `npx -y devcoach ${command}`,
-      );
-    npx("install");
-    return { doctorNpx: npx("doctor") };
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -394,18 +370,19 @@ function addCodexServer(home, command) {
 }
 
 /**
- * A launcher's own `doctor`, the first thing it does being to install the devcoach it pins from
- * npm, as on a user's machine. So these two captures show the released devcoach of that version:
- * this checkout's build right after a release, the previous release's while one is prepared.
+ * The doctor of a plugin or an extension: its own bundle, run by path as `/devcoach:doctor` runs
+ * it when the server cannot answer. The bundle is built from this checkout, so these two
+ * captures show this build.
  */
-function launcherDoctor(at, nodeBin, launcher, extraEnv = {}) {
-  const run = runner(at, [nodeBin, join(at.home, ".local", "bin")], extraEnv);
-  return run("node", [launcher, "doctor"], "node …/scripts/launch.mjs doctor");
+function bundleDoctor(at, nodeBin, folder) {
+  const run = runner(at, [nodeBin, join(at.home, ".local", "bin")]);
+  return run("node", [join(folder, "dist", "bin.js"), "doctor"], "node …/dist/bin.js doctor");
 }
 
 /**
  * The Claude Code plugin, installed by Claude Code itself from a marketplace named like the
- * public one (`ultimaphoenix`) whose plugin is this checkout's `plugin/`. Needs `claude`.
+ * public one (`ultimaphoenix`) whose plugin is this checkout's, built (`plugin/` + the bundle).
+ * Needs `claude`.
  */
 function pluginScene() {
   const at = newHome();
@@ -415,11 +392,13 @@ function pluginScene() {
     if (!linkClaude(home)) return null;
     const marketplace = join(home, "marketplace");
     mkdirSync(join(marketplace, ".claude-plugin"), { recursive: true });
-    cpSync(join(root, "plugin"), join(marketplace, "plugin"), { recursive: true });
+    const built = buildPlugins(["mcp"], join(home, "built")).mcp;
+    cpSync(built, join(marketplace, "plugin"), { recursive: true });
     const self = JSON.parse(readFileSync(join(root, ".claude-plugin", "marketplace.json"), "utf8"));
+    const plugins = self.plugins.map((entry) => ({ ...entry, source: "./plugin" }));
     writeFileSync(
       join(marketplace, ".claude-plugin", "marketplace.json"),
-      JSON.stringify({ ...self, name: "ultimaphoenix" }),
+      JSON.stringify({ ...self, name: "ultimaphoenix", plugins }),
     );
     const run = runner(at, [nodeBin, join(home, ".local", "bin")]);
     run("claude", ["plugin", "marketplace", "add", marketplace], "claude plugin marketplace add …");
@@ -428,15 +407,7 @@ function pluginScene() {
       readFileSync(join(home, ".claude", "plugins", "installed_plugins.json"), "utf8"),
     ).plugins["devcoach@ultimaphoenix"][0];
     return {
-      doctorPlugin: launcherDoctor(
-        at,
-        nodeBin,
-        join(installed.installPath, "scripts", "launch.mjs"),
-        {
-          // What Claude Code gives the plugin's processes: where the plugin keeps its own data.
-          CLAUDE_PLUGIN_DATA: join(home, ".claude", "plugins", "data", "devcoach-ultimaphoenix"),
-        },
-      ),
+      doctorPlugin: bundleDoctor(at, nodeBin, installed.installPath),
     };
   } finally {
     rmSync(home, { recursive: true, force: true });
@@ -451,9 +422,14 @@ function geminiExtensionScene() {
     const nodeBin = nvmNode(home, { npm: true });
     const extension = join(home, ".gemini", "extensions", "devcoach");
     mkdirSync(dirname(extension), { recursive: true });
-    cpSync(join(root, "gemini-extension"), extension, { recursive: true });
+    const dist = join(home, "built");
+    execFileSync(process.execPath, [join(root, "scripts", "build-gemini-extension.mjs")], {
+      env: { ...process.env, DEVCOACH_DIST_GEMINI: dist },
+      stdio: "pipe",
+    });
+    cpSync(join(dist, "devcoach"), extension, { recursive: true });
     return {
-      doctorExtension: launcherDoctor(at, nodeBin, join(extension, "scripts", "launch.mjs")),
+      doctorExtension: bundleDoctor(at, nodeBin, extension),
     };
   } finally {
     rmSync(home, { recursive: true, force: true });
@@ -462,7 +438,6 @@ function geminiExtensionScene() {
 
 const SCENES = [
   ["npm install -g", npmGlobalScene],
-  ["npx", npxScene],
   ["Homebrew", homebrewScene],
   ["Gemini CLI", (shared) => betaAgentScene(shared, "gemini")],
   ["Codex CLI", (shared) => betaAgentScene(shared, "codex", addCodexServer)],

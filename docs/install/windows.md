@@ -1,8 +1,8 @@
 ---
 title: Windows
-sidebar_label: Windows
-description: Install devcoach on Windows with one PowerShell line or with Scoop. Both bring Node.js and the devcoach command; devcoach install connects Claude Code and Claude Desktop.
-keywords: [devcoach windows, install devcoach powershell, scoop devcoach, claude code windows mcp server, claude code hooks windows]
+sidebar_label: Windows (beta)
+description: Get the devcoach command on Windows with one PowerShell line or with Scoop. Both bring Node.js; devcoach install connects Claude Code and Claude Desktop.
+keywords: [devcoach windows, install devcoach powershell, scoop devcoach, claude code windows, claude code hooks windows]
 ---
 
 import { Card, Cards } from "@site/src/components/Cards";
@@ -11,27 +11,29 @@ import { OnNext, OnStable } from "@site/src/components/ReleaseChannel";
 
 # Windows
 
+The `devcoach` command on Windows, in beta. One PowerShell line or Scoop: both bring their own Node.js.
+
 ## What you get here
 
-One PowerShell line, or Scoop: both bring their own Node.js and put the `devcoach` command on your
-PATH, as Homebrew does on macOS. The line also connects your agents; with Scoop you run
-`devcoach install` yourself. Windows support is in beta.
-
 <Cards columns={3}>
-  <Card label="Automatic lessons" title="Claude Code">
-    Two hooks bring a lesson when one is due after a task, with the devcoach skill and all 25 tools.
-  </Card>
-  <Card label="Lessons on request" title="Claude Desktop">
-    All 25 tools. Say *set up devcoach* once, then ask for a lesson when you want one.
-  </Card>
   <Card label="In your terminal" title="The devcoach command">
-    The command line, and `devcoach ui` for the web dashboard. No `npx` prefix.
+    Your lessons, stats and backups, the check of your setup, and `devcoach ui` for the dashboard.
+  </Card>
+  <Card label="devcoach install" title="Claude Code">
+    Lessons by themselves, also when you have no Node.js 24 of your own.
+  </Card>
+  <Card label="devcoach install" title="Claude Desktop">
+    Lessons when you ask.
   </Card>
 </Cards>
 
-`devcoach install --gemini` or `--codex` adds [Gemini CLI](./gemini-cli.md) or
-[Codex CLI](./codex.md) *(beta)*; their hooks are untested on Windows. Another agent? See
-[what each agent gets](./index.md#what-each-agent-gets).
+You may not need this page. Claude Code has the [plugin](./claude-code-plugin.md), if you have Node.js 24
+or newer yourself (`winget install OpenJS.NodeJS.LTS`): the Node.js of this page is private to devcoach.
+Claude Desktop has the [extension](./claude-desktop.md), which needs no Node.js. Neither adds the
+`devcoach` command.
+
+[Gemini CLI](./gemini-cli.md) and [Codex CLI](./codex.md) *(beta)* need the command, but their hooks are
+untested on Windows.
 
 ## You need
 
@@ -39,6 +41,8 @@ PATH, as Homebrew does on macOS. The line also connects your agents; with Scoop 
 - **No administrator rights, Git for Windows or Node.js.** The line installs a private Node, Scoop its
   `nodejs-lts`. The line runs in memory, so no execution policy applies.
 - **The network:** github.com for devcoach, nodejs.org for Node.js.
+- **With Claude Code: version 2.1.163 or newer** (`claude --version`). On an older one devcoach cannot ask
+  for your profile: say *set up devcoach* yourself.
 
 ## Install
 
@@ -63,16 +67,6 @@ irm https://ultimaphoenix.github.io/dev-coach/next/install.ps1 | iex
 
 </OnNext>
 
-**Using the [Claude Code plugin](./claude-code-plugin.md)?** The line ends with `devcoach install`,
-which next to the plugin adds a second devcoach server. Skip it: run
-this first, in the same PowerShell window, then the line.
-
-```powershell
-$env:DEVCOACH_SKIP_CONNECT = "1"
-```
-
-Claude Desktop is then not connected either: `devcoach install --claude-desktop` afterwards.
-
 In order, the line:
 
 1. Downloads `devcoach-<version>-standalone.zip` from the
@@ -84,12 +78,13 @@ In order, the line:
    devcoach**: your own Node, nvm-windows, fnm or Volta is neither needed nor touched.
 3. Puts both under `%LOCALAPPDATA%\devcoach` and adds its `bin\` folder, with the `devcoach`
    command, to your **user** PATH.
-4. Runs `devcoach install`: the MCP server, two hooks and the devcoach skill in Claude Code, the MCP
-   server in Claude Desktop.
+4. Runs `devcoach install`, which connects Claude Code and Claude Desktop. With the Claude Code
+   [plugin](./claude-code-plugin.md), it leaves Claude Code to the plugin.
 
 ### Options
 
-Set a variable before the line, as above, or save the script and pass parameters:
+Set a variable before the line (`$env:DEVCOACH_SKIP_CONNECT = "1"`), or save the script and pass
+parameters:
 
 <OnStable>
 
@@ -149,12 +144,8 @@ scoop install devcoach
 devcoach install
 ```
 
-- **Node:** Scoop installs its `nodejs-lts` with devcoach and shims the `devcoach` command. If you
-  manage Node yourself (nvm-windows, fnm), the one line keeps its Node private instead.
-- **With the Claude Code plugin:** skip `devcoach install`. Claude Desktop is then not connected
-  either: `devcoach install --claude-desktop` afterwards.
-- **Update and remove:** see [Update](#updating) and [Remove](#uninstall). CI updates the bucket at
-  every release.
+Scoop installs its `nodejs-lts` with devcoach. If you manage Node yourself (nvm-windows, fnm), choose
+the PowerShell line: its Node stays private.
 
 ## Check it worked
 
@@ -166,25 +157,19 @@ devcoach --version
 devcoach doctor
 ```
 
-`doctor` checks each part of the wiring. Look for `this devcoach: windows-installer` and
-`Node … via bundled` (`scoop` and `via scoop` with Scoop) under **Environment**, then `✓ Stop hook wired` and
-`✓ UserPromptSubmit priming hook wired` under **Claude Code wiring**. A `shell-form hook on Windows`
-line means hooks written the old way: run `devcoach install` again, as it says.
+Look for `this devcoach: windows-installer` (`scoop` with Scoop), then `✓ Stop hook wired` and
+`✓ UserPromptSubmit priming hook wired`. A `shell-form hook on Windows` line means hooks from an older
+devcoach: run `devcoach install` again, as it says.
 
 ## First run
 
 Start a new Claude Code session and restart Claude Desktop. After your first task devcoach offers to
-set up your profile and asks how: **Automatic** (recommended), **Automatic (Deep)**, **Guided** or
+set up your profile and asks how: **Automatic** (recommended), **Guided** or
 **Import backup**. In Claude Desktop, say *set up devcoach* once, then ask for a lesson when you want
 one (*teach me something from what we just did*).
 
-From then on, when your agent finishes a task and a lesson is due, devcoach teaches one short lesson
-on something that task touched. The pace is yours to set:
-[Coaching in your agent](../usage/coaching.md).
-
-**You're set.** The rest of this page is for later:
-[what the install changed](#what-it-set-up), [updating](#updating), [removing](#uninstall),
-[fixes](#troubleshooting) and [installing with npm instead](#npm-instead).
+**You're set.** How a lesson looks and how to change the pace:
+[Coaching in your agent](../usage/coaching.md). The rest of this page is for later.
 
 ## What it set up
 
@@ -207,9 +192,9 @@ on something that task touched. The pace is yours to set:
 />
 
 `devcoach install` writes into your agents' settings: the hooks in `~\.claude\settings.json`, the
-skill in `~\.claude\skills\devcoach\`, Claude Code's server entry, and
-`%APPDATA%\Claude\claude_desktop_config.json`. Scoop keeps devcoach in its `apps\devcoach\current\`,
-and agents start it through `current`, so `scoop update` keeps them working.
+devcoach skill in `~\.claude\skills\devcoach\`, Claude Code's server entry, and
+`%APPDATA%\Claude\claude_desktop_config.json`. With Scoop, agents start devcoach from
+`apps\devcoach\current\`, which `scoop update` keeps valid.
 
 <details id="how-claude-code-is-wired-on-windows">
 <summary>How is Claude Code wired on Windows?</summary>
@@ -240,22 +225,22 @@ does not run the `irm | iex` line or Scoop.
 
 ## Update {/* #updating */}
 
-**One line:** run it again (with the plugin, set `DEVCOACH_SKIP_CONNECT` again first). It replaces
-devcoach, keeps the private Node while it is on the same LTS line (a new line, 26 → 28, is
-downloaded; `-NodeVersion` pins one), and runs `devcoach install` so the hooks and the skill match.
-If it says a folder is in use, close Claude Code and Claude Desktop: they hold `node.exe`.
+**PowerShell line:** run it again. It replaces devcoach, downloads a newer Node.js LTS when there is a
+new line (26 → 28), and runs `devcoach install` so the hooks and the skill match. If it says a folder is
+in use, close Claude Code and Claude Desktop: they hold `node.exe`.
 
 **Scoop:**
 
 ```powershell
 scoop update devcoach
-# refresh the hooks and the devcoach skill (skip this with the plugin)
 devcoach install
 ```
 
+An install from long ago: [Upgrade an older install](./upgrade.md).
+
 ## Remove {/* #uninstall */}
 
-**One line:** open **Settings → Apps → Installed apps** (Windows 10: **Apps & Features**), find
+**PowerShell line:** open **Settings → Apps → Installed apps** (Windows 10: **Apps & Features**), find
 **devcoach** and uninstall it. From PowerShell, the same command that entry runs:
 
 ```powershell
@@ -266,7 +251,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $u
 It runs `devcoach uninstall --all` (devcoach out of every agent), then removes the runtime, the PATH
 entry and the Apps & Features entry. With `-InstallDir`, use that folder.
 
-**Scoop:** Scoop cannot undo what devcoach wrote into your agents, so remove that first:
+**Scoop:** take devcoach out of your agents first, because Scoop cannot:
 
 ```powershell
 devcoach uninstall --all
@@ -294,13 +279,9 @@ Anything else: [Troubleshooting](../troubleshooting.md).
 
 ## npm instead
 
-`npm install -g devcoach`, then `devcoach install`: it registers `node.exe` and devcoach's script,
-never the `.cmd` shim, which cannot start without a shell. With nvm-windows or fnm, read
+With your own Node.js 24, `npm install -g devcoach` and then `devcoach install` work on Windows too:
+[npm](./npx.md). With nvm-windows or fnm, read
 [Node version managers](./npx.md#node-version-managers) first.
-
-The [Claude Code plugin](./claude-code-plugin.md) needs Node 24 or newer on the PATH Claude Code uses
-(`winget install OpenJS.NodeJS.LTS`); the [Claude Desktop extension](./claude-desktop.md) runs on
-Claude Desktop's own Node. Neither adds the `devcoach` command.
 
 <Cards>
   <Card label="Next" title="Coaching in your agent" to="/usage/coaching">

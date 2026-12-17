@@ -1,0 +1,382 @@
+{
+  "no database": {
+    "stop-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}}\n",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "{\"decision\":\"deny\",\"reason\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}\n",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "{\"decision\":\"block\",\"reason\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}\n",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}}\n",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "",
+      "exit": 0
+    }
+  },
+  "no database, forced continuation": {
+    "stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "",
+      "exit": 0
+    }
+  },
+  "no database, plan mode": {
+    "stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "",
+      "exit": 0
+    }
+  },
+  "no database, no session": {
+    "stop-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}}\n",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "{\"decision\":\"deny\",\"reason\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}\n",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "{\"decision\":\"block\",\"reason\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}\n",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}}\n",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "",
+      "exit": 0
+    }
+  },
+  "no profile": {
+    "stop-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}}\n",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "{\"decision\":\"deny\",\"reason\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}\n",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "{\"decision\":\"block\",\"reason\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}\n",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: the user has no coaching profile yet. Ask them how they want to set it up and STRONGLY recommend Automatic — devcoach scans their full Claude Code history across all their projects (call get_onboarding for the detected stack and per-project evidence) so the profile reflects what they actually build. Also offer Guided (a short conversation to map topics and confidence levels) and Import (restore from a backup), but lead with Automatic; do not pick for them. After they choose, build the profile and save it by calling the devcoach `complete_onboarding` MCP tool (not a shell command) before ending your turn.\"}}\n",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "",
+      "exit": 0
+    }
+  },
+  "no profile, plan mode": {
+    "stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "",
+      "exit": 0
+    }
+  },
+  "lesson due": {
+    "stop-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: a lesson is due for the technical work just completed. Do it now — do not acknowledge this message and do not explain what you are about to do.\\n\\nInvoke the `devcoach` skill (Skill tool) NOW and follow it exactly — the skill is the single source of truth for the entire flow, including the explicit no-op when the completed work does not warrant a lesson.\\nSkip the notebook update this time — it is refreshed only every 10 lessons (next checkpoint at lesson #10).\\n\\nIf the devcoach skill is not available, fall back to: call get_briefing (one call: profile, taught topics, notebook); pick ONE untaught profile topic at or above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs tied to the task, the last line a `💡 **Senior tip:**` when the lesson has one, clean markdown: no '>' markers, no header, no title line); THEN write the card as the FINAL message of the turn: ONE markdown blockquote where EVERY line starts with '>' (blank lines and code lines too) — first `> \\\\`🎓 devcoach\\\\` · [topic] · [level]`, then `> **[Title]**`, then the body you saved, word for word — saving is not showing; the card in the final message is the only thing the user sees. If instead the work does not warrant a lesson (pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a one-line reason.\\n\\nThe rate-limit check is already done by this hook — skip it. Work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…'). Output only the lesson card (or nothing). No preamble, no meta-commentary.\"},\"systemMessage\":\"🎓 devcoach: checking whether a lesson is due…\"}\n",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve it before finishing:\\n- If this task is technical: invoke the `devcoach` skill (Skill tool) and follow it exactly to close your reply — the skill is the single source of truth for the entire lesson flow.\\n- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line reason and output nothing about it.\\n- Either way, work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…').\"}}\n",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "{\"decision\":\"deny\",\"reason\":\"devcoach: a lesson is due for the technical work just completed. Do it now — do not acknowledge this message and do not explain what you are about to do.\\n\\nActivate the `devcoach` skill (activate_skill tool) NOW and follow it exactly — the skill is the single source of truth for the entire flow, including the explicit no-op when the completed work does not warrant a lesson.\\nSkip the notebook update this time — it is refreshed only every 10 lessons (next checkpoint at lesson #10).\\n\\nIf the devcoach skill is not available, fall back to: call get_briefing (one call: profile, taught topics, notebook); pick ONE untaught profile topic at or above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs tied to the task, the last line a `💡 **Senior tip:**` when the lesson has one, clean markdown: no '>' markers, no header, no title line); THEN write the card as the FINAL message of the turn: ONE markdown blockquote where EVERY line starts with '>' (blank lines and code lines too) — first `> \\\\`🎓 devcoach\\\\` · [topic] · [level]`, then `> **[Title]**`, then the body you saved, word for word — saving is not showing; the card in the final message is the only thing the user sees. If instead the work does not warrant a lesson (pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a one-line reason.\\n\\nThe rate-limit check is already done by this hook — skip it. Work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…'). Output only the lesson card (or nothing). No preamble, no meta-commentary.\",\"systemMessage\":\"🎓 devcoach: checking whether a lesson is due…\"}\n",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"BeforeAgent\",\"additionalContext\":\"devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve it before finishing:\\n- If this task is technical: activate the `devcoach` skill (activate_skill tool) and follow it exactly to close your reply — the skill is the single source of truth for the entire lesson flow.\\n- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line reason and output nothing about it.\\n- Either way, work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…').\"}}\n",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "{\"decision\":\"block\",\"reason\":\"devcoach: a lesson is due for the technical work just completed. Do it now — do not acknowledge this message and do not explain what you are about to do.\\n\\nActivate the `devcoach` skill NOW and follow it exactly — the skill is the single source of truth for the entire flow, including the explicit no-op when the completed work does not warrant a lesson.\\nSkip the notebook update this time — it is refreshed only every 10 lessons (next checkpoint at lesson #10).\\n\\nIf the devcoach skill is not available, fall back to: call get_briefing (one call: profile, taught topics, notebook); pick ONE untaught profile topic at or above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs tied to the task, the last line a `💡 **Senior tip:**` when the lesson has one, clean markdown: no '>' markers, no header, no title line); THEN write the card as the FINAL message of the turn: ONE markdown blockquote where EVERY line starts with '>' (blank lines and code lines too) — first `> \\\\`🎓 devcoach\\\\` · [topic] · [level]`, then `> **[Title]**`, then the body you saved, word for word — saving is not showing; the card in the final message is the only thing the user sees. If instead the work does not warrant a lesson (pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a one-line reason.\\n\\nThe rate-limit check is already done by this hook — skip it. Work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…'). Output only the lesson card (or nothing). No preamble, no meta-commentary.\",\"systemMessage\":\"🎓 devcoach: checking whether a lesson is due…\"}\n",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve it before finishing:\\n- If this task is technical: activate the `devcoach` skill and follow it exactly to close your reply — the skill is the single source of truth for the entire lesson flow.\\n- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line reason and output nothing about it.\\n- Either way, work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…').\"}}\n",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: a lesson is due for the technical work just completed. Do it now — do not acknowledge this message and do not explain what you are about to do.\\n\\nInvoke the `devcoach` skill (Skill tool) NOW and follow it exactly — the skill is the single source of truth for the entire flow, including the explicit no-op when the completed work does not warrant a lesson.\\nSkip the notebook update this time — it is refreshed only every 10 lessons (next checkpoint at lesson #10).\\n\\nIf the devcoach skill is not available, fall back to: call get_briefing (one call: profile, taught topics, notebook); pick ONE untaught profile topic at or above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs tied to the task, the last line a `💡 **Senior tip:**` when the lesson has one, clean markdown: no '>' markers, no header, no title line); THEN write the card as the FINAL message of the turn: ONE markdown blockquote where EVERY line starts with '>' (blank lines and code lines too) — first `> \\\\`🎓 devcoach\\\\` · [topic] · [level]`, then `> **[Title]**`, then the body you saved, word for word — saving is not showing; the card in the final message is the only thing the user sees. If instead the work does not warrant a lesson (pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a one-line reason.\\n\\nThe rate-limit check is already done by this hook — skip it. Work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…'). Output only the lesson card (or nothing). No preamble, no meta-commentary.\"},\"systemMessage\":\"🎓 devcoach: checking whether a lesson is due…\"}\n",
+      "exit": 0
+    }
+  },
+  "lesson due, forced continuation": {
+    "stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve it before finishing:\\n- If this task is technical: invoke the `devcoach` skill (Skill tool) and follow it exactly to close your reply — the skill is the single source of truth for the entire lesson flow.\\n- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line reason and output nothing about it.\\n- Either way, work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…').\"}}\n",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"BeforeAgent\",\"additionalContext\":\"devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve it before finishing:\\n- If this task is technical: activate the `devcoach` skill (activate_skill tool) and follow it exactly to close your reply — the skill is the single source of truth for the entire lesson flow.\\n- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line reason and output nothing about it.\\n- Either way, work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…').\"}}\n",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve it before finishing:\\n- If this task is technical: activate the `devcoach` skill and follow it exactly to close your reply — the skill is the single source of truth for the entire lesson flow.\\n- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line reason and output nothing about it.\\n- Either way, work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…').\"}}\n",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "",
+      "exit": 0
+    }
+  },
+  "lesson due, plan mode": {
+    "stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "",
+      "exit": 0
+    }
+  },
+  "lesson due, notebook checkpoint": {
+    "stop-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: a lesson is due for the technical work just completed. Do it now — do not acknowledge this message and do not explain what you are about to do.\\n\\nInvoke the `devcoach` skill (Skill tool) NOW and follow it exactly — the skill is the single source of truth for the entire flow, including the explicit no-op when the completed work does not warrant a lesson.\\nThis is lesson #10 — a notebook checkpoint (every 10 lessons): after log_lesson returns the feedback, also read references/calibration.md in the devcoach skill and run its notebook-update step (a direct file write), recording \\\"(updated after 10 lessons)\\\".\\n\\nIf the devcoach skill is not available, fall back to: call get_briefing (one call: profile, taught topics, notebook); pick ONE untaught profile topic at or above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs tied to the task, the last line a `💡 **Senior tip:**` when the lesson has one, clean markdown: no '>' markers, no header, no title line); THEN write the card as the FINAL message of the turn: ONE markdown blockquote where EVERY line starts with '>' (blank lines and code lines too) — first `> \\\\`🎓 devcoach\\\\` · [topic] · [level]`, then `> **[Title]**`, then the body you saved, word for word — saving is not showing; the card in the final message is the only thing the user sees. If instead the work does not warrant a lesson (pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a one-line reason.\\n\\nThe rate-limit check is already done by this hook — skip it. Work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…'). Output only the lesson card (or nothing). No preamble, no meta-commentary.\"},\"systemMessage\":\"🎓 devcoach: checking whether a lesson is due…\"}\n",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve it before finishing:\\n- If this task is technical: invoke the `devcoach` skill (Skill tool) and follow it exactly to close your reply — the skill is the single source of truth for the entire lesson flow.\\n- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line reason and output nothing about it.\\n- Either way, work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…').\"}}\n",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "{\"decision\":\"deny\",\"reason\":\"devcoach: a lesson is due for the technical work just completed. Do it now — do not acknowledge this message and do not explain what you are about to do.\\n\\nActivate the `devcoach` skill (activate_skill tool) NOW and follow it exactly — the skill is the single source of truth for the entire flow, including the explicit no-op when the completed work does not warrant a lesson.\\nThis is lesson #10 — a notebook checkpoint (every 10 lessons): after log_lesson returns the feedback, also read references/calibration.md in the devcoach skill and run its notebook-update step (a direct file write), recording \\\"(updated after 10 lessons)\\\".\\n\\nIf the devcoach skill is not available, fall back to: call get_briefing (one call: profile, taught topics, notebook); pick ONE untaught profile topic at or above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs tied to the task, the last line a `💡 **Senior tip:**` when the lesson has one, clean markdown: no '>' markers, no header, no title line); THEN write the card as the FINAL message of the turn: ONE markdown blockquote where EVERY line starts with '>' (blank lines and code lines too) — first `> \\\\`🎓 devcoach\\\\` · [topic] · [level]`, then `> **[Title]**`, then the body you saved, word for word — saving is not showing; the card in the final message is the only thing the user sees. If instead the work does not warrant a lesson (pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a one-line reason.\\n\\nThe rate-limit check is already done by this hook — skip it. Work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…'). Output only the lesson card (or nothing). No preamble, no meta-commentary.\",\"systemMessage\":\"🎓 devcoach: checking whether a lesson is due…\"}\n",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"BeforeAgent\",\"additionalContext\":\"devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve it before finishing:\\n- If this task is technical: activate the `devcoach` skill (activate_skill tool) and follow it exactly to close your reply — the skill is the single source of truth for the entire lesson flow.\\n- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line reason and output nothing about it.\\n- Either way, work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…').\"}}\n",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "{\"decision\":\"block\",\"reason\":\"devcoach: a lesson is due for the technical work just completed. Do it now — do not acknowledge this message and do not explain what you are about to do.\\n\\nActivate the `devcoach` skill NOW and follow it exactly — the skill is the single source of truth for the entire flow, including the explicit no-op when the completed work does not warrant a lesson.\\nThis is lesson #10 — a notebook checkpoint (every 10 lessons): after log_lesson returns the feedback, also read references/calibration.md in the devcoach skill and run its notebook-update step (a direct file write), recording \\\"(updated after 10 lessons)\\\".\\n\\nIf the devcoach skill is not available, fall back to: call get_briefing (one call: profile, taught topics, notebook); pick ONE untaught profile topic at or above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs tied to the task, the last line a `💡 **Senior tip:**` when the lesson has one, clean markdown: no '>' markers, no header, no title line); THEN write the card as the FINAL message of the turn: ONE markdown blockquote where EVERY line starts with '>' (blank lines and code lines too) — first `> \\\\`🎓 devcoach\\\\` · [topic] · [level]`, then `> **[Title]**`, then the body you saved, word for word — saving is not showing; the card in the final message is the only thing the user sees. If instead the work does not warrant a lesson (pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a one-line reason.\\n\\nThe rate-limit check is already done by this hook — skip it. Work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…'). Output only the lesson card (or nothing). No preamble, no meta-commentary.\",\"systemMessage\":\"🎓 devcoach: checking whether a lesson is due…\"}\n",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve it before finishing:\\n- If this task is technical: activate the `devcoach` skill and follow it exactly to close your reply — the skill is the single source of truth for the entire lesson flow.\\n- If it is not technical: silently call the devcoach `skip_lesson` tool with a one-line reason and output nothing about it.\\n- Either way, work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…').\"}}\n",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"Stop\",\"additionalContext\":\"devcoach: a lesson is due for the technical work just completed. Do it now — do not acknowledge this message and do not explain what you are about to do.\\n\\nInvoke the `devcoach` skill (Skill tool) NOW and follow it exactly — the skill is the single source of truth for the entire flow, including the explicit no-op when the completed work does not warrant a lesson.\\nThis is lesson #10 — a notebook checkpoint (every 10 lessons): after log_lesson returns the feedback, also read references/calibration.md in the devcoach skill and run its notebook-update step (a direct file write), recording \\\"(updated after 10 lessons)\\\".\\n\\nIf the devcoach skill is not available, fall back to: call get_briefing (one call: profile, taught topics, notebook); pick ONE untaught profile topic at or above the user's confidence band; call log_lesson silently (body = 3–6 short paragraphs tied to the task, the last line a `💡 **Senior tip:**` when the lesson has one, clean markdown: no '>' markers, no header, no title line); THEN write the card as the FINAL message of the turn: ONE markdown blockquote where EVERY line starts with '>' (blank lines and code lines too) — first `> \\\\`🎓 devcoach\\\\` · [topic] · [level]`, then `> **[Title]**`, then the body you saved, word for word — saving is not showing; the card in the final message is the only thing the user sees. If instead the work does not warrant a lesson (pure questions, chat, nothing technical), call the devcoach `skip_lesson` tool with a one-line reason.\\n\\nThe rate-limit check is already done by this hook — skip it. Work in silence: never narrate devcoach tool calls or resource reads ('checking your profile…'). Output only the lesson card (or nothing). No preamble, no meta-commentary.\"},\"systemMessage\":\"🎓 devcoach: checking whether a lesson is due…\"}\n",
+      "exit": 0
+    }
+  },
+  "cues off": {
+    "stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "gemini-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-stop-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "codex-prompt-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "onboard-hook": {
+      "stdout": "",
+      "exit": 0
+    },
+    "lesson-ready": {
+      "stdout": "",
+      "exit": 0
+    }
+  },
+  "unknown hook": {
+    "frobnicate": {
+      "stdout": "",
+      "exit": 0
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "devcoach",
-  "description": "devcoach — learn from the code your AI writes. Straight from its repo.",
+  "description": "devcoach — learn from the code your AI writes. From a built checkout of its repo.",
   "owner": {
     "name": "UltimaPhoenix",
     "url": "https://github.com/UltimaPhoenix"
@@ -8,8 +8,8 @@
   "plugins": [
     {
       "name": "devcoach",
-      "version": "2.13.0",
-      "description": "Learn from the code your AI writes: one short lesson at a time on what you don't know yet, drawn from what Claude Code just built. Knowledge map, coaching notebook, web dashboard, all local. Bundles the devcoach MCP server, the Stop hooks and the coaching skill.",
+      "version": "2.14.0-test.20",
+      "description": "Learn from the code your AI writes: one short lesson at a time on what you don't know yet, drawn from what Claude Code just built. Knowledge map, coaching notebook, web dashboard, all local. Brings the devcoach MCP server, the two hooks that pace the lessons and the devcoach skill.",
       "author": {
         "name": "UltimaPhoenix",
         "url": "https://github.com/UltimaPhoenix"
@@ -20,7 +20,7 @@
       "category": "learning",
       "keywords": ["coaching", "learning", "mentoring", "mcp", "developer-tools"],
       "tags": ["coaching", "learning", "mcp"],
-      "source": "./plugin"
+      "source": "./dist-plugin/devcoach"
     }
   ]
 }

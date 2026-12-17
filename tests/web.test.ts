@@ -154,6 +154,61 @@ describe("web app", () => {
     expect(db.withConnection((c) => db.getSettings(c).language)).toBe("auto");
   });
 
+  it("settings: a number out of its range is reported and never stored; the rest of the form is", async () => {
+    const stored = () => db.withConnection((c) => db.getSettings(c));
+    const good = { max_per_day: "4", min_gap_minutes: "120", nudge_every: "7" };
+    const saved = { max_per_day: 4, min_gap_minutes: 120, nudge_every: 7 };
+    expect((await post("/settings", good)).headers.get("location")).toBe("/settings");
+    expect(stored()).toMatchObject(saved);
+    for (const [key, values] of [
+      ["max_per_day", ["0", "21", "-1", "abc", "", "2.5", "12abc"]],
+      ["min_gap_minutes", ["-1", "1441", "abc", "", "2.5"]],
+      ["nudge_every", ["-1", "1001", "abc", "", "2.5"]],
+    ] as const) {
+      for (const value of values) {
+        const refused = await post("/settings", { ...good, ui_home: "knowledge", [key]: value });
+        expect(refused.headers.get("location")).toBe(`/settings?invalid_number=${key}`);
+        expect(stored(), `${key} '${value}'`).toMatchObject({ ...saved, ui_home: "knowledge" });
+        await post("/settings", good);
+      }
+    }
+    // several at once, a language too: each one is named
+    const all = await post("/settings", { max_per_day: "99", nudge_every: "-5", language: "xx" });
+    const location = all.headers.get("location") as string;
+    expect(location).toBe(
+      "/settings?invalid_number=max_per_day&invalid_number=nudge_every&invalid_language=1",
+    );
+    const page = await (await get(location)).text();
+    expect(page).toContain("Max lessons per day takes a whole number from 1 to 20");
+    expect(page).toContain("Interactions between lessons takes a whole number from 0 to 1000");
+    expect(page).not.toContain("Minimum gap between lessons takes");
+    expect(page).toContain("That is not a language tag devcoach knows");
+    // the address is anyone's to write: a name that is not one of the three says nothing
+    expect(await (await get("/settings?invalid_number=toString")).text()).not.toContain(
+      "takes a whole number",
+    );
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240" });
+  });
+
+  it("settings: a gap that is not on the list is listed and selected, so a save keeps it", async () => {
+    const options = async () =>
+      [
+        ...(await (await get("/settings")).text()).matchAll(
+          /<option value="(\d+)" (selected)?>([^<]*)<\/option>/g,
+        ),
+      ].map(([, minutes, selected, label]) => ({ minutes, selected: Boolean(selected), label }));
+    db.withConnection((c) => db.setSetting(c, "min_gap_minutes", "45"));
+    const own = await options();
+    expect(own.filter((option) => option.selected)).toEqual([
+      { minutes: "45", selected: true, label: "45 minutes" },
+    ]);
+    expect(own.map((option) => option.minutes).slice(0, 5)).toEqual(["0", "15", "30", "45", "60"]);
+    db.withConnection((c) => db.setSetting(c, "min_gap_minutes", "240"));
+    expect((await options()).filter((option) => option.selected)).toEqual([
+      { minutes: "240", selected: true, label: "4 hours" },
+    ]);
+  });
+
   it("settings: the caption under the preview names the language lessons are written in", async () => {
     const caption =
       /<p id="language-caption" data-language-caption aria-live="polite"[^>]*>([^<]*)<\/p>/;
@@ -1162,9 +1217,27 @@ describe("web courses", () => {
         ],
       }),
     );
-    // no document yet → 404 on the frame route, placeholder on the page
+    // no document yet → 404 on the frame route; a recent course is being written, and the page
+    // looks again by itself
     expect((await get(`/courses/${course.id}/index.html`)).status).toBe(404);
-    expect(await (await get(`/courses/${course.id}`)).text()).toContain("hasn't been written yet");
+    const looksAgain = "setTimeout(() => location.reload()";
+    const writing = await (await get(`/courses/${course.id}`)).text();
+    expect(writing).toContain("Your agent is writing this course");
+    expect(writing).toContain(looksAgain);
+    const writingList = await (await get("/courses")).text();
+    expect(writingList).toContain("being written");
+    expect(writingList).toContain(looksAgain);
+    // half an hour later nobody is writing it any more: say what to do, and stop looking
+    const created = (at: string) =>
+      db.withConnection((c) =>
+        c.prepare("UPDATE courses SET created_at = ? WHERE id = ?").run(at, course.id),
+      );
+    created(new Date(Date.now() - 31 * 60_000).toISOString());
+    const left = await (await get(`/courses/${course.id}`)).text();
+    expect(left).toContain("The course was never finished");
+    expect(left).not.toContain(looksAgain);
+    expect(await (await get("/courses")).text()).toContain("not finished");
+    created(course.created_at);
     writeFileSync(
       courses.documentPath(course.id),
       '<!doctype html><section id="step-1">one → ✓</section><section id="step-2">two — ✗</section>',
@@ -1175,6 +1248,7 @@ describe("web courses", () => {
     });
 
     const list = await (await get("/courses")).text();
+    expect(list).not.toContain(looksAgain); // written: the page stands still
     expect(list).toContain("From sums to powers");
     expect(list).toContain("0/2");
     expect(list).toContain("Webify"); // seeded-from lesson title

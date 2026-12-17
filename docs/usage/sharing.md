@@ -16,9 +16,9 @@ import cli from "@site/src/data/cli-output.json";
 
 # Sharing lessons
 
-A lesson that landed for you is often exactly what a teammate is missing. devcoach lets you hand one
-over without any account or server. The lesson itself travels, in a form the receiver can paste, click
-or drop wherever they use devcoach. It joins their coaching log as a lesson shared by you.
+A lesson that helped you may be just what a teammate is missing. devcoach lets you hand one over without
+any account or server: the lesson itself travels, as text, a link or a file. It joins their lesson log
+as a lesson shared by you.
 
 ```mermaid
 ---
@@ -30,13 +30,13 @@ config:
 flowchart TD
     A["You share a lesson:<br/>text, a link or a file"]:::primary
     A -->|"a link"| B["The lesson page<br/>in their browser"]
-    A -->|"text or file: they import it<br/>(dashboard, CLI or agent)"| C(["🤝 In their log,<br/>shared by you"])
+    A -->|"text or file: they import it<br/>(dashboard, terminal or agent)"| C(["🤝 In their log,<br/>shared by you"])
     B -->|"Import into my devcoach"| C
 ```
 
 ## Three ways to hand a lesson over
 
-Every transport carries the same payload; the receiver never has to know which one you used.
+All three carry the same lesson, and the receiver never has to know which one you used.
 
 <Cards columns={3}>
   <Card label="Paste" title="Copyable text">
@@ -62,11 +62,10 @@ The lesson card as markdown, then one `devcoach:lesson:1:…` line.
   </Card>
 </Cards>
 
-The text and the link carry the lesson as a code; the file spells the same payload out as front
-matter. A share is a plain string or file that you hand over yourself: nothing is uploaded anywhere.
+The text and the link carry the lesson as a code; the file spells the same content out. You hand the
+share over yourself: nothing is uploaded anywhere.
 
-A share never carries the local folder path, with or without context, nor your answer under the lesson
-and its star. Your name goes with it unless you remove it.
+Your name goes with it unless you remove it. Your answer, the star and the local folder path never do:
 [What travels](#what-travels--and-what-never-does) lists every field.
 
 <ShareCode />
@@ -82,8 +81,8 @@ and its star. Your name goes with it unless you remove it.
   height={922}
 />
 
-Open a lesson and click **↗ Share**. Or hover a row on the Lessons page and click the `↗` that appears
-at its end. The same panel opens next to the row, so you never leave the list. The panel shows your
+Open a lesson and click **↗ Share**, or point at a row on the Lessons page and click the `↗` that
+appears at its end. The panel shows your
 name, an *Include where it happened* checkbox (off by default) and three actions: **Copy text**,
 **Copy link**, **Download .md**.
 
@@ -113,23 +112,21 @@ Shared by Ada with devcoach — paste it to your agent or run: devcoach import
 devcoach:lesson:1:dVZdbhs3EL7KYAskgKBd_RhNEeXJqBugaBsXtougqQsvtaQk2rvkluRKWQQBeoai70Wv1hP0CPmGS…
 ```
 
-Paste the whole thing anywhere: chat, an issue, an email. The receiver never has to find the code
-in it: every importer does.
+Paste the whole thing. The receiver never has to find the code in it: devcoach does.
 
 ## From your agent
 
 Ask in plain words: *"share the last lesson"*, *"share the lesson about WAL mode as a link"*, *"share it
-as a file, anonymously"*. The agent calls the `share_lesson` tool. It replies with the card and the
-code in a fenced block, or with the link, or it writes the file. With the Claude Code plugin,
+as a file, anonymously"*. It replies with the card and the code, or with the link, or it writes the
+file. With the Claude Code plugin,
 `/devcoach:share` does the same: `/devcoach:share last as link`,
 `/devcoach:share about docker with context`.
 
-The coach never offers to share on its own, with one exception. Right after you **star** a lesson,
-it asks once whether you want to hand it to a teammate.
+The coach offers to share only once, right after you **star** a lesson.
 
 ## Receiving a lesson
 
-Every way in leads to the same place: the lesson joins your log, attributed to the sender.
+Every way in leads to the same place: the lesson joins your log, with the sender's name.
 
 ### In the dashboard
 
@@ -202,12 +199,13 @@ Topic 'docker_layer_caching' is not in your knowledge map — track it with: dev
 
 ### In your agent
 
-Hand it whatever you were given and say *"import this devcoach lesson"* (plugin:
-`/devcoach:import <code or link>`). Then *"show me the lesson Ada shared"* renders it as a card.
+Hand it whatever you were given and say *"import this devcoach lesson"*, or type
+`/devcoach:import <code or link>` with the Claude Code plugin. Then *"show me the lesson Ada shared"*
+shows it as a card.
 
 ## What travels — and what never does
 
-Whatever the transport, a share is one small JSON document. Here is a real one: `devcoach share --last`
+Whichever way you choose, a share is one small JSON document. Here is a real one: `devcoach share --last`
 on the demo data, with the name *Alex*, decoded by devcoach's own decoder. The highlighted lines are
 the ones beyond the lesson itself.
 
@@ -311,22 +309,22 @@ See [Privacy & security](../reference/privacy.md#sharing-is-explicit) for the fu
 </Tabs>
 
 It appears in your log with a **🤝 shared by** line. To list shared lessons only, use the dashboard's
-**🤝 Shared** filter. Your agent filters with `get_lessons({imported: true})` or
-`({shared_by: "<name>"})`. In the terminal, it is `devcoach lessons --imported` or `--from <name>`:
+**🤝 Shared** filter, or ask your agent *what did Ada send me*. In a terminal, it is
+`devcoach lessons --imported` or `--from <name>`:
 
 <Terminal command="devcoach lessons --imported" output={cli.lessonsImported} />
 
 - Its **topic counts as taught**, so the coach will not teach it again, and **✓ / 💡 / ✗ feedback
   works** as for your own lessons. If the topic is not in your knowledge map yet, you are offered to track it.
-- It **never counts against your daily limit** or the minimum gap, and never resets the pacing.
+- It **never counts against your daily limit** or the gap, and never restarts the count of replies.
 - Importing the same share twice reports *already in your log*; the same lesson from a different
   sender is stored as a separate lesson.
 
 :::note[Someone else's text is stored inert]
 
 Terminal escape sequences and control characters (a screen clear, a hidden link, a clipboard write, a
-right-to-left override) are removed on import. The CLI strips them again before it prints any
-lesson.
+right-to-left override) are removed on import. The `devcoach` command removes them again before it
+prints any lesson.
 
 :::
 

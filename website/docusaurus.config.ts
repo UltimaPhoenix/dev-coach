@@ -317,7 +317,7 @@ const config: Config = {
     navbar: {
       title: "devcoach",
       // The title next to it is the link's name: the logo is decoration (alt="").
-      logo: { alt: "", src: "img/favicon.svg" },
+      logo: { alt: "", src: "img/logo.svg", srcDark: "img/logo-dark.svg" },
       items: [
         // The home page has no sidebar (it's the landing page), so the way into the docs is here.
         // One item is lit on every docs page: Install on the install pages, Why devcoach on its
@@ -353,14 +353,15 @@ const config: Config = {
           items: [
             { label: "Choose your setup", to: "/install" },
             { label: "Claude Code plugin", to: "/install/claude-code-plugin" },
-            { label: "Homebrew", to: "/install/homebrew" },
-            { label: "Windows (beta)", to: "/install/windows" },
-            { label: "npx / npm", to: "/install/npx" },
-            { label: "Claude Desktop (beta)", to: "/install/claude-desktop" },
+            { label: "Claude Desktop", to: "/install/claude-desktop" },
             { label: "Gemini CLI (beta)", to: "/install/gemini-cli" },
             { label: "Codex CLI (beta)", to: "/install/codex" },
             { label: "Other MCP agents", to: "/install/other-agents" },
-            { label: "claude.ai web (not supported)", to: "/install/claude-ai" },
+            { label: "Homebrew", to: "/install/homebrew" },
+            { label: "Windows (beta)", to: "/install/windows" },
+            { label: "npm", to: "/install/npx" },
+            { label: "With no MCP server", to: "/install/no-server" },
+            { label: "Upgrade an older install", to: "/install/upgrade" },
           ],
         },
         {
@@ -370,6 +371,7 @@ const config: Config = {
             { label: "Courses", to: "/usage/courses" },
             { label: "Sharing lessons", to: "/usage/sharing" },
             { label: "Web dashboard", to: "/usage/web-ui" },
+            { label: "Your own app", to: "/usage/app" },
             { label: "Command line (CLI)", to: "/usage/cli" },
           ],
         },

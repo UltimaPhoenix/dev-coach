@@ -50,8 +50,10 @@ describe("hooks via real child processes (piped stdin)", () => {
     for (const cmd of ["onboard-hook", "stop-hook"]) {
       const out = hook(cmd, home, { session_id: "s1", permission_mode: "default" });
       const parsed = JSON.parse(out);
-      expect(parsed.decision).toBe("block");
-      expect(parsed.reason).toContain("complete_onboarding");
+      // Claude Code: the cue is context added to the Stop event, not a block.
+      expect(parsed.decision).toBeUndefined();
+      expect(parsed.hookSpecificOutput.hookEventName).toBe("Stop");
+      expect(parsed.hookSpecificOutput.additionalContext).toContain("complete_onboarding");
       expect(existsSync(dbPathOf(home))).toBe(false); // cue never creates artifacts
     }
   });
@@ -64,19 +66,24 @@ describe("hooks via real child processes (piped stdin)", () => {
     // 4 eligible stops → silent; 5th reaches the threshold → cue.
     for (let i = 1; i <= 4; i++) expect(hook("stop-hook", home, payload)).toBe("");
     const cue = JSON.parse(hook("stop-hook", home, payload));
-    expect(cue.decision).toBe("block");
-    expect(cue.reason).toContain("devcoach` skill");
-    expect(cue.reason).toContain("skip_lesson");
+    expect(cue.hookSpecificOutput.hookEventName).toBe("Stop");
+    expect(cue.hookSpecificOutput.additionalContext).toContain("devcoach` skill");
+    expect(cue.hookSpecificOutput.additionalContext).toContain("skip_lesson");
     expect(cue.systemMessage).toContain("devcoach");
 
     // Reset-on-emission: the stop right after a cue is silent again (no cue storm)…
     expect(hook("stop-hook", home, payload)).toBe("");
     // …but the unresolved cue arms the retry threshold (3): third stop re-cues.
     expect(hook("stop-hook", home, payload)).toBe("");
-    expect(JSON.parse(hook("stop-hook", home, payload)).decision).toBe("block");
+    expect(JSON.parse(hook("stop-hook", home, payload)).hookSpecificOutput.hookEventName).toBe(
+      "Stop",
+    );
 
-    // log_lesson equivalent (resetNudge) disarms the retry → full threshold again.
+    // log_lesson equivalent (resetNudge) disarms the retry → full threshold again, from the
+    // turn after the one the cue forced: the stop that ends that one never counts.
     db.withConnection((c) => db.resetNudge(c, "session"), dbPathOf(home));
+    expect(hook("stop-hook", home, { ...payload, stop_hook_active: true })).toBe("");
+    expect(interactions(home, "s1")).toBe(0);
     expect(hook("stop-hook", home, payload)).toBe("");
     expect(hook("stop-hook", home, payload)).toBe("");
     expect(interactions(home, "s1")).toBe(2);
@@ -95,14 +102,33 @@ describe("hooks via real child processes (piped stdin)", () => {
     expect(hook("prompt-hook", home, chat)).toContain("additionalContext");
     const scope = db.withConnection((c) => db.getSettings(c).nudge_scope, dbPathOf(home));
     db.withConnection((c) => db.clearCuePending(c, scope, "not technical"), dbPathOf(home));
-    expect(interactions(home, "chat")).toBe(0);
     expect(interactions(home, "work")).toBe(2);
-    expect(hook("stop-hook", home, chat)).toBe(""); // answered: no block after the skip
+    expect(hook("stop-hook", home, chat)).toBe(""); // answered: no block after the skip…
+    expect(interactions(home, "chat")).toBe(0); // …and the turn it was given in does not count
 
     // work reaches its own threshold on its own third stop; the cue restarts work only.
-    expect(JSON.parse(hook("stop-hook", home, work)).decision).toBe("block");
+    expect(JSON.parse(hook("stop-hook", home, work)).hookSpecificOutput.hookEventName).toBe("Stop");
     expect(interactions(home, "work")).toBe(0);
-    expect(interactions(home, "chat")).toBe(1);
+    expect(interactions(home, "chat")).toBe(0);
+  }, 60_000);
+
+  it("nudge_every 1: what the model declined is not asked again at the end of the same turn", () => {
+    const home = freshHome();
+    seedProfile(home, 1);
+    const payload = { session_id: "s1", permission_mode: "default" };
+    const decline = () =>
+      db.withConnection((c) => db.clearCuePending(c, "session", "not technical"), dbPathOf(home));
+    for (let turn = 1; turn <= 3; turn++) {
+      expect(hook("prompt-hook", home, payload)).toContain("additionalContext");
+      decline();
+      expect(hook("stop-hook", home, payload), `turn ${turn}`).toBe("");
+    }
+    // an ignored prime is still asked at the stop, and its answer settles that turn too
+    expect(hook("prompt-hook", home, payload)).toContain("additionalContext");
+    expect(hook("stop-hook", home, payload)).toContain("devcoach");
+    decline();
+    expect(hook("stop-hook", home, { ...payload, stop_hook_active: true })).toBe("");
+    expect(hook("prompt-hook", home, payload)).toContain("additionalContext");
   }, 60_000);
 
   it("stop_hook_active and plan-mode stops are silent and never count", () => {

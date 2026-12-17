@@ -8,6 +8,9 @@ MCP-compatible agents via stdio transport.
 Every time the agent completes a technical task, devcoach decides whether to deliver a lesson based on
 the user's knowledge map, the rate limit, and what has already been taught. It also ships a CLI and a
 local web dashboard. Everything is local — one SQLite file at `~/.devcoach/coaching.db`.
+An agent with a shell can also be set up with **no MCP server** (`devcoach install --transport cli`):
+the same hooks and skill, and the operations as shell commands, `devcoach api <operation>` — see
+*The full-CLI setup* below.
 
 - Repo: https://github.com/UltimaPhoenix/dev-coach
 - npm package: `devcoach`
@@ -48,12 +51,16 @@ dev-coach/
 ├── package.json            # bin: devcoach → dist/bin.js; engines.node >=24; ESM
 ├── tsconfig.json  biome.json  vitest.config.ts  tsup.config.ts  tsup.mcpb.config.ts  .node-version (26)
 ├── assets/                 # tracked single source of truth
-│   ├── SKILL.md            # coaching instructions (slim body; served as the MCP prompt)
+│   ├── SKILL.md            # coaching instructions (slim body; served as the MCP prompt). Names operations, never a transport
 │   ├── references/         # skill progressive disclosure: onboarding.md, calibration.md, review.md, sharing.md, course.md
+│   ├── commands/           # the plugin's slash commands, ONE source each: operations named, never a transport
+│   │                       #   (`operations:` in the front matter, the `<!-- devcoach:transport -->` slot, only/end marks)
+│   ├── transports/         # ONE short file per transport: how an operation is called there and how its answer comes back
+│   │                       #   (mcp.md, cli.md). Its text is written into SKILL.md's slot wherever a copy of the skill is made
 │   └── static/             # vendored web bundle (tailwind.js, alpinejs, htmx, flatpickr, …)
 ├── src/
 │   ├── bin.ts              # #!/usr/bin/env node → runCli(); Node < 24 → one sentence and exit (hooks: silent exit 0)
-│   ├── version.ts  skill.ts
+│   ├── version.ts  skill.ts  # skill.ts: reads assets/ and writes the skill for a transport (composeSkill, readSkill, readSkillFiles)
 │   ├── core/               # pure logic, no I/O coupling to mcp/cli/web
 │   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult; lesson_format/language checks
 │   │   ├── db.ts           # node:sqlite schema + migrations + query helpers + DEFAULT_PROFILE
@@ -66,53 +73,291 @@ dev-coach/
 │   │   │                   #   doctorHint (channel → the diagnostic the dashboard's first-run / empty states show)
 │   │   ├── text.ts         # stripControlChars(+Inline/Deep): escape sequences + control chars out of someone else's text
 │   │   ├── time.ts         # the local clock: localDate/localDateTime/localIso, startOfLocalDay, lastLocalDays, rangeStart/rangeEnd, localClock
-│   ├── mcp/server.ts       # McpServer: 25 tools + 11 resources + devcoach_instructions prompt
-│   ├── cli/commands.ts     # Commander dispatcher (35 subcommands: 27 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
-│   │                       #   install.ts (install/uninstall/doctor) + mcp-command.ts (resolveCommand, chooseServerCommand, checkServerCommand)
+│   ├── api/                # what devcoach does for an agent, whichever transport carries the call (see "Operations" below)
+│   │   ├── operation.ts    # the contract: Operation, OperationResult (ok / fail), runOperation, envelope
+│   │   ├── operations/     # the registry: index.ts = OPERATIONS (31, in listing order) + findOperation; one file per domain
+│   │   │                   #   (lessons, knowledge, settings, dashboard, onboarding, reads, sharing, courses, backup, skill, diagnostics) + shapes.ts (shared output schemas)
+│   │   ├── state.ts        # the payload builders: briefingPayload / onboardingPayload / profilePayload, onboardingNextStep,
+│   │   │                   #   languagePayload, lessonFormatPayload — read by the get_* operations and by the MCP resources
+│   │   ├── diagnostics.ts  # the port get_diagnostics asks through: provideDiagnostics / collectDiagnostics (the doctor stays in cli/)
+│   │   ├── for-model.ts    # lessonForModel / courseForModel / stepForModel / projectsForModel: times on the user's clock
+│   │   ├── hooks.ts        # what each agent hook decides: the payload in, the JSON object for the agent out (or null).
+│   │                       #   No stdin, no stdout, no exit; imports node built-ins + core + transport.ts only (it loads on every stop)
+│   │   └── transport.ts    # the transport as a value ("mcp" | "cli", DEVCOACH_TRANSPORT) and the words that depend on it
+│   │                       #   outside the skill: the hook cues, log_lesson's reply_check, five descriptions. No import at all
+│   ├── mcp/hook-tools.ts   # hook_stop / hook_prompt: api/hooks.ts's decisions as tools for a client's mcp_tool hook entries
+│   ├── mcp/server.ts       # McpServer: one tool per operation (`toolResult` = an OperationResult as a tools/call result)
+│   │                       #   + 11 resources + devcoach_instructions prompt + the stderr startup line
+│   ├── cli/commands.ts     # Commander dispatcher (36 subcommands: 28 visible + 8 hidden hooks) + term.ts (colours, tables, displayWidth, sanitizeForTerminal, trustedLink, rule) + open.ts (browser)
+│   │                       #   install.ts (install/uninstall/doctor, both setups; doctorLines = the doctor's lines kept, not printed) + diagnostics.ts
+│   │                       #   (toDiagnostics, wireDiagnostics: the doctor as get_diagnostics' report) + mcp-command.ts (resolveCommand, chooseServerCommand, checkServerCommand)
+│   │                       #   api.ts: `devcoach api`, the registry as a shell command (bin.ts loads it alone, without the human CLI)
+│   │                       #   transport.ts: the flags a hook entry names its setup with (`--transport cli`, `--command <name>`)
+│   │                       #   cli-setup.ts: the full-CLI setup's decisions (the shell-command check, the permission rule)
 │   │                       #   prompt.ts: every question goes through `ask`. Left with Ctrl+C or Ctrl+D, or when the input ends, it rejects;
 │   │                       #   the command rethrows it as `Cancelled` with what the stop left behind (`orCancelled`) and `runCli` prints that
 │   │                       #   note and exits 130, never a stack. `bin.ts` exits 0 on EPIPE (`| head`), for hooks and the MCP server too
 │   │                       #   + skill-copy.ts (the skill copies: state by content, atomic write, removal)
+│   │                       #   + hooks.ts: the hooks as processes — read the payload on stdin, print what api/hooks.ts decides, exit 0
 │   └── web/app.ts          # Hono app (33 routes incl. POST /shutdown) + views.ts (hono/html pages); assets/static/share.js
 │                           #   startUi returns the server; SIGINT/SIGTERM/SIGHUP → gracefulShutdown (close, 2 s drain, exit);
 │                           #   the open_ui child is detached, so stop_ui / `ui --stop` POST /shutdown (same-origin guarded)
-├── tests/                  # Vitest (16 files: core, db-extra, coach/git/claude-history, share, mcp, mcpb, web,
+├── tests/                  # Vitest (core, db-extra, coach/git/claude-history, share, mcp, mcpb, web,
 │                           #   cli, setup-wizard, hooks, hooks-spawn, plugin, gemini-extension, mcp-registry, …)
+│                           #   mcp-wire.test.ts + golden/: the recorded MCP wire (tools/list + 172 tools/call results);
+│                           #   operations.test.ts: the registry with no transport (results, envelopes, the import rules)
+│                           #   hooks-wire.test.ts + golden/hooks-*: the recorded stdout and trace of the 8 hooks in every state
+│                           #   skill.test.ts: the skill body names no transport, the transport slot, the two bundled skills
+│                           #   transport.test.ts + golden/cli-wording.json; golden/hooks-output.cli.json: the "cli" words
+│                           #   api-command.test.ts: `devcoach api` (envelope, exit codes, catalogue, real shells);
+│                           #   cli-setup.test.ts: install/uninstall/doctor for the setup with no MCP server
 ├── website/src/pages/lesson.tsx  # the share link's landing page (+ src/lib/shareCode.ts: browser decoder)
 ├── scripts/e2e-claude.mjs  # local-only e2e (SPENDS TOKENS): real `claude -p` sessions over a grid of installation methods
 │                           #   (plugin-tree, plugin-market, mcp-entry, homebrew) × session kinds (fresh-cue, fresh-explicit,
 │                           #   lesson, skip, plan-mode, restored, course). `npm run test:e2e` = smoke (4 calls);
 │                           #   `-- --all` = 28 scenarios; `-- --list`, `-- --only a:b`; one sandbox per scenario
+├── scripts/battery/        # the hand-run test battery (`npm run battery`) and the install lab (`npm run lab`): README.md there,
+│                           #   and "Trying a build on this computer" below. No token unless `sessions`; state in ~/devcoach-lab
+├── scripts/app-harness.mjs # the app template outside Claude: a stand-in runtime over a real `devcoach mcp` (--check, --shots)
 ├── scripts/build-standalone.mjs # devcoach-<v>-standalone.zip: the same self-contained bundle + scripts/standalone/
 │                       #   {devcoach.cmd, devcoach} launchers — what install.ps1 and the Scoop bucket download
 ├── scripts/scoop-manifest.mjs # bucket/devcoach.json for UltimaPhoenix/scoop-bucket (CI job `scoop`, twin of `homebrew`)
 ├── website/static/install.ps1 # the Windows one-liner (irm … | iex): private Node + standalone zip + PATH + devcoach install
-├── scripts/sync-plugin.mjs # pins plugin/, gemini-extension/, server.json + self-marketplace to package.json; copies the skill,
-│                           #   the LICENSE and the launcher (assets/launcher/launch.mjs → both scripts/launch.mjs)
+├── scripts/sync-plugin.mjs # pins plugin/, gemini-extension/, server.json + self-marketplace to package.json; writes the skill
+│                           #   (readSkillFiles("mcp"), imported from src/skill.ts as it is) and copies the LICENSE
+├── scripts/build-plugin.mjs # the plugin as users get it: the self-contained bundle + a flavour's wiring → dist-plugin/<dir>/
+│                           #   (`npm run plugin:build`; `--flavour mcp|codex|cli`, repeatable). scripts/lib/plugin-flavours.mjs is the table
+├── scripts/build-plugin-zip.mjs # two zips per flavour: the offline marketplace and the plugin-root archive both marketplaces pin
+│                           #   (a file that is executable on disk is marked so in the zip: the cli flavour's command)
+├── scripts/test-plugin-mods.mjs # local only: builds a flavour and runs tests/mods/<flavour>-*.modtest.tsx against its hooks
+│                           #   module with Claude Code's own kit (`claude plugin test`; no model call). vitest skips those files
+├── scripts/build-gemini-extension.mjs # the Gemini extension around the same bundle → dist-gemini/devcoach/ + its zip
 ├── scripts/marketplace-entry.mjs # the devcoach marketplace entry, derived from plugin.json (+ category/tags); used by update-marketplace.mjs
 ├── scripts/screenshots.mjs # Playwright capture of docs/screenshots from scripts/screenshots/fixture.zip (5 lessons + 1 shared
 │                           #   by "Ada" + 2 demo courses with SVG charts; the zip keeps the highlighter placeholder — filled on
 │                           #   restore). Course pages: viewport sized to the page (OOPIF + fullPage clips). The docs site's
 │                           #   share page is captured from website/build (the workflow builds it; /ping stubbed via page.route)
+├── scripts/logo/           # the logo (a cap on a terminal): shapes.mjs = one drawing per place and size, `npm run logo` writes every
+│                           #   file that shows it (src/web/logo.ts, the app's page, the site's logo*.svg, favicon.svg, mcpb/icon.svg, brand/;
+│                           #   tests/logo.test.ts). Beside the name: no tile, the name's two colours. Text surfaces keep the 🎓
+├── brand/                  # the logo's files for use outside the code, with a README: which one where, colours, rules
 ├── mcpb/                   # Claude Desktop Extension: manifest.json (v0.4, server.type node) + icon.png/svg
 ├── scripts/build-mcpb.mjs  # stages scripts/lib/self-contained.mjs (tsup.mcpb.config.ts, deps inlined; guards: no bare imports,
 │                           #   CLI + MCP initialize from outside the repo) → validate → pack via @anthropic-ai/mcpb
-├── plugin/                 # Claude Code plugin (launcher + hooks + /devcoach:setup, :ui, :share, :import, :course commands + skill
-│                           #   mirror — skills/ and scripts/launch.mjs synced, never hand-edited; scripts/launch.config.json is its own)
-├── gemini-extension/       # Gemini CLI extension (same launcher, AfterAgent/BeforeAgent hooks) — synced
+├── plugin/                 # The Claude Code plugin's TRACKED files, which are its `mcp` flavour: .mcp.json (starts the bundle),
+│                           #   hooks/hooks.json (mcp_tool hooks + the hooks module), /devcoach:setup, :doctor, :ui, :share, :import,
+│                           #   :course commands, the skill mirror (skills/ synced, never hand-edited). NOT a whole plugin: the
+│                           #   bundle (dist/bin.js + assets/) is a build product — `npm run plugin:build` → dist-plugin/devcoach/
+├── plugin-flavours/        # what a flavour lays over plugin/: codex/ (command hooks, ${PLUGIN_ROOT}); cli/ (command hooks in exec
+│                           #   form, `--transport cli --command devcoach-cli`; bin/devcoach-cli (+ .cmd), the flavour's own command;
+│                           #   skills/devcoach/hooks/register-cli.tsx, its own hooks module: the paint, no watchdog)
+├── scripts/lib/plugin-commands.mjs # composeCommand: a command source written for a flavour (allowed-tools, its lines, its name)
+├── gemini-extension/       # Gemini CLI extension's tracked files (manifest starts the bundle; AfterAgent/BeforeAgent command
+│                           #   hooks on the bundle; skill mirror) — synced; built by scripts/build-gemini-extension.mjs
 ├── server.json             # MCP Registry manifest (io.github.UltimaPhoenix/devcoach) — version pinned by sync
 └── docs/  website/  .github/workflows/{ci,docs,update-screenshots,cla}.yml
 ```
 
 ---
 
-## Exposed MCP tools (25)
+## Operations (`src/api/`): one registry, every transport an adapter
+
+What the coaching skill asks devcoach for is an **operation**: a name, a title, a description, a
+Zod `input` (`.describe()` on every field), an optional `output` schema, four annotations
+(`readOnly`, `destructive`, `idempotent`, `openWorld`) and `run(args)`. The 31 of them live in
+`src/api/operations/` and `OPERATIONS` (`index.ts`) is the whole table, in the order clients list
+them. Nothing under `src/api/` knows a transport: no MCP SDK type, no stdout, no `process.exit`
+(`tests/operations.test.ts` scans the imports: `api/` never reaches `mcp/`, `cli/`, the MCP SDK or
+Commander; `core/` never reaches `api/`, `mcp/`, `cli/`, `web/`).
+
+`run` answers ONE neutral value, `OperationResult` (`src/api/operation.ts`):
+- `{ ok: true, result, text? }` — `result` is the answer: an object (most), a list (`get_lessons`),
+  or a bare value (`true`, a confidence, a sentence such as `skip_lesson`'s). `text` is only for a
+  transport that carries text beside the result: the blocks to show instead of the result's JSON
+  (`log_lesson`: "Lesson saved. …" + the lesson; `stop_ui`: the sentence).
+- `{ ok: false, error, cause?, unflagged? }` — `error` is the message with the way out;
+  `cause` is what was thrown, to be recognised and never printed (`instanceof SchemaTooNewError`
+  = the database is read-only for this build); `unflagged` marks the one refusal the MCP wire has
+  always sent as plain text (an out-of-range port for `open_ui` / `stop_ui`).
+An operation returns the failures it foresees and may throw the rest (`update_settings` lets a
+refused write throw). `runOperation(operation, input)` is the transport-neutral runner: it
+validates `input`, runs, and turns a throw into a failure — it never throws. `envelope(result)`
+is the JSON form (`{ ok, result }` / `{ ok, error }`), for a transport that prints one object.
+
+**The MCP server is an adapter** (`src/mcp/server.ts`): it walks `OPERATIONS` and registers one
+tool each — `inputSchema` = `input` (the SDK validates before `run`, and answers a throw with the
+bare message), `outputSchema` = `output`, annotations as hints (`readOnlyHint` only when true).
+`toolResult` is the whole mapping: a failure → `isError` + the message (plain text when
+`unflagged`); a success → the `text` blocks, else the result itself (a sentence as it is, anything
+else as JSON), and `structuredContent` = the result whenever it is an object. **What it puts on
+the wire is recorded**: `tests/mcp-wire.test.ts` taps the server's transport and compares
+`tools/list` and 172 `tools/call` results (every tool; not found, refused input, a newer
+database, a database that throws) with `tests/golden/*.json`, taken before the tools moved into
+the registry. A change there is a change of what every MCP client reads: make it on purpose, and
+update the record with `npx vitest run tests/mcp-wire.test.ts -u`.
+
+**A new operation** = a `defineOperation({...})` in the right domain file and its place in
+`OPERATIONS`; every transport gets it. **A new transport** = an adapter over `OPERATIONS` +
+`runOperation`, beside `mcp/` — never a second implementation of an operation.
+
+## The full-CLI setup (`--transport cli`): hooks, the skill, and `devcoach api`
+
+The second way to wire an agent, for the ones that have a shell: **no MCP server is registered or
+running**. The hooks pace the lessons (they always were commands), the skill is written with
+`assets/transports/cli.md`, and the model runs each operation in its shell tool. Claude Code,
+Gemini CLI and Codex CLI; never Claude Desktop's chat or an MCP-only client (no shell, no hooks).
+
+**`devcoach api <operation> [<json-arguments> | -]`** (`src/cli/api.ts`) is the whole transport,
+an adapter over `OPERATIONS` + `runOperation` like the MCP server: stdout carries exactly ONE
+JSON envelope (`envelope()`), exit 0 done / 1 the operation failed / 2 usage (no such operation,
+arguments that are not JSON, nothing on stdin after `-`: the envelope is printed for these too) /
+3 read-only database (`cause instanceof SchemaTooNewError`). No argument is `{}`; `-` reads the
+JSON from stdin. `devcoach api` lists names and titles, `devcoach api --json [<operation>]`
+prints the catalogue (or one entry: name, title, description, readOnly, destructive, the input's
+JSON Schema) inside an envelope, `--help` the contract. It pins the transport (`pinTransport("cli")`),
+names itself with `devcoachCommand()`, and wires the doctor's report like every transport
+(`wireDiagnostics()`: `get_diagnostics` loads `cli/install.ts` only when it is asked). `bin.ts` hands `api` straight to this file — one
+process per operation, so no Commander, installer or dashboard loads (about 50 ms over a bare
+`node`); the Commander entry exists so that `--help` lists it. `runApi` exits after stdout is
+written: nothing an operation started keeps a one-call process alive.
+
+**How the model passes arguments is decided by Claude Code's shell guard, not by the shell**
+(real sessions, 2.1.340). A quoted heredoc is the obvious way and the shell leaves its body
+untouched (`tests/api-command.test.ts` proves it in sh, bash and zsh), but Claude Code refuses
+the command before it runs — *"Contains brace with quote character (expansion obfuscation)"* —
+whenever a heredoc body holds a brace beside a quote, quoted delimiter or not, and an allow rule
+does not lift that. JSON always does. What passes: ONE single-quoted argument (multi-line too), a
+here-string, `- < file`. So `cli.md` prescribes the single-quoted argument and says "no heredoc".
+Do not bring the heredoc back without a session that shows the guard changed.
+**The apostrophe is the one weak point of single quotes, and a model forgets it.** Told only
+"write every apostrophe as `'\''`", Haiku sent a lesson with three bare ones ("the query's
+shape"): the quotes ended early, Claude Code refused the command with a message about
+something else (*"backtick substitution scan could not be trusted"*), and the model got it
+through by rewording the lesson without apostrophes or inline code. Hence the three things
+`cli.md` says now: prose takes the typographic apostrophe (`it’s`), which no shell reads; one
+that code needs is written `'\''`; and a command refused before `devcoach` answers had a bare
+apostrophe — fix that character, never reword the lesson. With that text the same task was
+saved at the first call twice, four code apostrophes escaped in one, a fenced block with both
+kinds of quotes in the other. (`\u0027` is no way out: a model writing it loses it to the JSON
+of its own tool call, seen.) The cue's no-skill fallback (`api/transport.ts`) says the short
+form: one single-quoted argument, `'\''` for an apostrophe, no heredoc.
+
+**A hook entry names its setup with flags** (`src/cli/transport.ts`): `devcoach stop-hook
+--transport cli`, and for a wrapper with its own command `--command <name>`. `bin.ts` adopts them
+(`adoptTransport`) as `DEVCOACH_TRANSPORT` / `DEVCOACH_COMMAND` of the hook process before the
+hooks load; the flags win over inherited variables. Flags, because a hook entry has no `env`
+field in any client and Claude Code on Windows runs hooks in exec form (no shell to read a
+`VAR=value` prefix, which PowerShell would not read either). The MCP setup carries no flag, so
+every entry written before is already an `mcp` one. **The hook entries are the one record of an
+agent's setup** (`wiredTransport` in `install.ts`): nothing else is stored.
+
+**`install` / `uninstall` / `doctor`** (`install.ts`, decisions in `cli-setup.ts`):
+- `devcoach install --transport cli|mcp`; without the flag each agent keeps the setup its hooks
+  name (so "re-run `devcoach install` after an upgrade" never switches one), else
+  `DEVCOACH_TRANSPORT`, else `mcp`. A bare install includes Claude Desktop only beside an MCP
+  Claude Code; `--claude-desktop --transport cli` is refused with the reason.
+- The CLI setup first checks the command the agent's shell will run (`checkShellCommand`:
+  `devcoach` on the PATH, not in npx's cache, and answering `api --help` — an older devcoach
+  earlier on the PATH has no `api`) and changes NOTHING when that fails. Then: the MCP
+  registration an earlier install left is removed (the client's CLI, else the JSON file; Codex's
+  TOML is never edited), the hooks are written with the flag, the skill copy is written for
+  `cli` (a copy that is byte for byte the other setup's skill is rewritten without a question),
+  and for Claude Code the permission rule is offered. `--transport mcp` is the way back and
+  removes the rule. Never both setups for one agent.
+- **The permission rule** is `Bash(devcoach api *)` (`API_PERMISSION_RULE`), the narrowest that
+  works: not `Bash(devcoach *)`, which would cover `devcoach uninstall --data --yes`. Install
+  never adds it unasked: it says what it allows and asks `Add it? [y/N]` on a terminal — **No
+  is the default: a grant of permissions is not something Enter gives**, only a typed `y` —
+  adds nothing without a terminal, and `--allow-api` / `--no-allow-api` decide for a script.
+  `uninstall` removes exactly that rule. The skill's front matter carries the same rule as `allowed-tools`, which pre-approves the
+  calls for the turn that loads the skill (verified: a cued lesson with no rule in settings);
+  the settings rule is for the calls made outside one (the onboarding cue, a prime declined
+  without loading the skill, feedback on the next turn). What that costs without the rule,
+  under `-p`: a primed non-technical turn ran `skip_lesson` at once, was refused ("This command
+  requires approval"), and the model told the user so; the cue stayed pending. In a terminal
+  the same call is a permission prompt.
+- **Gemini CLI and Codex CLI read ONE skill copy** (`~/.agents/skills/devcoach`), written for one
+  setup: `install` refuses to give one of them a setup the other is not wired for
+  (`sharedSkillConflict`) unless both are named in the run; doctor says when they disagree.
+- `doctor` reads the setup from the hooks: "CLI setup", the shell command's findings, the rule
+  (or how to add it), no complaint about a missing server, a ✗ "both setups are wired" for a
+  server registered beside it (Claude Code user scope and each project's local scope in
+  `~/.claude.json`, Gemini's `settings.json`, Codex's TOML table), and each skill copy against
+  the skill of its agent's setup ("written for the MCP setup…" when it is the other one's).
+
+**The plugin's `cli` flavour** (`node scripts/build-plugin.mjs --flavour cli` →
+`dist-plugin/devcoach-cli/`, see *Flavours*): the same bundle, no `.mcp.json`, and four things of
+its own.
+- **Its command is `devcoach-cli`, not `devcoach`.** Claude Code puts an enabled plugin's `bin/`
+  on the shell tool's PATH **last** (verified, 2.1.340: entry 21 of 21), so a `devcoach`
+  installed any other way answers first, in whatever version it is — a real session ran
+  Homebrew's 2.12.2, which has no `api`. `bin/devcoach-cli` runs the plugin's bundle and sets
+  `DEVCOACH_COMMAND`; the hooks say `--transport cli --command devcoach-cli`; the skill is
+  `readSkillFiles("cli", "devcoach-cli")`. The skill, the cues, the slash commands and the
+  command's own messages name one command. The zips mark the file executable (fflate writes no
+  Unix mode unless told), or `unzip` would hand back a command the shell refuses to run.
+- **Its hooks are commands on the bundle, in exec form** (`plugin-flavours/cli/hooks/hooks.json`):
+  the one form that runs the same on every system, the flags being how a hook with no shell
+  around it names its setup and its command.
+- **Its slash commands are the same sources written for it** (`FLAVOURS.cli.commands`): an
+  operation is `devcoach-cli api <operation>` with ONE single-quoted JSON argument, and a command
+  pre-approves `Bash(devcoach-cli api *)` and nothing else (no `node`). With the MCP writing of
+  `/share` and `/setup` a model searched for MCP tools and gave up; with this one both ran, and
+  `/devcoach-cli:doctor` typed as a `-p` prompt runs too.
+- **Its hooks module is its own** (`register-cli.tsx`, see *The paint*): the card's paint, the
+  format read from the command's answers, no watchdog.
+`claude plugin validate --strict` cannot pass for it: the validator warns about any plugin
+with a `bin/` folder (*"claude.ai refuses a plugin with files in its bin/ folder, though Claude
+Code loads it"*), and this flavour's command is that file; CI validates it without `--strict`.
+**install and doctor know it** (`enabledDevcoachPlugins`: `devcoach@…` and `devcoach-cli@…`):
+beside either plugin install writes no hooks and no skill copy; the doctor reads the flavour's
+wiring from the folder Claude Code installed (the bundle, `bin/devcoach-cli`), calls a server
+registered beside it "both setups are wired" (it brings none of its own, so it is not "TWICE"),
+checks the rule under its own command's name (`Bash(devcoach-cli api *)`, which nothing adds
+for the user: the skill pre-approves its own turn, and Claude Code's "don't ask again" writes
+it), and names both flavours enabled at once: two sets of hooks count every turn twice, and
+the agent is told two ways to reach devcoach.
+
+## Exposed MCP tools (33)
 
 `log_lesson`, `skip_lesson`, `update_knowledge`, `get_lessons`, `star_lesson`, `delete_lesson`,
 `submit_feedback`, `add_topic`, `remove_topic`, `add_group`, `remove_group`, `update_settings`,
 `open_ui`, `complete_onboarding`, `preview_deep_scan`, `get_briefing`, `get_onboarding`, `get_profile`,
 `share_lesson`, `import_lesson`, `stop_ui`, `create_course`, `add_course_step`,
-`update_course_progress`, `get_courses`.
+`update_course_progress`, `get_courses`, `get_settings`, `get_stats`, `get_diagnostics`, `get_skill`,
+`export_backup`, `restore_backup`, `create_app` — the operations of the registry, one tool each.
+
+**What waits on somebody else** is an issue of this repository labelled `upstream`: it links the
+report made there and lists what changes here once it is solved; the code beside a workaround names
+both numbers.
+**`create_app` prepares the user's own app**: the shipped page (`assets/app/index.html`), configured,
+written to `~/.devcoach/app/index.html`, with what to declare. The model publishes that file and
+writes nothing: a chat with the server alone has no skill, and once invented a page of its own
+(2026-12-16). **The six before it are what only the CLI could do before** (so no setup needs the other):
+`get_settings` and `get_stats` are reads; `get_lessons` takes `lesson_id` for one lesson;
+`get_skill` hands the skill's files (`readSkillFiles`) to an agent with no skill folder — a file
+by its name in the folder, never a path; `export_backup` writes the zip at an absolute `.zip`
+path in a folder that exists and **never overwrites**; `restore_backup` is annotated
+`destructive` because the backup's settings, confidences and notebook replace the current ones
+(nothing is deleted; deleting data stays out of the model's reach). **`get_diagnostics` is the
+doctor's own report, not a second doctor**: `src/api/diagnostics.ts` is a port
+(`provideDiagnostics` / `collectDiagnostics`), `src/cli/diagnostics.ts` the adapter —
+`wireDiagnostics()` (called by `createServer`; any other transport calls it once) loads
+`cli/install.ts` only when a report is asked for, `doctorLines()` runs `cmdDoctor` with its
+lines kept instead of printed, and `toDiagnostics` reads them back by the three forms the doctor
+writes (a title at the margin, a finding behind ✓ → ✗, detail under either) into
+`{ text, sections, problems, warnings }`. Where no transport wired it, the operation fails with
+a sentence.
+
+**Two tools are not operations**: `hook_stop` and `hook_prompt` (`src/mcp/hook-tools.ts`), listed
+only when the server starts with `DEVCOACH_HOOK_TOOLS=1` (the plugin's `.mcp.json` sets it). A
+client's `mcp_tool` hook entry calls them; the model never does (their descriptions say so). Each
+answers ONE text block: `JSON.stringify` of what `api/hooks.ts` decides (`hookNamed("stop-hook")`
+/ `"prompt-hook"`, the arguments read by `readHookArguments`), `{}` for nothing — never
+`isError`, never a throw. The file decides nothing and delivers nothing of its own: the form of
+a cue (`CUE_DELIVERY`) and the reading of an entry's string arguments are the base's.
+`tests/hook-tools.test.ts` holds the tool's text to what the `stop-hook` / `prompt-hook`
+processes print for the same payload and state.
 
 **Feedback** (`submit_feedback`) has three answers: `know` = already knew it (the only one that moves
 confidence: +1 entering, −1 leaving), `understood` = new and clear (no change), `dont_know` = couldn't
@@ -122,7 +367,8 @@ writer (one transaction, idempotent) for MCP, CLI and the dashboard. Schema v4 r
 
 Every tool registers a `title` + read-only/destructive annotations, a tight Zod `inputSchema` with
 `.describe()` on each param, `outputSchema`/`structuredContent` for model-shaped returns
-(`Lesson`/`Profile`/`Settings`), and returns `{ isError: true, … }` with a recovery hint on failure.
+(`Lesson`/`Profile`/`Settings`), and returns `{ isError: true, … }` with a recovery hint on failure
+— all of it taken from the operation.
 **The card** is ONE markdown blockquote — `` > `🎓 devcoach` · topic · level ``, the bold title,
 the body (its `💡 **Senior tip:**` last, when it has one), every line behind `>` (blank and code lines too) — so a rail
 runs along the whole lesson in Claude Code and in the GFM chats; the feedback line sits under
@@ -163,11 +409,11 @@ real rolling date window, not `scanClaudeHistory`'s top-N-by-recency cap) used b
 (Deep)" onboarding spawns a subagent to read real local conversation history — see `assets/
 references/onboarding.md` for the full flow and its privacy tradeoff.
 
-## MCP resources (11)
+## MCP resources (12)
 
 **The skill reads state through the `get_briefing` / `get_onboarding` / `get_profile` tools**, built
 from the same payload builders as the resources (`profilePayload`/`briefingPayload`/`onboardingPayload`
-in `mcp/server.ts`): tool names resolve in every client, whereas a resource read needs the
+in `api/state.ts`): tool names resolve in every client, whereas a resource read needs the
 client-specific server name (`plugin:devcoach:devcoach` under the plugin vs `devcoach` as a plain MCP
 entry) — a model once guessed `devcoach` under the plugin and the read failed. Resources stay for
 clients that browse them; never hardcode a server name in the skill.
@@ -192,12 +438,15 @@ IANA name or null) — the model has no clock, and dates the notebook and "today
 
 ## MCP prompt
 
-`devcoach_instructions` returns the bundled `assets/SKILL.md` + inlined `assets/references/*.md`
+`devcoach_instructions` returns the bundled `assets/SKILL.md` (written for the MCP transport, see
+*The skill names operations* below) + inlined `assets/references/*.md`
 (single source of truth; read at runtime by `src/skill.ts`). MCP prompts are surfaced as
 user-invocable slash commands, **not** auto-injected — so coaching is driven by the hooks:
 
-- **`stop-hook`** (Stop, one spawn per stop): onboarding check + cue engine. When a lesson is due
-  it emits `{decision:"block", reason, systemMessage}` — the reason is a pure-delegation directive
+- **`stop-hook`** (Stop; a process per stop where the hook is a command, a tool call on the
+  running server under the plugin — see *The plugin starts its own bundle*): onboarding check + cue engine. When a lesson is due
+  it hands the cue back in the form its client takes (see *How a cue is delivered* below) — the cue
+  is a pure-delegation directive
   that **invokes the devcoach skill via the Skill tool** and repeats NONE of its rules (a duplicated
   copy once drifted to a flat "output NOTHING else" with no recovery clause — the card got saved but
   never printed; a test locks the cue rule-free). It carries only the notebook-checkpoint count, the
@@ -210,10 +459,31 @@ user-invocable slash commands, **not** auto-injected — so coaching is driven b
   repairs/normalizes hook entries without `--force` and skips them when the devcoach plugin is
   enabled (double registration would double-count).
 
+**A hook decides in `src/api/hooks.ts`, and a process only carries the decision.** Each decision
+takes the hook's payload (`HookPayload`: `stop_hook_active`, `permission_mode`, `session_id`) and
+returns the exact object to hand back to the agent, or `null` for nothing: `decideStop(payload,
+client)` → a `StopCue` (below), `decidePrompt(payload, client)` →
+`{ hookSpecificOutput: { hookEventName, additionalContext } }`,
+`decideOnboard` / `decideLessonReady` for the legacy pair; `hookNamed(name)` finds one by its
+subcommand name and `HOOK_NAMES` lists the eight. The payload has two readers: `parseHookPayload`
+for the JSON a command hook gets on stdin, and `readHookArguments` for a hook that is a tool call
+(an `mcp_tool` entry delivers every value as a string — `"true"`, `"default"` — an absent one
+empty or as the unfilled `${…}`; anything odd reads as a fresh stop, never a throw). They read and write the database (the counter,
+the asked mark) and the `DEVCOACH_HOOK_DEBUG` trace, and nothing else: no stdin, no stdout, no
+`process.exit`, no throw. `src/cli/hooks.ts` is the process around them — `readHookPayload` (stdin
+when it is piped), `JSON.stringify` of the object on one line, exit 0 — and any other carrier
+(a tool the agent's hook entry calls on the running server) hands back the same object.
+`tests/hooks-wire.test.ts` holds both to one record (`tests/golden/hooks-output.json`, the stdout
+of every hook in every state, and `hooks-trace.txt`, the trace lines), taken before the split, and
+holds the hook path lean: `cli/hooks.ts` loads `api/hooks.ts`, `core/` and nothing else (never
+the operations registry), and `bin.ts`'s own list of hook names equals `HOOK_NAMES`.
+
 **The paint** (`assets/hooks/`, mirrored into `plugin/skills/devcoach/hooks/` by `plugin:sync`):
 Claude Code draws any quote with a grey rail and italics, and no markdown a model writes can
 carry a colour. `register.tsx` is a Claude Code *mod* (a hooks module, named under `modules` in
-`plugin/hooks/hooks.json` beside the classic hooks): its `ui.render` hook on `AssistantMessage`
+`plugin/hooks/hooks.json` beside the classic hooks). The drawing is `paint.tsx`
+(`paintCards(on, format)`), one file that every flavour's module calls with the lesson format
+it knows: its `ui.render` hook on `AssistantMessage`
 finds the quoted card (`card.ts` `splitCard`: the `🎓 devcoach` header outside any code fence),
 and draws it itself — a rail of heavy line characters (`┃`) in the teal `accentFor(theme)` picks (the site's
 `#5eead4` / `#0f766e`, the terminal's cyan on the ANSI themes), the label in the same teal, the
@@ -225,7 +495,7 @@ is about as thick, `│` was too thin, a filled cell too thick. No per-side bord
 the terminal the rail is a `<Text>` of `┃` repeated 400 times, placed `position="absolute"` in
 a row Box with `overflow="hidden"` that cuts it at the lesson's height; other surfaces keep
 `borderStyle="quote"` (a Box background does NOT paint cells — tried). The CLI preview draws
-the same `┃` for the painted formats and keeps `▎` for the plain `quote`, as Claude Code does. It calls `$.ui.resolve` and `$.config.list`
+the same `┃` for the painted formats and keeps `▎` for the plain `quote`, as Claude Code does. To draw, it calls `$.ui.resolve` and `$.config.list`
 and nothing else, and listens to devcoach's own two tools (a test holds that). Verified in real sessions (2.1.337, light and dark, 100
 and 64 columns): the streaming preview is NOT painted (the card turns teal when the reply is
 complete), `disableAllHooks` turns the module off too, a card shown inside a code fence is left
@@ -243,7 +513,16 @@ devcoach PAINTS (`paintFor` in `assets/hooks/card.ts`: rail, box, none). The pai
 format from devcoach's own tool results — `log_lesson` answers `lesson_format: <name>`,
 `get_briefing` the object — through a `tool.call` hook on those two tools under both server
 names; a `tool.call` hook receives an MCP tool's structured result as JSON TEXT (verified,
-2.1.337), hence `formatIn` parses. Until a result arrives (a resumed session, a shared lesson
+2.1.337), hence `formatIn` parses. **Where there is no server, the format is in what the
+command printed**: the cli flavour has a module of its own (`plugin-flavours/cli/skills/devcoach/
+hooks/register-cli.tsx`), whose `tool.call` hook sits on Bash — the engine hands a hook the
+command's text as `e.command` and, after `next(e)`, Bash's record, `stdout` included (read in
+the engine's types, 2.1.340) — and reads the JSON envelope of `devcoach-cli api log_lesson` and
+`devcoach-cli api get_briefing` alone (`formatInAnswer`). A hook on Bash exists only there: the
+module of the plugin with the server still listens to devcoach's own two tools and nothing
+else. `node scripts/test-plugin-mods.mjs` runs both facts through Claude Code's own test kit
+against the built flavour (rail, frame, no paint, other commands ignored, no call about a
+server). Until a result arrives (a resumed session, a shared lesson
 shown) the card gets the default rail. `devcoach share` and the hook's no-skill fallback always
 write the quote. Adding a format = a file in `assets/formats/`, a name in `LESSON_FORMATS`, a
 line in `writtenAs`/`paintFor`, the dashboard option, a case in `cardPreview`
@@ -262,31 +541,174 @@ lesson_format` with no value; a missing value anywhere else stays a usage error,
 `lessonFormatPreview` in `web/views.ts` (all four rendered, Alpine `x-show` on the select's
 `x-model`). It mirrors what Claude Code shows; it never writes a card.
 
-**The launcher** (`assets/launcher/launch.mjs`, the single source for the plugin and the Gemini
-extension; `tests/launcher.test.ts` runs it as real child processes against a fake `npm`): installs
-the pinned devcoach once into `<data>/runtime/<version>/` — npm runs in `<version>.tmp-<pid>/` and
-the directory is **renamed** into place, so a runtime exists only when its install finished (an
-interrupted install once looked installed and failed on every later start, and the MCP start raced
-the first prompt's hook in one directory). `mcp` installs synchronously and exits **1 with the
-reason** on failure (exit 0 was a mute "failed to connect"); hooks never wait for npm — they start
-a detached `--install`, and after a failure show ONE `systemMessage` a day (`install-failed.json`,
-`notice.stamp`); any other subcommand (`doctor`) prints the launcher's own diagnosis. Node < 24 is
-named before anything else. `DEVCOACH_RUNTIME_DIR` / `DEVCOACH_RUNTIME_SPEC` relocate the data dir
-and what gets installed (tests, e2e). `/devcoach:setup` (`plugin/commands/setup.md`) is the
-explicit entry: runtime → server → profile, running the skill's `references/onboarding.md` — there
-is no second onboarding skill, on purpose. **The hooks were deliberately left as they are** (user
+**The module is also the watchdog.** The plugin's pacing hooks are calls on devcoach's MCP
+server, and a server that did not start can say nothing; this module runs inside Claude Code,
+so it can. At `session.start` it asks `$.mcp.connect("devcoach")` (the server's key in the
+plugin's `.mcp.json`; the engine answers the name it runs under) and, when the answer is
+`failed`, toasts once: `🎓 devcoach is not running. <the engine's sentence> Run /devcoach:doctor.`
+A server the user turned off is as they want it and gets no word. **The flavour with no server
+has no watchdog at all**: its module is another file, and the one that watches is dropped from
+it. The wait is bounded (`$.clock.sleep`, 2 s) so a slow start never holds the
+session. **It carries no pacing and answers no classic hook** (`tests/card-paint.test.ts` holds
+each file's calls on the engine: `clock.sleep`, `mcp.connect`, `ui.toast` here, `config.list`
+and `ui.resolve` in `paint.tsx`, none in the cli flavour's module): a hooks
+module as the carrier was tried and works, but a break in an API only Claude Code has would
+then be silent — no cue, ever.
+
+**The plugin starts its own bundle: no launcher, nothing installed at run time.** Until 3.0 the
+plugin started devcoach through a launcher that ran `npm install` of the pinned version into the
+plugin's data folder on first use; most "failed to connect" reports came from there, and it is
+gone (`assets/launcher/`, its mirrors, `tests/launcher.test.ts`, `DEVCOACH_RUNTIME_DIR` /
+`DEVCOACH_RUNTIME_SPEC`, doctor's `Runtime:` line). The plugin now ships the self-contained
+bundle the `.mcpb` ships (`scripts/lib/self-contained.mjs`: `dist/bin.js` with every dependency
+inlined + `assets/`), and `plugin/.mcp.json` runs it: `node ${CLAUDE_PLUGIN_ROOT}/dist/bin.js
+mcp`, `env: { DEVCOACH_HOOK_TOOLS: "1" }`. It connects in about 120 ms and uses no plugin data
+folder; each installed version is its own folder (Claude Code keeps a replaced one 14 days), so
+two sessions on two versions no longer evict each other's runtime. The bundle holds the whole
+CLI too, so the plugin runs it by path where the server cannot answer: `/devcoach:doctor`
+(`get_diagnostics` when the server is up, else `node "${CLAUDE_PLUGIN_ROOT}/dist/bin.js"
+doctor`) and `open_ui` (`node <bundle> ui`, detached).
+**The pacing hooks are `mcp_tool` entries** (`plugin/hooks/hooks.json`): Stop → `hook_stop`,
+UserPromptSubmit → `hook_prompt`, on `plugin:devcoach:devcoach` — a tool call on the running
+server (about 12 ms), no process. `input` passes only what the event carries (`session_id`,
+`stop_hook_active`, `permission_mode`; the prompt entry has no `stop_hook_active`). What such a
+hook does when the server is not there, **verified in real sessions (2.1.340)**: not connected →
+a non-blocking hook error on every prompt and every stop (`MCP server
+'plugin:devcoach:devcoach' not connected`, with Claude Code's `stop hook problem` notice) — the
+turn is never blocked; still connecting → the hook WAITS for the server within its own timeout,
+which holds the user's prompt. Hence the **short timeouts, 5 s (prompt) and 10 s (stop)**: a
+session with a server that needed 25 s showed the prompt released after exactly 5 s and the stop
+after 10 s, both as non-blocking errors. Never raise them, and never put a slow start (an
+install, a download) back in front of the server.
+**Flavours** (`scripts/lib/plugin-flavours.mjs`, `scripts/build-plugin.mjs`): the plugin is the
+bundle plus a little wiring, and the wiring is a parameter. `mcp` is `plugin/` as it stands.
+`codex` lays `plugin-flavours/codex/` over it for Codex CLI, which installs Claude's plugin
+layout as it is: command hooks on the bundle (`node "${CLAUDE_PLUGIN_ROOT}/dist/bin.js"
+codex-stop-hook` — Codex starts a stdio server lazily and "hooks use an existing MCP
+connection", so an `mcp_tool` hook could find no server) and a `.mcp.json` with `${PLUGIN_ROOT}`
+(the placeholder Codex expands in a plugin's MCP configuration; it sets `CLAUDE_PLUGIN_ROOT` for
+hook commands only). `cli` is the plugin with no server (see *The full-CLI setup*): named
+`devcoach-cli`, it drops `.mcp.json`, the `mcp_tool` hooks and the module that watches the
+server, lays `plugin-flavours/cli/` over the rest, and writes the skill for the `cli` transport
+under its own command's name (`FLAVOURS.cli.command`). A flavour whose `needs` are not all
+there refuses to build and names them. A flavour = one entry in `FLAVOURS` + its folder.
+**The slash commands have one source** (`assets/commands/*.md`), written per flavour like the
+skill: a source lists the operations it runs (`operations: open_ui, stop_ui`, plus `tools:` for
+what it needs anyway — inside an `only mcp` mark where one transport alone needs it: `Bash(node:*)`
+is pre-approved only where a command runs the bundle because the server is down), has the
+`<!-- devcoach:transport -->` slot for the one sentence that says
+how an operation is run, keeps lines for one transport between `<!-- devcoach:only mcp -->` and
+`<!-- devcoach:end -->` (a server to reconnect), and says `/devcoach:` for its plugin's name.
+`composeCommand(source, flavour)` (`scripts/lib/plugin-commands.mjs`) turns that into the
+flavour's file: `allowed-tools` from `flavour.commands.tools(operation)` (for `mcp`: both
+spellings, `mcp__plugin_devcoach_devcoach__x` and `mcp__devcoach__x`), the sentence from
+`flavour.commands.how`, the other transports' lines dropped. `plugin/commands/` is the `mcp`
+writing, a synced mirror (never hand-edited; `tests/plugin.test.ts` holds it, and holds every
+`operations:` name to the registry and every source free of a transport outside its marks).
+**The Gemini CLI extension** has no launcher either: `gemini-extension.json` starts `node
+${extensionPath}/dist/bin.js mcp` and its hooks are command hooks on the same bundle (`…
+gemini-stop-hook` / `gemini-prompt-hook`) — Gemini has command hooks only, so there a hook is a
+process. What is verified without a model call, and what is not: see *Full MCP: which clients*.
+
+`/devcoach:setup` (`plugin/commands/setup.md`) is the explicit entry: server → profile, running
+the skill's `references/onboarding.md` — when no devcoach tool is there it runs the bundle's
+doctor by path and stops. There is no second onboarding skill, on purpose. **The hooks were deliberately left as they are** (user
 decision, 2026-10-03): `ONBOARD_CUE` still carries its own short flow and does not load the skill,
 so a rule that lives only in `references/onboarding.md` never reaches the cue path. A real session
 showed the cost: on a machine with no Claude Code history (every new device) the model would not
 build a profile from an empty scan and asked the user again, forever. The rule therefore travels
 in the data the cue already asks for: `get_onboarding` (and the `devcoach://onboarding` resource)
-returns **`next_step`** (`onboardingNextStep` in `mcp/server.ts`) — what to do with this payload,
+returns **`next_step`** (`onboardingNextStep` in `api/state.ts`) — what to do with this payload,
 including "an empty scan does not block Automatic: use `default_topics` as returned". Verified in
 real sessions with the unchanged hook (`fresh-cue`, plugin and plain MCP entry). When onboarding
 needs a new rule on the cue path, put it there, not in the hook.
 
+**The lesson card as an MCP App** (chat clients that draw MCP Apps: Claude Desktop):
+`log_lesson` carries `_meta.ui.resourceUri = ui://devcoach/lesson-card.html` and the server
+serves that page (`text/html;profile=mcp-app`, `prefersBorder: false`) from
+`assets/static/lesson-card-app.html`. The page is BUILT and tracked: `npm run app:build`
+(`scripts/build-lesson-app.mjs`: esbuild bundles `scripts/lesson-app/view.mjs` + `card.mjs`,
+and inlines the dashboard's vendored marked + DOMPurify into `template.html`);
+`tests/lesson-app.test.ts` fails when the tracked file is stale. The view speaks the protocol
+itself (JSON-RPC over postMessage, spec 2026-01-26: `ui/initialize`, the tool-input /
+tool-result / host-context notifications, `size-changed`, `ui/resource-teardown`) instead of
+bundling the MCP Apps SDK, which would add 650 KB (zod, the MCP client) to an 83 KB page;
+`@modelcontextprotocol/ext-apps` is a DEV dependency, the reference: the tests hold
+`APP_MIME_TYPE` and `drawsApps` to its constants and `getUiCapability`, and the page was checked
+in a local host built on its `AppBridge`. **Who writes the card**: where the client declared the
+UI extension at initialize (`drawsApps(getClientCapabilities())`), `get_briefing` answers
+`lesson_format.shown_by = "devcoach"` with the instructions of `references/card-display.md` and
+`log_lesson` answers `card_shown: true` with a reply check that forbids the card — the model
+writes only the feedback line (SKILL.md's hard rule 1 names the exception). Everywhere else
+nothing changes. The page draws all four formats; it calls no tool (feedback buttons would be
+the next slice). Not yet verified in the real Claude Desktop.
+**Terminal and app together** (the maintainer's own use: one Claude Code session watched from
+the desktop app too): Claude Code declares only `elicitation` and `roots` at initialize
+(probed, 2.1.337), so in its sessions the model always writes the card and the page is never
+assumed; the plugin's hook then draws for each attached surface. `npm run test:mod`
+(`scripts/test-mod.mjs` stages `assets/hooks` + `tests/mod/card.test.tsx` and runs `claude
+plugin test`; CI runs it with the published Claude Code) holds the returned tree valid on
+`terminal`, `desktop`, `vscode` and `mobile`, and the format read from `log_lesson`'s JSON-text
+result. The kit judges the tree, not the paint: how the app draws it was not seen.
+
+**The skill names operations; one file per transport says how to call one.** `assets/SKILL.md`
+and `assets/references/*.md` say *what* to ask devcoach for — `get_briefing`,
+`get_lessons({search: "sqlite"})`, arguments by their schema names — and never *how*: no "MCP",
+no "the `x` tool", no `devcoach://`, no `isError`, no "server" (`tests/skill.test.ts` fails on
+each, and on a called name that is no operation of the registry). How an operation is called
+and how its answer comes back is the one thing that differs between transports, and it lives in
+ONE short file each, `assets/transports/<name>.md` (`mcp.md`: an operation is the tool of the same
+name, the answer is the tool's result, state is read through tools and not resources, with the
+older-server fallback). **The text is written into the skill, not linked from it**: `SKILL.md` has
+one slot, the line `<!-- devcoach:transport -->` under `## Operations` (after the three hard
+rules), and `composeSkill` (`src/skill.ts`) puts the transport file's text there — the model
+needs it before its first call, and a file it must read first is a call it can skip. A
+transport file may open with front matter of its own (`allowed-tools: …`): those lines join the
+skill's. `readSkill(transport)` / `readSkillFiles(transport)` are the only readers, default
+`mcp`: the MCP prompt, `devcoach install`'s copies, and — through `scripts/sync-plugin.mjs`,
+which imports `src/skill.ts` as it is (so that file imports node built-ins only) — the plugin's
+and the Gemini extension's bundled skills. `cli.md` is the other one (see *The full-CLI setup*);
+both readers take a second argument, the command's name, for a wrapper that brings its own
+(`readSkillFiles("cli", "devcoach-cli")`: `namingCommand` rewrites every `devcoach api` of the
+transport file, its `allowed-tools` rule included). **A new transport** = one file in
+`assets/transports/` and its name passed where that setup's copies are written; the skill body
+is not touched.
+
+**The skill's `description` stays within 1,024 characters** (the Agent Skills limit: over it the
+MCP SDK refuses to serve the skill and Codex CLI cuts it; it was 1,323). It decides when the
+skill fires, so it still names the six numbered cases and the "Do NOT use for" clause, in fewer
+words and in ASCII; `tests/skill.test.ts` measures it as YAML folds it (characters and bytes) and
+fails when a case loses its words.
+
+**Outside the skill, the transport is a value** (`src/api/transport.ts`). Some texts that reach
+a model say how an operation is called and are not the skill's: the hook cues and primes (the
+onboarding cue, the lesson cue's no-skill fallback, "decline with `skip_lesson`", "never
+narrate…"), `log_lesson`'s `reply_check` ("inside this tool call's ARGUMENTS") and five operation
+descriptions (`log_lesson`, `complete_onboarding`, `get_briefing`, `get_onboarding`,
+`get_profile`: "server-side", the `devcoach://` resources). They take those words from
+`wording(transport)`: `"mcp"` is today's text, byte for byte (the four golden records of the MCP
+wire and of the hooks do not move); `"cli"` says the same sentences for a model that reaches
+devcoach through its shell, by ONE contract — `devcoach api <operation> [<json> | -]`, one JSON
+object on stdout (`envelope()`), the command's name from `DEVCOACH_COMMAND` when set
+(`apiCommand`). What they have the model type is narrower than what the command takes: the
+arguments as ONE JSON object in single quotes, an apostrophe inside written `'\''`, never the
+stdin form — a model fills stdin with a heredoc, and Claude Code refuses a command whose heredoc
+holds a brace beside a quote (seen on 2.1.340), which JSON always does. `currentTransport()` is the pinned transport, else `DEVCOACH_TRANSPORT`
+(`cli`; anything else, or nothing, is `mcp`). **A process that IS a transport pins it**
+(`pinTransport`): the MCP server does in `runStdio`, a command that answers `devcoach api` must
+too (`answerApi` in `cli/api.ts` does), because the shell a model runs it from carries no
+`DEVCOACH_TRANSPORT`. A hook process is neither and reads the environment: the hook entry names
+its setup with a flag, which `bin.ts` turns into the variable (see *The full-CLI setup*). The five
+descriptions are getters, so `operation.description` is the wording of the moment it is read.
+The `cli` words are recorded like the `mcp` ones: `tests/golden/hooks-output.cli.json` (every hook
+in every state) and `cli-wording.json` (the five descriptions, the reply check). Add a phrase =
+a field of `Wording` with both values; never an `if (transport)` at the place that says it.
+Still worded for one setup, on purpose: onboarding's "three surfaces" list, which names the
+human CLI (`devcoach profile`, `devcoach ui`) — commands a plugin user has under the plugin's
+own name or not at all.
+
 The **skill copies**: `devcoach install` copies the skill folder (`readSkillFiles` in `src/skill.ts`:
-`SKILL.md` + `references/` + `formats/` — that list IS the folder) into the two folders devcoach owns,
+`SKILL.md` — written for the transport — + `references/` + `formats/` — that list IS the folder) into the two folders devcoach owns,
 `~/.claude/skills/devcoach/` (Claude Code) and `~/.agents/skills/devcoach/` (shared by Gemini CLI and
 Codex CLI), with a `.devcoach-version` stamp. `cli/skill-copy.ts` is the one place that reads and
 writes them: `inspectSkillCopy` tells the state **by content**, byte for byte against the shipped
@@ -295,8 +717,8 @@ file is anything not shipped, except the stamp) or `unmanaged` (the folder or it
 symbolic link: reported, never written into). The stamp decides nothing; doctor shows it as
 "written by x.y.z". `writeSkillCopy` leaves exactly the shipped set: it builds a hidden sibling
 (`.devcoach.tmp-<pid>`), renames the old copy aside (`.devcoach.old-<pid>`), renames the new one in
-(the old one goes back on a failure) and sweeps leftovers of dead pids on the next run — the
-launcher's rename-into-place, so files a later version drops never linger and an interrupted
+(the old one goes back on a failure) and sweeps leftovers of dead pids on the next run,
+so files a later version drops never linger and an interrupted
 install is never half old, half new. `install` writes a missing copy, says "Up to date" and writes
 nothing for a current one, lists what differs in an outdated one (counts + ≤ 5 names) and asks
 `Update it? [Y/n]` on a terminal — no terminal or `--force` updates without asking (scripted
@@ -326,7 +748,21 @@ logs only method names since 2026-07, so not even the version was visible on goo
 - `core/runtime.ts` `classifyPath` is the single table of where devcoach and Node live per OS
   (Homebrew Cellar incl. Linuxbrew, npm global, nvm / nvm-windows / fnm / volta / asdf / mise / n,
   `_npx` and `fnm_multishells` = ephemeral, plugin / Gemini / `.mcpb` dirs); paths are normalised
-  (`\` → `/`, lower-case on Windows) so Windows cases are tested from any OS.
+  (`\` → `/`, lower-case on Windows) so Windows cases are tested from any OS. A plugin holds
+  its own bundle, so the channel is told by the folder's shape, not by the name `.claude`:
+  `…/plugins/cache/<marketplace>/<plugin>/<version>/dist/` = `claude-plugin` (Claude Code's
+  plugins root follows `CLAUDE_CONFIG_DIR`), the same under `~/.codex/` = `codex-plugin`,
+  `~/.gemini/extensions/` = `gemini-extension`; a checkout's `dist-plugin/` is still `source`.
+- **Doctor and the plugin** (`cmdDoctor`'s *Claude Code wiring*): the plugin is on when
+  `settings.json` enables one OR when this code runs from a plugin's folder (a `--plugin-dir`
+  session, a configuration kept elsewhere). `doctorPluginWiring` tells how each enabled plugin
+  is wired from the folder Claude Code installed — `dist/bin.js` = its own bundle and `mcp_tool`
+  hooks (✓), `scripts/launch.mjs` = a pre-3.0 launcher (→ update the plugin), neither (✗: its
+  server cannot start). The plugin is the whole install, so what can be wrong is what an
+  earlier `devcoach install` left beside it, each named with a way out that needs no `devcoach`
+  command: settings hooks (✗ TWICE: which events, which file), a plain `mcpServers.devcoach`
+  in `~/.claude.json` (✗ a second server, every tool offered twice: `claude mcp remove
+  devcoach`), a `~/.claude/skills/devcoach` copy (→ a second skill: delete the folder).
 - `cli/mcp-command.ts`: `resolveCommand` = the lookup a spawn does (`;` + PATHEXT on Windows —
   the old `findOnPath` split on `:` and never found anything there); `chooseServerCommand` = what
   `install` writes (absolute PATH hit, not its realpath, so `brew upgrade` keeps it; Windows:
@@ -348,6 +784,32 @@ logs only method names since 2026-07, so not even the version was visible on goo
   `install`, which skips Desktop while the extension is installed.
 
 ---
+
+## Full MCP: which clients (one bundle, the wiring each client allows)
+
+"Full MCP" = a user installs ONE thing and gets the server, the skill, the pacing hooks, the
+dashboard and the diagnosis, with no `devcoach` on the PATH and no `devcoach install`. It needs a
+client that can run a hook; where there is none there is no pacing, and the docs say so.
+
+| Client | Server | Skill | Pacing hooks | What is verified |
+|---|---|---|---|---|
+| Claude Code plugin | the bundle, direct | the plugin's folder | `mcp_tool` on its own server | real sessions (2.1.340): cue → lesson, prime, skip, onboarding, server down, slow start, the new tools |
+| Codex CLI (beta) | the same folder, `codex` flavour | the plugin's folder | command hooks on the bundle | no model call: the folder installs (`codex plugin marketplace add`, `codex plugin add`), the server is listed, the skill reaches the model's prompt (`codex debug prompt-input`). NOT verified: that Codex starts the server and fires the hooks in a session |
+| Gemini CLI (beta) | the bundle, direct | the extension's folder | command hooks on the bundle (Gemini has no other kind) | no model call: installs, `gemini mcp list` says Connected, the skill is listed, the hook prints its `deny` directive. NOT verified in a session |
+| Claude Desktop chat (`.mcpb`), Cursor, other MCP clients | the bundle / a plain entry | none; `get_skill` | **none exist: no pacing** | tools only; lessons on request |
+
+Things found on the way that the next change must not undo: the MCP **Skills extension**
+(`io.modelcontextprotocol/skills`, SEP-2640) can serve the skill from the server (SDK:
+`SkillCatalog`, `serveStdio` in place of `StdioServerTransport`), but Claude Code offers it only
+in interactive sessions, asks approval for it, and under a plugin it would be a second copy of
+the skill — it is not wired. It also refuses a skill whose `description` is over 1,024
+characters. It was wired once on the integration branch and taken out (2026-12-16): `get_skill`
+serves the one client that would use it. **To run a real session against the built plugin**, alone: `claude -p …
+--plugin-dir <built plugin> --setting-sources "" --no-session-persistence`, with
+`DEVCOACH_DIR`, `ENABLE_CLAUDEAI_MCP_SERVERS=false` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in
+the environment; never `--strict-mcp-config` (it drops the plugin's own server). To see what a
+session would load without a model call, send it SDK control requests only
+(`initialize`, `mcp_status`) in stream-json mode.
 
 ## DB schema (shared `~/.devcoach/coaching.db`)
 
@@ -482,6 +944,58 @@ the dashboard's CSP header travels as a `<meta>` (GitHub Pages sends none of our
 `devcoach:course` / `devcoach:theme` messages), so a change to that protocol, to the bridge or to
 the highlighter block changes the docs site too.
 
+## The user's own app (`references/app.md`, `assets/app/index.html`)
+
+**Experimental**, with the AI embedded: a user can ask and have courses generated from inside the app.
+A user's devcoach app is a Claude artifact in THEIR account, installed from the Claude desktop
+app ("Install as app"), that calls devcoach's MCP tools as `host:devcoach`. What shapes the design
+comes from the artifact platform (runtime contract 0.2.110 when this was written, pre-1.0: re-read
+it before changing anything here, `describe_capabilities` for `desktop`, `mcp`, `sample`):
+
+- A page reaches a local MCP server only inside the Claude app and **only for the artifact's
+  owner**; `full-access` is refused outside the owner's organization. So one app published by us
+  cannot work for anyone else: each user owns theirs, and **a skill that builds it is the only
+  distribution**. Artifact types are Anthropic's own; there is none to ship.
+- A page cannot fetch another host: it never talks to the dashboard. Do not add CORS to the
+  dashboard for it (`refusal` in `web/app.ts` stays as it is).
+- The app calls **tools only**: no resource, no skill folder, no file. Hence the four tools added
+  for clients: `get_stats` and `get_settings` (twins of the resources), `get_skill` (a file of the
+  skill by path: SKILL.md, `references/*.md`, `formats/*.md`, `app/*.html`; it also returns the
+  file's `path` so a model copies the template instead of retyping it; same name and shape as the
+  3.0 base's operation) and `save_course_document` (`courses.saveDocument`: the document of a course
+  just created, written once with an exclusive create, so nothing is ever replaced from a tool; it
+  is the one tool that carries HTML, for a caller that has no file tools).
+- The Claude app asks the user to confirm a call that is not annotated read-only: every `get_*`
+  tool is (a test holds it).
+- The platform enforces the declared tool list. Three files must agree on it and
+  `tests/app.test.ts` holds them together: the tools the template names, the declaration in
+  `references/app.md` (one JSON block, which `scripts/app-harness.mjs` also reads) and the server.
+  **Never from an app**: `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`
+  (the coach's own: pacing, profile) and everything that deletes. The template asks for the
+  `menu-bar` permission only; no `full-access`.
+
+**The template is shipped, not generated**: `assets/app/index.html` (one file, vanilla JS, mirrored
+by `plugin:sync` into both skill folders, copied by `devcoach install`; Biome lints the mirrors, so
+buttons carry a `type` and the CSS has no `!important`). The skill has a model copy it and change
+only its `devcoach-app-config` JSON block, then publish and declare; a user's later changes are
+edits to their own page. Views: Today, Lessons, Knowledge, Courses, an Ask panel and a new-course
+form. Rules it embodies: everything from devcoach or Claude goes in as text, lesson markdown only
+through DOMPurify (an imported lesson is someone else's text); Claude (`sample`) is asked only on a
+click; the chat's tools read, and `propose_course` only opens the form; a course's document is
+written by Claude to §4 of `references/course.md` (the template cuts that section out of
+`get_skill`'s answer, so the `## 4.` / `## 5.` headings are its API) and stored through
+`create_course` → `save_course_document` → `add_course_step`, after which the app asks the
+hand-over question; **a course is never rendered in the app** (model-written HTML next to an app's
+permissions): it opens in the dashboard with `open_ui`. The menu bar item shows what is there and
+reminds of nothing (the pacing philosophy applies to apps too).
+
+`scripts/app-harness.mjs` runs the template outside Claude: a stand-in `window.claude` whose `mcp`
+forwards to a real `devcoach mcp` on the screenshot fixture and allows exactly the declared tools;
+`--check` drives it in a browser (18 assertions, incl. a course stored end to end), `--shots`
+takes the docs' pictures (the screenshots workflow runs it). Its Claude and its desktop are
+scripted: **nothing here has run on the real platform** (the `host:` bridge, the consent prompts,
+`sample`, an installed window) until a user installs the app; say so wherever it matters.
+
 ## Rate-limit logic (`core/coach.ts`)
 
 1. Count lessons in the last 24h → if ≥ `max_per_day`: denied.
@@ -549,7 +1063,10 @@ retry). Every silent exit returns a human-readable `reason` (consumed by doctor 
 `DEVCOACH_HOOK_DEBUG`). `explainCue` is the read-only dry run (doctor verdict); `primeCue` is the
 prompt hook's version of it — the same dry run plus, when it primes, `markSessionAsked`.
 Resolution: `log_lesson` → `resetNudge(scope)`; `skip_lesson` → `clearCuePending(scope, reason)`
-(a primed turn resolves BEFORE the Stop hook, so no block is needed).
+(a primed turn resolves BEFORE the Stop hook, so no block is needed). **The answer holds for the
+turn it is given in**: an asked session restarts from −1, so that turn's own stop brings it to 0
+instead of counting (with `nudge_every=1` it used to ask again for what had just been declined); the
+stop of a turn the cue forced is never counted, and `endForcedTurn` brings the −1 to 0 there.
 **Who restarts** (the bug behind "devcoach went quiet", 2026-12): the MCP tools are never told
 which session calls them, so every cue, lesson and skip used to `DELETE FROM nudge_state` — with
 `nudge_scope=session` one long non-technical chat (primed every 10 turns, skipped every time)
@@ -560,8 +1077,24 @@ restarts the asked rows only (`restartAnsweredCounters`); the retry window is pe
 shared retry flag. A lesson nobody was asked for (user-requested, skill-initiated) restarts no
 counter under `session` — the rate limit is what keeps it from repeating. Two sessions primed in
 the same minutes both restart on the first answer: the error is always towards fewer cues.
-Note: current Claude Code shows a generic "Stop hook error occurred" notice on ANY blocking Stop
-hook (verified empirically) — hence priming-first design; blocks are the rare fallback.
+**How a cue is delivered** is a per-client choice, made in ONE place (`CUE_DELIVERY` and
+`deliverCue` in `api/hooks.ts`), for the lesson cue and the onboarding cue alike:
+- **Claude Code**: `{ hookSpecificOutput: { hookEventName: "Stop", additionalContext: <cue> },
+  systemMessage? }` — context added to the Stop event. The turn continues exactly as with a block
+  and the next stop arrives with `stop_hook_active: true`. Accepted since Claude Code 2.1.163; an
+  older one ignores it (no cue from the Stop hook there; the prime still works).
+- **Codex CLI**: `{ decision: "block", reason: <cue>, systemMessage? }`.
+- **Gemini CLI**: `{ decision: "deny", reason: <cue>, systemMessage? }` (AfterAgent).
+Claude Code was `block` too until 2.12.x, and drew every block as a hook failure — a generic
+"Stop hook error occurred", later "stop hook problem · ctrl+o to see" (`notification`, key
+`stop-hook-error`), on ANY blocking Stop hook. Real sessions on 2.1.340 with the command hook
+(2026-12-09): the context form raises no such notice, the `systemMessage` toast is still shown
+("Stop says: 🎓 devcoach: checking whether a lesson is due…"), and a cue from the Stop hook alone
+ends in a lesson or in `skip_lesson` as before. **Priming stays the first channel** all the same:
+a primed lesson closes the turn it belongs to, while a Stop cue costs one more model call, and a
+declined one leaves an empty reply that Claude Code asks the model to fill (the answer is then
+said twice). Not checked in an interactive session: Claude Code's documentation says a Stop
+hook's added context is shown in the transcript as "Stop hook says: …".
 
 ---
 
@@ -569,11 +1102,13 @@ hook (verified empirically) — hence priming-first design; blocks are the rare 
 
 - **Branching model**: `develop` is the integration branch — every PR (features, Dependabot, the
   screenshots workflow) targets it; `main` only ever receives release commits, fast-forwarded by the
-  `bump` job, so it is always the last release. `main` stays the **default branch** on purpose:
-  the self-marketplace (`/plugin marketplace add UltimaPhoenix/dev-coach`, `source: "./plugin"` — the
-  maintainer / local-testing path; user docs point only at `UltimaPhoenix/claude-plugins-marketplace`,
-  which CI pins to each release tag) clones the default branch and `claude plugin marketplace add` has
-  no ref option, so whatever is on `main` is what that path installs. Feature branches from `develop`; hotfixes from `main` (release on
+  `bump` job, so it is always the last release. `main` stays the **default branch**.
+  (Until 3.0 one reason was the self-marketplace, which installed `./plugin` from whatever the
+  default branch held. It no longer installs from GitHub at all: the plugin holds a built bundle
+  that no git ref contains, so `.claude-plugin/marketplace.json` points at
+  `./dist-plugin/devcoach` and serves a LOCAL checkout after `npm run plugin:build` —
+  `/plugin marketplace add <this folder>`, the maintainer / local-testing path. User docs point
+  only at `UltimaPhoenix/claude-plugins-marketplace`.) Feature branches from `develop`; hotfixes from `main` (release on
   `main`, then merge `main` into `develop` — the next release preflight refuses to run until
   `main` is an ancestor of `develop`). Release pushes carry `[skip ci]`, so `main` never gets a
   CI run: SonarCloud's main branch and the README CI badge point at `develop`.
@@ -581,7 +1116,8 @@ hook (verified empirically) — hence priming-first design; blocks are the rare 
 - **Biome** must pass: `npm run lint` (and `npm run format` to fix). **Typecheck**: `npm run typecheck`.
 - **Coverage thresholds** (`vitest.config.ts`): 92% lines · 95% functions · 91% statements · 76%
   branches — `npm run test:cov`. Do not merge below threshold.
-- One-way dependency: `core/` never imports from `mcp/`, `cli/`, or `web/`.
+- One-way dependencies: `core/` never imports from `api/`, `mcp/`, `cli/`, or `web/`; `api/` never
+  imports from `mcp/` or `cli/` (a test scans both).
 - `db.ts` = pure query helpers; every DB access wrapped in try/catch with graceful fallback —
   **never crash the server**.
 - DB/notebook paths always derived from `os.homedir()/.devcoach`, never hardcoded. Sole exceptions:
@@ -589,9 +1125,14 @@ hook (verified empirically) — hence priming-first design; blocks are the rare 
   `DEVCOACH_CLAUDE_DIR`/`CLAUDE_CONFIG_DIR` (`core/claude-history.ts`) to relocate the
   Claude Code history the onboarding scan reads.
 - `assets/` is the tracked source of truth (SKILL.md + web static) — `package.json` `files` ships it.
-  `plugin/skills/`, `gemini-extension/skills/` and both `LICENSE` copies are byte-checked mirrors: never
+  `plugin/commands/` (assets/commands written for the `mcp` flavour),
+  `plugin/skills/`, `gemini-extension/skills/` (the skill as `readSkillFiles("mcp")` writes it:
+  `SKILL.md` with the transport text in its slot) and both `LICENSE` copies are byte-checked mirrors: never
   edit them, run `npm run plugin:sync` (it also pins every manifest version to `package.json`).
   Marketplace entries (public tap + self-marketplace) mirror `plugin.json`'s metadata — change it there.
+  `plugin/` and `gemini-extension/` hold tracked files only: the bundle is built
+  (`npm run plugin:build`, `npm run gemini:zip`), never committed. Test or validate the BUILT
+  folder: `claude --plugin-dir dist-plugin/devcoach`, `claude plugin validate dist-plugin/devcoach --strict`.
 - Prefer a Node built-in over a dependency; pin deps at latest stable.
 - **Time: stored UTC, shown and cut local, through `core/time.ts`.** Stored times are UTC
   instants and stay so (`2026-12-06T14:45:32Z`; courses keep `toISOString()`). The CLI, the MCP
@@ -604,7 +1145,7 @@ hook (verified empirically) — hence priming-first design; blocks are the rare 
   30, `year` 365), so it cuts where the dates the user reads change; the stats'
   `lessons_today` / `lessons_this_week` are those same cuts. Filter bounds become stored-shape
   UTC (`rangeStart`, `rangeEnd` exclusive) before SQL. **What the model reads is local too**:
-  `lessonForModel` / `courseForModel` in `mcp/server.ts` turn every time a tool or a resource
+  `lessonForModel` / `courseForModel` in `api/for-model.ts` turn every time a tool or a resource
   returns into `localIso` (`2026-12-06T00:30:00+01:00`, the same instant), so it never converts.
   A stored value with no zone is UTC (`parseToUtc`). The one duration is the pacing: the rate
   limit counts the last 24 hours and the minutes since the last lesson (a calendar day would
@@ -644,13 +1185,48 @@ npm run dev -- ui                  # web dashboard from source
 npm run lint && npm run typecheck && npm run test:cov
 npm run build                      # tsup → dist/bin.js + code-split chunks (lean hook path)
 npm run test:e2e                   # local-only: real `claude -p` sessions (sandboxed DEVCOACH_DIR)
+npm run battery -- build           # local-only: build every format into ~/devcoach-lab …
+npm run battery -- all             # … and check it all, no tokens (see below)
 npx @modelcontextprotocol/inspector node dist/bin.js mcp   # exercise tools/resources/prompt
 node dist/bin.js --help            # CLI
 node dist/bin.js doctor            # diagnose wiring + pacing (read-only)
+DEVCOACH_DIR=$(mktemp -d) node dist/bin.js api get_briefing   # one operation as a command (api --help)
 
 # Sandbox mutating commands so they don't touch your real ~/.devcoach:
 HOME=$(mktemp -d) node dist/bin.js stats     # or DEVCOACH_DIR=$(mktemp -d) …
 ```
+
+**A real session must see ONE devcoach skill.** A personal `~/.claude/skills/devcoach` is a
+second skill beside the one a `--plugin-dir` session brings (`devcoach` and `devcoach:devcoach`),
+and a cue that says "invoke the `devcoach` skill" loads either: a session meant to test this
+checkout's skill then tests the installed copy (seen 2026-12-09, with a pre-2.12 copy that lacked
+the rules under test). Run `claude -p` with `--setting-sources project,local` to leave the user
+scope out, and check the session's `init` event (`skills`) and the Skill result's "Base directory".
+
+### Trying a build on this computer: the battery, then the lab
+
+`scripts/battery/` (its `README.md` is the full guide, also for an agent asked to "run the
+battery"). By hand only, never in the CI. State lives outside the repository, in `~/devcoach-lab`
+(`DEVCOACH_LAB`), one folder for all the worktrees; the code under test is the checkout the command
+runs from (`DEVCOACH_REPO` names another).
+
+1. `npm run battery -- build`: every format from the code (npm package, plugins + a local
+   marketplace, Gemini extension, `.mcpb`, standalone zip). `--bump` raises a `…-test.N` version.
+2. `npm run battery -- all`: lint/types/tests, the package from scratch, edge cases, hooks for each
+   install method, the lab in a fake home, the app page in a browser, Claude Desktop's wiring, the
+   extension. No tokens, and nothing installed here is touched.
+3. When the skill, a hook or the pacing changed: `npm run battery -- sessions base maps permissions`
+   (real sessions, SPENDS TOKENS, Haiku unless `--model` says otherwise; `--repeat 3` before calling
+   a lone ✗ a defect). Courses, formats or language: `sessions courses config`.
+4. To use it for real: `npm run lab` (macOS) installs the build one way at a time and puts everything
+   back. It changes the real configuration, so an agent never picks a menu action without the
+   user's yes for that time; `--status` and `--dry-run` are free.
+5. What only a person can see (Claude Desktop, Gemini, Codex, Windows) is recorded with
+   `npm run battery -- record <area> …`; `~/devcoach-lab/COVERAGE.md` then says what is checked,
+   broken, or never tried.
+
+A defect the battery missed becomes a check in `scripts/battery/`. These scripts carry no personal
+path, name or date: state a reason, not who found it or when.
 
 ## MCP config (Claude Code / Desktop)
 
@@ -698,10 +1274,12 @@ the tag (a non-fast-forward `main` rejects all three); dispatched on `main` it i
 job computes `<next minor>-next.<run>.g<sha>` in the runner (never committed, never a `v*` tag —
 the release preflight derives versions from `v*` tags only), publishes it to npm under the dist-tag
 `next` (`npx -y devcoach@next`), and recreates the rolling GitHub prerelease `next` with the
-`.mcpb` + plugin/Gemini zips — `build-plugin-zip.mjs` packs TWO plugin zips: the offline-marketplace
-layout `devcoach-plugin-<v>.zip` (root `marketplace.json` + `plugin/`) and the plugin-root layout
+`.mcpb` + plugin/Gemini zips — `build-plugin-zip.mjs` builds the plugin (the self-contained
+bundle + its wiring) once per published flavour, `mcp` (`devcoach`) and `cli` (`devcoach-cli`, the
+same file names with that prefix), and packs TWO zips of each: the offline-marketplace layout
+`devcoach-plugin-<v>.zip` (root `marketplace.json` + `plugin/`) and the plugin-root layout
 `devcoach-plugin-archive-<v>.zip` (what an `archive` marketplace source needs; the first one installs
-inert) — and the `marketplace-beta` job pins the **archive** zip (archive source + sha256, via
+inert) — and the `marketplace-beta` job pins the **archive** zip of both (archive source + sha256, via
 `scripts/update-beta-marketplace.mjs`) in `UltimaPhoenix/claude-plugins-marketplace-beta`
 — a **separate** marketplace so the plugin keeps its name (`devcoach@ultimaphoenix-beta`, same
 tools/commands/skill as the release; `doctor` warns when both channels are enabled). **CI
@@ -727,7 +1305,10 @@ banner). Then `publish` (`npm publish`, OIDC
 trusted publishing, tokenless), `release` (GitHub Release with the self-signed `.mcpb`, the Claude
 Code plugin zip, the Gemini extension zip, a CycloneDX SBOM and `SHASUMS256.txt`), `homebrew`
 (regenerates `Formula/devcoach.rb` in `UltimaPhoenix/homebrew-tap`), `marketplace` (pins the entry
-in `UltimaPhoenix/claude-plugins-marketplace`) and `mcp-registry`. A plain `v*` tag push runs the
+in `UltimaPhoenix/claude-plugins-marketplace` — **an `archive` source too, since 3.0**: it waits
+for `release`, downloads that release's `devcoach-plugin-archive-<v>.zip` and pins its URL and
+sha256 with `scripts/update-marketplace.mjs`, for `devcoach` and `devcoach-cli` alike; a
+`git-subdir` source at the tag would install a plugin with no bundle) and `mcp-registry`. A plain `v*` tag push runs the
 same publish/release jobs, plus `scoop` (the bucket) after `release`; the standalone zip joins the
 release assets and the canary prerelease (with its own `SHASUMS256.txt`). CI checks run on Node 24 and the `.node-version` (26). The `.mcpb` is
 built via `npm run mcpb` (`scripts/build-mcpb.mjs` + `mcpb/manifest.json` + `icon.png`);
@@ -766,10 +1347,9 @@ release run is dispatched:
    `docs:cli-output` also takes the install pages' captures, one throwaway home per install
    method (`SCENES` in `scripts/docs-cli-output.mjs`: npm global, npx, Homebrew laid out as the
    formula does, Gemini CLI, Codex CLI, the Claude Code plugin installed by `claude` itself, the
-   Gemini extension). The plugin's and the extension's launchers install the devcoach they pin
-   from npm, so those two show the last released build: exact right after a release, one behind
-   while the next is prepared. Still pasted in their pages, with the version they were captured
-   with: the launchers' failure messages (they need Node 22, no npm or no network), Codex's
+   Gemini extension). The plugin and the extension are built from this checkout (their own
+   bundle), so those two show this build. Still pasted in their pages, with the version they
+   were captured with: Codex's
    trust screen, and the Claude Desktop page's `doctor` against a real Desktop log (it looks
    for devcoach on that log's PATH, in the capturing machine's real folders).
 

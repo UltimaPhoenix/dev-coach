@@ -26,11 +26,13 @@ import {
   type KnowledgeEntry,
   type KnowledgeGroup,
   type Lesson,
+  NUMBER_SETTINGS,
   type NudgeScope,
   parseLanguage,
   parseLesson,
   parseLessonFormat,
   type Settings,
+  storedNumber,
   type UiHome,
   type UiTheme,
 } from "./models";
@@ -93,11 +95,11 @@ export function normalizeShareName(raw: string): string {
 }
 
 export const DEFAULT_SETTINGS: Record<string, string> = {
-  max_per_day: "2",
-  min_gap_minutes: "240",
+  max_per_day: String(NUMBER_SETTINGS.max_per_day.default),
+  min_gap_minutes: String(NUMBER_SETTINGS.min_gap_minutes.default),
   ui_theme: "system",
   ui_home: "auto",
-  nudge_every: "10",
+  nudge_every: String(NUMBER_SETTINGS.nudge_every.default),
   nudge_scope: "session",
   nudge_in_course: "continue",
   lesson_format: "quote-color",
@@ -846,34 +848,31 @@ export function unassignTopicFromGroup(db: DatabaseSync, topic: string): void {
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 
+/** The gap in minutes; a database from before `min_gap_minutes` holds it in hours. */
+function storedGap(minutes: string | undefined, hours: string | undefined): number {
+  const fallback = NUMBER_SETTINGS.min_gap_minutes.default;
+  if (minutes === undefined && hours !== undefined) return storedNumber(hours, fallback / 60) * 60;
+  return storedNumber(minutes, fallback);
+}
+
 export function getSettings(db: DatabaseSync): Settings {
   const data: Record<string, string> = {};
   for (const r of allRows(db, "SELECT key, value FROM settings")) {
     data[r.key as string] = r.value as string;
   }
-  const mgm = data.min_gap_minutes;
-  const mhb = data.min_hours_between;
-  let gap: number;
-  if (mgm !== undefined) gap = Number.parseInt(mgm, 10);
-  else if (mhb !== undefined)
-    gap = Number.parseInt(mhb, 10) * 60; // migrate hours → minutes
-  else gap = 240;
-  const maxRaw = data.max_per_day;
   const rawTheme = data.ui_theme ?? "system";
   const theme: UiTheme =
     rawTheme === "dark" || rawTheme === "light" || rawTheme === "system" ? rawTheme : "system";
   const rawHome = data.ui_home ?? "auto";
   const home: UiHome =
     rawHome === "lessons" || rawHome === "knowledge" || rawHome === "auto" ? rawHome : "auto";
-  const nudgeEveryRaw = data.nudge_every;
-  const nudgeEvery = nudgeEveryRaw !== undefined ? Number.parseInt(nudgeEveryRaw, 10) : 10;
   const nudgeScope: NudgeScope = data.nudge_scope === "global" ? "global" : "session";
   return {
-    max_per_day: maxRaw !== undefined ? Number.parseInt(maxRaw, 10) : 2,
-    min_gap_minutes: gap,
+    max_per_day: storedNumber(data.max_per_day, NUMBER_SETTINGS.max_per_day.default),
+    min_gap_minutes: storedGap(data.min_gap_minutes, data.min_hours_between),
     ui_theme: theme,
     ui_home: home,
-    nudge_every: Number.isFinite(nudgeEvery) && nudgeEvery >= 0 ? nudgeEvery : 10,
+    nudge_every: storedNumber(data.nudge_every, NUMBER_SETTINGS.nudge_every.default),
     nudge_scope: nudgeScope,
     nudge_in_course: data.nudge_in_course === "pause" ? "pause" : "continue",
     lesson_format: parseLessonFormat(data.lesson_format),
@@ -934,7 +933,7 @@ export function listNudgeSessions(db: DatabaseSync): NudgeSessionRow[] {
     "SELECT session_id, interactions, updated_at FROM nudge_state ORDER BY updated_at DESC",
   ).map((r) => ({
     session_id: String(r.session_id),
-    interactions: Number(r.interactions),
+    interactions: Math.max(0, Number(r.interactions)),
     updated_at: String(r.updated_at),
   }));
 }
@@ -972,11 +971,25 @@ export function isSessionAsked(db: DatabaseSync, sessionId: string): boolean {
  * Restart the counters an answered cue has used up. `global` counts every session together,
  * so all of them restart; `session` restarts only the sessions that were asked — every other
  * session keeps the stops it has counted on its own.
+ *
+ * The answer holds for the turn it is given in, so an asked session restarts from −1: the stop
+ * that ends that turn brings it to zero instead of counting as a new interaction, which with
+ * `nudge_every` 1 was enough to ask again for what had just been declined.
  */
 function restartAnsweredCounters(db: DatabaseSync, scope: NudgeScope): void {
+  if (scope === "global") runSql(db, "DELETE FROM nudge_state WHERE asked = 0");
+  runSql(db, "UPDATE nudge_state SET interactions = -1, asked = 0 WHERE asked = 1");
+}
+
+/**
+ * The stop of a turn a cue forced: it is never counted, so when the cue was answered in that turn
+ * the counter is brought to zero here, and the next turn counts as the first.
+ */
+export function closeAnsweredTurn(db: DatabaseSync, sessionId: string): void {
   runSql(
     db,
-    scope === "global" ? "DELETE FROM nudge_state" : "DELETE FROM nudge_state WHERE asked = 1",
+    "UPDATE nudge_state SET interactions = 0 WHERE session_id = ? AND interactions < 0",
+    sessionId,
   );
 }
 

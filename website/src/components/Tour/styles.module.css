@@ -193,12 +193,11 @@
 .termDot {
   color: var(--dc-term-ok);
 }
-/* The card is one quote. Claude Code draws it as a rail down its left with the text in italics. */
+/* The card as the plugin paints it: one quote, the rail in devcoach's teal, the text upright. */
 .termCard {
   margin: 0.9rem 0;
   padding-left: 0.9rem;
-  border-left: 2px solid var(--dc-term-rule);
-  font-style: italic;
+  border-left: 2px solid var(--dc-term-accent);
 }
 .termCard p:last-child {
   margin-bottom: 0;

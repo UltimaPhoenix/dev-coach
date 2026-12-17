@@ -6,6 +6,166 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **In Claude Desktop the lesson comes as devcoach's own card.** The chat shows the card under
+  the lesson's tool call, in your lesson format: a teal rail (`quote-color`), a closed teal
+  frame (`boxed`), a plain rail (`quote`) or the dash bands (`bands`), following the app's light
+  or dark theme. It is an MCP App: `log_lesson` names a page (`ui://devcoach/lesson-card.html`)
+  that the client frames; the page is one self-contained file and loads nothing from the
+  network. Where the card is displayed the agent no longer writes it, so the lesson is not
+  shown twice. Clients that do not draw MCP Apps are unchanged.
+- **Your own devcoach app.** Experimental. Say *make me a devcoach app* (`/devcoach:app` with the
+  plugin) and the coach publishes a page to your Claude account that you install from the Claude
+  desktop app: your lessons, your knowledge and your courses in a window of their own. You read a
+  lesson, star it, answer it and change the coach's settings there, and Claude is inside: a panel to
+  ask about what you learned, and a form that has a new course planned, written and stored. The app
+  is built from a page devcoach ships, tested against its own tools, and it is yours: ask your agent
+  to change it. Before building, the coach says what is uploaded (the page's code, never your
+  lessons) and waits for a yes. The app reads devcoach through the Claude desktop app, keeps nothing
+  itself, asks for no access to your files, and cannot deliver a lesson or delete anything. Courses
+  still open in the dashboard. Its icon is the new logo, drawn for the Mac and for Windows, and it
+  follows the system's light or dark theme.
+- **Seven new tools for your agent.** Ask in words for what only the command line could do: *back up
+  devcoach to ~/devcoach-backup.zip*. `export_backup` never overwrites a file. `restore_backup`
+  replaces your settings, your topics' confidence and your notebook with the backup's, adds its
+  lessons and courses, and deletes nothing. `get_diagnostics` is the doctor's report, and
+  `get_stats` and `get_settings` are two reads that were resources only. `get_skill` returns a
+  file of the devcoach skill (the instructions, a reference, the app's page) to a client with no
+  skill folder. `save_course_document` stores the document of a course just created, once, for a
+  caller with no file tools. `get_lessons` also finds one lesson by its id. The MCP reference
+  lists which tools an app may call and which it never does.
+- **A course being written says so.** A course exists before its page does, and writing the page
+  takes a few minutes. The dashboard now shows *being written* and looks again by itself until it
+  is there, or *not finished* when it was left half way; `get_courses` answers the same to your
+  agent (`document`: ready, writing or missing). In the app a line follows the course on every
+  tab: the step being written, the time, and *Stop*.
+- **The Claude Code plugin is the whole install.** One `/plugin install` brings the server, the
+  skill, the hooks that pace lessons, the dashboard and the diagnosis. There is no `devcoach`
+  command to put on your PATH and no `devcoach install` to run: the plugin holds devcoach itself
+  and starts it directly.
+- **`/devcoach:doctor`.** It shows why a lesson does or does not arrive: the server, Node, how
+  the plugin is wired, the database, the pacing. It works when the server is what failed.
+- **devcoach says when its server did not start.** With the plugin, Claude Code shows one line as
+  the session starts: *"🎓 devcoach is not running."*, the reason, and `/devcoach:doctor`.
+- **`devcoach doctor` knows the plugin.** It says how each enabled plugin is wired and names
+  what an earlier `devcoach install` left beside it: hooks in `settings.json`, a second server
+  in `~/.claude.json`, a second copy of the skill. Each comes with how to remove it.
+- **A setup with no MCP server: your agent runs devcoach in its shell.**
+  `devcoach install --transport cli` connects Claude Code, Gemini CLI (`--gemini`) or Codex CLI
+  (`--codex`) with hooks and the devcoach skill only. The hooks pace the lessons as before, and
+  the agent runs each coaching operation as a command, `devcoach api <operation>`, which prints
+  one JSON object. Nothing has to start or stay connected, and Codex CLI needs no
+  `[mcp_servers.devcoach]` block. In Claude Code the same setup is also a plugin of its own,
+  `devcoach-cli`, in the same marketplace: it brings its own command, and you enable one devcoach
+  plugin at a time. `install` needs the `devcoach` command on your `PATH`; Claude Desktop's
+  chat and agents that only speak MCP keep the setup with the server. An agent has one setup at a
+  time: `install` removes what the other one left, keeps the setup an agent already has when you
+  run it again, and `--transport mcp` goes back. In Claude Code, `install` offers the one
+  permission rule that lets the agent run `devcoach api` without asking,
+  `Bash(devcoach api *)`; it adds it only when you type `y` (Enter leaves it out) or pass
+  `--allow-api`, and `uninstall` removes it. The plugin with no server offers the same rule in
+  `/devcoach-cli:setup` (`devcoach-cli allow-api`, `--remove` to take it back). `devcoach doctor`
+  says which setup each agent has, checks that the agent's shell finds a `devcoach` with the `api`
+  command, and names the case where both setups are wired at once.
+- **`devcoach api`: every coaching operation as a command.** `devcoach api` lists the operations,
+  `devcoach api --json` prints the schema of what each one takes, and
+  `devcoach api <operation> '<json>'` runs one (`-` reads the JSON from stdin). The answer is one
+  JSON object on stdout, `{"ok":true,"result":…}` or `{"ok":false,"error":"…"}`, and the exit
+  status says the same to a script: 0 done, 1 failed, 2 a wrong call, 3 a database that a newer
+  devcoach upgraded.
+
+### Changed
+- **devcoach has its own logo: a graduation cap on a terminal.** The dashboard, the
+  app, the Claude Desktop extension, the lesson card there and the docs site used the 🎓 emoji,
+  which every system draws its own way. The terminal and the cards written as text keep it.
+- **The plugin no longer downloads devcoach when it first starts.** It used to install devcoach
+  from npm into its data folder on first use, which needed npm and the network, could take a
+  minute, and was behind most "failed to connect" reports. The plugin now ships devcoach in one
+  file and starts in about a tenth of a second. It still needs Node 24 or newer on the PATH
+  Claude Code was started with.
+- **The plugin's hooks no longer start a process on every turn.** They are two calls on
+  devcoach's own server, which is already running. If the server is down, Claude Code shows a
+  hook error on each turn until it is fixed; if it is slow to answer, your prompt waits for it for
+  5 seconds at most, and the end of a turn for 10.
+- **The Gemini CLI extension holds devcoach too.** It starts devcoach directly and its hooks run
+  the same file, with nothing installed at run time.
+- **Both plugin marketplaces install the release's zip, checked against its SHA-256.** The
+  stable one used to install the `plugin/` folder at the release's git tag. The commands you
+  type are the same.
+- **A lesson cue in Claude Code no longer comes with "Stop hook error occurred".** When devcoach
+  asks for a lesson as a turn ends, it used to block the stop, and Claude Code labels every
+  blocked stop as a hook failure (*"Stop hook error occurred"*, in later versions *"stop hook
+  problem"*). The cue now reaches your agent as context for the turn: the turn goes on in the
+  same way, with only the line *"🎓 devcoach: checking whether a lesson is due…"* beside it. This
+  needs Claude Code 2.1.163 or newer: an older Claude Code ignores the new form, so there the
+  cue at the end of a turn is lost and a lesson arrives only when devcoach can ask for it as the
+  turn starts. Codex CLI and Gemini CLI are unchanged.
+
+### Removed
+- **The plugin's and the extension's launcher**, and everything it brought: the download on
+  first use, the `runtime` folder in the plugin's data folder and in `~/.devcoach/gemini-ext/`,
+  the notice shown once a day when the download failed, the `Runtime:` line of `devcoach
+  doctor`, and the `DEVCOACH_RUNTIME_DIR` and `DEVCOACH_RUNTIME_SPEC` variables. You can delete
+  those two folders after updating.
+- **Installing the plugin straight from this repository.** `/plugin marketplace add
+  UltimaPhoenix/dev-coach` no longer gives a plugin that runs: the repository does not hold the
+  built file. Use `UltimaPhoenix/claude-plugins-marketplace`, as the install page says, or the
+  offline zip of a release.
+
+### Fixed
+- **A declined lesson is not asked for twice in the same reply.** When devcoach asked for a lesson
+  at the start of a reply and your agent decided there was nothing to teach, the end of that reply
+  still counted as a new one. With `nudge_every` at 1 that was enough to ask again at once. The
+  answer now holds for the whole reply, and with a longer pace the next cue comes after the full
+  `nudge_every` replies instead of one less.
+- **`devcoach set` refuses a number out of its range.** `set max_per_day abc` was stored and took
+  the daily limit away; `0`, `21` or a negative gap were stored too. `max_per_day`,
+  `min_gap_minutes` and `nudge_every` now take a whole number within the range the docs give,
+  from the command line, your agent and the dashboard alike, and `2.5` is no longer read as 2. The
+  dashboard says which number it did not change. A value that is not a number already in your
+  database reads as the default.
+- **`devcoach install` beside a plugin adds no second server.** It skipped the hooks and the skill
+  and still registered the server, which the doctor then reported as registered twice. It now
+  leaves the server to the Claude Code plugin, or to the Gemini extension, and offers to remove
+  the one an earlier install left.
+- **devcoach names the command that works where you are.** The dashboard sent plugin users to the
+  setup instead of `/devcoach:doctor`, and people on Scoop or the Windows installer to `npx`. The
+  doctor no longer marks Claude Code in red when devcoach is set up in another agent only. An
+  install from the MCP Registry starts the server instead of printing the help.
+- **The dashboard opens from the Claude Desktop extension.** *Open the devcoach dashboard* said it was
+  starting and nothing came: the extension runs on the Node.js inside Claude Desktop, which does not
+  start other programs the way devcoach asked. devcoach now serves the dashboard itself there, for as
+  long as Claude Desktop keeps it running.
+- **`devcoach setup`, run again, keeps your pace and your card when you press Enter.** It offered
+  2 lessons a day, 240 minutes and the teal card each time, so Enter put your own values back to
+  those.
+- **The dashboard keeps a gap that is not on its list.** With `min_gap_minutes` set to 45 from the
+  command line, the Settings page showed *No cooldown*, and saving any other setting stored that.
+- **Stopping the dashboard leaves other programs alone.** `devcoach ui --stop` and `stop_ui` sent a
+  shutdown request to whatever listened on the port and could say *stopped* when nothing was. They
+  now ask only a devcoach dashboard, and say *stopped* once the port is free.
+- **The devcoach skill's description fits the 1,024 characters a skill is allowed.** It was 1,323
+  long. An agent that holds a skill to the limit lost its end: cut at 1,024, the description
+  stopped in the middle of the last case (being taught something step by step, courses) and
+  never reached the rule that keeps the skill out of ordinary work on code that merely contains
+  words like profile, lessons or notebook. It now says the same six cases and that rule in 1,009.
+
+### Documentation
+- **Install starts from the agent you use.** The Install page asks where you work with your agent and
+  gives one way for each, then how to get the `devcoach` command on your system. npx is no longer
+  listed as a way to install: it runs one command once, and it stays the entry for Cursor and the
+  other MCP agents. What to use in place of claude.ai in the browser is now on that page too, and
+  the old page's address leads there.
+- **Two new pages.** *devcoach with no MCP server*, for an agent that runs commands where a server is
+  not allowed or not wanted, and *Upgrade an older install*, case by case.
+- **The MCP reference's lists keep their address.** The links to the tools and to the resources no
+  longer change when one is added, and the old ones still work.
+- **`llms-full.txt` holds every page whole.** The questions of the FAQ and the Claude Desktop page were
+  missing from the file AI tools read. A test now fails when a page comes out empty.
+- **The theme no longer flickers with several tabs open.** With three or more tabs of the docs site,
+  changing the theme could leave the pages switching between light and dark without end. A tab now
+  follows the theme picked in another one, and does not store it again.
+
 ## [2.13.0] — 2026-12-12
 
 ### Changed

@@ -244,6 +244,7 @@ describe("db knowledge + groups + settings", () => {
     db.clearCuePending(c, "session", "nothing technical");
     expect(db.getCueState(c).pending).toBe(false);
     expect(db.getCueState(c).last_skip_reason).toBe("nothing technical");
+    db.closeAnsweredTurn(c, "s1"); // the stop of the turn the cue forced
     expect(db.peekNudge(c, "s1", "session")).toBe(0);
     db.markCuePending(c, "s1", "session");
     db.resetNudge(c, "session"); // log_lesson path
@@ -277,6 +278,7 @@ describe("db knowledge + groups + settings", () => {
 
     // skip_lesson answers the cue: chat restarts at the full threshold, work is untouched
     db.clearCuePending(c, "session", "not technical");
+    db.closeAnsweredTurn(c, "chat"); // the stop of the turn the cue forced
     expect(db.peekNudge(c, "work", "session")).toBe(4);
     expect(stops("chat", 1).reason).toBe("paced (1/5)");
     // …and work still cues on its own fifth stop
@@ -284,6 +286,7 @@ describe("db knowledge + groups + settings", () => {
 
     // a lesson answers it the same way
     db.resetNudge(c, "session");
+    db.closeAnsweredTurn(c, "work");
     expect(db.peekNudge(c, "work", "session")).toBe(0);
     expect(db.peekNudge(c, "chat", "session")).toBe(1);
   });
@@ -328,6 +331,7 @@ describe("db knowledge + groups + settings", () => {
     expect(coach.primeCue(c, "work")).toBe(true);
     expect(stops("work", 1).cue).toBe(true);
     db.clearCuePending(c, "session", "answered");
+    db.closeAnsweredTurn(c, "work");
 
     // opted in: cues wait for the course, and the waiting stops are not counted
     db.setSetting(c, "nudge_in_course", "pause");
@@ -381,12 +385,12 @@ describe("db knowledge + groups + settings", () => {
 
     // answered inside the primed turn: the stop that follows is silent, chat kept its stop
     db.clearCuePending(c, "session", "not technical");
-    expect(stops("work", 1).reason).toBe("paced (1/3)");
+    expect(stops("work", 1).reason).toBe("paced (0/3)");
     expect(db.peekNudge(c, "chat", "session")).toBe(1);
 
     // an ignored prime is enforced by the stop hook, as before — at the full threshold, which
     // the note says: being asked by a prime is not a retry
-    stops("work", 1);
+    stops("work", 2);
     expect(coach.primeCue(c, "work")).toBe(true);
     expect(coach.explainCue(c, "work").reasons.join()).toContain("reaches the threshold (3/3)");
     expect(stops("work", 1)).toMatchObject({ cue: true, reason: "cue (3/3)" });
@@ -396,6 +400,38 @@ describe("db knowledge + groups + settings", () => {
     expect(coach.primeCue(c, null)).toBe(true);
     expect(db.isSessionAsked(c, "__nosession__")).toBe(true);
   });
+
+  for (const scope of ["session", "global"] as const) {
+    it(`an answer holds for the turn it is given in, at every pace (${scope})`, () => {
+      c = pacedProfile(1, scope);
+      const answers = [
+        () => db.clearCuePending(c, scope, "not technical"),
+        () => db.resetNudge(c, scope), // a lesson, with no gap between lessons
+      ];
+      for (const answer of answers) {
+        // primed and answered: the stop of that turn does not ask again, the next turn does
+        expect(coach.primeCue(c, "work")).toBe(true);
+        answer();
+        expect(stops("work", 1)).toMatchObject({ cue: false, reason: "paced (0/1)" });
+        // ignored: the stop asks, the answer comes in the turn it forces, and the next turn counts
+        expect(coach.primeCue(c, "work")).toBe(true);
+        expect(stops("work", 1).cue).toBe(true);
+        answer();
+        db.closeAnsweredTurn(c, "work");
+        expect(db.peekNudge(c, "work", scope)).toBe(0);
+      }
+
+      // a longer pace: a full count of turns between two questions, not one less
+      db.setSetting(c, "nudge_every", "3");
+      stops("work", 2);
+      expect(coach.primeCue(c, "work")).toBe(true);
+      db.clearCuePending(c, scope, "not technical");
+      expect(stops("work", 1).reason).toBe("paced (0/3)");
+      expect(db.listNudgeSessions(c)[0]?.interactions).toBe(0);
+      expect(stops("work", 2).reason).toBe("paced (2/3)");
+      expect(coach.explainCue(c, "work").wouldCue).toBe(true);
+    });
+  }
 
   it("evaluateCue: gates in order, resets on emission, retries, counts plan mode", () => {
     c = freshDb();
@@ -424,6 +460,7 @@ describe("db knowledge + groups + settings", () => {
 
     // plan mode: never counts and never cues
     db.resetNudge(c, "session");
+    coach.endForcedTurn(c, "s1");
     for (let i = 1; i <= 4; i++) coach.evaluateCue(c, "s1", opts);
     const plan = coach.evaluateCue(c, "s1", { planMode: true });
     expect(plan.cue).toBe(false);
@@ -433,6 +470,7 @@ describe("db knowledge + groups + settings", () => {
 
     // rate limited: accumulates without cueing and without arming the retry
     db.resetNudge(c, "session");
+    coach.endForcedTurn(c, "s1");
     db.setSetting(c, "max_per_day", "0");
     for (let i = 1; i <= 5; i++) coach.evaluateCue(c, "s1", opts);
     const limited = coach.evaluateCue(c, "s1", opts);

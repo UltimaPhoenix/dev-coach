@@ -4,6 +4,7 @@
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
 import { type CardPreview, cardPreview, type PreviewLine } from "../core/card-preview";
+import type { CourseDocumentState } from "../core/courses";
 import {
   type CourseWithSteps,
   type KnowledgeEntry,
@@ -11,11 +12,14 @@ import {
   type Lesson,
   type LessonFormat,
   languageOf,
+  NUMBER_SETTINGS,
+  type NumberSetting,
   type Settings,
 } from "../core/models";
 import type { DoctorHint } from "../core/runtime";
 import type { SharedLesson } from "../core/share";
 import { localDate, localDateTime } from "../core/time";
+import { LOGO } from "./logo";
 
 type Html = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -197,8 +201,8 @@ export function layout(o: {
   <nav class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-6 py-3 flex items-center gap-6">
     <!-- Brand wordmark, mirrors the docs site (website/src/css/custom.css): "dev" in the
          theme foreground, "coach" in the teal accent (#0d9488 / #5eead4 = teal-600/300). -->
-    <a href="/" class="font-extrabold text-lg tracking-tight text-gray-900 dark:text-gray-100 hover:opacity-80 transition"
-      >🎓 dev<span class="text-teal-600 dark:text-teal-300">coach</span></a
+    <a href="/" class="inline-flex items-center gap-2 font-extrabold text-lg tracking-tight text-gray-900 dark:text-gray-100 hover:opacity-80 transition"
+      >${raw(LOGO)}<span>dev<span class="text-teal-600 dark:text-teal-300">coach</span></span></a
     >
     ${link("/knowledge", "Profile", o.currentPath === "/knowledge")}
     ${link("/lessons", "Lessons", o.currentPath.includes("/lessons"))}
@@ -1394,7 +1398,7 @@ export function importPage(d: {
 
 // ── Settings (settings.html) ─────────────────────────────────────────────────
 
-const GAP_OPTIONS: [number, string][] = [
+export const GAP_OPTIONS: [number, string][] = [
   [0, "No cooldown"],
   [15, "15 minutes"],
   [30, "30 minutes"],
@@ -1410,10 +1414,20 @@ const GAP_OPTIONS: [number, string][] = [
 ];
 
 /**
+ * The gaps the list offers, with the stored one among them: a gap set elsewhere (45 minutes) would
+ * leave nothing selected, the browser would show "No cooldown", and the next save would store it.
+ */
+function gapOptions(stored: number): [number, string][] {
+  if (GAP_OPTIONS.some(([minutes]) => minutes === stored)) return GAP_OPTIONS;
+  const own: [number, string] = [stored, `${stored} minutes`];
+  return [...GAP_OPTIONS, own].sort(([a], [b]) => a - b);
+}
+
+/**
  * The languages *Language of lessons and courses* offers, by tag. The page shows each by its full name and
  * never the tag; any other language can be set with `devcoach set language <tag>`.
  */
-const LANGUAGE_SETTING_CHOICES = [
+export const LANGUAGE_SETTING_CHOICES = [
   "ar",
   "bn",
   "bg",
@@ -1523,8 +1537,14 @@ function statusBadge(status: string): Html {
   return html`<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${COURSE_STATUS_BADGE[status] ?? COURSE_STATUS_BADGE.abandoned}">${status}</span>`;
 }
 
+/** A course being written: a ring that stands still, and turns only where motion is welcome. */
+const WRITING_MARK = html`<span class="inline-block w-3 h-3 shrink-0 rounded-full border-2 border-gray-300 dark:border-gray-600 border-t-accent-500 dark:border-t-accent-400 motion-safe:animate-spin" aria-hidden="true"></span>`;
+
+/** The page of something still being written looks again by itself, until it is there. */
+const LOOK_AGAIN = html`<script>setTimeout(() => location.reload(), 4000)</script>`;
+
 export interface CoursesData {
-  courses: (CourseWithSteps & { lesson_title: string | null })[];
+  courses: (CourseWithSteps & { lesson_title: string | null; document: CourseDocumentState })[];
   uiTheme: string;
 }
 
@@ -1558,7 +1578,7 @@ ${
         <td class="block flex-1 min-w-[7rem] sm:table-cell sm:px-3 sm:py-3">
           <div class="flex items-center gap-2"><div class="flex-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden"><div class="h-full bg-accent-500" style="width:${pct}%"></div></div><span class="text-xs tabular-nums text-gray-500 dark:text-gray-400 shrink-0">${done}/${c.steps.length}</span></div>
         </td>
-        <td class="block sm:table-cell sm:px-3 sm:py-3">${statusBadge(c.status)}</td>
+        <td class="block sm:table-cell sm:px-3 sm:py-3">${c.document === "writing" ? html`<span class="inline-flex items-center gap-1.5 text-xs text-accent-600 dark:text-accent-400">${WRITING_MARK} being written</span>` : c.document === "missing" ? html`<span class="text-xs text-gray-400 dark:text-gray-500">not finished</span>` : statusBadge(c.status)}</td>
         <td class="block sm:table-cell sm:px-3 sm:py-3 whitespace-nowrap text-gray-400 dark:text-gray-500 tabular-nums"><span data-ts="${c.updated_at}">${localDate(c.updated_at)}</span></td>
       </tr>`;
       })}
@@ -1571,7 +1591,7 @@ ${
   <p class="text-sm text-gray-500 dark:text-gray-400 mt-2 max-w-md mx-auto">A course starts in your agent: answer <span class="font-mono">n</span> (couldn't follow) under a lesson card and say yes to the offer, or run <span class="font-mono">/devcoach:course</span> on any lesson or concept. The AI first asks what you already know, then writes the course here.</p>
 </div>`
 }`;
-  const scripts = html`<script src="/static/relative-time.js"></script>`;
+  const scripts = html`<script src="/static/relative-time.js"></script>${d.courses.some((c) => c.document === "writing") ? LOOK_AGAIN : ""}`;
   return layout({
     title: "Courses — devcoach",
     currentPath: "/courses",
@@ -1597,7 +1617,7 @@ export interface CourseDetailData {
   lessonTitle: string | null;
   /** 1-based position of the step shown in the frame. */
   selected: number;
-  hasDocument: boolean;
+  document: CourseDocumentState;
   uiTheme: string;
 }
 
@@ -1664,9 +1684,13 @@ export function courseDetailPage(d: CourseDetailData): Html {
   </aside>
   <div class="min-w-0">
     ${
-      d.hasDocument
+      d.document === "ready"
         ? html`<iframe id="course-frame" src="${frameSrc}" title="${c.title}" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" scrolling="no" class="w-full block min-h-[40vh]"></iframe>`
-        : html`<div class="p-8 text-center text-sm text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl"><p class="text-3xl mb-3">✍️</p>The course document hasn't been written yet. Ask your agent to continue the course — it writes <span class="font-mono">index.html</span> in the course folder, and it appears here.</div>`
+        : html`<div role="status" class="p-8 text-center text-sm text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl"><p class="text-3xl mb-3">✍️</p>${
+            d.document === "writing"
+              ? html`<p class="inline-flex items-center gap-2 text-gray-700 dark:text-gray-200 font-medium">${WRITING_MARK} Your agent is writing this course</p><p class="mt-2">It takes a few minutes. The page looks again by itself, and the course appears here.</p>`
+              : html`The course was never finished: its document is missing. Ask your agent to continue the course — it writes <span class="font-mono">index.html</span> in the course folder, and it appears here.`
+          }</div>`
     }
   </div>
 </div>
@@ -1688,7 +1712,10 @@ ${dangerDialog(
     currentPath: "/courses",
     uiTheme: d.uiTheme,
     body,
-    scripts: html`<script src="/static/course-viewer.js"></script>`,
+    scripts:
+      d.document === "writing"
+        ? LOOK_AGAIN
+        : html`<script src="/static/course-viewer.js"></script>`,
     wide: true,
   });
 }
@@ -1705,8 +1732,30 @@ export interface SettingsData {
     groups: number;
     notebook: number;
   } | null;
+  /** The numbers typed out of their range: the other settings were saved, these were not. */
+  invalidNumbers?: NumberSetting[];
   /** The language typed on the form was not one: the other settings were saved, it was not. */
   invalidLanguage?: boolean;
+}
+
+const NUMBER_SETTING_LABELS: Record<NumberSetting, string> = {
+  max_per_day: "Max lessons per day",
+  min_gap_minutes: "Minimum gap between lessons",
+  nudge_every: "Interactions between lessons",
+};
+
+/** What a save left out, above the form. */
+function refusedNotice(text: string): Html {
+  return html`<div role="alert" class="mb-4 px-4 py-2 rounded-lg border text-sm bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300">
+  ${text}
+</div>`;
+}
+
+function refusedNumberNotice(key: NumberSetting): Html {
+  const { min, max } = NUMBER_SETTINGS[key];
+  return refusedNotice(
+    `${NUMBER_SETTING_LABELS[key]} takes a whole number from ${min} to ${max}, so it was not changed; the other settings were saved.`,
+  );
 }
 
 export function settingsPage(d: SettingsData): Html {
@@ -1725,22 +1774,22 @@ export function settingsPage(d: SettingsData): Html {
 
   const pacingFields = html`<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="grid grid-rows-subgrid row-span-3 gap-y-0">
-          <label for="max-per-day" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Max lessons per day</label>
-          <input id="max-per-day" type="number" name="max_per_day" min="1" max="20" value="${d.settings.max_per_day}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
+          <label for="max-per-day" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">${NUMBER_SETTING_LABELS.max_per_day}</label>
+          <input id="max-per-day" type="number" name="max_per_day" min="${NUMBER_SETTINGS.max_per_day.min}" max="${NUMBER_SETTINGS.max_per_day.max}" value="${d.settings.max_per_day}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Lessons in a 24h window.</p>
         </div>
         <div class="grid grid-rows-subgrid row-span-3 gap-y-0">
-          <label for="min-gap-minutes" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Minimum gap between lessons</label>
+          <label for="min-gap-minutes" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">${NUMBER_SETTING_LABELS.min_gap_minutes}</label>
           <select id="min-gap-minutes" name="min_gap_minutes" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500">
-            ${GAP_OPTIONS.map(([val, lbl]) => html`<option value="${val}" ${gap === val ? "selected" : ""}>${lbl}</option>`)}
+            ${gapOptions(gap).map(([val, lbl]) => html`<option value="${val}" ${gap === val ? "selected" : ""}>${lbl}</option>`)}
           </select>
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Minimum gap between lessons.</p>
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="grid grid-rows-subgrid row-span-3 gap-y-0">
-          <label for="nudge-every" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Interactions between lessons</label>
-          <input id="nudge-every" type="number" name="nudge_every" min="0" max="1000" value="${d.settings.nudge_every}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
+          <label for="nudge-every" class="block text-sm text-gray-600 dark:text-gray-400 mb-1">${NUMBER_SETTING_LABELS.nudge_every}</label>
+          <input id="nudge-every" type="number" name="nudge_every" min="${NUMBER_SETTINGS.nudge_every.min}" max="${NUMBER_SETTINGS.nudge_every.max}" value="${d.settings.nudge_every}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-accent-500" />
           <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">A cue at most once every N replies. 0 turns cues off: lessons only when you ask for one.</p>
         </div>
         <div class="grid grid-rows-subgrid row-span-3 gap-y-0">
@@ -1834,11 +1883,12 @@ ${
 </div>`
     : ""
 }
+${(d.invalidNumbers ?? []).map(refusedNumberNotice)}
 ${
   d.invalidLanguage
-    ? html`<div role="alert" class="mb-4 px-4 py-2 rounded-lg border text-sm bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300">
-  That is not a language tag devcoach knows, so the language of lessons and courses was not changed; the other settings were saved. Use a tag such as it, en or pt-BR, or auto.
-</div>`
+    ? refusedNotice(
+        "That is not a language tag devcoach knows, so the language of lessons and courses was not changed; the other settings were saved. Use a tag such as it, en or pt-BR, or auto.",
+      )
     : ""
 }
 <form method="post" action="/settings" onsubmit="try { localStorage.removeItem('theme-override') } catch (e) {}">

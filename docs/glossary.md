@@ -21,29 +21,36 @@ profile and lessons. [What each agent gets →](./install/index.md#what-each-ag
 ### MCP server {/* #mcp-server */}
 
 MCP is the Model Context Protocol, the open standard an AI agent uses to call tools from other
-programs. The devcoach MCP server runs on your computer and gives your agent 25 tools, 11 resources
+programs. devcoach's MCP server runs on your computer and gives your agent 33 tools, 12 resources
 and 1 prompt. [MCP server reference →](./reference/mcp-server.md)
+
+### Setup with no server {/* #no-server */}
+
+A second way to set devcoach up, for Claude Code, Gemini CLI (beta) and Codex CLI (beta). The hooks and
+the skill are the same; your agent runs devcoach as a command in its shell instead of talking to a
+server. `devcoach doctor` calls it *CLI setup*. [devcoach with no MCP server →](./install/no-server.md)
 
 ### Plugin and extension {/* #plugin */}
 
 devcoach packaged for one agent and installed by that agent, in place of `devcoach install`. The
-Claude Code plugin bundles the MCP server, two hooks, the devcoach skill and five slash commands.
+Claude Code plugin holds the MCP server, two hooks, the devcoach skill and seven slash commands.
 [Claude Desktop](./install/claude-desktop.md) and [Gemini CLI](./install/gemini-cli.md) each have an
 extension, both in beta. [Claude Code plugin →](./install/claude-code-plugin.md)
 
 ### Hook {/* #hook */}
 
-A command your agent runs by itself at a set moment of a turn. Two belong to devcoach: the prompt
-hook runs when you send a message, the stop hook when your agent finishes. They check whether a
-lesson is due, and devcoach wires them only into Claude Code, Gemini CLI (beta) and Codex CLI
-(beta). Codex CLI runs them once you trust them. [One coached turn →](./how-it-works.md#coaching-loop)
+Something your agent runs by itself at a set moment of a turn: a command or, with the Claude Code
+plugin, a call on devcoach's server. Two belong to devcoach: the prompt hook runs when you send a
+message, the stop hook when your agent finishes. They check whether a lesson is due. Only Claude Code,
+Gemini CLI (beta) and Codex CLI (beta) have them, and Codex CLI runs them once you trust them.
+[One coached turn →](./how-it-works.md#coaching-loop)
 
 ### The devcoach skill {/* #skill */}
 
 The rules your agent follows to teach you: which lesson to choose, how deep to go, how to run
 onboarding, courses and sharing. Claude Code, Gemini CLI (beta) and Codex CLI (beta) load it, and an
-agent that follows it is *the coach* in these docs. In other agents its rules reach the model only
-through the `devcoach_instructions` prompt, if you attach it.
+agent that follows it is *the coach* in these docs. In other agents its rules reach the model
+through the `get_skill` tool, or the `devcoach_instructions` prompt if you attach it.
 [What each agent gets →](./install/index.md#what-each-agent-gets)
 
 ## Lessons {/* #lessons */}
@@ -56,8 +63,8 @@ level on that topic. Your agent writes it when one is due or when you ask, and d
 
 ### Lesson card {/* #lesson-card */}
 
-How a lesson looks in the chat, at the end of your agent's reply. It shows the lesson's title, topic
-and level, its text and a senior tip, with one line under it for your answer.
+How a lesson looks in the chat, at the end of your agent's reply. It shows the lesson's topic, level
+and title, its text, and a senior tip when there is one, with one line under it for your answer.
 [Your first lesson →](./usage/coaching.md#your-first-lesson)
 
 ### The three answers {/* #answers */}
@@ -65,12 +72,13 @@ and level, its text and a senior tip, with one line under it for your answer.
 What you reply on the line under a lesson card. One letter is enough:
 
 - ✅ **knew it** (`y`): your confidence on the topic goes up one point, so its next lessons go
-  deeper. In the agent, the coach records it only while the topic is rated below the lesson's level.
+  deeper. In the chat this counts only while the topic is rated below the lesson's level; on the
+  dashboard and in the terminal it always does.
 - 💡 **understood** (`u`): nothing changes. The level was right.
 - ❌ **couldn't follow** (`n`): nothing changes for now. The lesson is kept as the seed of a
   step-by-step course, which the coach offers once.
 
-Later, at a notebook checkpoint, the coach looks at your last ten answers and may move a topic one
+Every ten lessons, the coach looks at your last ten answers and may move a topic one
 point up or down. [The feedback loop →](./usage/coaching.md#the-feedback-loop)
 
 ## Your profile {/* #your-profile */}
@@ -94,19 +102,20 @@ confidence and can sit in a group, and every lesson is on one topic.
 ### Confidence and level {/* #confidence */}
 
 Confidence is your rating on one topic, from 0 to 10. It sets the level of that topic's lessons:
-junior from 0 to 3, mid from 4 to 6, senior from 7 to 9. At 10, only cutting-edge lessons come.
+junior from 0 to 3, mid from 4 to 6, senior from 7 to 9. At 10 a lesson comes only when your work
+touched something that changed in the last six months or so.
 [How deep it goes →](./how-it-works.md#depth-calibration)
 
 ### Onboarding {/* #onboarding */}
 
 Setting up your profile. Where lessons come on their own, devcoach offers it after your first task
-and asks how: Automatic (recommended), Automatic (Deep), Guided or Import backup. In any agent you
+and asks how: Automatic (recommended), Guided or Import backup. In any agent you
 can say *set up devcoach*. [Onboarding →](./usage/coaching.md#onboarding)
 
 ### Coaching notebook {/* #notebook */}
 
 Your agent's notes on how you learn, kept in `~/.devcoach/learning-state.md`. It writes them at
-onboarding and updates them at notebook checkpoints. The file is yours to edit.
+onboarding and updates them every ten lessons. The file is yours to edit.
 [The coaching notebook →](./usage/coaching.md#the-coaching-notebook)
 
 ## When lessons come {/* #when-lessons-come */}
@@ -142,9 +151,9 @@ all: you get a lesson when you ask for one.
 
 A step-by-step path through one topic, for a lesson you couldn't follow or whenever you ask. The
 coach asks what you already know, writes the course as one HTML document in `~/.devcoach/courses/`
-and asks whether to open it: you follow it in the dashboard at your own pace, or in the chat when
-you ask for that. Courses run where the devcoach skill runs.
-[Courses →](./usage/courses.md)
+and asks whether to open it. You follow it in the dashboard at your own pace, or in the chat when
+you ask for that. Writing one needs an agent that can write a file: see
+[what each agent gets](./install/index.md#what-each-agent-gets). [Courses →](./usage/courses.md)
 
 ### Seed lesson {/* #seed-lesson */}
 
@@ -155,7 +164,7 @@ course once. You can also start a course from any other lesson, or from a concep
 ### Step {/* #step */}
 
 One part of a course, holding one idea with a worked example, a *Try it* box and a *Check yourself*
-question. The coach plans three to seven steps and teaches one per message.
+question. A course has three to seven, and you tick each one off in the dashboard.
 [From ❌ to a course →](./usage/courses.md#from--to-a-course)
 
 ## Sharing {/* #sharing */}
@@ -177,8 +186,14 @@ finds the code. [Three ways to hand a lesson over →](./usage/sharing.md#three
 ### Web dashboard {/* #dashboard */}
 
 Your lessons, knowledge map, courses and settings in your browser, where you can also change them.
-`devcoach ui` opens it, and it listens on `127.0.0.1` only.
-[Web dashboard →](./usage/web-ui.md)
+`devcoach ui` opens it, or `/devcoach:ui` with the Claude Code plugin, and it listens on `127.0.0.1`
+only. [Web dashboard →](./usage/web-ui.md)
+
+### Your own app {/* #your-own-app */}
+
+A page with your lessons, your knowledge map and your courses, which your agent builds in your Claude
+account and you install from Claude Desktop. It is yours to change. Experimental.
+[Your own app →](./usage/app.md)
 
 ### `~/.devcoach` {/* #data-folder */}
 
@@ -188,6 +203,8 @@ The folder your coaching data lives in: a SQLite database (`coaching.db`), the c
 
 ### `devcoach doctor` {/* #doctor */}
 
-The command that checks your whole setup and changes nothing. It ends with a Verdict: would the next
-turn bring a lesson, and why. Without a `devcoach` command, run `npx -y devcoach doctor`.
+The command that checks your whole setup and changes nothing. Once you have a profile it ends with a
+Verdict: would the next turn bring a lesson, and why. With the Claude Code plugin, type
+`/devcoach:doctor`; in Claude Desktop or another agent, ask *check my devcoach setup*; with none of these,
+run `npx -y devcoach doctor`.
 [How to read what it prints →](./troubleshooting.md#doctor)

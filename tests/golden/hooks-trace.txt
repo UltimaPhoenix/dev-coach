@@ -1,0 +1,52 @@
+<time> stop-hook golden onboarding cue (no DB)
+<time> gemini-stop-hook golden onboarding cue (no DB)
+<time> codex-stop-hook golden onboarding cue (no DB)
+<time> onboard-hook golden onboarding cue
+<time> stop-hook - onboarding cue (no DB)
+<time> gemini-stop-hook - onboarding cue (no DB)
+<time> codex-stop-hook - onboarding cue (no DB)
+<time> onboard-hook - onboarding cue
+<time> stop-hook golden onboarding cue (empty knowledge)
+<time> prompt-hook golden no prime
+<time> gemini-stop-hook golden onboarding cue (empty knowledge)
+<time> gemini-prompt-hook golden no prime
+<time> codex-stop-hook golden onboarding cue (empty knowledge)
+<time> codex-prompt-hook golden no prime
+<time> onboard-hook golden onboarding cue
+<time> lesson-ready golden onboarding not complete
+<time> stop-hook golden onboarding not complete
+<time> gemini-stop-hook golden onboarding not complete
+<time> codex-stop-hook golden onboarding not complete
+<time> lesson-ready golden onboarding not complete
+<time> stop-hook golden cue (1/1)
+<time> prompt-hook golden priming
+<time> gemini-stop-hook golden cue (1/1)
+<time> gemini-prompt-hook golden priming
+<time> codex-stop-hook golden cue (1/1)
+<time> codex-prompt-hook golden priming
+<time> lesson-ready golden cue (1/1)
+<time> stop-hook golden hook-forced continuation
+<time> prompt-hook golden priming
+<time> gemini-stop-hook golden hook-forced continuation
+<time> gemini-prompt-hook golden priming
+<time> codex-stop-hook golden hook-forced continuation
+<time> codex-prompt-hook golden priming
+<time> lesson-ready golden hook-forced continuation
+<time> stop-hook golden plan mode (not counted)
+<time> gemini-stop-hook golden plan mode (not counted)
+<time> codex-stop-hook golden plan mode (not counted)
+<time> lesson-ready golden plan mode (not counted)
+<time> stop-hook golden cue (1/1)
+<time> prompt-hook golden priming
+<time> gemini-stop-hook golden cue (1/1)
+<time> gemini-prompt-hook golden priming
+<time> codex-stop-hook golden cue (1/1)
+<time> codex-prompt-hook golden priming
+<time> lesson-ready golden cue (1/1)
+<time> stop-hook golden lesson cues are off — lessons only on request
+<time> prompt-hook golden no prime
+<time> gemini-stop-hook golden lesson cues are off — lessons only on request
+<time> gemini-prompt-hook golden no prime
+<time> codex-stop-hook golden lesson cues are off — lessons only on request
+<time> codex-prompt-hook golden no prime
+<time> lesson-ready golden lesson cues are off — lessons only on request

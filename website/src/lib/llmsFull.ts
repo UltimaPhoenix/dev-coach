@@ -6,7 +6,8 @@
 //   options with the one picked; a timeline's Stop becomes a list item that starts with its version,
 //   its date (or "next", "exploring") and its title, linked; one that names a changelog entry takes
 //   them from the changelog (changelog.ts), as the page does; ReleaseNotes becomes the news page's
-//   list, from the same changelog;
+//   list, from the same changelog; FaqSections becomes the questions and answers of the page's
+//   `export const faq`;
 // - every other component tag is dropped and its children stay; MDX imports, exports and comments,
 //   <Head> blocks and images are dropped;
 // - links to other pages, to `#anchors` and to `/paths` become full URLs of the site.
@@ -98,8 +99,14 @@ function readTag(s: string, start: number): Tag | null {
 const attr = (attrs: string, key: string) =>
   attrs.match(new RegExp(`(?:^|\\s)${key}=(?:"([^"]*)"|'([^']*)'|\\{\\s*"([^"]*)"\\s*\\})`))?.slice(1).find((v) => v !== undefined);
 
+/** What a component draws that is neither its children nor its props: the changelog, the page's own source. */
+interface PageData {
+  raw: string;
+  changelog?: Changelog;
+}
+
 /** What an opening tag leaves in the Markdown. */
-function openingText(tag: Tag, changelog?: Changelog): string {
+function openingText(tag: Tag, { raw, changelog }: PageData): string {
   if (tag.name === "Card") {
     const title = attr(tag.attrs, "title");
     return title ? `\n\n**${title}**\n\n` : "";
@@ -123,6 +130,7 @@ function openingText(tag: Tag, changelog?: Changelog): string {
     return `\n- **${when ? `${when}: ` : ""}${to ? `[${title}](${to})` : title}** `;
   }
   if (tag.name === "ReleaseNotes") return changelog ? releaseNotesMarkdown(changelog) : "";
+  if (tag.name === "FaqSections") return faqMarkdown(raw);
   if (tag.name === "Choices") {
     const list = tag.attrs.match(/options=\{\s*\[([\s\S]*?)\]\s*\}/)?.[1] ?? "";
     const options = [...list.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
@@ -142,6 +150,27 @@ export function releaseNotesMarkdown(changelog: Changelog): string {
   const blocks = changelog.releases.map((release) => `**${release.version}** · ${release.date}\n\n${list(release.changes)}`);
   if (changelog.upcoming.length) blocks.unshift(`**Next release** · not released yet\n\n${list(changelog.upcoming)}`);
   return `\n\n${blocks.join("\n\n")}\n\n`;
+}
+
+/**
+ * The FAQ page's list as Markdown: a heading per group and per question, the answer, the page to
+ * read next. Read from the source of `export const faq` (its shape is the Faq component's), whose
+ * values are all "double-quoted" strings. Every `key: "value"` is read, so that a key named inside
+ * an answer is not taken for one.
+ */
+function faqMarkdown(raw: string): string {
+  const start = raw.indexOf("export const faq = [");
+  const list = start === -1 ? "" : raw.slice(start, raw.indexOf("\n];", start));
+  const line: Record<string, (text: string) => string> = {
+    title: (text) => `\n\n## ${text}`,
+    q: (text) => `\n\n### ${text}`,
+    a: (text) => `\n\n${text}`,
+    label: (text) => `\n\n[${text}]`,
+    to: (text) => `(${text})`,
+  };
+  return [...list.matchAll(/(\w+):\s*("(?:[^"\\]|\\.)*")/g)]
+    .map(([, key, value]) => line[key]?.(JSON.parse(value) as string) ?? "")
+    .join("");
 }
 
 /** Drops a page's MDX imports and exports: a statement runs until its brackets close. */
@@ -287,7 +316,7 @@ export function mdxToMarkdown(raw: string, relPath: string, siteUrl: string, cha
         i = close === -1 ? s.length : close + tag.name.length + 3;
         continue;
       }
-      prose += openingText(tag, changelog);
+      prose += openingText(tag, { raw, changelog });
       if (!tag.selfClosing) open.push(tag.name);
     } else {
       prose += c;
