@@ -155,7 +155,7 @@ The hooks are two calls to devcoach's own server, so no process starts on a turn
   terminal: `claude plugin update devcoach@ultimaphoenix`.
 
 Coming from an older devcoach, or from the `UltimaPhoenix/dev-coach` marketplace?
-[Upgrade an older install](./upgrade.md#plugin).
+[Upgrade from devcoach 2 to 3](./upgrade.md#plugin).
 
 ## Remove
 

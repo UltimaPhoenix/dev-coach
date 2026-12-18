@@ -67,7 +67,7 @@ plugin or the extension.
 **Claude Code on Windows, without Node.js 24?** Install it (`winget install OpenJS.NodeJS.LTS`) and use
 the plugin, or run the PowerShell line and let it connect Claude Code.
 
-- **Already have an older devcoach?** [Upgrade an older install](./upgrade.md).
+- **Already have an older devcoach?** [Upgrade from devcoach 2 to 3](./upgrade.md).
 - **No MCP server allowed on your computer, or none wanted?**
   [devcoach with no MCP server](./no-server.md).
 

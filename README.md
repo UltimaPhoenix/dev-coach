@@ -71,7 +71,7 @@ connects Claude Code and Claude Desktop (or use [Scoop](https://ultimaphoenix.gi
 irm https://ultimaphoenix.github.io/dev-coach/install.ps1 | iex
 ```
 
-Already have an older devcoach? → [Upgrade an older install](https://ultimaphoenix.github.io/dev-coach/install/upgrade)
+Already have an older devcoach? → [Upgrade from devcoach 2 to 3](https://ultimaphoenix.github.io/dev-coach/install/upgrade)
 
 ## What happens next
 

@@ -157,7 +157,7 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   other MCP agents. What to use in place of claude.ai in the browser is now on that page too, and
   the old page's address leads there.
 - **Two new pages.** *devcoach with no MCP server*, for an agent that runs commands where a server is
-  not allowed or not wanted, and *Upgrade an older install*, case by case.
+  not allowed or not wanted, and *Upgrade from devcoach 2 to 3*: what changed, your case, and how to go back.
 - **The MCP reference's lists keep their address.** The links to the tools and to the resources no
   longer change when one is added, and the old ones still work.
 - **`llms-full.txt` holds every page whole.** The questions of the FAQ and the Claude Desktop page were

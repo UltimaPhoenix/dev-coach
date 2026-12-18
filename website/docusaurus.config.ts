@@ -361,7 +361,7 @@ const config: Config = {
             { label: "Windows (beta)", to: "/install/windows" },
             { label: "npm", to: "/install/npx" },
             { label: "With no MCP server", to: "/install/no-server" },
-            { label: "Upgrade an older install", to: "/install/upgrade" },
+            { label: "Upgrade from 2 to 3", to: "/install/upgrade" },
           ],
         },
         {
