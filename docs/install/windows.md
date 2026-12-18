@@ -236,7 +236,7 @@ scoop update devcoach
 devcoach install
 ```
 
-An install from long ago: [Upgrade an older install](./upgrade.md).
+An install from long ago: [Upgrade from devcoach 2 to 3](./upgrade.md).
 
 ## Remove {/* #uninstall */}
 

@@ -32,7 +32,7 @@ The agents first, then the `devcoach` command, then two pages few people need.
 - [Windows (beta)](https://ultimaphoenix.github.io/dev-coach/install/windows): the `devcoach` command on Windows, or Claude Code without Node.js 24. One PowerShell line (`irm https://ultimaphoenix.github.io/dev-coach/install.ps1 | iex`) or Scoop; both bring Node.js. Update with `scoop update devcoach`, or by running the line again.
 - [npm](https://ultimaphoenix.github.io/dev-coach/install/npx): `npm install -g devcoach` with your own Node.js 24 or newer, then `devcoach install`. Also how to run one command without installing: `npx -y devcoach <command>`.
 - [devcoach with no MCP server](https://ultimaphoenix.github.io/dev-coach/install/no-server): for Claude Code, Gemini CLI and Codex CLI where an MCP server is not allowed or not wanted. The hooks and the skill are the same, and the agent runs devcoach as a command in its shell: the `devcoach-cli` plugin, or `devcoach install --transport cli`. Not for Claude Desktop or other MCP agents, which need the server.
-- [Upgrade an older install](https://ultimaphoenix.github.io/dev-coach/install/upgrade): what changes for someone who already has devcoach, case by case, and how to remove a second copy. Your data stays.
+- [Upgrade from devcoach 2 to 3](https://ultimaphoenix.github.io/dev-coach/install/upgrade): the migration guide. What changed between devcoach 2 and 3, what to do for each way of installing it, what Claude Desktop keeps, how to remove a second copy and how to go back to 2. Your data stays.
 
 ## Use devcoach
 

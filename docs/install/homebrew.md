@@ -120,7 +120,7 @@ devcoach install
 
 Your agents run the new version at their next start. The second line updates their copy of the devcoach
 skill: it says what differs and asks first (Enter is yes). For Gemini CLI and Codex CLI, add their flag.
-An install from long ago: [Upgrade an older install](./upgrade.md).
+An install from long ago: [Upgrade from devcoach 2 to 3](./upgrade.md).
 
 ## Remove
 

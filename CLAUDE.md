@@ -1173,7 +1173,9 @@ hook's added context is shown in the transcript as "Stop hook says: …".
   plugin `devcoach-changelog`): it reads "next" while the entry is under `## [Unreleased]` and takes
   the version and date once that heading becomes `## [x.y.z] — YYYY-MM-DD`, which is the only edit a
   release needs. A version in an example is written `<version>`; real captures keep the version they
-  were captured with.
+  were captured with. The one exception is the migration guide (`docs/install/upgrade.md`,
+  *Upgrade from devcoach 2 to 3*): it names the two major versions, and only those, because that is
+  what it is about. The next major version gets its own page.
 - **Reading time and page budgets** (`website/src/lib/readingTime.ts`): the guides and the essays
   show "N min read" under their title. `READING_TIME_PAGES` lists them; the minutes are measured
   from each page's source when the site is built (plugin `devcoach-reading-time`, drawn by
