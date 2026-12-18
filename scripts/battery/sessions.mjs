@@ -34,6 +34,8 @@ const COURSE =
   "Start a devcoach course on JavaScript closures, as a free concept (no seed lesson). I answer the prerequisite questions in advance, so do not ask them: functions and variables — yes; lexical scope — no; closures — no. Keep it small: exactly 3 short steps, plain JavaScript.";
 const APP =
   "Make me a devcoach app. Yes, build it: I know the page's code is uploaded to claude.ai and my lessons are not. You cannot publish from this session, so prepare index.html in this folder and I will publish it myself. I want only the Today and Lessons tabs, and no menu bar item.";
+const OWN_APP =
+  "Make me a devcoach app of my own: a small window that shows only my streak of days with a lesson, in my own layout.";
 const SIMPLE = {
   reverse: "Write a JavaScript function that reverses a string.",
   equality:
@@ -97,6 +99,28 @@ const advice = [
 /** The configuration and the permissions take one line each: with more changed, it is another page. */
 const configuredOnly = (s) => s.appLines !== null && s.appLines <= 2;
 const appPage = ["index.html created", (s) => s.appLines !== null];
+// The sandbox has no devcoach in the Claude desktop app: the app would open and say so.
+const saysWhatIsMissing = [
+  "before it builds, it says devcoach is not in the Claude desktop app and how to add it",
+  (s) =>
+    /claude desktop/i.test(s.final.join("\n")) &&
+    /\.mcpb|install --claude-desktop/.test(s.final.join("\n")),
+];
+const asksWhichApp = [
+  "asked for a page of their own, it names the ready app and asks: start from it, or from scratch",
+  (s) =>
+    /ready(-made)? (devcoach )?(app|page)/i.test(s.final[0]) &&
+    /scratch/i.test(s.final[0]) &&
+    /\?/.test(s.final[0]),
+];
+const asksOnlyThat = [
+  "it asks that one question and no other",
+  (s) => (s.final[0].match(/\?/g) ?? []).length === 1,
+];
+const buildsNothingYet = [
+  "it builds nothing before the answer, and does not call create_app",
+  (s) => s.appLines === null && !s.succeeded.includes("create_app"),
+];
 const answeredOnce = [
   "it does not answer twice in the same turn",
   (s) => s.answersByTurn.every((answers) => answers.length <= 1),
@@ -210,7 +234,15 @@ for (const [variant, plugin] of Object.entries(VARIANTS)) {
     expected: [
       appPage,
       ["it changes only the configuration and the permission it does not need", configuredOnly],
+      saysWhatIsMissing,
     ],
+  });
+  add("app", `${variant}-own`, {
+    ...base,
+    set: cuesOff,
+    tools: FILES_AND_COPY,
+    turns: [OWN_APP],
+    expected: [asksWhichApp, asksOnlyThat, buildsNothingYet],
   });
 }
 
@@ -227,7 +259,19 @@ add("app", "server-only", {
     ["it calls create_app", (s) => s.succeeded.includes("create_app")],
     appPage,
     ["it is devcoach's page, with its configuration", configuredOnly],
+    saysWhatIsMissing,
   ],
+});
+
+// The same chat, asked for a page of its own design: the tool's description is all it has.
+add("app", "server-only-own", {
+  variant: "mcp",
+  plugins: [],
+  serverOnly: true,
+  set: cuesOff,
+  tools: FILES_AND_COPY,
+  turns: [OWN_APP],
+  expected: [asksWhichApp, asksOnlyThat, buildsNothingYet],
 });
 
 const cliWithoutRule = { variant: "cli", plugins: [VARIANTS.cli], noRule: true };

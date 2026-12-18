@@ -120,7 +120,8 @@ lists MCP prompts.
   *open the devcoach dashboard*. With the extension this is not tested yet; `npx -y devcoach ui` in a
   terminal does the same, with Node.js 24.
 - **[Your own app](../usage/app.md)** *(experimental)* is a devcoach window you build by asking. It runs
-  in Claude Desktop, with devcoach connected here.
+  in Claude Desktop and needs devcoach installed here: the install of this page is the one it requires,
+  whatever you use in Claude Code.
 
 ## With `devcoach install` instead {/* #with-devcoach-install */}
 

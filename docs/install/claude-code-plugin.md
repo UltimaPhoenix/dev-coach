@@ -123,7 +123,7 @@ You can also ask in words: *open the devcoach dashboard*, *back up devcoach to ~
 | `/devcoach:share` | [Shares a lesson](../usage/sharing.md): the last one, or *about* a topic. |
 | `/devcoach:import` | Saves a lesson someone shared with you. |
 | `/devcoach:course` | Starts or continues a step-by-step [course](../usage/courses.md). |
-| `/devcoach:app` | Builds [your own app](../usage/app.md) *(experimental)*. |
+| `/devcoach:app` | Builds [your own app](../usage/app.md) *(experimental)*. The app needs devcoach installed [in Claude Desktop](./claude-desktop.md) too: the plugin alone is not enough. |
 
 </RefTable>
 

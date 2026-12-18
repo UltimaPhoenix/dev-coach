@@ -40,7 +40,7 @@ You need Node.js 24 or newer on the PATH Claude Code is started with, and Claude
 
 Choose **Install for you (user scope)**, then type **`/devcoach-cli:setup`**. It asks about
 [one permission](#permission), then sets up your profile. The other commands are `/devcoach-cli:doctor`,
-`:ui`, `:share`, `:import`, `:course` and `:app` (the app itself [needs the server](#limits) in Claude Desktop).
+`:ui`, `:share`, `:import`, `:course` and `:app` (the app itself needs devcoach [in Claude Desktop](#app)).
 
 This plugin does not give you a `devcoach` command in your terminal.
 
@@ -103,11 +103,29 @@ MCP server*. `devcoach doctor` calls this setup *CLI setup*.
 
 | Not here | Because |
 |---|---|
-| **Claude Desktop**, its lesson card and [your own app](../usage/app.md) | They reach devcoach through its server |
+| **Claude Desktop's chat**, and its lesson card | Claude Desktop reaches devcoach through a server only |
 | **Cursor, Windsurf, Cline, Continue, Zed** | devcoach has no hooks there, only its server's tools |
 
 You can use both on one computer: the [extension](./claude-desktop.md) in Claude Desktop and this setup in
 Claude Code. They share your lessons.
+
+## Your own app, with this setup {/* #app */}
+
+You can have [your own app](../usage/app.md). It runs in Claude Desktop and reads devcoach through a server
+**there**, whatever Claude Code uses. So give Claude Desktop its own devcoach, and leave Claude Code as it
+is:
+
+| You installed | Add devcoach to Claude Desktop with |
+|---|---|
+| **The `devcoach-cli` plugin** | [The extension](./claude-desktop.md#install): one file to download and double-click |
+| **The `devcoach` command** | `devcoach install --claude-desktop`, then restart Claude Desktop |
+
+Neither adds a server to Claude Code: `devcoach doctor` still says *CLI setup: no MCP server*. Then ask for
+the app, with `/devcoach-cli:app` or *make me a devcoach app*. The coach looks at Claude Desktop first and
+says what is missing.
+
+If your organization allows no local MCP server in Claude Desktop either, the app cannot work there. The
+[dashboard](../usage/web-ui.md) shows everything the app does.
 
 ## Switch {/* #switch */}
 

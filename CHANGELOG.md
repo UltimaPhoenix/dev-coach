@@ -16,7 +16,9 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   shown twice. Clients that do not draw MCP Apps are unchanged.
 - **Your own devcoach app.** Experimental. Say *make me a devcoach app* (`/devcoach:app` with the
   plugin) and the coach publishes a page to your Claude account that you install from the Claude
-  desktop app: your lessons, your knowledge and your courses in a window of their own. You read a
+  desktop app: your lessons, your knowledge and your courses in a window of their own. It needs
+  devcoach installed in Claude Desktop, as its MCP server: the plugin in Claude Code alone is not
+  enough. You read a
   lesson, star it, answer it and change the coach's settings there, and Claude is inside: a panel to
   ask about what you learned, and a form that has a new course planned, written and stored. The app
   is built from a page devcoach ships, tested against its own tools, and it is yours: ask your agent
@@ -24,7 +26,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   lessons) and waits for a yes. The app reads devcoach through the Claude desktop app, keeps nothing
   itself, asks for no access to your files, and cannot deliver a lesson or delete anything. Courses
   still open in the dashboard. Its icon is the new logo, drawn for the Mac and for Windows, and it
-  follows the system's light or dark theme.
+  follows the system's light or dark theme. The coach looks at Claude Desktop before it builds: when
+  devcoach is missing there, registered twice or too old for the app, it says so and how to fix it,
+  instead of leaving you with an app that opens to *devcoach is not connected*. Ask for something the
+  ready app is not and the coach asks one question: start from the ready app and change it, or a
+  page of your own design, within the same rules.
 - **Seven new tools for your agent.** Ask in words for what only the command line could do: *back up
   devcoach to ~/devcoach-backup.zip*. `export_backup` never overwrites a file. `restore_backup`
   replaces your settings, your topics' confidence and your notebook with the backup's, adds its
@@ -160,6 +166,9 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   not allowed or not wanted, and *Upgrade an older install*, case by case.
 - **The MCP reference's lists keep their address.** The links to the tools and to the resources no
   longer change when one is added, and the old ones still work.
+- **Your own app, when Claude Code has no MCP server.** The page for that setup and the app's guide
+  say how: Claude Desktop gets its own devcoach, with one command or the extension, and Claude Code
+  stays as it is.
 - **`llms-full.txt` holds every page whole.** The questions of the FAQ and the Claude Desktop page were
   missing from the file AI tools read. A test now fails when a page comes out empty.
 - **The theme no longer flickers with several tabs open.** With three or more tabs of the docs site,

@@ -32,7 +32,8 @@ command in a terminal. They share one profile and one lesson log, so start where
     Your lessons, knowledge map, courses and settings, served from your own computer.
   </Card>
   <Card label="On your desktop · experimental" title="Build your own app" to="/usage/app">
-    Your lessons and courses in a window of their own, with Claude inside.
+    Your lessons and courses in a window of their own, with Claude inside. Needs devcoach installed in
+    Claude Desktop.
   </Card>
   <Card label="In a terminal" title="Use the command line" to="/usage/cli">
     Lessons, stats, settings, backups and `devcoach doctor`.

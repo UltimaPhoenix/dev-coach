@@ -93,7 +93,7 @@ The rest depends on the agent:
 <Legend />
 <Note n={1} id="copy">`devcoach install` copies the devcoach skill, the coaching rules your agent follows. Run it again after each upgrade; `devcoach doctor` says when the copy is out of date.</Note>
 <Note n={2} id="rules">The agent reads the same rules with the `get_skill` tool, or from the **devcoach_instructions** prompt if you add it to the chat.</Note>
-<Note n={3} id="app">[Your own app](../usage/app.md) runs in Claude Desktop, and needs devcoach connected there, whichever way Claude Code is set up.</Note>
+<Note n={3} id="app">[Your own app](../usage/app.md) runs in Claude Desktop and needs devcoach installed there, as its MCP server: the extension, or `devcoach install --claude-desktop`. The plugin in Claude Code alone is not enough, whichever way Claude Code is set up.</Note>
 </Notes>
 
 ## claude.ai in the browser {/* #claude-ai-web */}
