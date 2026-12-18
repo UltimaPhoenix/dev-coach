@@ -88,9 +88,11 @@ When the user asks for a devcoach app of their own — "make me a devcoach app",
 my desktop", "my lessons in the menu bar", `/devcoach:app` — or asks to change the one they
 have, read `references/app.md` in this skill's directory and follow it. The app is an artifact
 in their Claude account, installed from the Claude desktop app, that reads devcoach through
-its tools and has Claude inside. It is experimental and user-initiated: never offered
-unprompted, never built inside a cued turn, and built from the template this skill ships
-(`app/index.html`), never from scratch.
+its tools and has Claude inside. It works only with devcoach installed in the Claude desktop
+app itself, however the agent reaches devcoach: `create_app` checks. It is experimental and
+user-initiated: never offered unprompted, never built inside a cued turn. It is the ready app this skill ships
+(`app/index.html`), unless the user asks for one of their own: then they choose between
+starting from the ready one and a page written from scratch.
 
 ## Before delivering a lesson
 

@@ -1,9 +1,16 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { OPERATIONS } from "../src/api/operations";
+import { appReadiness, olderThanTheApp } from "../src/core/app-needs";
+import {
+  claudeDesktopConfigPath,
+  claudeDesktopDir,
+  devcoachInDesktop,
+} from "../src/core/claude-desktop";
 import { DEVCOACH_DIR } from "../src/core/db";
 import { SYNTAX_TOKENS } from "../src/core/highlighter";
 import { LESSON_FORMATS, NUMBER_SETTINGS } from "../src/core/models";
@@ -182,7 +189,19 @@ describe("the app template and the tools it may call", () => {
 });
 
 describe("create_app: the page, ready on disk", () => {
-  type Made = { path: string; bytes: number; sha256: string; declaration: object };
+  type Made = {
+    path: string;
+    bytes: number;
+    sha256: string;
+    declaration: object;
+    desktop_app: {
+      devcoach: string;
+      version: string | null;
+      ready: boolean;
+      tell_the_user: string[];
+    };
+    reply_check: string;
+  };
   const run = async (args: object) => {
     const operation = OPERATIONS.find((candidate) => candidate.name === "create_app");
     const answer = await operation?.run(operation.input.parse(args));
@@ -226,6 +245,48 @@ describe("create_app: the page, ready on disk", () => {
     expect(made.declaration).toEqual(rest); // an app that never asks Claude does not declare it
   });
 
+  it("says what the Claude desktop app has, before anything is published", async () => {
+    // The tests' home is empty: no Claude desktop app in it.
+    const nowhere = (await run({})).desktop_app;
+    expect(nowhere).toMatchObject({ devcoach: "no_claude_desktop", version: null, ready: false });
+    expect(nowhere.tell_the_user[0]).toContain("was not found on this computer");
+    mkdirSync(claudeDesktopDir(), { recursive: true });
+    try {
+      const missing = (await run({})).desktop_app;
+      expect(missing).toMatchObject({ devcoach: "missing", ready: false });
+      expect(missing.tell_the_user.join(" ")).toContain("devcoach in Claude Code does not count");
+      const entry = { command: "npx", args: ["-y", "devcoach", "mcp"] };
+      writeFileSync(claudeDesktopConfigPath(), JSON.stringify({ mcpServers: { devcoach: entry } }));
+      const there = await run({});
+      expect(there.desktop_app).toEqual({
+        devcoach: "entry",
+        version: null,
+        ready: true,
+        tell_the_user: [],
+      });
+      expect(there.reply_check).toContain("Read `desktop_app` first");
+      expect(there.reply_check).toContain("publish the FILE at `path`, whole and unchanged");
+    } finally {
+      rmSync(claudeDesktopDir(), { recursive: true, force: true });
+    }
+  });
+
+  it("an app of their own design is asked for by name: the file is then the reference", async () => {
+    const own = await run({ custom: true });
+    expect(differing(own.page)).toEqual([]); // still the ready app, to read
+    expect(own.reply_check).toContain("For a user who chose 'from scratch'. Were they asked?");
+    expect(own.reply_check).toContain("do not publish it");
+    expect(own.reply_check).toContain("Read `desktop_app` first");
+    expect(own.reply_check).toContain("asks for no `full-access`");
+    expect(own.reply_check).toContain("never a tool that is not in it");
+    const operation = OPERATIONS.find((candidate) => candidate.name === "create_app");
+    expect(operation?.description).toContain("ask ONE question before any call");
+    expect(operation?.description).toContain("Only the answer 'from scratch' is a reason for");
+    expect(flat(read("src", "mcp", "server.ts").replace(/" \+\s+"/g, ""))).toContain(
+      "ask ONE question before anything else, and only that one",
+    );
+  });
+
   it("a chat with the server alone is told it exists, before it writes a page of its own", () => {
     const server = read("src", "mcp", "server.ts");
     expect(flat(server.replace(/" \+\s+"/g, ""))).toContain("call create_app first");
@@ -235,7 +296,145 @@ describe("create_app: the page, ready on disk", () => {
   });
 });
 
+describe("what the app needs from the Claude desktop app", () => {
+  const folder = () => mkdtempSync(join(tmpdir(), "dc-desktop-"));
+  const withEntry = (dir: string, entry: object) =>
+    writeFileSync(
+      join(dir, "claude_desktop_config.json"),
+      JSON.stringify({ mcpServers: { devcoach: entry, other: { command: "x" } } }),
+    );
+  const withExtension = (dir: string, version: string) => {
+    const extension = join(dir, "Claude Extensions", "local.mcpb.devcoach");
+    mkdirSync(extension, { recursive: true });
+    writeFileSync(join(extension, "manifest.json"), JSON.stringify({ name: "devcoach", version }));
+  };
+  const said = (
+    found: Parameters<typeof appReadiness>[0],
+    channel = "claude-plugin",
+    canary = false,
+  ) => appReadiness(found, channel as Parameters<typeof appReadiness>[1], canary);
+
+  it("finds no desktop app, no devcoach, the extension, the entry, or both", () => {
+    const absent = join(folder(), "Claude");
+    expect(devcoachInDesktop(absent)).toEqual({ presence: "no_claude_desktop", version: null });
+    expect(devcoachInDesktop(folder())).toEqual({ presence: "missing", version: null });
+    const extended = folder();
+    withExtension(extended, "3.0.0");
+    expect(devcoachInDesktop(extended)).toEqual({ presence: "extension", version: "3.0.0" });
+    const entered = folder();
+    withEntry(entered, { command: "npx", args: ["-y", "devcoach", "mcp"] });
+    expect(devcoachInDesktop(entered)).toEqual({ presence: "entry", version: null });
+    withExtension(entered, "3.0.0");
+    expect(devcoachInDesktop(entered)).toEqual({ presence: "both", version: "3.0.0" });
+    const broken = folder();
+    writeFileSync(join(broken, "claude_desktop_config.json"), "{ not json");
+    expect(devcoachInDesktop(broken).presence).toBe("missing");
+  });
+
+  it("reads the version of the devcoach an entry starts from its package", () => {
+    const pkg = join(folder(), "lib", "node_modules", "devcoach");
+    mkdirSync(join(pkg, "dist"), { recursive: true });
+    writeFileSync(
+      join(pkg, "package.json"),
+      JSON.stringify({ name: "devcoach", version: "2.13.0" }),
+    );
+    writeFileSync(join(pkg, "dist", "bin.js"), "");
+    const scripted = folder(); // the Windows form: node and the package's script
+    withEntry(scripted, { command: "node", args: [join(pkg, "dist", "bin.js"), "mcp"] });
+    expect(devcoachInDesktop(scripted)).toEqual({ presence: "entry", version: "2.13.0" });
+    if (process.platform === "win32") return; // a link needs a privilege there
+    const linked = folder(); // Homebrew and npm: the command is a link into the package
+    const command = join(folder(), "devcoach");
+    symlinkSync(join(pkg, "dist", "bin.js"), command);
+    withEntry(linked, { command, args: ["mcp"] });
+    expect(devcoachInDesktop(linked)).toEqual({ presence: "entry", version: "2.13.0" });
+    const elsewhere = folder(); // another program's package is not devcoach's version
+    withEntry(elsewhere, { command: process.execPath, args: ["mcp"] });
+    expect(devcoachInDesktop(elsewhere).version).toBeNull();
+  });
+
+  it("an older devcoach is one from before the app's tools", () => {
+    for (const older of ["1.0.1", "2.9.4", "2.13.0"])
+      expect(olderThanTheApp(older), older).toBe(true);
+    for (const fine of ["2.14.0-next.1011.g6937d9c", "3.0.0", "3.2.1", "not-a-version"])
+      expect(olderThanTheApp(fine), fine).toBe(false);
+  });
+
+  it("is ready with the extension or the entry, when they are new enough or do not say", () => {
+    for (const found of [
+      { presence: "extension", version: "3.0.0" },
+      { presence: "entry", version: null },
+      { presence: "entry", version: "2.14.0-next.1011.g6937d9c" },
+    ] as const)
+      expect(said(found)).toEqual({ ready: true, tell_the_user: [] });
+  });
+
+  it("says what to do for each thing that is missing, in the way that suits the install", () => {
+    const plugin = said({ presence: "missing", version: null }).tell_the_user.join(" ");
+    expect(plugin).toContain("devcoach in Claude Code does not count");
+    expect(plugin).toContain(
+      "ends in .mcpb from https://github.com/UltimaPhoenix/dev-coach/releases/latest",
+    );
+    expect(plugin).toContain("Then restart the Claude desktop app.");
+    expect(plugin).toContain(
+      "Nothing changes in Claude Code: a setup with no MCP server there stays one.",
+    );
+    expect(plugin).toContain("https://ultimaphoenix.github.io/dev-coach/install/claude-desktop");
+    expect(plugin).not.toContain("devcoach install");
+    const command = said({ presence: "missing", version: null }, "homebrew").tell_the_user.join(
+      " ",
+    );
+    expect(command).toContain("run `devcoach install --claude-desktop` in a terminal");
+    expect(command).not.toContain(".mcpb");
+    const canary = said({ presence: "no_claude_desktop", version: null }, "claude-plugin", true);
+    expect(canary.ready).toBe(false);
+    expect(canary.tell_the_user[0]).toContain("was not found on this computer");
+    expect(canary.tell_the_user.join(" ")).toContain("/releases/tag/next");
+    expect(canary.tell_the_user.join(" ")).toContain("/dev-coach/next/install/claude-desktop");
+    const twice = said({ presence: "both", version: "3.0.0" });
+    expect(twice.ready).toBe(false);
+    expect(twice.tell_the_user[0]).toContain("devcoach is in Claude Desktop twice");
+    const oldExtension = said({ presence: "extension", version: "2.13.0" });
+    expect(oldExtension.ready).toBe(false);
+    expect(oldExtension.tell_the_user[0]).toContain("is version 2.13.0, from before this app");
+    expect(oldExtension.tell_the_user[1]).toContain("Install the current extension over it");
+    const oldEntry = said({ presence: "entry", version: "2.13.0" });
+    expect(oldEntry.tell_the_user[1]).toContain("`brew upgrade devcoach`");
+  });
+});
+
 describe("the skill that builds the app", () => {
+  it("builds the ready app, and asks one question only when something of their own was asked", () => {
+    const text = flat(reference);
+    expect(text).toContain("**They asked for a devcoach app and nothing more:** the ready app");
+    expect(text).toContain(
+      "ask ONE question before anything is built, and before you call `create_app`",
+    );
+    expect(text).toContain("**Start from the ready app** (recommended)");
+    expect(text).toContain("**From scratch**: a page of their own design");
+    expect(flat(command)).toContain("build that one and ask nothing about it");
+    expect(flat(command)).toContain("ask one question first");
+    expect(flat(read("assets", "SKILL.md"))).toContain("unless the user asks for one of their own");
+  });
+
+  it("does not assume the Claude desktop app has devcoach: create_app looks", () => {
+    const text = flat(reference);
+    expect(text).toContain("**Do not assume it: `create_app` looks.**");
+    expect(text).toContain("say what `tell_the_user` says before anything is published");
+    expect(text).toContain("`create_app` uploads nothing, so call it before the yes");
+    expect(flat(command)).toContain("devcoach in Claude Code does not count");
+  });
+
+  it("an app from scratch keeps the contract of the ready one", () => {
+    const text = flat(reference);
+    expect(text).toContain("**Call `create_app` with `custom: true`.**");
+    expect(text).toContain("read that file as the reference and do not publish it");
+    expect(text).toContain("Never a tool of the third row");
+    expect(text).toContain(
+      "No `full-access`, and no other permission they did not ask for by name",
+    );
+  });
+
   it("is reached from SKILL.md and from /devcoach:app", () => {
     expect(flat(read("assets", "SKILL.md"))).toContain(
       "read `references/app.md` in this skill's directory",

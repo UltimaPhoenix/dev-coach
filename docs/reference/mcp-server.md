@@ -537,11 +537,16 @@ name, such as `references/course.md` or `formats/quote.md`; any other path is re
 
 Writes the page of [your own app](../usage/app.md) to `~/.devcoach/app/index.html`, with your choices in
 it, so that your agent publishes devcoach's page and writes none itself. All its arguments are optional:
-`views`, `ask`, `courses`, `menu_bar`, `icon` (`auto`, `black`, `white`) and `server`. Returns:
+`views`, `ask`, `courses`, `menu_bar`, `icon` (`auto`, `black`, `white`), `server`, and `custom`: `true`
+when you asked for [a page of your own design](../usage/app.md#make-it-yours), which makes the file a
+reference to read and not the page to publish. Returns:
 
 - `path`, `bytes` and `sha256` of the file
 - `title`, and `declaration`: what the page may use
-- `reply_check`: the steps that follow, starting with your yes
+- `desktop_app`: what Claude Desktop on this computer has. `devcoach` is `extension`, `entry`, `both`,
+  `missing` or `no_claude_desktop`; `version` is that devcoach's, where a file says it; `ready` says
+  whether the app would work; `tell_the_user` is what to do when it would not
+- `reply_check`: the steps that follow, starting with `desktop_app` and your yes
 
 ### When a call fails
 

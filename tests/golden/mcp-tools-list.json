@@ -2909,7 +2909,7 @@
     {
       "name": "create_app",
       "title": "Create the devcoach App",
-      "description": "The user's own devcoach app: a desktop app (an artifact they install) with their lessons, knowledge and courses. Call this FIRST whenever the user asks for a devcoach app, or for a page, a dashboard or a widget of their own over their devcoach data ('make me a devcoach app'). devcoach ships the page, designed and tested: this writes a ready copy on this machine and returns its path, what to declare and the steps. Never write such a page yourself.",
+      "description": "The user's own devcoach app: a desktop app (an artifact they install) with their lessons, knowledge and courses. Call this FIRST whenever the user asks for a devcoach app, or for a page, a dashboard or a widget of their own over their devcoach data ('make me a devcoach app'). devcoach ships the page, designed and tested: this writes a ready copy on this machine and returns its path, what to declare, the steps, and whether the Claude desktop app has devcoach in it (`desktop_app`): the app works only with devcoach installed there (the devcoach extension, or `devcoach install --claude-desktop`). Never write such a page yourself. When the user asks for something this app is not (their own layout, a widget), ask ONE question before any call: start from this ready app and change it (recommended), or a page of their own from scratch. Only the answer 'from scratch' is a reason for `custom: true`.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2983,6 +2983,13 @@
                 "type": "null"
               }
             ]
+          },
+          "custom": {
+            "description": "true only when the user, asked whether to start from the ready app or from scratch, chose from scratch: the file is then the reference to read, not the page to publish (default false)",
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         }
       },
@@ -3015,6 +3022,43 @@
             },
             "additionalProperties": {}
           },
+          "desktop_app": {
+            "type": "object",
+            "properties": {
+              "devcoach": {
+                "type": "string",
+                "enum": [
+                  "extension",
+                  "entry",
+                  "both",
+                  "missing",
+                  "no_claude_desktop"
+                ]
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "tell_the_user": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "devcoach",
+              "version",
+              "ready",
+              "tell_the_user"
+            ],
+            "additionalProperties": false
+          },
           "reply_check": {
             "type": "string"
           }
@@ -3025,6 +3069,7 @@
           "bytes",
           "sha256",
           "declaration",
+          "desktop_app",
           "reply_check"
         ],
         "additionalProperties": false

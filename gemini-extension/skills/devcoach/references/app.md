@@ -13,16 +13,44 @@ reads and writes through devcoach's tools, and keeps nothing itself.
 
 It is user-initiated. Never offer it unprompted, and never build it inside a cued turn.
 
+## Which app
+
+devcoach ships a ready app: designed, tested against its own tools, and kept up to date with
+them. It is the answer unless the user asked for something else.
+
+- **They asked for a devcoach app and nothing more:** the ready app (§3). Ask nothing about it.
+- **They asked for what `create_app` takes** (which tabs, no chat panel, no course form, no
+  menu bar item, the icon): the ready app with those choices. Ask nothing.
+- **They asked for something of their own** (another layout or look, a widget, a view the
+  ready app does not have, "an app of my own"): ask ONE question before anything is built, and
+  before you call `create_app`: the answer decides how it is called. Say that devcoach has a
+  ready app, and offer the two ways:
+  - **Start from the ready app** (recommended): it is published as it is, then changed to what
+    they asked (§4). They keep what is tested and change only what they named.
+  - **From scratch**: a page of their own design, within devcoach's contract (§6).
+
+What §1 needs and the yes of §2 hold for all three.
+
 ## 1. What it needs
 
-Check these first, and stop with one line when one is missing:
+Check these first:
 
 - **The Claude desktop app, with devcoach connected in it** as a local MCP server (the
   devcoach extension, or the entry `devcoach install` writes). A page reaches a local server
   only inside that app, and only for the artifact's owner. That is why each user builds their
-  own app, and why one cannot be handed to somebody else. You cannot see that app from a
-  terminal session: say that it is needed, and that `devcoach doctor` has a *Claude Desktop*
-  section.
+  own app, and why one cannot be handed to somebody else. devcoach in Claude Code is not it: a
+  plugin's server lives inside Claude Code, where the app cannot reach it. A setup with no MCP
+  server in Claude Code can have the app all the same: Claude Desktop gets its own devcoach, and
+  Claude Code stays as it is.
+  **Do not assume it: `create_app` looks.** Its answer has `desktop_app`: what the Claude
+  desktop app on this machine has (`devcoach`: `extension`, `entry`, `both`, `missing` or
+  `no_claude_desktop`), that devcoach's `version` where a file says it, and `ready`. When
+  `ready` is false, say what `tell_the_user` says before anything is published, in the user's
+  language, with its commands and links as they are, and ask whether to build now or once that
+  is done: until then the app opens and says that devcoach is not connected. Run a command of
+  those lines only if the user asks you to; the extension is theirs to download and install.
+  `create_app` uploads nothing, so call it before the yes of §2, and after the question of
+  *Which app* when there is one.
 - **A way to publish an artifact from this session** and to declare what its page may use. If
   you have none, say so: *"I can't publish an artifact from here. Ask me in the Claude desktop
   app."* The one exception: the user asks you to prepare the page for them to publish
@@ -105,8 +133,9 @@ No yes, no app.
 ## 4. Changing it later
 
 "Add a streak to my devcoach app", "show only this project's lessons", "make it Italian": find
-their app among their artifacts, read it, and edit that page. It is theirs to reshape, within
-these rules:
+their app among their artifacts, read it, and edit that page. This is also how someone who
+chose **Start from the ready app** gets theirs: build and publish the ready app (§3), then
+change that page here. It is theirs to reshape, within these rules:
 
 - Keep the config block, the manifest tag and the comment that states the contract.
 - A new view reads through the tools of §5. What they do not return, the app cannot show: say
@@ -155,3 +184,28 @@ Three rules that hold whatever the app becomes:
   whether to open it.
 - **No reminder the user did not ask for.** The menu bar item shows what is there. An app
   that nags is the opposite of the coach.
+
+## 6. An app of their own design
+
+Only when the user chose **From scratch** (*Which app*). Never because a page of your own would
+look better: the ready app is the answer until they ask for another.
+
+1. **Call `create_app` with `custom: true`.** Never without their answer: asking for a page of
+   their own is not yet choosing this way. It still writes the ready app on this machine:
+   read that file as the reference and do not publish it. It shows how a page reaches devcoach
+   (`host:devcoach`, a watch for what is displayed, a call for a click), what each answer looks
+   like and what each refusal means. `desktop_app` is read as in §1.
+2. **Say what is uploaded and wait for a yes** (§2): it holds for their page too.
+3. **Write their page** to what they asked. It keeps every rule of this file:
+   - It calls only the tools of §5, and its declaration is the one of §3 or less. Never a tool
+     of the third row.
+   - No `full-access`, and no other permission they did not ask for by name.
+   - What devcoach or Claude answers goes in as text; lesson markdown through DOMPurify.
+   - A course is opened in the dashboard and never rendered, Claude is asked on a click, and
+     nothing reminds the user of anything.
+   - Before writing, read what the platform says today about pages and about `desktop`, `mcp`
+     and `sample`, as for the ready app.
+4. **Publish, declare and hand over** as §3, steps 2 to 4, with their page in place of the file.
+
+Say once what they give up: devcoach tests the ready app with every release, and a page of
+their own is theirs to keep working. They can still ask you to change it (§4).

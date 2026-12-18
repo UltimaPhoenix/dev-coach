@@ -249,6 +249,11 @@ const HAS_COMMAND: ReadonlySet<Channel> = new Set<Channel>([
   "windows-installer",
 ]);
 
+/** True for an install that put a `devcoach` command on the PATH. */
+export function hasCommand(channel: Channel): boolean {
+  return HAS_COMMAND.has(channel);
+}
+
 /** What a user of this install types in a terminal to start the dashboard and see it. */
 export function dashboardCommand(channel: Channel): string {
   return `${HAS_COMMAND.has(channel) ? "devcoach" : "npx -y devcoach"} ui --open`;

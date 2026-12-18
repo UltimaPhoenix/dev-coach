@@ -1,8 +1,8 @@
 // Where Claude Desktop keeps what devcoach needs to know about: its config file and its
 // installed extensions. Read-only, and every failure reads as "not there".
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir, platform } from "node:os";
-import { join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 
 /** Claude Desktop's own folder for this OS. */
 export function claudeDesktopDir(): string {
@@ -44,6 +44,70 @@ export function devcoachDesktopExtension(desktopDir = claudeDesktopDir()): Deskt
     // unreadable folder: as if no extension were installed
   }
   return null;
+}
+
+export interface DesktopEntry {
+  command: string;
+  args: string[];
+}
+
+/** The server `devcoach` of claude_desktop_config.json (what `devcoach install` writes), or null. */
+export function devcoachDesktopEntry(configPath = claudeDesktopConfigPath()): DesktopEntry | null {
+  try {
+    const entry = JSON.parse(readFileSync(configPath, "utf8"))?.mcpServers?.devcoach;
+    if (!entry || typeof entry.command !== "string") return null;
+    const args = Array.isArray(entry.args)
+      ? entry.args.filter((arg: unknown): arg is string => typeof arg === "string")
+      : [];
+    return { command: entry.command, args };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The version of the devcoach an entry starts, read from its package: the command is a link into
+ * the package (Homebrew, npm, Scoop), or the entry passes the package's script to node. Null where
+ * no file says it, as for `npx -y devcoach mcp`.
+ */
+export function desktopEntryVersion(entry: DesktopEntry): string | null {
+  for (const candidate of [...entry.args, entry.command]) {
+    if (!isAbsolute(candidate)) continue;
+    try {
+      let dir = dirname(realpathSync(candidate));
+      for (let up = 0; up < 3; up++, dir = dirname(dir)) {
+        const pkg = readManifest(join(dir, "package.json"));
+        if (pkg?.name === "devcoach" && typeof pkg.version === "string") return pkg.version;
+      }
+    } catch {
+      // not a file on this machine: the next candidate
+    }
+  }
+  return null;
+}
+
+/** How devcoach is in Claude Desktop on this machine. */
+export type DesktopPresence = "extension" | "entry" | "both" | "missing" | "no_claude_desktop";
+
+export interface DesktopDevcoach {
+  presence: DesktopPresence;
+  /** That devcoach's version, where a file says it: the extension's manifest, the entry's package. */
+  version: string | null;
+}
+
+/**
+ * What a page of the Claude desktop app would find under `host:devcoach`: the extension, the
+ * entry, both (Desktop then starts neither), or nothing. The server a Claude Code plugin starts is
+ * not there: it lives inside Claude Code.
+ */
+export function devcoachInDesktop(desktopDir = claudeDesktopDir()): DesktopDevcoach {
+  if (!existsSync(desktopDir)) return { presence: "no_claude_desktop", version: null };
+  const extension = devcoachDesktopExtension(desktopDir);
+  const entry = devcoachDesktopEntry(join(desktopDir, "claude_desktop_config.json"));
+  if (extension && entry) return { presence: "both", version: extension.version };
+  if (extension) return { presence: "extension", version: extension.version };
+  if (entry) return { presence: "entry", version: desktopEntryVersion(entry) };
+  return { presence: "missing", version: null };
 }
 
 function readManifest(path: string): { name?: unknown; version?: unknown } | null {

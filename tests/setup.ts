@@ -10,6 +10,8 @@ process.env.USERPROFILE = home; // os.homedir() reads USERPROFILE on Windows, HO
 // Claude Desktop's config lives under %APPDATA% on Windows: never the real one from a test.
 process.env.APPDATA = join(home, "AppData", "Roaming");
 process.env.LOCALAPPDATA = join(home, "AppData", "Local");
+// On Linux it lives under XDG_CONFIG_HOME, which CI runners and many desktops set.
+process.env.XDG_CONFIG_HOME = join(home, ".config");
 process.env.NO_COLOR = "1";
 // Dates are shown, and days cut, on the local clock: one zone for every machine the suite runs
 // on. tests/local-time.test.ts sets its own zones, and each test file runs in its own process.

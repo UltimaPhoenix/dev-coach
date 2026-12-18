@@ -333,7 +333,17 @@ both numbers.
 **`create_app` prepares the user's own app**: the shipped page (`assets/app/index.html`), configured,
 written to `~/.devcoach/app/index.html`, with what to declare. The model publishes that file and
 writes nothing: a chat with the server alone has no skill, and once invented a page of its own
-(2026-12-16). **The six before it are what only the CLI could do before** (so no setup needs the other):
+(2026-12-16). Its answer carries **`desktop_app`**: what the Claude desktop app on this machine has
+(`core/claude-desktop.ts` `devcoachInDesktop`: the extension, the config entry with the version of
+the package it starts, both, nothing, or no desktop app) and, from `core/app-needs.ts`
+`appReadiness`, whether the app would work and what to tell the user. The app reads `host:devcoach`,
+a local server of the Claude desktop app: a plugin's server in Claude Code is not one, so the
+plugin alone leaves the app at "devcoach is not connected" (seen 2026-12-18). The steps suit the
+install: the command for a channel that has one, the `.mcpb` for the others. **Which app**
+(`references/app.md`): the ready one with no question; ONE question when the user asked for
+something it is not — start from the ready app (published, then changed) or from scratch
+(`custom: true`: the file is the reference, `reply_check` carries the contract's rules). The
+default stays guarded on purpose. **The six before it are what only the CLI could do before** (so no setup needs the other):
 `get_settings` and `get_stats` are reads; `get_lessons` takes `lesson_id` for one lesson;
 `get_skill` hands the skill's files (`readSkillFiles`) to an agent with no skill folder — a file
 by its name in the folder, never a path; `export_backup` writes the zip at an absolute `.zip`

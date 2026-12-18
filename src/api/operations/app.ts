@@ -7,8 +7,12 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { appReadiness } from "../../core/app-needs";
+import { devcoachInDesktop } from "../../core/claude-desktop";
 import * as db from "../../core/db";
+import { describeRuntime } from "../../core/runtime";
 import { readSkillApp, readSkillReference } from "../../skill";
+import { VERSION } from "../../version";
 import { defineOperation, fail, ok } from "../operation";
 
 const VIEWS = ["today", "lessons", "knowledge", "courses"] as const;
@@ -25,9 +29,16 @@ function declaration(server: string, asksClaude: boolean): Record<string, unknow
   return asksClaude ? { ...declared, sample } : declared;
 }
 
+/** First in every answer: what the Claude desktop app has, before anything is published. */
+const CHECK =
+  "0) Read `desktop_app` first. If its `ready` is false, the app would open and not work: before " +
+  "anything is published, tell the user what `tell_the_user` says, in their language, with its " +
+  "commands and links as they are, and ask whether to build it now or once that is done. ";
+
 const NEXT =
-  "The page is ready: publish the FILE at `path`, whole and unchanged. Do not write, retype, " +
-  "shorten or restyle it: its design, its icons and its calls are devcoach's own, tested together. " +
+  `The page is ready: publish the FILE at \`path\`, whole and unchanged. ${CHECK}Do not write, ` +
+  "retype, shorten or restyle the page: its design, its icons and its calls are devcoach's own, " +
+  "tested together. " +
   "1) Not yet agreed? Say it in one message and wait for a yes: the page's code is uploaded to " +
   "their Claude account, private to them; their lessons are not, the app reads them from devcoach " +
   "on this machine; what they ask the coach inside the app goes to Claude on their account. " +
@@ -42,6 +53,22 @@ const NEXT =
   "for its permissions the first time each is used. A change the user asked for by name is made " +
   "after this, on the published page, keeping the rest as it is.";
 
+/** With `custom`: the user asked for a page of their own design, and said so. */
+const OWN =
+  "For a user who chose 'from scratch'. Were they asked? If not, ask now, in one question, " +
+  "whether to start from the ready app and change it (recommended) or to write a page of their " +
+  `own from scratch, and build nothing until they answer. ${CHECK}` +
+  "The file at `path` is devcoach's ready app: read it to see how a page reaches devcoach and " +
+  "what it does with each answer and each refusal, and do not publish it. " +
+  "1) Read `references/app.md` of the devcoach skill before you write (`get_skill` returns it): " +
+  "its contract says which tools an app may call, what each read answers and the rules every app " +
+  "keeps. 2) Say what is uploaded and wait for a yes, as for the ready app. 3) Write their page: " +
+  "it reads devcoach through `host:` and the tools of `declaration`, asks for no `full-access`, " +
+  "puts everything from devcoach or Claude in as text (lesson markdown through DOMPurify) and " +
+  "opens a course in the dashboard with `open_ui`. 4) Declare `declaration`, or less: never a " +
+  "tool that is not in it. 5) Hand it over as the ready app: the link, open it in the Claude " +
+  "desktop app, Install as app.";
+
 export const createApp = defineOperation({
   name: "create_app",
   title: "Create the devcoach App",
@@ -50,7 +77,13 @@ export const createApp = defineOperation({
     "knowledge and courses. Call this FIRST whenever the user asks for a devcoach app, or for a " +
     "page, a dashboard or a widget of their own over their devcoach data ('make me a devcoach " +
     "app'). devcoach ships the page, designed and tested: this writes a ready copy on this machine " +
-    "and returns its path, what to declare and the steps. Never write such a page yourself.",
+    "and returns its path, what to declare, the steps, and whether the Claude desktop app has " +
+    "devcoach in it (`desktop_app`): the app works only with devcoach installed there (the " +
+    "devcoach extension, or `devcoach install --claude-desktop`). Never write such a page " +
+    "yourself. When the user asks for " +
+    "something this app is not (their own layout, a widget), ask ONE question before any call: " +
+    "start from this ready app and change it (recommended), or a page of their own from " +
+    "scratch. Only the answer 'from scratch' is a reason for `custom: true`.",
   input: z.object({
     views: z
       .array(z.enum(VIEWS))
@@ -75,6 +108,14 @@ export const createApp = defineOperation({
       .regex(/^[A-Za-z0-9_-]+$/)
       .nullish()
       .describe("devcoach's name among the Claude desktop app's local servers (default devcoach)"),
+    custom: z
+      .boolean()
+      .nullish()
+      .describe(
+        "true only when the user, asked whether to start from the ready app or from scratch, " +
+          "chose from scratch: the file is then the reference to read, not the page to publish " +
+          "(default false)",
+      ),
   }),
   output: z.object({
     path: z.string(),
@@ -82,6 +123,12 @@ export const createApp = defineOperation({
     bytes: z.number(),
     sha256: z.string(),
     declaration: z.record(z.string(), z.unknown()),
+    desktop_app: z.object({
+      devcoach: z.enum(["extension", "entry", "both", "missing", "no_claude_desktop"]),
+      version: z.string().nullable(),
+      ready: z.boolean(),
+      tell_the_user: z.array(z.string()),
+    }),
     reply_check: z.string(),
   }),
   annotations: { readOnly: false, destructive: false, idempotent: true, openWorld: false },
@@ -116,13 +163,20 @@ export const createApp = defineOperation({
     } catch (err) {
       return fail(`create_app: could not write ${path} (${(err as Error).message}).`, err);
     }
+    const found = devcoachInDesktop();
+    const channel = describeRuntime().where.channel;
     return ok({
       path,
       title: "devcoach",
       bytes: Buffer.byteLength(page),
       sha256: createHash("sha256").update(page).digest("hex"),
       declaration: declared,
-      reply_check: NEXT,
+      desktop_app: {
+        devcoach: found.presence,
+        version: found.version,
+        ...appReadiness(found, channel, /-next\./.test(VERSION)),
+      },
+      reply_check: args.custom ? OWN : NEXT,
     });
   },
 });

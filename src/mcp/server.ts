@@ -109,7 +109,10 @@ export function createServer(): McpServer {
         "one they were given. If you have no devcoach skill to load, get_skill returns the " +
         "coaching rules; get_diagnostics says why a lesson does or does not arrive. Asked for a " +
         "devcoach app (a desktop app, a page or a widget over their lessons), call create_app " +
-        "first: the page is ready to publish, never write one.",
+        "first: the page is ready to publish, never write one. Asked for a design of their own, " +
+        "ask ONE question before anything else, and only that one: start from devcoach's ready " +
+        "app and change it (recommended), or a page of their own from scratch? Either is a page " +
+        "they install from the Claude desktop app.",
     },
   );
 
