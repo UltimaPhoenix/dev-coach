@@ -10,6 +10,7 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { findOperation, OPERATIONS } from "../src/api/operations";
+import { highlighterLibrary } from "../src/core/highlighter";
 import {
   composeSkill,
   DEFAULT_TRANSPORT,
@@ -254,7 +255,8 @@ describe("the skill, written for the CLI transport", () => {
 describe("every code block names its language", () => {
   const flat = (text: string): string => text.replace(/\s+/g, " ");
   const highlighter: { getLanguage(name: string): unknown; listLanguages(): string[] } =
-    runInNewContext(`${read("assets", "static", "vendor", "highlight.min.js")}\nhljs`);
+    // the library and the languages added beside it, as every surface loads them
+    runInNewContext(`${highlighterLibrary()}\nhljs`);
   const knows = (language: string): boolean => highlighter.getLanguage(language) !== undefined;
   /** The languages a text puts on a fence: ` ```ts ` in a sentence, or opening an example. */
   const fenceLanguages = (text: string): string[] =>

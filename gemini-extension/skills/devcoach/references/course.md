@@ -130,10 +130,10 @@ translated into JS just to make it runnable:
 **Code and highlighting.** Every snippet is a `<pre><code class="language-…">`: the `<code>`
 inside the `<pre>`, the class on the `<code>`, and `&`, `<`, `>` escaped in its text. The class
 names the language the text is written in, not the tool or the file: a Compose file or a CI
-workflow is `language-yaml`. The highlighter knows `bash c cpp csharp css diff go graphql ini
-java javascript json kotlin less lua makefile markdown objectivec perl php python r ruby rust
-scss shell sql swift typescript vbnet wasm xml yaml` and the usual short forms (`js ts py sh
-yml html toml kt cs rb rs md`). A language outside that list stays plain: keep its own name on
+workflow is `language-yaml`. The highlighter knows `bash c cpp csharp css diff dockerfile go
+graphql ini java javascript json kotlin less lua makefile markdown objectivec perl php
+powershell python r ruby rust scss shell sql swift typescript vbnet wasm xml yaml` and the usual
+short forms (`js ts py sh yml html toml kt cs rb rs md docker pwsh`). A language outside that list stays plain: keep its own name on
 the class (`language-hcl`) and never borrow another language's name to get colours. Never
 leave a snippet without a class: its language is then guessed, and the guess can be wrong
 (output and transcripts take `nohighlight`, below). The document carries ONE placeholder,

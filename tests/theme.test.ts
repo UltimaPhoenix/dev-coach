@@ -234,3 +234,49 @@ describe("course syntax colours (src/core/highlighter.ts)", () => {
     for (const name of Object.keys(SYNTAX_TOKENS.light)) expect(md).toContain(`--syn-${name}`);
   });
 });
+
+// The card Claude Desktop frames sits on the chat's own colour, which devcoach does not know:
+// a translucent code background let the tokens slip under the floor there. So a code block is
+// a surface of its own, and the same tokens are held on it.
+describe("the lesson card's code colours (scripts/lesson-app/template.html)", () => {
+  const template = read("scripts", "lesson-app", "template.html");
+  const blocks = {
+    light: template.slice(template.indexOf(":root {"), template.indexOf("@media")),
+    dark: template.slice(template.indexOf(':root[data-theme="dark"] {')),
+  };
+  const token = (mode: "light" | "dark", name: string): Rgb => {
+    const m = new RegExp(`--dc-${name}: (#[0-9a-f]{6});`).exec(blocks[mode]);
+    expect(m, `${mode} --dc-${name}`).not.toBeNull();
+    return hex((m as RegExpExecArray)[1]);
+  };
+
+  it("a code block has its own background and text, the same for the OS's dark and the host's", () => {
+    const os = template.slice(
+      template.indexOf("@media"),
+      template.indexOf(':root[data-theme="dark"] {'),
+    );
+    for (const name of ["block", "block-text"]) {
+      const value = new RegExp(`--dc-${name}: (#[0-9a-f]{6});`).exec(blocks.dark)?.[1];
+      expect(os, name).toContain(`--dc-${name}: ${value};`);
+    }
+    expect(template).toContain(
+      ".body pre { background: var(--dc-block); color: var(--dc-block-text);",
+    );
+    for (const mode of ["light", "dark"] as const) {
+      expect(
+        contrast(token(mode, "block-text"), token(mode, "block")),
+        mode,
+      ).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it.each(Object.keys(SYNTAX_TOKENS.light))("--syn-%s reads at 4.5:1 or better on it", (name) => {
+    for (const mode of ["light", "dark"] as const) {
+      const colour = hex(SYNTAX_TOKENS[mode][name as keyof typeof SYNTAX_TOKENS.light]);
+      expect(
+        contrast(colour, token(mode, "block")),
+        `${mode} --syn-${name}`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

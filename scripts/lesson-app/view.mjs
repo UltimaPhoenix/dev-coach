@@ -6,7 +6,7 @@
 // bundling the MCP Apps SDK: the SDK would add 650 KB (zod, the MCP client) to a page that
 // receives three notifications. The SDK stays the reference: the local host used to check this
 // page (scripts/lesson-app/host.html) is built on its AppBridge.
-import { cardHtml, draftOf, lessonOf } from "./card.mjs";
+import { cardHtml, draftOf, lessonOf, renderBody } from "./card.mjs";
 
 const PROTOCOL_VERSION = "2026-01-26";
 const host = window.parent;
@@ -23,11 +23,9 @@ const request = (method, params) =>
     send({ id, method, params });
   });
 
-/** Markdown → HTML that is safe to insert: marked, then DOMPurify (both inlined in the page). */
-const renderMarkdown = (markdown) => window.DOMPurify.sanitize(window.marked.parse(markdown));
-
+/** marked, DOMPurify and highlight.js are inlined in the page: `window` holds the three. */
 function draw(lesson) {
-  root.innerHTML = cardHtml(lesson, renderMarkdown(lesson.body));
+  root.innerHTML = cardHtml(lesson, renderBody(lesson, window));
   root.hidden = false;
 }
 

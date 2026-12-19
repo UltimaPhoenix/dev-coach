@@ -142,7 +142,8 @@ You see each one before you choose:
 
 **The teal and the frame show only where devcoach can draw the card.** In Claude Code that takes the
 plugin, and the card takes its colour when the reply is complete. In Claude Desktop the lesson comes as
-devcoach's own card, under the tool call. The card fills in while the lesson is being written.
+devcoach's own card, under the tool call. The card fills in while the lesson is being written, and
+its code takes its colours when the lesson is complete.
 Everywhere else, `quote-color` and `boxed` are the plain quote. A new format applies from the next lesson.
 
 ### Choosing the language of lessons and courses

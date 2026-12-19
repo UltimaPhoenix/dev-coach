@@ -39,6 +39,28 @@ export function lessonOf(data) {
   };
 }
 
+/**
+ * What colours a fenced block, as marked's `highlight` option: the code marked up by
+ * highlight.js when the fence names a language the library has. Anything else (no language, a
+ * language it lacks, no library) is left to marked, which keeps the text as it is: the card
+ * never guesses, because a guess colours prose and program output.
+ */
+export function colourWith(hljs) {
+  return (code, language) =>
+    language && hljs?.getLanguage(language) ? hljs.highlight(code, { language }).value : undefined;
+}
+
+/**
+ * The lesson's markdown as HTML that is safe to insert: marked, then DOMPurify, so the
+ * sanitiser sees the highlighter's markup too. Code takes its colours when the whole lesson is
+ * here, not on each frame of a draft: a block still being written would change colour as it
+ * grows. `page` holds the three libraries the page inlines (its `window`).
+ */
+export function renderBody(lesson, page) {
+  const highlight = lesson.writing ? undefined : colourWith(page.hljs);
+  return page.DOMPurify.sanitize(page.marked.parse(lesson.body, { highlight }));
+}
+
 const textOf = (value) => (typeof value === "string" ? value : "");
 
 /**

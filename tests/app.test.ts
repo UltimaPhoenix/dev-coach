@@ -12,7 +12,7 @@ import {
   devcoachInDesktop,
 } from "../src/core/claude-desktop";
 import { DEVCOACH_DIR } from "../src/core/db";
-import { SYNTAX_TOKENS } from "../src/core/highlighter";
+import { EXTRA_LANGUAGES, SYNTAX_TOKENS } from "../src/core/highlighter";
 import { LESSON_FORMATS, NUMBER_SETTINGS } from "../src/core/models";
 import { GAP_OPTIONS, LANGUAGE_SETTING_CHOICES } from "../src/web/views";
 
@@ -91,13 +91,24 @@ describe("the app template and the tools it may call", () => {
 
   it("loads only pinned libraries from a host a page may use, and reaches no other host", () => {
     const scripts = [...template.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1]);
+    const highlighter = "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0";
     expect(scripts).toEqual([
       "https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js",
       "https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js",
-      "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/highlight.min.js",
+      `${highlighter}/highlight.min.js`,
+      `${highlighter}/languages/dockerfile.min.js`,
+      `${highlighter}/languages/powershell.min.js`,
     ]);
-    // the same highlight.js the dashboard serves
+    // the same highlight.js the dashboard serves: its version, and every language added to it
     expect(read("assets", "static", "vendor", "highlight.min.js")).toContain("v11.10.0");
+    expect(scripts.slice(3)).toEqual(
+      EXTRA_LANGUAGES.map((name) => `${highlighter}/languages/${name}.min.js`),
+    );
+    for (const name of EXTRA_LANGUAGES) {
+      expect(read("assets", "static", "vendor", `highlight.${name}.min.js`)).toContain(
+        "compiled for Highlight.js 11.10.0 ",
+      );
+    }
     expect(template).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|localStorage|indexedDB/);
     expect(template).not.toMatch(/<link[^>]+href="http/);
   });

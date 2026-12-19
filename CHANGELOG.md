@@ -14,6 +14,16 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   that the client frames; the page is one self-contained file and loads nothing from the
   network. Where the card is displayed the agent no longer writes it, so the lesson is not
   shown twice. Clients that do not draw MCP Apps are unchanged.
+- **Code is coloured in the Claude Desktop card, and a Dockerfile is coloured everywhere.**
+  The card carries the highlighter the dashboard and the courses use, with its licence text and
+  devcoach's own code colours, light and dark. A block that names its language takes its
+  colours when the lesson is complete; a block with no language stays plain, because a guess
+  would colour program output. A code block has a background of its own, so the colours read
+  the same on any chat theme. The page is still one file that loads nothing from the network,
+  now about 223 KB. The highlighter also learns `dockerfile` and `powershell`, from the
+  library's own files of the same version: in the dashboard, in the card, in your own app and
+  in the courses written from now on. A course already written keeps the highlighter it
+  carries.
 - **Your own devcoach app.** Experimental. Say *make me a devcoach app* (`/devcoach:app` with the
   plugin) and the coach publishes a page to your Claude account that you install from the Claude
   desktop app: your lessons, your knowledge and your courses in a window of their own. It needs

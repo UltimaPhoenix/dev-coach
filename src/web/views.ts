@@ -5,6 +5,7 @@ import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
 import { type CardPreview, cardPreview, type PreviewLine } from "../core/card-preview";
 import type { CourseDocumentState } from "../core/courses";
+import { HIGHLIGHTER_FILES } from "../core/highlighter";
 import {
   type CourseWithSteps,
   type KnowledgeEntry,
@@ -37,6 +38,11 @@ function domId(prefix: string, key: string): string {
     prefix + key.replace(/[^A-Za-z0-9_-]/g, (ch) => `_${(ch.codePointAt(0) ?? 0).toString(16)}`)
   );
 }
+
+/** The highlighter a lesson page loads: the library, then the languages added to it. */
+const HIGHLIGHTER_SCRIPTS = raw(
+  HIGHLIGHTER_FILES.map((file) => `<script src="/static/vendor/${file}"></script>`).join("\n"),
+);
 
 const MORE_ICON = html`<svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.75"/><circle cx="10" cy="10" r="1.75"/><circle cx="16" cy="10" r="1.75"/></svg>`;
 
@@ -1269,7 +1275,7 @@ ${dangerDialog(
 </div>`;
 
   const head = html`<link id="hljs-theme" rel="stylesheet" href="/static/vendor/hljs-dark.min.css" />`;
-  const scripts = html`<script src="/static/vendor/highlight.min.js"></script>
+  const scripts = html`${HIGHLIGHTER_SCRIPTS}
 <script src="/static/vendor/marked.min.js"></script>
 <script src="/static/vendor/purify.min.js"></script>
 <script src="/static/relative-time.js"></script>
@@ -1365,7 +1371,7 @@ export function importPage(d: {
 </div>`;
 
   const head = html`<link id="hljs-theme" rel="stylesheet" href="/static/vendor/hljs-dark.min.css" />`;
-  const scripts = html`<script src="/static/vendor/highlight.min.js"></script>
+  const scripts = html`${HIGHLIGHTER_SCRIPTS}
 <script src="/static/vendor/marked.min.js"></script>
 <script src="/static/vendor/purify.min.js"></script>
 <script src="/static/share.js"></script>

@@ -12,6 +12,12 @@ import {
   escapeHtml,
   lessonOf,
 } from "../scripts/lesson-app/card.mjs";
+import {
+  EXTRA_LANGUAGES,
+  highlighterLibrary,
+  highlighterStylesheet,
+  SYNTAX_TOKENS,
+} from "../src/core/highlighter";
 import { APP_MIME_TYPE, createServer, drawsApps, LESSON_CARD_URI } from "../src/mcp/server";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -119,7 +125,8 @@ describe("the page (assets/static/lesson-card-app.html)", () => {
   });
 
   it("is one self-contained file that speaks the view's side of MCP Apps", () => {
-    expect(tracked.length).toBeLessThan(150_000);
+    // about 223 000 characters: 89 000 before the highlighter, which is 134 000 of them
+    expect(tracked.length).toBeLessThan(250_000);
     expect(tracked).not.toMatch(/<script[^>]+src=/);
     expect(tracked).not.toMatch(/<link[^>]+href=/);
     for (const method of [
@@ -136,6 +143,22 @@ describe("the page (assets/static/lesson-card-app.html)", () => {
       expect(tracked, method).toContain(method);
     }
     expect(tracked).toContain("DOMPurify"); // the lesson's markdown is sanitised before it is inserted
+  });
+
+  it("carries the highlighter once, with its licence, and devcoach's own code colours", () => {
+    const count = (needle: string) => tracked.split(needle).length - 1;
+    // the same text a course document carries: the licence in a comment, then the library
+    expect(count(`<script>${highlighterLibrary()}</script>`)).toBe(1);
+    expect(count("Highlight.js v")).toBe(1);
+    expect(tracked).toContain("Copyright (c) 2006, Ivan Sagalaev");
+    expect(tracked).toContain("Redistributions in binary form must reproduce");
+    for (const name of EXTRA_LANGUAGES) {
+      expect(count(`hljs.registerLanguage("${name}",`), name).toBe(1);
+    }
+    // one palette: the stylesheet of src/core/highlighter.ts, not a copy of its values
+    expect(count(`<style>${highlighterStylesheet()}</style>`)).toBe(1);
+    expect(count(`--syn-keyword:${SYNTAX_TOKENS.light.keyword}`)).toBe(1);
+    expect(count(`--syn-keyword:${SYNTAX_TOKENS.dark.keyword}`)).toBe(2); // the OS, the host
   });
 });
 

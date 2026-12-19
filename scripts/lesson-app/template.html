@@ -13,6 +13,10 @@
   --dc-muted: var(--color-text-secondary, #5f6672);
   --dc-rule: #9aa0a6;
   --dc-code: rgba(127, 127, 127, 0.14);
+  /* A code block is a surface of its own, background and text: the --syn-* colours are held at
+     4.5:1 on it (tests/theme.test.ts), whatever colour the chat behind the card has. */
+  --dc-block: #f3f4f6;
+  --dc-block-text: #1f2328;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -20,6 +24,8 @@
     --dc-text: var(--color-text-primary, #dfe1e5);
     --dc-muted: var(--color-text-secondary, #a3a7ae);
     --dc-rule: #6b6f76;
+    --dc-block: #1e1f22;
+    --dc-block-text: #dfe1e5;
   }
 }
 :root[data-theme="dark"] {
@@ -27,6 +33,8 @@
   --dc-text: var(--color-text-primary, #dfe1e5);
   --dc-muted: var(--color-text-secondary, #a3a7ae);
   --dc-rule: #6b6f76;
+  --dc-block: #1e1f22;
+  --dc-block-text: #dfe1e5;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; }
@@ -60,16 +68,19 @@ body {
 .body p, .body ul, .body ol, .body pre, .body blockquote { margin: 0 0 10px; }
 .body ul, .body ol { padding-left: 1.3em; }
 .body code { font: 0.9em var(--font-mono, ui-monospace, "SF Mono", Menlo, monospace); background: var(--dc-code); padding: 0.1em 0.35em; border-radius: 4px; }
-.body pre { background: var(--dc-code); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+.body pre { background: var(--dc-block); color: var(--dc-block-text); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
 .body pre code { background: none; padding: 0; }
 .body a { color: var(--dc-teal); }
 .body blockquote { border-left: 3px solid var(--dc-rule); padding-left: 12px; color: var(--dc-muted); }
 </style>
+<!-- Code colours: the --syn-* tokens and highlight.js's classes, as src/core/highlighter.ts writes them. -->
+<style>/*__SYNTAX__*/</style>
 </head>
 <body>
 <main id="lesson" hidden></main>
 <script>/*__MARKED__*/</script>
 <script>/*__PURIFY__*/</script>
+<script>/*__HIGHLIGHTER__*/</script>
 <script type="module">/*__VIEW__*/</script>
 </body>
 </html>

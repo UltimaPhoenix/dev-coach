@@ -1,4 +1,5 @@
-// Syntax highlighting for course documents.
+// The highlighter devcoach ships: which files it is made of, its colours, and how it gets into
+// a course document.
 //
 // A course is ONE self-contained file that must read the same embedded in the dashboard, opened
 // from disk and published as an artifact — no external URL can be loaded. So the highlighter is
@@ -6,6 +7,11 @@
 // highlight.js build (BSD-3-Clause) plus the licence text the BSD terms require to travel with
 // every redistribution, a small stylesheet that maps highlight.js classes to palette tokens, and
 // the call that highlights every `<pre><code>`.
+//
+// The lesson card Claude Desktop frames (scripts/build-lesson-app.mjs) inlines the same library
+// text and the same stylesheet, and the dashboard's lesson pages load the same files: one list,
+// `HIGHLIGHTER_FILES`, says what the highlighter is. Node built-ins and erasable types only: the
+// build scripts and the docs site import this file as it is.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,11 +24,24 @@ const EMPTY_PLACEHOLDER = /<script data-devcoach="highlighter">\s*<\/script>/;
 // Anything but whitespace before the closing tag: the empty placeholder is not a block.
 const FILLED_BLOCK = /<script data-devcoach="highlighter">\s*(?!<\/script>)\S/;
 
+/**
+ * The languages added to highlight.js's common build: the official per-language files of the
+ * SAME version (`languages/<name>.min.js` of `@highlightjs/cdn-assets`), unmodified, vendored
+ * beside the library as `highlight.<name>.min.js`. Each registers itself on `hljs`.
+ */
+export const EXTRA_LANGUAGES = ["dockerfile", "powershell"] as const;
+
+/** The vendored files the highlighter is made of, in load order: the library, then the languages. */
+export const HIGHLIGHTER_FILES: readonly string[] = [
+  "highlight.min.js",
+  ...EXTRA_LANGUAGES.map((name) => `highlight.${name}.min.js`),
+];
+
 // prod: dist/<chunk>.js → ../assets · dev: src/core/highlighter.ts → ../../assets
 function vendorDir(): string | null {
   for (const base of ["../assets", "../../assets"]) {
     const dir = join(here, base, "static", "vendor");
-    if (existsSync(join(dir, "highlight.min.js"))) return dir;
+    if (HIGHLIGHTER_FILES.every((file) => existsSync(join(dir, file)))) return dir;
   }
   return null;
 }
@@ -61,7 +80,11 @@ function tokenList(tokens: Record<string, string>): string {
     .join(";");
 }
 
-function stylesheet(): string {
+/**
+ * The stylesheet that colours highlight.js's classes: the tokens, light and dark, and one rule
+ * per token. The same text in a course document and in the lesson card.
+ */
+export function highlighterStylesheet(): string {
   const light = tokenList(SYNTAX_TOKENS.light);
   const dark = tokenList(SYNTAX_TOKENS.dark);
   return [
@@ -87,28 +110,44 @@ const RUN =
   'if(el.dataset.highlighted||el.classList.contains("nohighlight"))return;hljs.highlightElement(el);});}' +
   'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",run);else run();})();';
 
-let cached: string | null | undefined;
+let cachedLibrary: string | null | undefined;
+
+/**
+ * highlight.js as ONE script text, for a page that must carry it inside itself: the licence
+ * text in a comment (the BSD terms ask that it travels with every copy), the library, then the
+ * extra languages. Null when the bundle is missing or could not sit inside a `<script>`.
+ */
+export function highlighterLibrary(): string | null {
+  if (cachedLibrary !== undefined) return cachedLibrary;
+  cachedLibrary = null;
+  try {
+    const dir = vendorDir();
+    if (dir === null) return cachedLibrary;
+    const library = HIGHLIGHTER_FILES.map((file) => readFileSync(join(dir, file), "utf8")).join(
+      "\n",
+    );
+    const licence = readFileSync(join(dir, "highlight.LICENSE.txt"), "utf8").trim();
+    // A closing script tag inside the inlined text would end the element early.
+    if (/<\/script/i.test(library) || licence.includes("*/")) return cachedLibrary;
+    cachedLibrary = `/*\nSyntax highlighting by highlight.js, inlined by devcoach.\n\n${licence}\n*/\n${library}`;
+  } catch {
+    cachedLibrary = null;
+  }
+  return cachedLibrary;
+}
+
+let cachedBlock: string | null | undefined;
 
 /** The `<style>` + `<script>` pair that replaces the placeholder; null when the bundle is missing. */
 export function highlighterBlock(): string | null {
-  if (cached !== undefined) return cached;
-  cached = null;
-  try {
-    const dir = vendorDir();
-    if (dir === null) return cached;
-    const library = readFileSync(join(dir, "highlight.min.js"), "utf8");
-    const licence = readFileSync(join(dir, "highlight.LICENSE.txt"), "utf8").trim();
-    // A closing script tag inside the inlined text would end the element early.
-    if (/<\/script/i.test(library) || licence.includes("*/")) return cached;
-    cached =
-      `<style data-devcoach="highlighter">${stylesheet()}</style>\n` +
-      '<script data-devcoach="highlighter">' +
-      `/*\nSyntax highlighting by highlight.js, inlined by devcoach.\n\n${licence}\n*/\n` +
-      `${library}\n${RUN}</script>`;
-  } catch {
-    cached = null;
-  }
-  return cached;
+  if (cachedBlock !== undefined) return cachedBlock;
+  const library = highlighterLibrary();
+  cachedBlock =
+    library === null
+      ? null
+      : `<style data-devcoach="highlighter">${highlighterStylesheet()}</style>\n` +
+        `<script data-devcoach="highlighter">${library}\n${RUN}</script>`;
+  return cachedBlock;
 }
 
 /** True when the document already carries a filled highlighter block. */

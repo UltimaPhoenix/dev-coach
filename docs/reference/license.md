@@ -53,7 +53,7 @@ and all of them are compatible with distribution under the AGPL. Versions and wh
 
 | Library | License | Used for |
 | --- | --- | --- |
-| highlight.js | BSD-3-Clause | code blocks in lesson pages, and inside course documents |
+| highlight.js | BSD-3-Clause | code blocks in lesson pages, in the lesson card Claude Desktop shows, and inside course documents |
 | marked | MIT | lesson markdown in the dashboard |
 | DOMPurify | Apache-2.0 OR MPL-2.0 | sanitising rendered markdown |
 | flatpickr | MIT | the date range picker |
