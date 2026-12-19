@@ -144,6 +144,11 @@
   margin: 1rem 0 1.25rem;
 }
 .tldr p:last-child, .body p:last-child { margin-bottom: 0; }
+/* A lesson's code takes the site's code themes (lib/colourCode): the block's background is the
+   theme's, which in dark is as dark as the card around it. A line sets the block apart. */
+.card pre {
+  border: 1px solid var(--dc-border);
+}
 .tldrLabel {
   font-size: 0.7rem;
   font-weight: 700;

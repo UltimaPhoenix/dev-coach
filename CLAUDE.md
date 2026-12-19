@@ -1196,6 +1196,20 @@ hook's added context is shown in the transcript as "Stop hook says: …".
   13 minutes, an install page 9 or a landing page 4: shorten the page (move what is looked up to a
   reference page, fold, split) before raising a ceiling there. Reference and lookup pages have no
   label and no budget.
+- **Code colours on the docs site** (`website/src/lib/codeLanguages.ts`, `codeThemes.ts`,
+  `colourCode.ts`): Prism colours a block only when it has the language the fence names, and says
+  nothing when it does not. `ADDITIONAL_LANGUAGES` is what the site loads on top of
+  prism-react-renderer's own set (never a language that set already has: each one is a prismjs file
+  inside the script every page loads), and `codeLanguages.test.ts` fails for a fence of `docs/`
+  that names anything else; output stays bare or `text`. The two code themes give every standard
+  Prism token a style, at 4.5:1 (`src/css/tokens.test.ts`). The share page colours a lesson's code
+  with the same Prism and the same themes, after DOMPurify and from each block's text:
+  `colourCodeBlocks` creates only `<span class="token …">` and text nodes, in DOMPurify's own
+  document, one span for each name of a token (the type outside, its aliases inside) so that the
+  rules of `codeThemeCss` resolve as prism-react-renderer does for the docs' own blocks; a block
+  with no language, one Prism lacks or elements inside stays as it was sanitised. The language
+  lists are kept by hand because CI's `check` runs these tests with nothing installed; the docs
+  workflow, which installs the site's packages, compares them with the Prism the site ships.
 
 ---
 

@@ -5,11 +5,14 @@
 // own dashboard (127.0.0.1) with one click. Nothing is uploaded anywhere.
 import Head from "@docusaurus/Head";
 import Link from "@docusaurus/Link";
+import { useThemeConfig } from "@docusaurus/theme-common";
 import Layout from "@theme/Layout";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
+import { Prism } from "prism-react-renderer";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { codeThemeCss, colourCodeBlocks } from "../lib/colourCode";
 import {
   decodeShareCode,
   extractShareCodeCandidates,
@@ -30,8 +33,20 @@ const PING_TIMEOUT_MS = 1500;
 
 type Status = "reading" | "empty" | "ready" | "error";
 
+/**
+ * A lesson's markdown as HTML. The lesson is someone else's text: marked parses it and DOMPurify
+ * cleans the result, as nodes of its own inert document. Only then is the code coloured, from each
+ * block's text and with the site's own Prism (lib/colourCode), and the nodes are written out the
+ * way DOMPurify writes them.
+ */
 function render(md: string): string {
-  return DOMPurify.sanitize(marked.parse(md, { async: false, breaks: true, gfm: true }) as string);
+  const html = marked.parse(md, { async: false, breaks: true, gfm: true }) as string;
+  const clean = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
+  if (!clean) return "";
+  colourCodeBlocks(clean, Prism);
+  const holder = clean.ownerDocument.createElement("div");
+  holder.append(clean);
+  return holder.innerHTML;
 }
 
 /** The visitor's calendar date of a UTC instant (`2026-12-06`): the day it was in their timezone. */
@@ -201,6 +216,16 @@ export default function LessonPage(): ReactNode {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [lesson]);
 
+  // The colours of a lesson's code: the site's two code themes, as rules for the lesson's card.
+  const { prism } = useThemeConfig();
+  const codeColours = useMemo(
+    () => codeThemeCss(`.${styles.card}`, { light: prism.theme, dark: prism.darkTheme ?? prism.theme }),
+    [prism],
+  );
+  // Parsed, cleaned and coloured once for a lesson, not again for each key typed in the port field.
+  const summaryHtml = useMemo(() => (lesson ? render(lesson.lesson.summary) : ""), [lesson]);
+  const bodyHtml = useMemo(() => (lesson?.lesson.body ? render(lesson.lesson.body) : ""), [lesson]);
+
   const importUrl = `http://127.0.0.1:${port}/lessons/import?code=${encodeURIComponent(code)}`;
   const tooLongForLink = code.length > MAX_LINK_CODE;
 
@@ -213,6 +238,7 @@ export default function LessonPage(): ReactNode {
           property="og:description"
           content="Open the link to read the lesson and add it to your own devcoach in one click. The lesson never leaves your browser."
         />
+        <style>{codeColours}</style>
       </Head>
       <main className={styles.wrap}>
         {status === "reading" && <p className={styles.eyebrow}>Reading the lesson…</p>}
@@ -251,11 +277,11 @@ export default function LessonPage(): ReactNode {
                 <div className={styles.tldr}>
                   <p className={styles.tldrLabel}>TL;DR</p>
                   {/* biome-ignore lint/security/noDangerouslySetInnerHtml: markdown sanitized by DOMPurify */}
-                  <div dangerouslySetInnerHTML={{ __html: render(lesson.lesson.summary) }} />
+                  <div dangerouslySetInnerHTML={{ __html: summaryHtml }} />
                 </div>
                 {lesson.lesson.body && (
                   // biome-ignore lint/security/noDangerouslySetInnerHtml: markdown sanitized by DOMPurify
-                  <div className={`markdown ${styles.body}`} dangerouslySetInnerHTML={{ __html: render(lesson.lesson.body) }} />
+                  <div className={`markdown ${styles.body}`} dangerouslySetInnerHTML={{ __html: bodyHtml }} />
                 )}
                 {lesson.lesson.task_context && (
                   <div className={styles.context}>

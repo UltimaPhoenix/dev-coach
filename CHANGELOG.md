@@ -183,6 +183,14 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 - **The theme no longer flickers with several tabs open.** With three or more tabs of the docs site,
   changing the theme could leave the pages switching between light and dark without end. A tab now
   follows the theme picked in another one, and does not store it again.
+- **Code on the docs site is coloured everywhere, in light and in dark.** In dark, a YAML or JSON
+  block showed only its quoted strings in colour: keys, numbers and booleans were plain text. Both
+  code themes now have a colour for every kind of token, at the contrast the rest of the site keeps.
+  The one TOML block was plain in both themes, because the site had not loaded that language: a test
+  now reads the language of every code block in the docs and fails for one that would not be
+  coloured. A lesson opened from a share link has its code coloured too, with the same colours, where
+  the block names its language. The page still shows someone else's lesson only after cleaning it,
+  and the colours are added afterwards, from the code's text.
 
 ## [2.13.0] — 2026-12-12
 
