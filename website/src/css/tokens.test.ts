@@ -214,15 +214,39 @@ describe("component palettes", () => {
     }
   });
 
-  test("code blocks: every token colour reads on its theme's background", () => {
+  test("code blocks: every token colour reads on its theme's background, a dimmed token too", () => {
     for (const theme of [lightCodeTheme, darkCodeTheme]) {
       const bg = theme.plain.backgroundColor as string;
       for (const entry of [{ types: ["plain"], style: theme.plain }, ...theme.styles]) {
-        const fg = entry.style.color as string | undefined;
-        if (!fg) continue;
-        const r = ratio(fg, bg, LIGHT);
-        assert.ok(r >= 4.5, `${entry.types.join(",")} ${fg} on ${bg}: ${r.toFixed(2)}:1`);
+        const { color: own, opacity = 1 } = entry.style;
+        if (!own && opacity === 1) continue;
+        // A style with an opacity and no colour dims the block's own text colour.
+        const [r, g, b] = color(own ?? (theme.plain.color as string), LIGHT);
+        const fg = `rgba(${r}, ${g}, ${b}, ${opacity})`;
+        const reads = ratio(fg, bg, LIGHT);
+        assert.ok(reads >= 4.5, `${entry.types.join(",")} ${fg} on ${bg}: ${reads.toFixed(2)}:1`);
       }
+    }
+  });
+
+  // The kinds of token Prism's languages share (https://prismjs.com/tokens.html). A theme that
+  // leaves one out draws it as plain text, and a block made of those looks uncoloured: the dark
+  // theme had no `atrule`, `property`, `number` or `boolean`, which is all of a YAML or JSON
+  // block but its quoted strings. A language's own tokens fall back on these through their alias.
+  const STANDARD_TOKENS = [
+    // general purpose
+    "keyword", "builtin", "class-name", "function", "boolean", "number", "string", "char", "symbol", "regex", "url",
+    "operator", "variable", "constant", "property", "punctuation", "important", "comment",
+    // markup, styles, documents, diffs
+    "tag", "attr-name", "attr-value", "namespace", "prolog", "doctype", "cdata", "entity",
+    "atrule", "selector", "bold", "italic", "inserted", "deleted",
+  ];
+
+  test("code blocks: every standard token has a style in both themes", () => {
+    for (const [mode, theme] of [["light", lightCodeTheme], ["dark", darkCodeTheme]] as const) {
+      const styled = new Set(theme.styles.filter((entry) => Object.keys(entry.style).length > 0).flatMap((entry) => entry.types));
+      const plain = STANDARD_TOKENS.filter((token) => !styled.has(token));
+      assert.deepEqual(plain, [], `the ${mode} code theme (src/lib/codeThemes.ts) draws these tokens as plain text`);
     }
   });
 });

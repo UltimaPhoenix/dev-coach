@@ -4,6 +4,7 @@ import type * as Preset from "@docusaurus/preset-classic";
 import type { Config } from "@docusaurus/types";
 import type { Compiler, Configuration } from "webpack";
 import sidebars from "./sidebars.ts";
+import { ADDITIONAL_LANGUAGES } from "./src/lib/codeLanguages.ts";
 import { darkCodeTheme, lightCodeTheme } from "./src/lib/codeThemes.ts";
 import { type Changelog, forPages, parseChangelog } from "./src/lib/changelog.ts";
 import { type DemoCourse, loadDemoCourse } from "./src/lib/demoCourse.ts";
@@ -410,11 +411,13 @@ const config: Config = {
       ],
       copyright: `Copyright © ${new Date().getFullYear()} UltimaPhoenix · AGPL-3.0`,
     },
-    // prism-react-renderer's github / dracula, with the colours that fell under AA fixed.
+    // prism-react-renderer's github / dracula, with the colours that fell under AA fixed and a
+    // colour for every kind of token (src/lib/codeThemes.ts). A fence in a language that is not
+    // loaded here is plain text: src/lib/codeLanguages.ts lists them, and its test reads the docs.
     prism: {
       theme: lightCodeTheme,
       darkTheme: darkCodeTheme,
-      additionalLanguages: ["bash", "json", "powershell", "sql"],
+      additionalLanguages: ADDITIONAL_LANGUAGES,
     },
   } satisfies Preset.ThemeConfig,
 };
