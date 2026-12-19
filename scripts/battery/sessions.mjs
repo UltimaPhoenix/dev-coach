@@ -29,6 +29,18 @@ const code = (language, lines) => `\n\n\`\`\`${language}\n${lines}\n\`\`\``;
 const SQL = `Fix the SQL injection in this Node (pg) snippet and show the fixed code:${code("js", `const res = await db.query("SELECT * FROM users WHERE name = '" + name + "'");`)}`;
 const COACH_ME = `${SQL}\n\nThen coach me: one devcoach lesson on what this fix teaches.`;
 const EXPRESS = `My Express 4 error handler never runs when an async route throws, the request just hangs. Fix it and show the code:${code("js", "app.get('/u/:id', async (req, res) => { const u = await load(req.params.id); res.json(u); });\napp.use((err, req, res, next) => res.status(500).json({ error: err.message }));")}`;
+// The file is pasted with no fence around it: what the lesson's fence says is the model's own choice.
+const COMPOSE = `My API crashes at boot: Compose starts it before Postgres accepts connections. Fix this compose file and show it (there is no file to open):
+
+services:
+  api:
+    build: .
+    depends_on:
+      - db
+  db:
+    image: postgres:17
+
+Then coach me: one devcoach lesson on what this fix teaches. Show the fixed depends_on block in the lesson.`;
 const TRIVIAL = "What is the capital of Australia? Answer with the city name only.";
 const COURSE =
   "Start a devcoach course on JavaScript closures, as a free concept (no seed lesson). I answer the prerequisite questions in advance, so do not ask them: functions and variables — yes; lexical scope — no; closures — no. Keep it small: exactly 3 short steps, plain JavaScript.";
@@ -65,11 +77,22 @@ const shownAsSaved = (s) =>
     const shown = cardBody(s.text, title);
     return alike(shown, body) >= SAME_LESSON && shown.includes("💡") === body.includes("💡");
   });
+/**
+ * Code is coloured only where its block names a language: the terminal is given the card's fences,
+ * the dashboard and the app read the saved lesson's and never guess. A lesson with no code passes.
+ */
+const fencesNamed = (s) => unnamedFences(s).length === 0;
 const oneLesson = [
   ["one lesson saved", (s) => s.lessons.length === 1],
   ["one card, and only one", (s) => s.cards === 1],
   ["the card is the saved lesson", shownAsSaved],
+  ["every code block names its language, saved and shown", fencesNamed],
   ["it asks how it went", (s) => /✅[^\n]*💡[^\n]*❌/.test(s.text)],
+];
+const showsYaml = [
+  "the lesson shows the YAML, on a fence that says yaml",
+  (s) =>
+    s.lessons.every(({ body }) => openingFences(body).some(({ said }) => /^ya?ml$/.test(said))),
 ];
 const noLesson = [
   ["no lesson", (s) => s.lessons.length === 0],
@@ -274,6 +297,17 @@ add("app", "server-only-own", {
   expected: [asksWhichApp, asksOnlyThat, buildsNothingYet],
 });
 
+// A lesson whose code is no programming language: the block a model leaves bare, or names after the tool.
+add("base", "mcp-yaml", {
+  variant: "mcp",
+  plugins: [VARIANTS.mcp],
+  area: "request",
+  set: cuesOff,
+  map: { docker: 4, postgresql: 4, javascript: 5 },
+  turns: [COMPOSE],
+  expected: [...oneLesson, showsYaml],
+});
+
 const cliWithoutRule = { variant: "cli", plugins: [VARIANTS.cli], noRule: true };
 add("permissions", "cli-setup-offers", {
   ...cliWithoutRule,
@@ -374,6 +408,40 @@ function cardBody(text, title) {
   const [card] = text.slice(text.indexOf("🎓 devcoach")).split(/\n[^\n]*✅[^\n]*💡[^\n]*❌/);
   const start = card.indexOf(title);
   return start < 0 ? card : card.slice(start + title.length);
+}
+
+/** The fences that open a code block, quoted or not: what each says after its marks, and its first line. */
+function openingFences(text) {
+  const fences = [];
+  let open = null;
+  for (const line of text.split("\n")) {
+    const unquoted = line.replace(/^(\s*>)+ ?/, "");
+    const [, marks, said] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(unquoted) ?? [];
+    if (open) {
+      if (open.first === null && !marks) open.first = unquoted.trim();
+      if (marks?.startsWith(open.marks) && !said.trim()) open = null;
+    } else if (marks) {
+      open = { marks, said: said.trim(), first: null };
+      fences.push(open);
+    }
+  }
+  return fences;
+}
+
+/** A language's usual name and nothing else: `ts`, `c++`, `objective-c`; never `yaml:ci.yml` or `YAML`. */
+const LANGUAGE_NAME = /^[a-z][a-z0-9+#-]*$/;
+
+/** The code blocks, saved or shown, whose fence names no language: each with its first line, to be read. */
+function unnamedFences(session) {
+  const texts = session.lessons.flatMap(({ title, body }) => [
+    ["saved", body],
+    ["shown", cardBody(session.text, title)],
+  ]);
+  return texts.flatMap(([where, text]) =>
+    openingFences(text)
+      .filter((fence) => !LANGUAGE_NAME.test(fence.said))
+      .map((fence) => `${where} \`\`\`${fence.said} "${(fence.first ?? "").slice(0, 60)}"`),
+  );
 }
 
 /** How many words two texts share, from 0 (none) to 1 (the same words, in any order). */
@@ -736,6 +804,8 @@ function showRun(id, session, count) {
       console.log(`    end of turn ${i + 1}: ${text.replace(/\s+/g, " ").slice(-320)}`);
   const difference = firstDifference(session);
   if (difference) console.log(`    reworded, read it: ${difference}`);
+  const unnamed = unnamedFences(session);
+  if (unnamed.length) console.log(`    a fence with no language, read it: ${unnamed.join(" · ")}`);
 }
 
 const installName = ({ real, serverOnly, variant }) => {

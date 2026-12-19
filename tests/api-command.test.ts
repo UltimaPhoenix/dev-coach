@@ -184,6 +184,9 @@ describe("devcoach api documents itself", () => {
       expect.arrayContaining(["id", "topic_id", "categories", "title", "level", "summary", "body"]),
     );
     expect(one.input.properties.body.description).toContain("no '>' quote markers");
+    expect(one.input.properties.body.description).toContain(
+      "Every fenced code block names its language on the opening fence",
+    );
     expect(one.input.properties.level.enum).toEqual(["junior", "mid", "senior"]);
     // worded for the setup the command is: no "server-side", no devcoach:// resource
     expect(one.description).toContain("stamped by devcoach");

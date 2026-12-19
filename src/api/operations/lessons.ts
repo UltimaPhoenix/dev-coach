@@ -89,7 +89,10 @@ export const logLesson = defineOperation({
           "the prose and, when the lesson has one, its `💡 **Senior tip:**` as the last " +
           "line. The card then shows this text word for word, in the same language. NOT the " +
           "card's chrome: no '>' quote markers, no `🎓 devcoach` header, no title/topic/level " +
-          "line (those are their own fields), no feedback line. Required, non-empty.",
+          "line (those are their own fields), no feedback line. Every fenced code block names " +
+          "its language on the opening fence (```ts, ```bash, ```yaml for a Compose file): " +
+          "code is coloured only where the fence says what it is. Only what is not code " +
+          "(program output, a diagram) keeps a bare fence. Required, non-empty.",
       ),
     task_context: z.string().nullish().describe("What the user was doing when taught"),
     project: z.string().nullish().describe("Project name (auto-detected from git if omitted)"),

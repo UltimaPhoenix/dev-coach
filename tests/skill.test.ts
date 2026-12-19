@@ -6,11 +6,14 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { OPERATIONS } from "../src/api/operations";
+import { z } from "zod";
+import { findOperation, OPERATIONS } from "../src/api/operations";
 import {
   composeSkill,
   DEFAULT_TRANSPORT,
+  readLessonFormat,
   readSkill,
   readSkillFiles,
   readTransport,
@@ -239,6 +242,103 @@ describe("the skill, written for the CLI transport", () => {
     // the MCP skill names no command: nothing to rename
     expect(readSkill("mcp", "devcoach-cli")).toBe(readSkill("mcp"));
     expect(readSkillFiles("cli", "devcoach-cli")[0]?.content).toBe(plugin);
+  });
+});
+
+// A lesson's code is coloured only where its block says what it is: the dashboard and the user's
+// own app read the language on the fence and never guess, and that name is all a terminal or a
+// chat is given (a YAML block once came out plain). So the rule is said on every path a lesson
+// is written by: the skill, the format the briefing hands over, the reference for a card the
+// client draws, and log_lesson's `body`, the one text the cue's no-skill fallback reads too.
+// What they name is held against the highlighter devcoach ships.
+describe("every code block names its language", () => {
+  const flat = (text: string): string => text.replace(/\s+/g, " ");
+  const highlighter: { getLanguage(name: string): unknown; listLanguages(): string[] } =
+    runInNewContext(`${read("assets", "static", "vendor", "highlight.min.js")}\nhljs`);
+  const knows = (language: string): boolean => highlighter.getLanguage(language) !== undefined;
+  /** The languages a text puts on a fence: ` ```ts ` in a sentence, or opening an example. */
+  const fenceLanguages = (text: string): string[] =>
+    [...text.matchAll(/```([a-z][\w+#-]*)/g)].map(([, language]) => language as string);
+  const reference = (name: string): string =>
+    references.find((one) => one.name === name)?.text ?? "";
+  const logLesson = findOperation("log_lesson");
+  const input = z.toJSONSchema(logLesson?.input ?? z.object({}), { io: "input" }) as {
+    properties?: Record<string, { description?: string }>;
+  };
+  const lessonPaths = [
+    { name: "SKILL.md", text: source },
+    { name: "formats/quote.md", text: lf(readLessonFormat("quote")) },
+    { name: "formats/bands.md", text: lf(readLessonFormat("bands")) },
+    { name: "references/card-display.md", text: reference("card-display.md") },
+    { name: "log_lesson's body", text: input.properties?.body?.description ?? "" },
+  ];
+
+  it("says so wherever a lesson is written, with YAML among the examples", () => {
+    for (const { name, text } of lessonPaths) {
+      expect(flat(text), name).toContain("names its language on the opening fence");
+      expect(fenceLanguages(text), name).toContain("yaml");
+    }
+    // in the skill it is a rule of the lesson format: which name, why, and what stays bare
+    const format = flat(
+      source.slice(source.indexOf("## Lesson format"), source.indexOf("## Logging and feedback")),
+    );
+    expect(format).toContain("**Code:** every fenced code block names its language");
+    expect(format).toContain("the language the text is written in, not the tool or the file");
+    expect(format).toContain("a Compose file or a CI workflow is `yaml`");
+    expect(format).toContain("That name is what gets the code coloured");
+    expect(format).toContain("Leave a fence bare only for what is not code");
+    // the two written formats and the `body` field say it short: which name, and what stays bare
+    const short = lessonPaths.filter(({ name }) => /^formats|body$/.test(name));
+    expect(short).toHaveLength(3);
+    for (const { name, text } of short) {
+      expect(flat(text), name).toMatch(/```yaml(?: `)? for a Compose file/);
+      expect(flat(text), name).toContain("Only what is not code (program output, a diagram)");
+    }
+  });
+
+  it("names on its fences only languages the highlighter has", () => {
+    for (const { name, text } of lessonPaths) {
+      const named = fenceLanguages(text);
+      expect(named.length, name).toBeGreaterThan(1);
+      expect(
+        named.filter((language) => !knows(language)),
+        name,
+      ).toEqual([]);
+    }
+  });
+
+  it("the course contract lists the highlighter's languages: all of them, and no other", () => {
+    const course = flat(reference("course.md"));
+    const [, names = "", shortForms = ""] =
+      /The highlighter knows `([a-z0-9 -]+)` and the usual short forms \(`([a-z0-9 ]+)`\)/.exec(
+        course,
+      ) ?? [];
+    // three of the library's names are not what a snippet is written in
+    const notForSnippets = ["php-template", "plaintext", "python-repl"];
+    const forSnippets = highlighter
+      .listLanguages()
+      .filter((language) => !notForSnippets.includes(language))
+      .sort();
+    expect(highlighter.listLanguages()).toEqual(expect.arrayContaining(notForSnippets));
+    expect(names.split(" ")).toEqual(forSnippets);
+    // a short form is another name of a listed language, never a language of its own
+    const listed = new Set(forSnippets.map((language) => highlighter.getLanguage(language)));
+    expect(shortForms.split(" ").length).toBeGreaterThan(8);
+    for (const short of shortForms.split(" ")) {
+      expect(forSnippets, short).not.toContain(short);
+      expect(listed.has(highlighter.getLanguage(short)), short).toBe(true);
+    }
+    // every class the contract writes is known, except the one it shows as a language outside
+    const classes = [...course.matchAll(/\blanguage-([a-z0-9-]+)/g)].map(([, name]) => name);
+    expect(classes.filter((name) => !knows(name as string))).toEqual(["hcl"]);
+    expect(course).toContain(
+      "A language outside that list stays plain: keep its own name on the class (`language-hcl`)",
+    );
+    expect(course).toContain("a Compose file or a CI workflow is `language-yaml`");
+    expect(course).toContain("Never leave a snippet without a class");
+    // what the contract used to promise for any language, and a count nothing checked
+    expect(course).not.toContain("highlighted in that language");
+    expect(course).not.toMatch(/\b\d+ in all\b/);
   });
 });
 
