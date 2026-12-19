@@ -217,7 +217,8 @@ From top to bottom:
    the date for the exact time and its UTC offset. A shared lesson adds `🤝 shared by <name>`; one that
    became a course adds a `🎓 Course · N/M` link.
 3. **TL;DR:** the lesson in one sentence.
-4. **The lesson,** with highlighted code.
+4. **The lesson.** Code is coloured when its block names a language devcoach's highlighter knows; a
+   block with no language stays plain.
 5. **Context:** the task you were doing, when it was recorded.
 6. **Where it happened:** project, repo, branch, commit, folder. The repository and the commit open
    on GitHub, GitLab or Bitbucket; the folder and a local repository open in VS Code.

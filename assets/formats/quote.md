@@ -22,4 +22,9 @@ lines of a code block included; a line without it breaks the rail in two.
 The header is the label `` `🎓 devcoach` `` (in backticks), the topic id and the level,
 lowercase. Bold, inline code, links, lists and fenced code all work inside the quote.
 
+A code block names its language on the opening fence, as `ts` does above: the language its
+text is written in (` ```bash `, ` ```sql `, ` ```yaml ` for a Compose file). That name is
+what gets the code coloured. Only what is not code (program output, a diagram) keeps a bare
+fence.
+
 The feedback line goes after one blank line, OUTSIDE the quote.

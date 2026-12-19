@@ -120,16 +120,24 @@ translated into JS just to make it runnable:
 1. JS, TS-as-JS, HTML, CSS, regex, SQL-in-JS → an **editable box that really runs**:
    `new Function(code)` inside `try/catch` (the viewer's CSP allows eval), errors rendered
    into the page, output captured through a local `log()` — never `console` alone.
-2. Any other language → the snippet stays read-only and highlighted in that language, and
-   the interaction is one of: a **JS simulation of the concept** (toggles and buttons driving
-   a model of the semantics — labelled *simulation*, never a fake "Run"), **predict the
-   output** (typed or picked, then Reveal), **fill the blank**, or **spot the bug** (3–4
-   candidates). No button may pretend to execute Java, Rust or Go.
+2. Any other language → the snippet stays read-only, highlighted when the highlighter knows
+   the language (the list is below), and the interaction is one of: a **JS simulation of the
+   concept** (toggles and buttons driving a model of the semantics — labelled *simulation*,
+   never a fake "Run"), **predict the output** (typed or picked, then Reveal), **fill the
+   blank**, or **spot the bug** (3–4 candidates). No button may pretend to execute Java, Rust
+   or Go.
 
-**Code and highlighting.** Every snippet is a `<pre><code class="language-…">` with the language
-named (`js ts python java kotlin csharp go rust swift sql bash json xml css yaml diff`, 36 in
-all) and `&`, `<`, `>` escaped in its text. The document carries ONE placeholder, before your
-own script:
+**Code and highlighting.** Every snippet is a `<pre><code class="language-…">`: the `<code>`
+inside the `<pre>`, the class on the `<code>`, and `&`, `<`, `>` escaped in its text. The class
+names the language the text is written in, not the tool or the file: a Compose file or a CI
+workflow is `language-yaml`. The highlighter knows `bash c cpp csharp css diff go graphql ini
+java javascript json kotlin less lua makefile markdown objectivec perl php python r ruby rust
+scss shell sql swift typescript vbnet wasm xml yaml` and the usual short forms (`js ts py sh
+yml html toml kt cs rb rs md`). A language outside that list stays plain: keep its own name on
+the class (`language-hcl`) and never borrow another language's name to get colours. Never
+leave a snippet without a class: its language is then guessed, and the guess can be wrong
+(output and transcripts take `nohighlight`, below). The document carries ONE placeholder,
+before your own script:
 
 ```html
 <script data-devcoach="highlighter"></script>

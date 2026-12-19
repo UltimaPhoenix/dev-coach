@@ -62,7 +62,8 @@ The scripts judge what can be measured. You judge the rest, and record everythin
 5. Read the lessons in `results/<when>/conversations/` and judge each: is it true, is it at the right
    level for the map, does it come from the work just done, does the reason of a `skip_lesson` hold?
    Where the output says "reworded", the card changed a sentence of the saved lesson: that is fine as
-   long as it means the same.
+   long as it means the same. Where it says "a fence with no language", read the block: program
+   output or a diagram may stay bare, code may not.
 6. Record your judgement, naming the model that judged:
 
 ```sh

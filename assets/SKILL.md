@@ -180,6 +180,14 @@ change format because another one would look better.
 `instructions` say; `null` → in the language the user is writing in. Either way, what you save
 and what you show are the same words in the same language.
 
+**Code:** every fenced code block names its language on the opening fence, by the language's
+usual lowercase name and nothing else: ` ```ts `, ` ```bash `, ` ```sql `, ` ```yaml `. It is
+the language the text is written in, not the tool or the file: a Compose file or a CI workflow
+is `yaml`, never `docker-compose` or `yaml:ci.yml`. That name is what gets the code coloured,
+in the user's terminal or chat and wherever devcoach shows the lesson: devcoach never guesses
+what a bare block holds. Leave a fence bare only for what is not code: program output, a
+diagram, a table drawn in text.
+
 Whatever the format, the tone is direct, like a senior colleague in a code review — never
 academic, never verbose.
 

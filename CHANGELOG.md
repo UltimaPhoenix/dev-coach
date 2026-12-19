@@ -106,6 +106,12 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   needs Claude Code 2.1.163 or newer: an older Claude Code ignores the new form, so there the
   cue at the end of a turn is lost and a lesson arrives only when devcoach can ask for it as the
   turn starts. Codex CLI and Gemini CLI are unchanged.
+- **Code in a lesson names its language, so it gets its colours.** A code block is coloured only
+  where it says what it is written in, and nothing told the coach to say it: a YAML block could
+  come out plain. The coach now names the language on every code block of a lesson (a Compose
+  file is `yaml`) and leaves bare only what is not code, such as a program's output. In a course
+  it names a language the highlighter knows; the course rules list them and say that any other
+  stays plain. Lessons already saved are not changed.
 
 ### Removed
 - **The plugin's and the extension's launcher**, and everything it brought: the download on

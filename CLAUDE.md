@@ -393,6 +393,17 @@ only if it is in the saved body. The tip is optional and the server checks nothi
 cannot see the reply): the rule lives in the wording of SKILL.md, the `body` `.describe()` and
 `cardReplyCheck`. They once named the tip apart from the body, and a real session saved English
 prose without a tip while the user read an Italian card with one.
+**A code block names its language** on its opening fence — the language the text is written in
+(a Compose file is `yaml`), bare only for what is not code. The dashboard and the app colour a
+block by that name and never guess (a guess colours prose), and the name is all devcoach can
+give a terminal or a chat that draws the card: a YAML block once came out plain. The server
+cannot check this either, so it is wording: SKILL.md (*Lesson format*), `formats/quote.md` and
+`bands.md`, `references/card-display.md` and the `body` `.describe()`, the one text the cue's
+no-skill path reads; `references/course.md` says the same for `class="language-…"` and lists
+what the highlighter knows. `tests/skill.test.ts` holds the wording and checks every language
+those texts name against the vendored highlight.js (a language added to the library must be
+added to the course list); the battery's lesson scenarios read the fences of the saved lesson
+and of the card (`base/mcp-yaml` is the YAML case).
 `log_lesson` is a **pure save** — it never elicits — and resets the pacing counters. Inline
 elicitation was removed: in the card-last flow the tool runs before the card is visible, so the
 "Did that land?" dialog asked about an unseen lesson (observed live in Claude Code, which DOES
