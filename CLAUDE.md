@@ -649,11 +649,12 @@ needs a new rule on the cue path, put it there, not in the hook.
 serves that page (`text/html;profile=mcp-app`, `prefersBorder: false`) from
 `assets/static/lesson-card-app.html`. The page is BUILT and tracked: `npm run app:build`
 (`scripts/build-lesson-app.mjs`: esbuild bundles `scripts/lesson-app/view.mjs` + `card.mjs`,
-and inlines the dashboard's vendored marked + DOMPurify into `template.html`);
+and inlines the dashboard's vendored marked + DOMPurify + highlight.js into `template.html`);
 `tests/lesson-app.test.ts` fails when the tracked file is stale. The view speaks the protocol
 itself (JSON-RPC over postMessage, spec 2026-01-26: `ui/initialize`, the tool-input /
 tool-result / host-context notifications, `size-changed`, `ui/resource-teardown`) instead of
-bundling the MCP Apps SDK, which would add 650 KB (zod, the MCP client) to an 83 KB page;
+bundling the MCP Apps SDK, which would add 650 KB (zod, the MCP client) to a page of about
+223 KB (89 KB of it the card, 134 KB the highlighter; the test's ceiling is 250 000 characters);
 `@modelcontextprotocol/ext-apps` is a DEV dependency, the reference: the tests hold
 `APP_MIME_TYPE` and `drawsApps` to its constants and `getUiCapability`, and the page was checked
 in a local host built on its `AppBridge`. **Who writes the card**: where the client declared the
@@ -663,6 +664,18 @@ UI extension at initialize (`drawsApps(getClientCapabilities())`), `get_briefing
 writes only the feedback line (SKILL.md's hard rule 1 names the exception). Everywhere else
 nothing changes. The page draws all four formats; it calls no tool (feedback buttons would be
 the next slice). Not yet verified in the real Claude Desktop.
+**Code in the card**: the page carries the highlighter `core/highlighter.ts` describes, and
+nothing of its own: the build takes `highlighterLibrary()` (the licence text in a comment, the
+library, the extra languages) and `highlighterStylesheet()` (the `--syn-*` tokens under the
+three selectors the template already uses) from that file, so there is one palette and one
+library text. `renderBody` (`card.mjs`, pure) colours through marked's `highlight` option, so
+DOMPurify sees the highlighter's markup too: a block is coloured only when its fence names a
+language the library has (never a guess: the demo data's bare fences are a query plan and a
+table), and only for the whole lesson, not on the frames of a draft. A code block is a surface
+of its own (`--dc-block`, `--dc-block-text`): the card sits on the chat's colour, which
+devcoach does not know, and on the old translucent grey the tokens fell under 4.5:1 on a
+stand-in chat background; `tests/theme.test.ts` holds every token on that surface. Seen in a
+stand-in host, light and dark, not in Claude Desktop.
 **Terminal and app together** (the maintainer's own use: one Claude Code session watched from
 the desktop app too): Claude Code declares only `elicitation` and `roots` at initialize
 (probed, 2.1.337), so in its sessions the model always writes the card and the page is never
@@ -917,12 +930,27 @@ placeholder and `ensureHighlighter` (called by `addStep` / `setStepStatus`) fill
 vendored highlight.js + its BSD-3-Clause licence text + a `--syn-*` token stylesheet — the only
 write devcoach makes to a model-written document, and only where the placeholder asks for it;
 the dashboard appends the same block on the way out to documents that have code and no filled
-block. One copy of the library everywhere it can be one: the vendored file is the dashboard's
-own `highlight.min.js`, a document without `<pre><code>` is never filled, a filled document is
+block. One copy of the library everywhere it can be one: the vendored files are the ones the
+dashboard's lesson pages load, a document without `<pre><code>` is never filled, a filled document is
 never filled or served with a second block, and backups store the placeholder
 (`stripHighlighter` on export, `fillHighlighter` on restore — exact inverse, byte for byte). The
 copy inside each course file is the one duplication kept on purpose: it is what makes the
-document self-contained (disk, artifact). Vendored licences live in `THIRD_PARTY_NOTICES.md`. The skill flow
+document self-contained (disk, artifact). Vendored licences live in `THIRD_PARTY_NOTICES.md`.
+**What the highlighter is** (`HIGHLIGHTER_FILES` in `core/highlighter.ts`, the one list): the
+common build `highlight.min.js` (36 languages) and one file per name in `EXTRA_LANGUAGES`
+(`dockerfile`, `powershell`), vendored as `highlight.<name>.min.js`. Every file is the one
+`@highlightjs/cdn-assets` publishes for the SAME version, unmodified (`npm pack` it and compare
+before touching any of them; never mix builds). The dashboard's lesson pages load the list,
+`highlighterLibrary()` joins it for a course's block and for the lesson card, and the user's app
+pins the same files on the CDN. **A new language** = its file from that package, its name in
+`EXTRA_LANGUAGES`, its pinned `<script>` in `assets/app/index.html` (then `plugin:sync` and
+`app:build`); `tests/highlighter.test.ts` loads the shipped text as a page does and holds the
+versions, the languages and that **every fence of the demo data names a language the library
+has** (a tag it lacks stays plain with no sign of it: the demo's `dockerfile` lesson was plain
+under a docs line that said "highlighted code"). What a new language costs: the block changes,
+so a course already filled keeps the library it has and travels whole in a backup (only the
+exact current block is stripped), and a course block with no language is guessed among one
+more language. Lessons, the card and the app never guess. The skill flow
 (`references/course.md`) is user-initiated, never starts inside a cued turn, finds a seed lesson
 from a few words of its title (`get_lessons` `search`, several matches → a pick), explores
 prerequisites one question per message as Yes / Roughly / No choices, asks pick-type checks as

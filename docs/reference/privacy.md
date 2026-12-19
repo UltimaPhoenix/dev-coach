@@ -338,8 +338,8 @@ before it builds anything.
 - **What goes to Claude:** when you ask the coach inside the app, or have it write a course,
   your question and the lessons it looks at are sent to Claude, on your account. That happens
   only when you press a button.
-- **What it downloads:** two small libraries from `cdn.jsdelivr.net`, which turn a lesson's text into
-  formatted text. The request carries none of your data.
+- **What it downloads:** three small libraries from `cdn.jsdelivr.net`, which turn a lesson's text into
+  formatted text and colour its code. The request carries none of your data.
 - **What it cannot reach:** your files and your programs. The app asks for no such permission.
 
 ## A lesson someone shares with you

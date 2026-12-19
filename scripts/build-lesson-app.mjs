@@ -1,12 +1,15 @@
 // Builds assets/static/lesson-card-app.html: the ONE self-contained page a chat client loads to
-// draw devcoach's lesson card (an MCP App). The view (scripts/lesson-app/view.mjs) is bundled
-// with the MCP Apps SDK, and the dashboard's own vendored marked + DOMPurify are inlined, so the
-// page needs nothing from the network. The result is tracked: `npm run app:build` after a
-// change, and tests/lesson-app.test.ts fails when the tracked file is stale.
+// draw devcoach's lesson card (an MCP App). The view (scripts/lesson-app/view.mjs) is bundled,
+// and the dashboard's own vendored marked, DOMPurify and highlight.js are inlined, so the page
+// needs nothing from the network. The highlighter is the one src/core/highlighter.ts describes
+// (the library with its licence text and the extra languages, and the stylesheet of --syn-*
+// tokens): the same text a course document carries. The result is tracked: `npm run app:build`
+// after a change, and tests/lesson-app.test.ts fails when the tracked file is stale.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { highlighterLibrary, highlighterStylesheet } from "../src/core/highlighter.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const LESSON_APP_PATH = join(root, "assets", "static", "lesson-card-app.html");
@@ -27,9 +30,13 @@ export async function buildLessonApp() {
     logLevel: "silent",
   });
   const vendor = (name) => readFileSync(join(root, "assets", "static", "vendor", name), "utf8");
+  const highlighter = highlighterLibrary();
+  if (highlighter === null) throw new Error("the vendored highlight.js cannot be inlined");
   return readFileSync(join(root, "scripts", "lesson-app", "template.html"), "utf8")
+    .replace("/*__SYNTAX__*/", () => highlighterStylesheet())
     .replace("/*__MARKED__*/", () => inline(vendor("marked.min.js")))
     .replace("/*__PURIFY__*/", () => inline(vendor("purify.min.js")))
+    .replace("/*__HIGHLIGHTER__*/", () => inline(highlighter))
     .replace("/*__VIEW__*/", () => inline(bundle.outputFiles[0].text));
 }
 

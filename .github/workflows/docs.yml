@@ -17,7 +17,7 @@ on:
       - "scripts/screenshots/fixture.zip"
       - "src/core/highlighter.ts"
       - "assets/static/course-frame.js"
-      - "assets/static/vendor/highlight.min.js"
+      - "assets/static/vendor/highlight*.js"
   workflow_dispatch:
 
 permissions:

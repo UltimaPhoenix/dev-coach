@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as courses from "../src/core/courses";
 import * as db from "../src/core/db";
+import { HIGHLIGHTER_FILES } from "../src/core/highlighter";
 import { parseLesson } from "../src/core/models";
 import { buildSharePayload, encodeShareCode } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
@@ -789,6 +790,39 @@ describe("web lesson sharing", () => {
     expect(settings).toContain("/static/vendor/purify.min.js");
     expect(settings).not.toMatch(/innerHTML = marked\.parse\(/);
     expect((await get("/static/vendor/purify.min.js")).status).toBe(200);
+  });
+
+  it("a lesson's page and the import preview load the whole highlighter, the library first", async () => {
+    const stored = parseLesson({
+      id: "docker",
+      timestamp: "2026-06-16T10:00:00Z",
+      topic_id: "docker",
+      categories: ["docker"],
+      title: "Layers",
+      level: "mid",
+      summary: "s",
+      body: "```dockerfile\nFROM node:24-alpine\n```",
+    });
+    db.withConnection((c) => db.insertLesson(c, stored));
+    const loaded = (page: string) =>
+      [...page.matchAll(/<script src="\/static\/vendor\/(highlight[^"]*)"/g)].map((m) => m[1]);
+    const detail = await (await get("/lessons/docker")).text();
+    expect(loaded(detail)).toEqual(HIGHLIGHTER_FILES);
+    expect(HIGHLIGHTER_FILES[0]).toBe("highlight.min.js");
+    expect(HIGHLIGHTER_FILES).toContain("highlight.dockerfile.min.js");
+    const code = (await (await get("/lessons/docker/share?format=text")).text())
+      .trim()
+      .split("\n")
+      .at(-1);
+    const preview = await (
+      await get(`/lessons/import?code=${encodeURIComponent(code ?? "")}`)
+    ).text();
+    expect(loaded(preview)).toEqual(HIGHLIGHTER_FILES);
+    for (const file of HIGHLIGHTER_FILES) {
+      const served = await get(`/static/vendor/${file}`);
+      expect(served.status, file).toBe(200);
+      expect(served.headers.get("content-type"), file).toMatch(/javascript/);
+    }
   });
 
   it("import from the paste box: new → detail banner, again → dup, junk → invalid", async () => {
