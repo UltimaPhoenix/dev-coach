@@ -119,6 +119,9 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   offline zip of a release.
 
 ### Fixed
+- **The dashboard serves its static files from their folder only.** The check let through a folder
+  beside it whose name started the same way. devcoach ships no such folder, so nothing could be
+  read; the check is now exact.
 - **A declined lesson is not asked for twice in the same reply.** When devcoach asked for a lesson
   at the start of a reply and your agent decided there was nothing to teach, the end of that reply
   still counted as a new one. With `nudge_every` at 1 that was enough to ask again at once. The

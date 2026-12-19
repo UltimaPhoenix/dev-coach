@@ -2,7 +2,7 @@
 // Bound to 127.0.0.1; forms use the POST→303 redirect pattern. One guard runs before every route
 // (`refusal`): requests for another host name and writes started by another site never reach one.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, extname, join } from "node:path";
+import { dirname, extname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ServerType, serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
@@ -77,6 +77,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR =
   [join(here, "../assets/static"), join(here, "../../assets/static")].find((p) => existsSync(p)) ??
   join(here, "../assets/static");
+
+/**
+ * True when `file` is inside `dir`. A folder beside it whose name only starts the same way
+ * (`static-old` next to `static`) is not: a bare `startsWith(dir)` let that one through.
+ */
+export function isInside(dir: string, file: string): boolean {
+  return file.startsWith(dir.endsWith(sep) ? dir : dir + sep);
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -222,7 +230,7 @@ export function createApp(opts: AppOptions = {}): Hono {
   app.get("/static/*", (c) => {
     const rel = decodeURIComponent(c.req.path.slice("/static/".length));
     const filePath = join(STATIC_DIR, rel);
-    if (!filePath.startsWith(STATIC_DIR)) return c.notFound();
+    if (!isInside(STATIC_DIR, filePath)) return c.notFound();
     try {
       const data = readFileSync(filePath);
       // Local dashboard: always revalidate, so a rebuilt script or stylesheet shows up on reload.

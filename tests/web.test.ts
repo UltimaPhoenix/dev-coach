@@ -1,12 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as courses from "../src/core/courses";
 import * as db from "../src/core/db";
 import { parseLesson } from "../src/core/models";
 import { buildSharePayload, encodeShareCode } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
-import { createApp, resolveHomePath } from "../src/web/app";
+import { createApp, isInside, resolveHomePath } from "../src/web/app";
 
 vi.mock("../src/core/share-fetch", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/core/share-fetch")>();
@@ -412,6 +413,18 @@ describe("web app", () => {
       new Request("http://localhost/lessons/import", { method: "POST", body: fd }),
     );
     expect(r.headers.get("location")).toContain("invalid=1");
+  });
+
+  it("static files come from the static folder only, never from one named like it", async () => {
+    const dir = join("srv", "assets", "static");
+    expect(isInside(dir, join(dir, "style.css"))).toBe(true);
+    expect(isInside(dir, join(dir, "vendor", "purify.min.js"))).toBe(true);
+    expect(isInside(dir, join("srv", "assets", "static-old", "style.css"))).toBe(false);
+    expect(isInside(dir, join("srv", "assets", "references", "app.md"))).toBe(false);
+    expect(isInside(dir, dir)).toBe(false);
+    // An encoded "../" reaches the handler decoded: it must not leave the folder.
+    expect((await get("/static/%2e%2e%2freferences%2fapp.md")).status).toBe(404);
+    expect((await get("/static/%2e%2e%2fstatic-old%2fstyle.css")).status).toBe(404);
   });
 
   it("static handler 404s missing files", async () => {
