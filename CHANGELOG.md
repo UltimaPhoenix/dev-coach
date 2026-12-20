@@ -6,6 +6,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Documentation
+- **The home page says what you build up.** Two cards after the screens: a profile that follows
+  your answers, and one profile for all the agents on your computer, which you can back up and
+  restore.
+
 ## [3.0.0] — 2026-12-20
 
 ### Added
