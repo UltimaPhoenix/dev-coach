@@ -109,6 +109,12 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   where the plugin is on, and names the project when it runs there beside your hooks or another
   devcoach plugin. install still sets up your Claude Code, and says which project now has both
   and what to do about it. The list of copies shows such a plugin with its project.
+- **`devcoach doctor` says when Code sessions in the Claude desktop app get devcoach twice.** The
+  app hands the servers of its own settings to the Code sessions opened in it, beside Claude
+  Code's. With devcoach registered in Claude Desktop and the plugin in Claude Code, those
+  sessions list every devcoach tool twice. Replies are still counted once, and the chat needs
+  the entry: doctor says it as a fact under *Claude Desktop*, and how to remove the entry if you
+  only open Code sessions there.
 - **devcoach has its own logo: a graduation cap on a terminal.** The dashboard, the
   app, the Claude Desktop extension, the lesson card there and the docs site used the 🎓 emoji,
   which every system draws its own way. The terminal and the cards written as text keep it.
