@@ -39,6 +39,7 @@ import {
   checkServerCommand,
   chooseServerCommand,
   claudeDesktopLogPath,
+  describeLastError,
   type Finding,
   hookCommandFor,
   readHostLog,
@@ -1340,7 +1341,7 @@ function doctorClaudeDesktop(r: Reporter): void {
   const logPath = claudeDesktopLogPath();
   const hostLog = existsSync(logPath)
     ? readHostLog(tailOf(logPath))
-    : { path: null, lastError: null };
+    : { path: null, lastError: null, lastErrorAt: null, ranSince: false };
   report(
     r,
     checkServerCommand(entry, {
@@ -1350,7 +1351,8 @@ function doctorClaudeDesktop(r: Reporter): void {
   );
   if (existsSync(logPath)) {
     log(`    log: ${logPath}`);
-    if (hostLog.lastError) log(`    last error in it: ${hostLog.lastError}`);
+    const lastError = describeLastError(hostLog);
+    if (lastError) log(`    ${lastError}`);
   }
 }
 

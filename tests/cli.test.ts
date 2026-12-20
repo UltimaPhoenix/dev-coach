@@ -301,7 +301,7 @@ describe("cli", () => {
         expect(bare).toContain("`devcoach` is not found on Claude Desktop's PATH (from its log)");
         expect(bare).toContain(`log: ${log}`);
         expect(bare).toContain(
-          "last error in it: Failed to spawn process: No such file or directory",
+          "last error in it (2026-10-05 07:35 +00:00): Failed to spawn process: No such file or directory",
         );
 
         // the other cause: the file exists, its #! interpreter does not
