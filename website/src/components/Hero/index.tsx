@@ -157,6 +157,27 @@ export function Steps(): ReactNode {
   );
 }
 
+/**
+ * What using devcoach builds up, right after the screens that show it: a profile that follows your
+ * answers, and one profile for every agent. Each card opens the page that backs what it says.
+ */
+export function BuildsUp(): ReactNode {
+  return (
+    <div className="dc-wide">
+      <Cards columns={2}>
+        <Card title="It gets to know you" to="/how-it-works#your-answer">
+          Your answers keep your knowledge map up to date: as you get stronger on a topic, its lessons go
+          deeper. The coach also keeps notes on how you learn. You can read and change both.
+        </Card>
+        <Card title="Switch agents, keep your progress" to="/reference/data">
+          All the agents on your computer share one profile and one lesson log, so nothing starts over when
+          you change agent. It is your data: back it up as one file, restore it on another computer.
+        </Card>
+      </Cards>
+    </div>
+  );
+}
+
 /** The home's last word: where your data lives first, then why devcoach exists. */
 export function Closing(): ReactNode {
   return (
