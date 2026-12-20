@@ -9,7 +9,7 @@ import { provideDiagnostics } from "../src/api/diagnostics";
 import { type OperationResult, runOperation } from "../src/api/operation";
 import { findOperation } from "../src/api/operations";
 import { toDiagnostics, wireDiagnostics } from "../src/cli/diagnostics";
-import { cmdDoctor, doctorLines } from "../src/cli/install";
+import { doctorLines, runDoctor } from "../src/cli/install";
 import { claudeDesktopLogPath } from "../src/cli/mcp-command";
 import { claudeDesktopConfigPath } from "../src/core/claude-desktop";
 import * as db from "../src/core/db";
@@ -230,7 +230,7 @@ describe("get_diagnostics", () => {
     try {
       doctorLines();
       expect(lines).toEqual([]);
-      cmdDoctor();
+      runDoctor();
     } finally {
       console.log = log;
     }

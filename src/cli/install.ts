@@ -1930,19 +1930,6 @@ function installCopies(): void {
  * problems, it never is one.
  */
 export function cmdDoctor(): void {
-  // The report is read beyond the terminal: pasted into an issue, and handed to the agent's model
-  // when the agent makes the diagnosis. The home folder carries the user's name, so every line
-  // leaves with it written short, whatever wrote the line (a path, a command, a quoted error).
-  const out = write;
-  write = (line) => out(shortenHome(line));
-  try {
-    doctorReport();
-  } finally {
-    write = out;
-  }
-}
-
-function doctorReport(): void {
   const r: Reporter = {
     ok: (s: string): void => log(`  ${c.green("✓")} ${s}`),
     warn: (s: string): void => log(`  ${c.yellow("→")} ${s}`),
@@ -2158,6 +2145,23 @@ function doctorReport(): void {
 }
 
 /**
+ * `devcoach doctor` as the command and `get_diagnostics` run it: `cmdDoctor`'s report, with the
+ * home folder written short on every line. The report is read beyond the terminal — pasted into
+ * an issue, handed to the agent's model when the agent makes the diagnosis — and the home folder
+ * carries the user's name. Done on the way out, so it holds whatever wrote the line (a path, a
+ * command, an error quoted from a log) and for the lines added later.
+ */
+export function runDoctor(): void {
+  const out = write;
+  write = (line) => out(shortenHome(line));
+  try {
+    cmdDoctor();
+  } finally {
+    write = out;
+  }
+}
+
+/**
  * The doctor's lines as it would print them, kept instead of printed: the same run, for a caller
  * that is not a terminal (the get_diagnostics operation, through `cli/diagnostics.ts`).
  */
@@ -2166,7 +2170,7 @@ export function doctorLines(): string[] {
   const toConsole = write;
   write = (line) => lines.push(...line.split("\n"));
   try {
-    cmdDoctor();
+    runDoctor();
   } finally {
     write = toConsole;
   }

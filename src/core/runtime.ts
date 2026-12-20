@@ -194,18 +194,27 @@ export function shortenHome(
   platform: NodeJS.Platform = process.platform,
 ): string {
   const win = platform === "win32";
-  const folder = home.replace(/[\\/]+$/, "");
+  const folder = withoutClosingSeparators(home);
   // no home, or the root itself: there is nothing to tell from the rest of a path
   if (!folder || (win && /^[a-z]:$/i.test(folder))) return text;
   const names = folder
     .split(win ? /[\\/]+/ : "/")
-    .map((name) => name.replace(REGEX_SYNTAX, "\\$&"));
-  const NAME = "\\p{L}\\p{N}_.\\-";
+    .map((name) => name.replace(REGEX_SYNTAX, String.raw`\$&`));
+  // what a folder's name is made of: the home folder ends where none of these follows
+  const NAME = String.raw`\p{L}\p{N}_.\-`;
+  const separator = win ? String.raw`[\\/]+` : "/";
   const pattern = new RegExp(
-    `(?<![${NAME}\\\\/~%])${names.join(win ? "[\\\\/]+" : "/")}(?![${NAME}])`,
+    String.raw`(?<![${NAME}\\/~%])${names.join(separator)}(?![${NAME}])`,
     win ? "giu" : "gu",
   );
   return text.replace(pattern, win ? "%USERPROFILE%" : "~");
+}
+
+/** A path without the separators that close it: `/Users/ann/` is the folder `/Users/ann`. */
+function withoutClosingSeparators(path: string): string {
+  let end = path.length;
+  while (end > 0 && (path[end - 1] === "/" || path[end - 1] === "\\")) end--;
+  return path.slice(0, end);
 }
 
 export interface RuntimeInfo {
