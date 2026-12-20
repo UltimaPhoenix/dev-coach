@@ -2237,3 +2237,72 @@ describe("gracefulShutdown", () => {
     await expect(hung).rejects.toThrow(); // the hung response was terminated at the deadline
   });
 });
+
+describe("doctor lists the copies of devcoach on this computer", () => {
+  /** A devcoach package of that version, reached through a link in a folder to put on the PATH. */
+  const commandOnPath = (version: string): string => {
+    const base = mkdtempSync(join(tmpdir(), "dc-copies-cli-"));
+    const root = join(base, "lib", "node_modules", "devcoach");
+    mkdirSync(join(root, "dist"), { recursive: true });
+    writeFileSync(join(root, "package.json"), JSON.stringify({ name: "devcoach", version }));
+    writeFileSync(join(root, "dist", "bin.js"), "#!/usr/bin/env node\n", { mode: 0o755 });
+    mkdirSync(join(base, "bin"));
+    symlinkSync(join(root, "dist", "bin.js"), join(base, "bin", "devcoach"));
+    return join(base, "bin");
+  };
+
+  it.skipIf(process.platform === "win32")(
+    "a command from one version beside a plugin from another: both, and one note",
+    async () => {
+      const settings = cleanClaudeSettings();
+      const plugins = join(process.env.HOME as string, ".claude", "plugins");
+      const installPath = join(plugins, "cache", "ultimaphoenix-beta", "devcoach", "9.9.9");
+      mkdirSync(join(installPath, ".claude-plugin"), { recursive: true });
+      writeFileSync(
+        join(installPath, ".claude-plugin", "plugin.json"),
+        JSON.stringify({ name: "devcoach", version: "9.9.9" }),
+      );
+      const savedPath = process.env.PATH;
+      try {
+        process.env.PATH = commandOnPath("9.8.0");
+        // one copy only: the Environment line names the devcoach that runs, and that is enough
+        writeFileSync(settings, JSON.stringify({}));
+        expect((await run(["doctor"])).out).not.toContain("Copies of devcoach on this computer");
+
+        writeFileSync(
+          settings,
+          JSON.stringify({ enabledPlugins: { "devcoach@ultimaphoenix-beta": true } }),
+        );
+        writeFileSync(
+          join(plugins, "installed_plugins.json"),
+          JSON.stringify({
+            version: 2,
+            plugins: {
+              "devcoach@ultimaphoenix-beta": [{ scope: "user", installPath, version: "9.9.9" }],
+            },
+          }),
+        );
+        const both = (await run(["doctor"])).out;
+        expect(both).toContain("Copies of devcoach on this computer");
+        expect(both).toContain("9.8.0 · the `devcoach` command · ");
+        expect(both).toContain(
+          `9.9.9 · Claude Code plugin devcoach@ultimaphoenix-beta · ${displayPath(installPath)}`,
+        );
+        expect(both).toContain("these copies are 2 versions (");
+        expect(both).toContain("`devcoach` typed in a terminal is 9.8.0.");
+        // the checkout the tests run from is no installed copy: it is not in the list
+        expect(both).not.toContain("writes this report");
+
+        // the same version in both places: the list, and nothing to say about it
+        process.env.PATH = commandOnPath("9.9.9");
+        const same = (await run(["doctor"])).out;
+        expect(same).toContain("9.9.9 · the `devcoach` command · ");
+        expect(same).not.toContain("these copies are");
+      } finally {
+        process.env.PATH = savedPath;
+        rmSync(join(plugins, "installed_plugins.json"), { force: true });
+        cleanClaudeSettings();
+      }
+    },
+  );
+});
