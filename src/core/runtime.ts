@@ -174,6 +174,49 @@ export function displayPath(
   return path.startsWith(`${home}${sep}`) ? token + path.slice(home.length) : path;
 }
 
+const REGEX_SYNTAX = /[.*+?^${}()|[\]\\]/g;
+
+/**
+ * Every mention of the home folder in a line of text, written as `displayPath` writes one path:
+ * `~` (macOS, Linux) or `%USERPROFILE%` (Windows). For text that carries paths among other words
+ * — a line of doctor's report, an error quoted from a log — where there is no single path to
+ * hand to `displayPath`. The home folder holds the user's name, and such a line can go further
+ * than the terminal (a diagnosis the agent makes reaches its model).
+ *
+ * Only the home folder itself is shortened: a longer name that starts like it (`/Users/ann` in
+ * `/Users/anna`) and the same words deeper in another path (`/Volumes/b/Users/ann`) are left as
+ * they are. On Windows the match ignores case and takes either separator, doubled or not
+ * (`C:/Users/Ann`, `c:\\users\\ann` in a quoted command).
+ */
+export function shortenHome(
+  text: string,
+  home: string = homedir(),
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const win = platform === "win32";
+  const folder = withoutClosingSeparators(home);
+  // no home, or the root itself: there is nothing to tell from the rest of a path
+  if (!folder || (win && /^[a-z]:$/i.test(folder))) return text;
+  const names = folder
+    .split(win ? /[\\/]+/ : "/")
+    .map((name) => name.replace(REGEX_SYNTAX, String.raw`\$&`));
+  // what a folder's name is made of: the home folder ends where none of these follows
+  const NAME = String.raw`\p{L}\p{N}_.\-`;
+  const separator = win ? String.raw`[\\/]+` : "/";
+  const pattern = new RegExp(
+    String.raw`(?<![${NAME}\\/~%])${names.join(separator)}(?![${NAME}])`,
+    win ? "giu" : "gu",
+  );
+  return text.replace(pattern, win ? "%USERPROFILE%" : "~");
+}
+
+/** A path without the separators that close it: `/Users/ann/` is the folder `/Users/ann`. */
+function withoutClosingSeparators(path: string): string {
+  let end = path.length;
+  while (end > 0 && (path[end - 1] === "/" || path[end - 1] === "\\")) end--;
+  return path.slice(0, end);
+}
+
 export interface RuntimeInfo {
   version: string;
   node: string;

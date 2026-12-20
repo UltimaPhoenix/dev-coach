@@ -38,7 +38,7 @@ import { stripControlCharsDeep } from "../core/text";
 import { isDateBound, localDate, localDateTime } from "../core/time";
 import { VERSION } from "../version";
 import { pickLessonFormat, renderCardPreview } from "./format-picker";
-import { cmdAllowApi, cmdDoctor, cmdInstall, cmdUninstall, skillHint } from "./install";
+import { cmdAllowApi, cmdInstall, cmdUninstall, runDoctor, skillHint } from "./install";
 import { openInBrowser } from "./open";
 import { ask as askOn, cancellationNote, INTERRUPTED, orCancelled } from "./prompt";
 import {
@@ -1363,7 +1363,7 @@ function buildProgram(): Command {
   program
     .command("doctor")
     .description("Diagnose the devcoach ⇄ agent wiring and the lesson pacing state")
-    .action(cmdDoctor);
+    .action(runDoctor);
 
   program
     .command("ui")
