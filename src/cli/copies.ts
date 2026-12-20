@@ -1,8 +1,9 @@
-// The copies of devcoach on one computer, for `devcoach doctor`. devcoach can be installed several
-// ways at once, and that is fine: a plugin in Claude Code, the command from Homebrew, an entry or
-// an extension in Claude Desktop each start their own copy, and all of them share one database.
-// What a person cannot see is which copies there are and whether they are the same version: the
-// `devcoach` typed in a terminal can be an older one than the copy an agent runs.
+// The copies of devcoach on one computer, for `devcoach doctor` and `devcoach install`. devcoach
+// can be installed several ways at once, and that is fine: a plugin in Claude Code, the command
+// from Homebrew, an entry or an extension in Claude Desktop each start their own copy, and all of
+// them share one database. What a person cannot see is which copies there are and whether they
+// are the same version: the `devcoach` typed in a terminal can be an older one than the copy an
+// agent runs, and `install` writes that command into the agents it sets up.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { displayPath } from "../core/runtime";
@@ -133,22 +134,30 @@ export function copiesOf(found: Found[]): Copy[] {
     .sort((a, b) => Number(b.current) - Number(a.current) || a.at.localeCompare(b.at));
 }
 
+/** Who lists the copies, and so what the copy that speaks is doing. */
+const SPEAKING = {
+  doctor: { marked: "writes this report", unused: "run for this report" },
+  install: { marked: "runs this install", unused: "run for this install" },
+} as const;
+
 /**
- * What doctor says about the copies: nothing for one copy (its Environment line already names
- * it), a list for several, and one note when they are not one version. Several copies of one
+ * What doctor and install say about the copies: nothing for one copy (there is nothing to tell
+ * apart), a list for several, and one note when they are not one version. Several copies of one
  * version are a normal setup (Claude Code in a terminal and devcoach in Claude Desktop), so they
  * are listed and nothing else.
  */
 export function copiesReport(
   copies: Copy[],
   dataDir: string,
+  speaker: keyof typeof SPEAKING = "doctor",
 ): { rows: string[]; findings: Finding[] } {
   if (copies.length < 2) return { rows: [], findings: [] };
+  const { marked, unused } = SPEAKING[speaker];
   const versionOf = (copy: Copy) => copy.version ?? "version not read";
   const rows = copies.map(
     (copy) =>
-      `${versionOf(copy)} · ${copy.uses.join(", ") || "run for this report"} · ${copy.at}` +
-      (copy.current ? " · writes this report" : ""),
+      `${versionOf(copy)} · ${copy.uses.join(", ") || unused} · ${copy.at}` +
+      (copy.current ? ` · ${marked}` : ""),
   );
   const versions = [...new Set(copies.map((copy) => copy.version).filter((v) => v !== null))];
   if (versions.length < 2) return { rows, findings: [] };
