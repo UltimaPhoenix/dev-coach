@@ -6,6 +6,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [3.0.0] — 2026-12-20
+
 ### Added
 - **In Claude Desktop the lesson comes as devcoach's own card.** The chat shows the card under
   the lesson's tool call, in your lesson format: a teal rail (`quote-color`), a closed teal
@@ -151,6 +153,9 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   file is `yaml`) and leaves bare only what is not code, such as a program's output. In a course
   it names a language the highlighter knows; the course rules list them and say that any other
   stays plain. Lessons already saved are not changed.
+- Dependencies: MCP TypeScript SDK 2.5.0 (server and the test client), hono 5.0.3,
+  @hono/node-server 2.1.12, fflate 0.8.4; tooling: Biome 2.6.11, tsx 4.23.16, and two new ones
+  for the builds, esbuild 0.28.2 and the MCP Apps SDK 2.1.0; docs site: marked 18.4.1.
 
 ### Removed
 - **The plugin's and the extension's launcher**, and everything it brought: the download on
