@@ -115,6 +115,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   sessions list every devcoach tool twice. Replies are still counted once, and the chat needs
   the entry: doctor says it as a fact under *Claude Desktop*, and how to remove the entry if you
   only open Code sessions there.
+- **`devcoach doctor` writes your home folder short, on every line.** Some lines of its report
+  held a full path, and with it your user name: the settings file with no hooks, the database,
+  Claude Desktop's log, a command or an error it quotes. Every line now has `~` in its place
+  (`%USERPROFILE%` on Windows), so a report you paste into an issue, or one your agent makes and
+  hands to its model, does not carry the name.
 - **devcoach has its own logo: a graduation cap on a terminal.** The dashboard, the
   app, the Claude Desktop extension, the lesson card there and the docs site used the 🎓 emoji,
   which every system draws its own way. The terminal and the cards written as text keep it.

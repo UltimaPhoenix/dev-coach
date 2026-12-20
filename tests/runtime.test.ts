@@ -33,6 +33,7 @@ import {
   nodeManagerOf,
   nodeProblem,
   runtimeLine,
+  shortenHome,
 } from "../src/core/runtime";
 import { VERSION } from "../src/version";
 
@@ -344,6 +345,72 @@ describe("the startup line", () => {
     expect(displayPath("/opt/homebrew/bin/node", "/Users/a", "darwin")).toBe(
       "/opt/homebrew/bin/node",
     );
+  });
+
+  describe("the home folder inside a line of text", () => {
+    it("is written short wherever it stands: several times, in a list, in brackets, alone", () => {
+      const ann = (text: string) => shortenHome(text, "/Users/ann", "darwin");
+      expect(ann("no hooks in /Users/ann/.claude/settings.json — run devcoach install")).toBe(
+        "no hooks in ~/.claude/settings.json — run devcoach install",
+      );
+      expect(ann("PATH=/Users/ann/bin:/Users/ann/.nvm/bin")).toBe("PATH=~/bin:~/.nvm/bin");
+      expect(ann('opens ("/Users/ann/.devcoach/coaching.db")')).toBe(
+        'opens ("~/.devcoach/coaching.db")',
+      );
+      expect(ann("data in /Users/ann")).toBe("data in ~");
+      expect(ann("/Users/ann, then /opt/homebrew/bin/node")).toBe("~, then /opt/homebrew/bin/node");
+      // a home given with its closing separator is the same folder
+      expect(shortenHome("in /Users/ann/x", "/Users/ann/", "darwin")).toBe("in ~/x");
+    });
+
+    it("leaves a longer name that starts like it, and the same words deeper in another path", () => {
+      const ann = (text: string) => shortenHome(text, "/Users/ann", "darwin");
+      for (const other of [
+        "/Users/anna/x",
+        "/Users/ann-old/x",
+        "/Users/ann.bak",
+        "/Users/anné/x",
+        "/Volumes/backup/Users/ann/x",
+        "~/Users/ann",
+      ])
+        expect(ann(other)).toBe(other);
+      // what is already short stays as it is
+      expect(ann("~/.devcoach")).toBe("~/.devcoach");
+    });
+
+    it("a home whose name has characters a pattern would read as its own", () => {
+      expect(shortenHome("in /home/a+b (c)/.devcoach", "/home/a+b (c)", "linux")).toBe(
+        "in ~/.devcoach",
+      );
+      expect(shortenHome("in /home/a.b/x and /home/aXb/x", "/home/a.b", "linux")).toBe(
+        "in ~/x and /home/aXb/x",
+      );
+    });
+
+    it("Windows: %USERPROFILE%, whatever the case and the separator, doubled or not", () => {
+      const ann = (text: string) => shortenHome(text, "C:\\Users\\Ann", "win32");
+      expect(ann("opens C:\\Users\\Ann\\.devcoach\\coaching.db")).toBe(
+        "opens %USERPROFILE%\\.devcoach\\coaching.db",
+      );
+      expect(ann("c:\\users\\ann\\AppData and C:/Users/Ann/AppData")).toBe(
+        "%USERPROFILE%\\AppData and %USERPROFILE%/AppData",
+      );
+      // as a command quoted in JSON holds it
+      expect(ann('"C:\\\\Users\\\\Ann\\\\app\\\\bin.js"')).toBe('"%USERPROFILE%\\\\app\\\\bin.js"');
+      expect(ann("C:\\Users\\Annabel\\x")).toBe("C:\\Users\\Annabel\\x");
+      expect(ann("D:\\Users\\Ann\\x")).toBe("D:\\Users\\Ann\\x");
+      expect(ann("data in C:\\Users\\Ann")).toBe("data in %USERPROFILE%");
+      // a POSIX path is not a Windows one, and the other way round
+      expect(shortenHome("C:\\Users\\Ann\\x", "/Users/ann", "darwin")).toBe("C:\\Users\\Ann\\x");
+    });
+
+    it("no home, or a home that is the root: nothing can be told apart, nothing changes", () => {
+      expect(shortenHome("/etc/hosts and /Users/ann", "", "linux")).toBe(
+        "/etc/hosts and /Users/ann",
+      );
+      expect(shortenHome("/etc/hosts", "/", "linux")).toBe("/etc/hosts");
+      expect(shortenHome("C:\\Windows\\x", "C:\\", "win32")).toBe("C:\\Windows\\x");
+    });
   });
 
   it("says which devcoach, on which Node, installed how — and what it depends on", () => {

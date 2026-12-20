@@ -180,7 +180,8 @@ gets the result and saves only the topics and notebook it builds.
 **`devcoach doctor` and `devcoach install` look at how devcoach is set up.** They read your agents'
 settings and logs, and use only what is devcoach's own: its hooks, its server, its plugins. Nothing is
 stored. `devcoach doctor` prints its report in your terminal; when your agent makes the diagnosis
-(`/devcoach:doctor`), the report goes to your agent and its model, folder paths included.
+(`/devcoach:doctor`), the report goes to your agent and its model, folder paths included, with your
+home folder written as `~`.
 
 <details>
 <summary>One project, exactly as your agent receives it</summary>

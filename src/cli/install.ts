@@ -28,6 +28,7 @@ import {
   describeWhere,
   displayPath,
   type RuntimeInfo,
+  shortenHome,
 } from "../core/runtime";
 import { localDateTime } from "../core/time";
 import { DEFAULT_TRANSPORT, readSkillFiles, type SkillFile } from "../skill";
@@ -1929,6 +1930,19 @@ function installCopies(): void {
  * problems, it never is one.
  */
 export function cmdDoctor(): void {
+  // The report is read beyond the terminal: pasted into an issue, and handed to the agent's model
+  // when the agent makes the diagnosis. The home folder carries the user's name, so every line
+  // leaves with it written short, whatever wrote the line (a path, a command, a quoted error).
+  const out = write;
+  write = (line) => out(shortenHome(line));
+  try {
+    doctorReport();
+  } finally {
+    write = out;
+  }
+}
+
+function doctorReport(): void {
   const r: Reporter = {
     ok: (s: string): void => log(`  ${c.green("✓")} ${s}`),
     warn: (s: string): void => log(`  ${c.yellow("→")} ${s}`),

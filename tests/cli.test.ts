@@ -299,7 +299,7 @@ describe("cli", () => {
         const bare = (await run(["doctor"])).out;
         expect(bare).toContain("registered: devcoach mcp");
         expect(bare).toContain("`devcoach` is not found on Claude Desktop's PATH (from its log)");
-        expect(bare).toContain(`log: ${log}`);
+        expect(bare).toContain(`log: ${displayPath(log)}`);
         expect(bare).toContain(
           "last error in it (2026-10-05 07:35 +00:00): Failed to spawn process: No such file or directory",
         );

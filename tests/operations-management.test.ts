@@ -1,17 +1,20 @@
 // The operations that used to exist only as CLI commands: reading the settings and the
 // statistics, a lesson by its id, the skill for an agent with no skill folder, a backup and its
 // restore, and the doctor's report. Run with no transport, as tests/operations.test.ts does.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { provideDiagnostics } from "../src/api/diagnostics";
 import { type OperationResult, runOperation } from "../src/api/operation";
 import { findOperation } from "../src/api/operations";
 import { toDiagnostics, wireDiagnostics } from "../src/cli/diagnostics";
 import { cmdDoctor, doctorLines } from "../src/cli/install";
+import { claudeDesktopLogPath } from "../src/cli/mcp-command";
+import { claudeDesktopConfigPath } from "../src/core/claude-desktop";
 import * as db from "../src/core/db";
 import { parseLesson } from "../src/core/models";
+import { displayPath } from "../src/core/runtime";
 import { readSkill, readSkillFiles } from "../src/skill";
 
 const run = (name: string, input: unknown = {}): Promise<OperationResult> => {
@@ -185,6 +188,39 @@ describe("get_diagnostics", () => {
     expect(report.problems).toBe(all.filter((line: any) => line.level === "bad").length);
     expect(report.warnings).toBe(all.filter((line: any) => line.level === "warn").length);
     expect(findOperation("get_diagnostics")?.output?.safeParse(report).success).toBe(true);
+  });
+
+  it("never carries the home folder in full: the report goes to the agent, and its model", async () => {
+    wireDiagnostics();
+    const home = homedir();
+    expect(home.length).toBeGreaterThan(1);
+    // a line the doctor only quotes: Claude Desktop's last error, with a path under the home
+    const logPath = claudeDesktopLogPath();
+    const configPath = claudeDesktopConfigPath();
+    mkdirSync(dirname(logPath), { recursive: true });
+    mkdirSync(dirname(configPath), { recursive: true });
+    writeFileSync(
+      logPath,
+      `2026-12-06T10:00:00.000Z [devcoach] [error] spawn ${join(home, "bin", "devcoach")} ENOENT\n`,
+    );
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        mcpServers: { devcoach: { command: join(home, "bin", "devcoach"), args: ["mcp"] } },
+      }),
+    );
+    try {
+      const report = await answer("get_diagnostics");
+      expect(report.text).toContain("Claude Desktop");
+      expect(report.text).toContain(displayPath(join(home, "bin", "devcoach")));
+      expect(report.text).not.toContain(home);
+      expect(JSON.stringify(report.sections)).not.toContain(JSON.stringify(home).slice(1, -1));
+      // the same lines in a terminal
+      expect(doctorLines().join("\n")).not.toContain(home);
+    } finally {
+      rmSync(logPath, { force: true });
+      rmSync(configPath, { force: true });
+    }
   });
 
   it("leaves the doctor command writing to the console, before and after a report", () => {
