@@ -22,7 +22,13 @@ import {
 } from "../core/claude-desktop";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
-import { classifyPath, describeRuntime, describeWhere, displayPath } from "../core/runtime";
+import {
+  classifyPath,
+  describeRuntime,
+  describeWhere,
+  displayPath,
+  type RuntimeInfo,
+} from "../core/runtime";
 import { localDateTime } from "../core/time";
 import { DEFAULT_TRANSPORT, readSkillFiles, type SkillFile } from "../skill";
 import { VERSION } from "../version";
@@ -35,6 +41,7 @@ import {
   checkShellCommand,
   removeApiPermission,
 } from "./cli-setup";
+import { copiesOf, copiesReport, entryTarget, type Found } from "./copies";
 import {
   checkServerCommand,
   chooseServerCommand,
@@ -1698,6 +1705,61 @@ function wiredInAnotherAgent(): boolean {
 }
 
 /**
+ * Every copy of devcoach this computer starts, when there is more than one: the command on the
+ * PATH, the enabled Claude Code plugins, a server entry in Claude Code or Claude Desktop, the
+ * Claude Desktop and Gemini extensions, and the copy that writes this report (left out when
+ * nothing else starts it and it is no installed copy: npx's temporary one, a source checkout).
+ * Several copies are a normal setup; what the list adds is their versions, and one note when
+ * they are not the same.
+ */
+function doctorCopies(r: Reporter, runtime: RuntimeInfo): void {
+  const found: Found[] = [];
+  const installed = !runtime.where.ephemeral && runtime.where.channel !== "source";
+  found.push({ use: "", file: runtime.entry, version: VERSION, current: true, installed });
+  const onPath = resolveCommand("devcoach");
+  if (onPath) found.push({ use: "the `devcoach` command", file: onPath });
+  const settings = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
+  for (const id of settings.ok ? enabledDevcoachPlugins(settings.data) : []) {
+    const path = installedPlugin(id)?.installPath;
+    if (typeof path === "string")
+      found.push({
+        use: `Claude Code plugin ${id}`,
+        file: path,
+        version: installedPluginVersion(id),
+      });
+  }
+  const codeConfig = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
+  const desktopConfig = readJsonFile<McpConfig>(claudeDesktopConfigPath());
+  const entries: [string, unknown][] = [
+    ["Claude Code server entry", codeConfig.ok ? codeConfig.data.mcpServers?.devcoach : null],
+    ["Claude Desktop entry", desktopConfig.ok ? desktopConfig.data.mcpServers?.devcoach : null],
+  ];
+  for (const [use, value] of entries) {
+    const entry = asServerEntry(value);
+    const target = entry ? entryTarget(entry, resolveCommand) : null;
+    if (target) found.push({ use, ...target });
+  }
+  const extension = devcoachDesktopExtension();
+  if (extension)
+    found.push({
+      use: "Claude Desktop extension",
+      file: extension.dir,
+      version: extension.version,
+    });
+  if (geminiExtensionActive())
+    found.push({
+      use: "Gemini CLI extension",
+      file: dirname(GEMINI_EXTENSION_MANIFEST),
+      version: geminiExtensionVersion(),
+    });
+  const { rows, findings } = copiesReport(copiesOf(found), db.DEVCOACH_DIR);
+  if (!rows.length) return;
+  log(c.bold("\nCopies of devcoach on this computer"));
+  for (const row of rows) log(`    ${row}`);
+  report(r, findings);
+}
+
+/**
  * Read-only diagnosis of the devcoach ⇄ agent wiring (Claude Code always; Gemini CLI
  * and Codex CLI when their config dirs exist), ending with a verdict on whether the
  * next eligible stop would cue a lesson and why. Always exits 0 — doctor reports
@@ -1719,6 +1781,7 @@ export function cmdDoctor(): void {
   if (nodeMajor >= 24) ok(`Node ${process.versions.node} via ${runtime.nodeManager} (≥ 24)`);
   else bad(`Node ${process.versions.node} — devcoach needs Node ≥ 24 (embedded node:sqlite)`);
   ok(`this devcoach: ${describeWhere(runtime.where)} (${runtime.entry})`);
+  doctorCopies(r, runtime);
 
   log(c.bold("\nClaude Code wiring"));
   const read = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);

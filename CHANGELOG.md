@@ -91,6 +91,12 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   devcoach upgraded.
 
 ### Changed
+- **`devcoach doctor` lists the copies of devcoach on your computer.** devcoach can be installed
+  several ways at once: the command from Homebrew, a plugin in Claude Code, an entry or the
+  extension in Claude Desktop. Each is its own copy, and all of them use the same data. doctor
+  described only the copy that ran it. With more than one, it now lists them: version, what starts
+  it, where it is. When they are not one version it says so, and which one `devcoach` in a
+  terminal is. Copies of one version are listed and nothing more: that is a normal setup.
 - **devcoach has its own logo: a graduation cap on a terminal.** The dashboard, the
   app, the Claude Desktop extension, the lesson card there and the docs site used the 🎓 emoji,
   which every system draws its own way. The terminal and the cards written as text keep it.

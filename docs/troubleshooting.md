@@ -97,6 +97,7 @@ same report. Without the `devcoach` command, run `npx -y devcoach doctor`.
 | Section | What it checks |
 |---|---|
 | **Environment** | The Node version and its manager (`via nvm`, `via homebrew`), and which devcoach install is running (`npm-global`, `homebrew`, `claude-plugin`…) with its path |
+| **Copies of devcoach on this computer** | Shown when there is more than one: each copy with its version, what starts it (the `devcoach` command, a Claude Code plugin, an entry or the extension in Claude Desktop) and where it is. Several copies are normal, and they share your data. A `→` means they are not one version, and says which one `devcoach` in a terminal is |
 | **Claude Code wiring** | The hook entries in `~/.claude/settings.json` (or the plugin's hooks), the MCP registration in `~/.claude.json`, and the command it starts: found, on which Node, which devcoach version |
 | **Claude Desktop** | When it is installed: the command Claude Desktop starts, checked the same way ([more](#mcp-server-not-connecting)) |
 | **Gemini CLI wiring**, **Codex CLI wiring** | When present: the hook entries in `~/.gemini/settings.json` and `~/.codex/hooks.json`, the MCP entry |
