@@ -16,6 +16,7 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { classifyPath, MIN_NODE_MAJOR } from "../core/runtime";
+import { localDateTime } from "../core/time";
 import { VERSION } from "../version";
 
 export interface LookupEnv {
@@ -197,7 +198,20 @@ export interface HostLog {
   path: string | null;
   /** The host's last error about devcoach, when there is one. */
   lastError: string | null;
+  /** When the host logged it: the instant its line carries, as the log writes it (UTC). */
+  lastErrorAt: string | null;
+  /** devcoach wrote its own startup line after that error: it has run since. */
+  ranSince: boolean;
 }
+
+/** The instant a host log line starts with: `2026-12-05T23:34:47.300Z [devcoach] …`. */
+const LOGGED_AT = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z) /;
+/**
+ * The line devcoach writes to stderr once a client has connected, which the host copies into its
+ * log: only a devcoach that ran can have written it. The host's own `Server started and connected
+ * successfully` is no such proof: it logs it before a spawn that then fails.
+ */
+const DEVCOACH_RAN = /^devcoach \S+ mcp · client /;
 
 /**
  * Read what a Claude Desktop log says about how it starts devcoach. Desktop prints, at each
@@ -221,6 +235,7 @@ export function readHostLog(text: string, platform: NodeJS.Platform = process.pl
   // The most specific last error: Desktop logs the OS's `Failed to spawn process: …` right
   // before its own generic `Couldn't start … Connection closed`, so prefer the former.
   let lastError: string | null = null;
+  let at = -1;
   for (let i = lines.length - 1; i >= 0 && lastError === null; i--) {
     const line = lines[i] ?? "";
     if (/^Failed to spawn process/.test(line)) lastError = line.trim();
@@ -233,8 +248,29 @@ export function readHostLog(text: string, platform: NodeJS.Platform = process.pl
             .replace(/^\S+Z \[devcoach\] \[error\] /, "")
             .trim();
     }
+    if (lastError !== null) at = i;
   }
-  return { path, lastError };
+  if (lastError === null) return { path, lastError, lastErrorAt: null, ranSince: false };
+  // The OS's bare line carries no instant: the host's own line about the same failure, next to
+  // it, does.
+  const loggedAt = (index: number) => LOGGED_AT.exec(lines[index] ?? "")?.[1] ?? null;
+  const lastErrorAt = loggedAt(at) ?? loggedAt(at + 1) ?? loggedAt(at - 1);
+  const ranSince = lines.slice(at + 1).some((line) => DEVCOACH_RAN.test(line));
+  return { path, lastError, lastErrorAt, ranSince };
+}
+
+/**
+ * How doctor says the host's last error: when it was, on the user's clock, and whether devcoach
+ * has run since. An error with no date read as a failure of today, even weeks later and after
+ * many good starts.
+ */
+export function describeLastError(log: HostLog): string | null {
+  if (!log.lastError) return null;
+  const when = [
+    log.lastErrorAt ? localDateTime(log.lastErrorAt) : null,
+    log.ranSince ? "devcoach has started since" : null,
+  ].filter(Boolean);
+  return `last error in it${when.length ? ` (${when.join("; ")})` : ""}: ${log.lastError}`;
 }
 
 export type Finding = { level: "ok" | "warn" | "bad"; text: string };

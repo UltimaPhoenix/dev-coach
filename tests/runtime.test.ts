@@ -12,6 +12,7 @@ import {
   checkServerCommand,
   chooseServerCommand,
   claudeDesktopLogPath,
+  describeLastError,
   hookCommandFor,
   interpreterOf,
   NPX_COMMAND,
@@ -530,8 +531,75 @@ describe("a host's log and why it cannot start devcoach", () => {
         "/sbin",
       ].join(":"),
       lastError: "Failed to spawn process: No such file or directory",
+      // the OS's line has no instant: it is the one of the host's line about the same failure
+      lastErrorAt: "2026-10-05T07:35:31.373Z",
+      ranSince: false,
     });
-    expect(readHostLog("nothing useful\n")).toEqual({ path: null, lastError: null });
+    expect(readHostLog("nothing useful\n")).toEqual({
+      path: null,
+      lastError: null,
+      lastErrorAt: null,
+      ranSince: false,
+    });
+  });
+
+  it("dates the last error, and knows when devcoach has run since", () => {
+    const error =
+      "2026-12-05T23:34:47.300Z [devcoach] [error] Couldn't start for Cowork and Code sessions. " +
+      "Error: Node.js server requires a resolvable entry point { metadata: undefined }";
+    const old = readHostLog(`${error}\n`);
+    expect(old.lastError).toBe(
+      "Couldn't start for Cowork and Code sessions. Error: Node.js server requires a resolvable entry point",
+    );
+    expect(old.lastErrorAt).toBe("2026-12-05T23:34:47.300Z");
+    expect(old.ranSince).toBe(false);
+    // the date is the user's (the tests run on UTC), and nothing says it started since
+    expect(describeLastError(old)).toBe(
+      `last error in it (2026-12-05 23:34 +00:00): ${old.lastError}`,
+    );
+
+    // two weeks of good starts later: devcoach's own startup line is the proof it ran
+    const since = readHostLog(
+      [
+        error,
+        "2026-12-20T11:14:25.960Z [devcoach] [info] Initializing server... { metadata: undefined }",
+        "devcoach 2.14.0 mcp · node 26.15.1 via homebrew · npx · data ~/.devcoach (schema 8)",
+        "devcoach 2.14.0 mcp · client claude-ai 0.1.0",
+        "",
+      ].join("\n"),
+    );
+    expect(since.lastErrorAt).toBe("2026-12-05T23:34:47.300Z");
+    expect(since.ranSince).toBe(true);
+    expect(describeLastError(since)).toBe(
+      `last error in it (2026-12-05 23:34 +00:00; devcoach has started since): ${since.lastError}`,
+    );
+
+    // the host's "started and connected" is no proof: it writes it before a spawn that fails
+    const optimistic = readHostLog(
+      [
+        error,
+        "2026-12-20T11:14:26.000Z [devcoach] [info] Server started and connected successfully { metadata: undefined }",
+        "",
+      ].join("\n"),
+    );
+    expect(optimistic.ranSince).toBe(false);
+    // an error after the last good start is the last error, and nothing ran since
+    const again = readHostLog(
+      [
+        "devcoach 2.14.0 mcp · client claude-ai 0.1.0",
+        "Failed to spawn process: No such file or directory",
+        "2026-12-21T08:00:00.000Z [devcoach] [error] Couldn't start. Error: Connection closed { metadata: undefined }",
+        "",
+      ].join("\n"),
+    );
+    expect(again.lastError).toBe("Failed to spawn process: No such file or directory");
+    expect(again.lastErrorAt).toBe("2026-12-21T08:00:00.000Z");
+    expect(again.ranSince).toBe(false);
+    // a line with no instant near it: said as before, with no date
+    expect(describeLastError(readHostLog("Failed to spawn process: nope\n"))).toBe(
+      "last error in it: Failed to spawn process: nope",
+    );
+    expect(describeLastError(readHostLog("nothing useful\n"))).toBeNull();
   });
 
   it("knows where Claude Desktop keeps that log on each OS", () => {

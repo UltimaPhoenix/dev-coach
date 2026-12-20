@@ -135,6 +135,10 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   offline zip of a release.
 
 ### Fixed
+- **`devcoach doctor` dates Claude Desktop's last error.** It quoted the last error in Claude
+  Desktop's log with no date: one from two weeks before read as today's failure, even after many
+  good starts. It now gives the day and time on your clock, and says so when devcoach has started
+  since.
 - **The dashboard serves its static files from their folder only.** The check let through a folder
   beside it whose name started the same way. devcoach ships no such folder, so nothing could be
   read; the check is now exact.
