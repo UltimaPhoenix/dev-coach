@@ -1369,7 +1369,26 @@ function hasDesktopConfigEntry(): boolean {
  * prints in its log at every start. When the log shows it, the command is resolved on exactly
  * that PATH; the log's last error line is shown as well (`Failed to spawn process: …`).
  */
-function doctorClaudeDesktop(r: Reporter): void {
+/**
+ * The Claude desktop app hands the servers of its own config to the Code sessions opened in it,
+ * beside Claude Code's (its documentation says so, and a session opened there listed every
+ * devcoach tool twice: a server named `devcoach` and the plugin's). Nothing is broken by it and
+ * nothing is counted twice — the hooks are the plugin's alone — so it is said as a fact, with
+ * the one case where the entry can go: the chat is what needs it.
+ */
+function desktopBesidePlugin(plugins: string[]): string[] {
+  const withServer = plugins.filter((id) => !isCliPlugin(id));
+  if (!withServer.length) return [];
+  return [
+    "Code sessions opened in the Claude desktop app load this server beside Claude Code's own " +
+      `(${withServer.join(", ")}): devcoach's tools are listed twice there. Replies are still ` +
+      "counted once: the hooks are the plugin's alone.",
+    "The chat needs this entry. If you only open Code sessions in the app, remove it: " +
+      c.bold("devcoach uninstall --claude-desktop"),
+  ];
+}
+
+function doctorClaudeDesktop(r: Reporter, codePlugins: string[]): void {
   log(c.bold("\nClaude Desktop"));
   const configPath = claudeDesktopConfigPath();
   const read = readJsonFile<McpConfig>(configPath);
@@ -1408,6 +1427,7 @@ function doctorClaudeDesktop(r: Reporter): void {
     const lastError = describeLastError(hostLog);
     if (lastError) log(`    ${lastError}`);
   }
+  for (const line of desktopBesidePlugin(codePlugins)) log(`    ${line}`);
 }
 
 /** The last 256 KB of a log — enough for the latest starts, cheap on a years-old file. */
@@ -2052,13 +2072,14 @@ export function cmdDoctor(): void {
     if (cliPluginBeside) doctorCliPluginRule(r, read.data);
   }
 
-  if (existsSync(claudeDesktopConfigPath()) || devcoachDesktopExtension()) doctorClaudeDesktop(r);
+  const userPlugins = read.ok ? enabledDevcoachPlugins(read.data) : [];
+  if (existsSync(claudeDesktopConfigPath()) || devcoachDesktopExtension())
+    doctorClaudeDesktop(r, userPlugins);
 
   // The beta targets appear only when their config dir exists — a Claude-only setup
   // keeps the exact pre-0.10 doctor output.
   if (existsSync(GEMINI_DIR)) doctorGemini(r);
   if (existsSync(CODEX_DIR)) doctorCodex(r);
-  const userPlugins = read.ok ? enabledDevcoachPlugins(read.data) : [];
   doctorSkills(r, userPlugins, projectOnlyPlugins(userPlugins));
 
   log(c.bold("\nDatabase & pacing"));

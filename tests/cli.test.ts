@@ -320,6 +320,58 @@ describe("cli", () => {
     },
   );
 
+  it("Claude Desktop: beside a Claude Code plugin, doctor says the app's Code sessions get both", async () => {
+    const settings = cleanClaudeSettings();
+    const config = claudeDesktopConfigPath();
+    const desktop = async (): Promise<string> => {
+      const report = (await run(["doctor"])).out;
+      const from = report.indexOf("Claude Desktop\n");
+      return report.slice(from, report.indexOf("\n\n", from));
+    };
+    const enable = (...ids: string[]): void =>
+      writeFileSync(
+        settings,
+        JSON.stringify({ enabledPlugins: Object.fromEntries(ids.map((id) => [id, true])) }),
+      );
+    mkdirSync(dirname(config), { recursive: true });
+    writeFileSync(
+      config,
+      JSON.stringify({
+        mcpServers: { devcoach: { command: "npx", args: ["-y", "devcoach", "mcp"] } },
+      }),
+    );
+    try {
+      // devcoach in Claude Desktop alone: the app's Code sessions get one devcoach
+      expect(await desktop()).not.toContain("Code sessions");
+
+      enable("devcoach@ultimaphoenix");
+      const both = await desktop();
+      expect(both).toContain("registered: npx -y devcoach mcp");
+      expect(both).toContain(
+        "Code sessions opened in the Claude desktop app load this server beside Claude Code's " +
+          "own (devcoach@ultimaphoenix): devcoach's tools are listed twice there.",
+      );
+      expect(both).toContain("Replies are still counted once");
+      expect(both).toContain("devcoach uninstall --claude-desktop");
+      // a fact, not a fault: no mark in front of it
+      expect(both).not.toMatch(/[✗→] Code sessions/);
+
+      // the plugin with no server brings no second one
+      enable("devcoach-cli@ultimaphoenix");
+      expect(await desktop()).not.toContain("Code sessions");
+      enable("devcoach-cli@ultimaphoenix", "devcoach@ultimaphoenix-beta");
+      expect(await desktop()).toContain("Claude Code's own (devcoach@ultimaphoenix-beta)");
+
+      // not registered in Claude Desktop: nothing of it reaches the app's Code sessions
+      writeFileSync(config, JSON.stringify({ mcpServers: {} }));
+      enable("devcoach@ultimaphoenix");
+      expect(await desktop()).not.toContain("Code sessions");
+    } finally {
+      rmSync(config, { force: true });
+      cleanClaudeSettings();
+    }
+  });
+
   it("Claude Desktop: beside the extension, install adds no second registration and doctor names a double one", async () => {
     const extension = join(
       claudeDesktopDir(),
