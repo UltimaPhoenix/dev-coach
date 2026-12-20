@@ -235,6 +235,10 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   coloured. A lesson opened from a share link has its code coloured too, with the same colours, where
   the block names its language. The page still shows someone else's lesson only after cleaning it,
   and the colours are added afterwards, from the code's text.
+- **The privacy page says what `devcoach doctor` and `devcoach install` read.** It described the
+  setup scan, the hooks and the lessons, and said nothing of the two commands that look at your
+  agents' settings. One paragraph now says it: they read those settings and logs for what is
+  devcoach's own, keep nothing, and a diagnosis your agent makes goes to your agent and its model.
 
 ## [2.13.0] — 2026-12-12
 
