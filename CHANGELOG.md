@@ -102,6 +102,13 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   that command and the plugin are not one version, the two agents run different versions of
   devcoach on the same data, and install did not say so. With more than one copy it now ends with
   the list as the install leaves it, and with the same note when they are not one version.
+- **`devcoach doctor` and `devcoach install` see a plugin enabled for one project only.** Claude
+  Code can enable a plugin for one project. doctor and install read your own settings and did not
+  see it: doctor said nothing was set up and advised `devcoach install`, and that install wired
+  your Claude Code beside the plugin, so that project counted every reply twice. doctor now says
+  where the plugin is on, and names the project when it runs there beside your hooks or another
+  devcoach plugin. install still sets up your Claude Code, and says which project now has both
+  and what to do about it. The list of copies shows such a plugin with its project.
 - **devcoach has its own logo: a graduation cap on a terminal.** The dashboard, the
   app, the Claude Desktop extension, the lesson card there and the docs site used the 🎓 emoji,
   which every system draws its own way. The terminal and the cards written as text keep it.

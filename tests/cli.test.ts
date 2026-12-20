@@ -2238,6 +2238,134 @@ describe("gracefulShutdown", () => {
   });
 });
 
+describe("a devcoach plugin enabled for one project only", () => {
+  const RELEASE = "devcoach@ultimaphoenix";
+  const BETA = "devcoach@ultimaphoenix-beta";
+  const records = (): string =>
+    join(process.env.HOME as string, ".claude", "plugins", "installed_plugins.json");
+
+  /** The plugin, installed by Claude Code for one project and enabled in that project's settings. */
+  const forProject = (id: string, scope: "project" | "local" = "project"): string => {
+    const folder = mkdtempSync(join(tmpdir(), "dc-project-"));
+    const [name, market] = id.split("@") as [string, string];
+    const installPath = join(dirname(records()), "cache", market, name, "9.9.9");
+    mkdirSync(join(installPath, ".claude-plugin"), { recursive: true });
+    mkdirSync(join(installPath, "dist"), { recursive: true });
+    writeFileSync(
+      join(installPath, ".claude-plugin", "plugin.json"),
+      JSON.stringify({ name, version: "9.9.9" }),
+    );
+    writeFileSync(join(installPath, "dist", "bin.js"), "");
+    writeFileSync(
+      records(),
+      JSON.stringify({
+        version: 2,
+        plugins: { [id]: [{ scope, projectPath: folder, installPath, version: "9.9.9" }] },
+      }),
+    );
+    mkdirSync(join(folder, ".claude"));
+    writeFileSync(
+      join(folder, ".claude", scope === "local" ? "settings.local.json" : "settings.json"),
+      JSON.stringify({ enabledPlugins: { [id]: true } }),
+    );
+    return folder;
+  };
+  /** The run, with nothing of devcoach or Claude Code on the PATH, and what an install left taken out. */
+  const sandboxed = async (body: (settings: string) => Promise<void>): Promise<void> => {
+    const settings = cleanClaudeSettings();
+    const savedPath = process.env.PATH;
+    process.env.PATH = mkdtempSync(join(tmpdir(), "dc-empty-path-"));
+    try {
+      await body(settings);
+    } finally {
+      await run(["uninstall", "--claude-code"]);
+      process.env.PATH = savedPath;
+      rmSync(records(), { force: true });
+      cleanClaudeSettings();
+    }
+  };
+  /** One section of doctor's report: from its heading to the blank line that ends it. */
+  const section = (report: string, heading: string): string => {
+    const from = report.indexOf(heading);
+    const to = report.indexOf("\n\n", from);
+    return report.slice(from, to < 0 ? undefined : to);
+  };
+  const wiring = async (): Promise<string> =>
+    section((await run(["doctor"])).out, "Claude Code wiring");
+
+  it("with nothing set up for the user, doctor says where it is on and does not advise an install", () =>
+    sandboxed(async () => {
+      const folder = forProject(RELEASE);
+      const said = await wiring();
+      expect(said).toContain(
+        `✓ ${RELEASE} 9.9.9: its own bundle is the server, and its hooks are calls on that server`,
+      );
+      expect(said).toContain(`enabled for 1 project only (${displayPath(folder)}): lessons come`);
+      expect(said).not.toContain("no devcoach hooks");
+      expect(said).not.toContain("MCP server not found");
+      // its skill is the plugin's, in that project: no install is advised for one either
+      const skills = section((await run(["doctor"])).out, "Skills");
+      expect(skills).toContain(
+        `devcoach:devcoach — the plugin's skill (${RELEASE} 9.9.9), in ${displayPath(folder)}, `,
+      );
+      expect(skills).not.toContain("none installed");
+    }));
+
+  it("install wires the user's Claude Code and says the project now has both; doctor then names it", () =>
+    sandboxed(async (settings) => {
+      const folder = forProject(RELEASE, "local");
+      const installed = (await run(["install", "--claude-code"])).out;
+      expect(installed).toContain("Hooks installed into");
+      expect(installed).toContain(
+        `→ ${RELEASE} is enabled for 1 project (${displayPath(folder)}): there its hooks fire ` +
+          "beside these, and interactions are double-counted.",
+      );
+      expect(JSON.parse(readFileSync(settings, "utf8")).hooks.Stop).toHaveLength(1);
+
+      const said = await wiring();
+      expect(said).toContain("Stop hook wired (1 entry)");
+      expect(said).toContain(
+        `✗ ${RELEASE} is also enabled for 1 project (${displayPath(folder)}) — there its hooks ` +
+          "fire beside the devcoach hooks in ",
+      );
+      expect(said).toContain("devcoach uninstall --claude-code");
+    }));
+
+  it("another devcoach plugin enabled for the user: the project runs both, and doctor says so", () =>
+    sandboxed(async (settings) => {
+      const folder = forProject(RELEASE);
+      writeFileSync(settings, JSON.stringify({ enabledPlugins: { [BETA]: true } }));
+      const said = await wiring();
+      expect(said).toContain(
+        `✗ ${RELEASE} is also enabled for 1 project (${displayPath(folder)}) — there its hooks ` +
+          `fire beside ${BETA}, and interactions are double-counted. Keep one enabled there`,
+      );
+      // install leaves Claude Code to the user's plugin: it writes no hook, so it has nothing to add
+      expect((await run(["install", "--claude-code"])).out).not.toContain(
+        "is enabled for 1 project",
+      );
+    }));
+
+  it("the same plugin enabled for the user as well is one plugin everywhere: nothing to say", () =>
+    sandboxed(async (settings) => {
+      forProject(BETA);
+      writeFileSync(settings, JSON.stringify({ enabledPlugins: { [BETA]: true } }));
+      const said = await wiring();
+      expect(said).not.toContain("project");
+    }));
+
+  it("a project that no longer enables it, or whose folder is gone, is not counted", () =>
+    sandboxed(async () => {
+      const folder = forProject(RELEASE);
+      writeFileSync(join(folder, ".claude", "settings.json"), JSON.stringify({}));
+      expect(await wiring()).toContain("no devcoach hooks");
+      forProject(RELEASE);
+      const gone = forProject(RELEASE);
+      rmSync(gone, { recursive: true });
+      expect(await wiring()).toContain("no devcoach hooks");
+    }));
+});
+
 describe("the copies of devcoach on this computer", () => {
   /** A devcoach package of that version, reached through a link in a folder to put on the PATH. */
   const commandOnPath = (version: string): string => {
@@ -2307,6 +2435,50 @@ describe("the copies of devcoach on this computer", () => {
         process.env.PATH = savedPath;
         rmSync(join(plugins(), "installed_plugins.json"), { force: true });
         cleanClaudeSettings();
+      }
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "a plugin enabled for one project only is a copy too, named with its project",
+    async () => {
+      cleanClaudeSettings();
+      const project = mkdtempSync(join(tmpdir(), "dc-copies-project-"));
+      const installPath = join(plugins(), "cache", "ultimaphoenix", "devcoach", "9.9.9");
+      mkdirSync(join(installPath, ".claude-plugin"), { recursive: true });
+      writeFileSync(
+        join(installPath, ".claude-plugin", "plugin.json"),
+        JSON.stringify({ name: "devcoach", version: "9.9.9" }),
+      );
+      writeFileSync(
+        join(plugins(), "installed_plugins.json"),
+        JSON.stringify({
+          version: 2,
+          plugins: {
+            "devcoach@ultimaphoenix": [
+              { scope: "project", projectPath: project, installPath, version: "9.9.9" },
+            ],
+          },
+        }),
+      );
+      mkdirSync(join(project, ".claude"));
+      writeFileSync(
+        join(project, ".claude", "settings.json"),
+        JSON.stringify({ enabledPlugins: { "devcoach@ultimaphoenix": true } }),
+      );
+      const savedPath = process.env.PATH;
+      try {
+        process.env.PATH = commandOnPath("9.8.0");
+        const said = (await run(["doctor"])).out;
+        expect(said).toContain("9.8.0 · the `devcoach` command · ");
+        expect(said).toContain(
+          `9.9.9 · Claude Code plugin devcoach@ultimaphoenix in ${displayPath(project)} · ` +
+            displayPath(installPath),
+        );
+        expect(said).toContain("these copies are 2 versions (");
+      } finally {
+        process.env.PATH = savedPath;
+        rmSync(join(plugins(), "installed_plugins.json"), { force: true });
       }
     },
   );

@@ -54,6 +54,7 @@ import {
   resolveCommand,
   type ServerCommand,
 } from "./mcp-command";
+import { type ProjectPlugin, projectPlugins } from "./plugin-scopes";
 import { ask, orCancelled } from "./prompt";
 import { inspectSkillCopy, removeSkillCopy, type SkillCopy, writeSkillCopy } from "./skill-copy";
 import { c, sanitizeLine } from "./term";
@@ -325,6 +326,37 @@ function enabledDevcoachPlugins(data: HooksFile): string[] {
 function pluginHooksActive(data: HooksFile): boolean {
   return enabledDevcoachPlugins(data).length > 0;
 }
+
+/**
+ * The devcoach plugins a project's own settings turn on and the user's do not (`userPlugins`):
+ * Claude Code runs them in that project and nowhere else. A plugin the user's settings enable
+ * too is one plugin everywhere, and not in this list.
+ */
+function projectOnlyPlugins(userPlugins: string[]): ProjectPlugin[] {
+  const installed = readJsonFile<object>(CLAUDE_INSTALLED_PLUGINS);
+  if (!installed.ok) return [];
+  return projectPlugins(installed.data, (id) => DEVCOACH_PLUGINS.has(pluginNameOf(id))).filter(
+    (plugin) => !userPlugins.includes(plugin.id),
+  );
+}
+
+/** `~/work/api`, or the first three of several and a mark that there are more. */
+function foldersOf(plugins: ProjectPlugin[]): string {
+  const folders = [...new Set(plugins.map((plugin) => displayPath(sanitizeLine(plugin.folder))))];
+  return `${folders.slice(0, 3).join(", ")}${folders.length > 3 ? ", …" : ""}`;
+}
+
+/** The project-only plugins, one group per plugin id, in the order found. */
+function byPlugin(plugins: ProjectPlugin[]): [string, ProjectPlugin[]][] {
+  const groups = new Map<string, ProjectPlugin[]>();
+  for (const plugin of plugins) groups.set(plugin.id, [...(groups.get(plugin.id) ?? []), plugin]);
+  return [...groups];
+}
+
+const projectCount = (plugins: ProjectPlugin[]): string => {
+  const count = new Set(plugins.map((plugin) => plugin.folder)).size;
+  return `${count} project${count === 1 ? "" : "s"}`;
+};
 
 /** True when the devcoach Gemini extension is installed — it ships the same hooks + skill. */
 function geminiExtensionActive(): boolean {
@@ -856,6 +888,21 @@ export function cmdAllowApi(opts: { remove: boolean }): void {
   );
 }
 
+/**
+ * Said under the hooks install has just written for the user: a project whose own settings
+ * enable a devcoach plugin now has both, and counts every interaction twice. Install goes on —
+ * the user's Claude Code is every other project too — and says where, and what to do.
+ */
+function noteProjectPlugins(): void {
+  for (const [id, inProjects] of byPlugin(projectOnlyPlugins([])))
+    log(
+      `${UNDER}${c.yellow("→")} ${id} is enabled for ${projectCount(inProjects)} ` +
+        `(${foldersOf(inProjects)}): there its hooks fire beside these, and interactions are ` +
+        `double-counted. Enable it for the user and run ` +
+        `${c.bold("devcoach uninstall --claude-code")}, or disable it there (${c.bold("/plugin")}).`,
+    );
+}
+
 /** Claude Code in the CLI setup: no server (one an earlier install left goes), hooks, skill, rule. */
 async function installClaudeCodeCli(
   o: InstallOpts,
@@ -880,7 +927,10 @@ async function installClaudeCodeCli(
       removeMcpEntry(config),
   );
   log(`  MCP server…  ${dropped}`);
-  if (!o.skipHook) log(`  Hooks…       ${installHook(method, "cli")}`);
+  if (!o.skipHook) {
+    log(`  Hooks…       ${installHook(method, "cli")}`);
+    noteProjectPlugins();
+  }
   await installSkillCopy(CLAUDE_CODE_SKILL_DIR, skills, "cli");
   await installApiPermission(o.allowApi ?? null);
 }
@@ -1029,7 +1079,11 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
       }
       log(`  MCP server…  ${msg}`);
     }
-    if (!o.skipHook) log(`  Hooks…       ${installHook(method, "mcp")}`);
+    if (!o.skipHook) {
+      log(`  Hooks…       ${installHook(method, "mcp")}`);
+      // beside a plugin the user enabled, no hook was written: nothing new to count twice
+      if (!claudePluginEnabled()) noteProjectPlugins();
+    }
     await installClaudeCodeSkill(skills, "mcp");
     // Back from the CLI setup: the rule that let the agent run `devcoach api` unasked goes too.
     const dropped = dropApiPermission();
@@ -1515,29 +1569,66 @@ function doctorPluginWiring(
     return;
   }
   for (const id of plugins) {
-    const path = installedPlugin(id)?.installPath;
     const version = installedPluginVersion(id);
-    const named = `${id}${version ? ` ${version}` : ""}`;
-    if (isCliPlugin(id)) {
-      doctorCliPluginWiring(r, named, path);
-    } else if (typeof path !== "string") {
-      r.ok(`hooks provided by the devcoach plugin (${named})`);
-    } else if (existsSync(join(path, "dist", "bin.js"))) {
-      r.ok(
-        `${named}: its own bundle is the server, and its hooks are calls on that server (mcp_tool)`,
-      );
-    } else if (existsSync(join(path, "scripts", "launch.mjs"))) {
-      r.warn(
-        `${named} starts devcoach through a launcher that installs it from npm on first use — ` +
-          `update the plugin (${c.bold("/plugin")}): newer ones run their own bundle`,
-      );
-    } else {
-      r.bad(
-        `${named} has no devcoach bundle in ${displayPath(path)} (dist/bin.js) — its server ` +
-          `cannot start. Reinstall the plugin (${c.bold("/plugin")}).`,
-      );
-    }
+    pluginWiring(r, id, version, installedPlugin(id)?.installPath);
   }
+}
+
+/** What one enabled plugin runs, told from the folder Claude Code installed it in. */
+function pluginWiring(r: Reporter, id: string, version: string | null, path: unknown): void {
+  const named = `${id}${version ? ` ${version}` : ""}`;
+  if (isCliPlugin(id)) {
+    doctorCliPluginWiring(r, named, path);
+  } else if (typeof path !== "string") {
+    r.ok(`hooks provided by the devcoach plugin (${named})`);
+  } else if (existsSync(join(path, "dist", "bin.js"))) {
+    r.ok(
+      `${named}: its own bundle is the server, and its hooks are calls on that server (mcp_tool)`,
+    );
+  } else if (existsSync(join(path, "scripts", "launch.mjs"))) {
+    r.warn(
+      `${named} starts devcoach through a launcher that installs it from npm on first use — ` +
+        `update the plugin (${c.bold("/plugin")}): newer ones run their own bundle`,
+    );
+  } else {
+    r.bad(
+      `${named} has no devcoach bundle in ${displayPath(path)} (dist/bin.js) — its server ` +
+        `cannot start. Reinstall the plugin (${c.bold("/plugin")}).`,
+    );
+  }
+}
+
+/**
+ * Plugins enabled for a project only, with nothing set up for the user: a setup that works, in
+ * those projects. Said as it is, instead of "no devcoach hooks — run devcoach install", which
+ * would wire the user's Claude Code beside the plugin and count every interaction twice there.
+ */
+function doctorProjectPlugins(r: Reporter, elsewhere: ProjectPlugin[]): void {
+  for (const [id, inProjects] of byPlugin(elsewhere)) {
+    const first = inProjects[0];
+    pluginWiring(r, id, pluginVersionAt(first?.installPath, first?.version), first?.installPath);
+    log(
+      `    enabled for ${projectCount(inProjects)} only (${foldersOf(inProjects)}): lessons come ` +
+        `there. For every project, enable it for the user (${c.bold("/plugin")}).`,
+    );
+  }
+}
+
+/**
+ * Plugins enabled for a project beside what the user's settings already run everywhere (`beside`):
+ * in those projects both sets of hooks fire. `remedy` is what to do about it.
+ */
+function doctorProjectPluginsBeside(
+  r: Reporter,
+  elsewhere: ProjectPlugin[],
+  beside: string,
+  remedy: string,
+): void {
+  for (const [id, inProjects] of byPlugin(elsewhere))
+    r.bad(
+      `${id} is also enabled for ${projectCount(inProjects)} (${foldersOf(inProjects)}) — there ` +
+        `its hooks fire beside ${beside}, and interactions are double-counted. ${remedy}`,
+    );
 }
 
 /**
@@ -1547,11 +1638,16 @@ function doctorPluginWiring(
  */
 function installedPluginVersion(id: string): string | null {
   const install = installedPlugin(id);
-  if (typeof install?.installPath !== "string") return null;
+  return pluginVersionAt(install?.installPath, install?.version);
+}
+
+/** A plugin's version: its manifest in the folder it is installed in, else what was recorded. */
+function pluginVersionAt(installPath: unknown, recorded: unknown): string | null {
+  if (typeof installPath !== "string") return null;
   const manifest = readJsonFile<{ version?: unknown }>(
-    join(install.installPath, ".claude-plugin", "plugin.json"),
+    join(installPath, ".claude-plugin", "plugin.json"),
   );
-  const version = (manifest.ok ? manifest.data.version : undefined) ?? install.version;
+  const version = (manifest.ok ? manifest.data.version : undefined) ?? recorded;
   return typeof version === "string" ? sanitizeLine(version) : null;
 }
 
@@ -1644,7 +1740,7 @@ function secondSkillLine(
  * Every skill copy devcoach manages, told by its content, then the bundled skills devcoach can
  * see but does not manage (the plugin's, the Gemini extension's). Read-only, like all of doctor.
  */
-function doctorSkills(r: Reporter, plugins: string[]): void {
+function doctorSkills(r: Reporter, plugins: string[], elsewhere: ProjectPlugin[]): void {
   log(c.bold("\nSkills"));
   const claude = inspectSkillCopy(CLAUDE_CODE_SKILL_DIR);
   const lines: (SkillLine | null)[] = [
@@ -1663,6 +1759,16 @@ function doctorSkills(r: Reporter, plugins: string[]): void {
       return {
         mark: "info",
         text: `${pluginNameOf(plugin)}:devcoach — the plugin's skill (${plugin}${version ? ` ${version}` : ""}), updated with the plugin`,
+      };
+    }),
+    // a plugin a project enables brings its skill to that project, and to no other
+    ...byPlugin(elsewhere).map(([plugin, inProjects]): SkillLine => {
+      const version = pluginVersionAt(inProjects[0]?.installPath, inProjects[0]?.version);
+      return {
+        mark: "info",
+        text:
+          `${pluginNameOf(plugin)}:devcoach — the plugin's skill (${plugin}${version ? ` ${version}` : ""}), ` +
+          `in ${foldersOf(inProjects)}, updated with the plugin`,
       };
     }),
   ];
@@ -1733,6 +1839,13 @@ function copiesHere(runtime: RuntimeInfo): Copy[] {
         version: installedPluginVersion(id),
       });
   }
+  for (const plugin of projectOnlyPlugins(settings.ok ? enabledDevcoachPlugins(settings.data) : []))
+    if (plugin.installPath)
+      found.push({
+        use: `Claude Code plugin ${plugin.id} in ${displayPath(sanitizeLine(plugin.folder))}`,
+        file: plugin.installPath,
+        version: pluginVersionAt(plugin.installPath, plugin.version),
+      });
   const codeConfig = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
   const desktopConfig = readJsonFile<McpConfig>(claudeDesktopConfigPath());
   const entries: [string, unknown][] = [
@@ -1833,7 +1946,10 @@ export function cmdDoctor(): void {
     const cliPluginBeside = fromCliPlugin && plugins.length > 0 && !plugins.some(isCliPlugin);
     const mcpRead = readJsonFile<McpConfig>(join(homedir(), ".claude.json"));
     const codeEntry = mcpRead.ok ? asServerEntry(mcpRead.data.mcpServers?.devcoach) : null;
-    const notInClaudeCode = !pluginOn && !ours.length && !codeEntry && wiredInAnotherAgent();
+    // A plugin a project turns on by itself: Claude Code runs it there, whatever the user has.
+    const elsewhere = projectOnlyPlugins(plugins);
+    const notInClaudeCode =
+      !pluginOn && !ours.length && !codeEntry && !elsewhere.length && wiredInAnotherAgent();
     if (plugins.length > 1) {
       // Release + beta channel both on, or both flavours: each ships the pacing hooks, so every
       // stop counts twice — and with both flavours the agent is also told two ways to call.
@@ -1864,6 +1980,8 @@ export function cmdDoctor(): void {
       doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
     } else if (pluginOn) {
       doctorPluginWiring(r, plugins, fromPlugin, fromCliPlugin);
+    } else if (!ours.length && elsewhere.length) {
+      doctorProjectPlugins(r, elsewhere);
     } else if (!ours.length) {
       // Someone who works in another agent has nothing to fix here.
       if (notInClaudeCode)
@@ -1896,6 +2014,22 @@ export function cmdDoctor(): void {
       checkHookCommands(r, ours, "devcoach install");
     }
 
+    if (elsewhere.length && pluginOn)
+      doctorProjectPluginsBeside(
+        r,
+        elsewhere,
+        plugins.length ? plugins.join(", ") : "the plugin that runs here",
+        `Keep one enabled there (${c.bold("/plugin")}).`,
+      );
+    else if (elsewhere.length && ours.length)
+      doctorProjectPluginsBeside(
+        r,
+        elsewhere,
+        `the devcoach hooks in ${displayPath(CLAUDE_CODE_SETTINGS)}`,
+        `Enable it for the user and run ${c.bold("devcoach uninstall --claude-code")}, or ` +
+          `disable it there (${c.bold("/plugin")}).`,
+      );
+
     if (pluginOn && cliPluginOnly) {
       doctorCliPlugin(r, read.data);
     } else if (codeEntry && pluginOn) {
@@ -1910,7 +2044,7 @@ export function cmdDoctor(): void {
     } else if (codeEntry) {
       ok("MCP server registered (user scope)");
       report(r, checkServerCommand(codeEntry, { pathSource: "this shell's PATH" }));
-    } else if (!pluginOn && !notInClaudeCode)
+    } else if (!pluginOn && !notInClaudeCode && !elsewhere.length)
       warn(
         "MCP server not found in ~/.claude.json — it may be registered elsewhere " +
           `(check with ${c.bold("claude mcp get devcoach")})`,
@@ -1924,7 +2058,8 @@ export function cmdDoctor(): void {
   // keeps the exact pre-0.10 doctor output.
   if (existsSync(GEMINI_DIR)) doctorGemini(r);
   if (existsSync(CODEX_DIR)) doctorCodex(r);
-  doctorSkills(r, read.ok ? enabledDevcoachPlugins(read.data) : []);
+  const userPlugins = read.ok ? enabledDevcoachPlugins(read.data) : [];
+  doctorSkills(r, userPlugins, projectOnlyPlugins(userPlugins));
 
   log(c.bold("\nDatabase & pacing"));
   if (!existsSync(db.DB_PATH)) {
