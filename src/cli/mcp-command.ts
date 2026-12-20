@@ -104,6 +104,22 @@ export interface ServerCommand {
 export const NPX_COMMAND: ServerCommand = { command: "npx", args: ["-y", "devcoach", "mcp"] };
 
 /**
+ * What npx is asked for: `devcoach`, the newest release, or `devcoach@next` when the copy that
+ * writes the command is itself a build of that channel (`2.14.0-next.1031.gef25b7a`). Without the
+ * tag, `npx devcoach@next install` registered the release: the agents ran another devcoach than
+ * the one that had set them up, beside the skill it had copied.
+ */
+export function npxPackage(version: string = VERSION): string {
+  return /-next\./.test(version) ? "devcoach@next" : "devcoach";
+}
+
+/** `npx -y <package> mcp`, for the channel of `version`: the release's is `NPX_COMMAND`. */
+export function npxCommand(version: string = VERSION): ServerCommand {
+  const asked = npxPackage(version);
+  return asked === "devcoach" ? NPX_COMMAND : { command: "npx", args: ["-y", asked, "mcp"] };
+}
+
+/**
  * Scoop installs every version in its own directory and points a `current` junction at the one
  * in use; `realpathSync` resolves the junction, so a registered path would break at the next
  * `scoop update`. Write the junction's path back — it is what Scoop keeps valid.
@@ -122,21 +138,23 @@ export function scoopStablePath(path: string): string {
  *    `brew upgrade`, the Cellar path does not;
  *  - Windows: `node.exe` + devcoach's `bin.js` — a `.cmd` shim cannot be spawned without a shell,
  *    and the Node running install is known to be new enough;
- *  - a hit in a temporary location (npx's cache, an fnm shell) or no hit at all: `npx -y devcoach`.
+ *  - a hit in a temporary location (npx's cache, an fnm shell) or no hit at all: `npx -y devcoach`,
+ *    on the channel of the devcoach that installs (`version`, see `npxPackage`).
  */
 export function chooseServerCommand(inputs: {
   hit: string | null;
   entry: string;
   execPath: string;
   platform: NodeJS.Platform;
+  version?: string;
 }): ServerCommand {
   const { hit, entry, execPath, platform } = inputs;
+  const viaNpx = npxCommand(inputs.version);
   // Windows needs no PATH hit: node.exe + the script are known from this very process.
-  if (!hit && !isWin(platform)) return NPX_COMMAND;
+  if (!hit && !isWin(platform)) return viaNpx;
   const where = classifyPath(isWin(platform) ? entry : (hit as string), platform);
   const node = isWin(platform) ? classifyPath(execPath, platform) : null;
-  if (where.ephemeral || classifyPath(entry, platform).ephemeral || node?.ephemeral)
-    return NPX_COMMAND;
+  if (where.ephemeral || classifyPath(entry, platform).ephemeral || node?.ephemeral) return viaNpx;
   const bound = where.boundTo ? where : node?.boundTo ? node : null;
   const note = bound?.boundTo
     ? `bound to Node ${bound.boundTo} (${bound.manager}) — after removing or switching that ` +
@@ -145,6 +163,22 @@ export function chooseServerCommand(inputs: {
   if (isWin(platform))
     return { command: scoopStablePath(execPath), args: [scoopStablePath(entry), "mcp"], note };
   return { command: hit as string, args: ["mcp"], note };
+}
+
+/**
+ * The prefix of a shell-form hook (`<prefix> stop-hook`), from where `devcoach` is on the PATH.
+ * Hooks may run with a minimal GUI PATH, so the absolute path of the hit is preferred — except
+ * when the hit lives in an ephemeral per-shell dir (fnm multishells), where the bare name
+ * outlives the path. `npx -y devcoach` is the last resort: it works everywhere but needs the npx
+ * cache (or network) on every stop — and the only choice when the hit itself is npx's cache
+ * (`npx -y devcoach install`). It asks for the channel of the devcoach that installs
+ * (`npxPackage`), as the server command does.
+ */
+export function hookPrefixFor(hit: string | null, version: string = VERSION): string {
+  if (!hit || hit.includes("/_npx/") || hit.includes("\\_npx\\"))
+    return `npx -y ${npxPackage(version)}`;
+  if (hit.includes("fnm_multishells")) return "devcoach";
+  return hit.includes(" ") ? `"${hit}"` : hit;
 }
 
 /** The same launcher as `method`, running another subcommand (`stop-hook` instead of `mcp`). */
@@ -308,9 +342,11 @@ export function checkServerCommand(
   const args = entry.args ?? [];
 
   if (command === "npx") {
+    // what the entry asks npm for, as written: `devcoach`, or a tag such as `devcoach@next`
+    const asked = args.find((arg) => /^devcoach(@.+)?$/.test(arg)) ?? "devcoach";
     out.push({
       level: "warn",
-      text: "starts via `npx -y devcoach` — needs the npx cache (or the network) at every start",
+      text: `starts via \`npx -y ${asked}\` — needs the npx cache (or the network) at every start`,
     });
     return out;
   }

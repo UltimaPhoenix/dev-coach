@@ -14,8 +14,11 @@ import {
   claudeDesktopLogPath,
   describeLastError,
   hookCommandFor,
+  hookPrefixFor,
   interpreterOf,
   NPX_COMMAND,
+  npxCommand,
+  npxPackage,
   readHostLog,
   resolveCommand,
   scoopStablePath,
@@ -500,6 +503,62 @@ describe("chooseServerCommand — what `devcoach install` writes", () => {
     ).toEqual(NPX_COMMAND);
   });
 
+  describe("a build of the next channel, run through npx, registers its channel", () => {
+    const NEXT = "2.14.0-next.1031.gef25b7a";
+    const npx = "/Users/a/.npm/_npx/0123/node_modules/.bin/devcoach";
+
+    it("npm is asked for devcoach@next by that build, for devcoach by any other", () => {
+      expect(npxPackage(NEXT)).toBe("devcoach@next");
+      expect(npxPackage("2.13.0")).toBe("devcoach");
+      // no such tag on npm: a local build keeps the release
+      expect(npxPackage("2.14.0-test.20")).toBe("devcoach");
+      expect(npxCommand("2.13.0")).toEqual(NPX_COMMAND);
+      expect(npxCommand(NEXT)).toEqual({ command: "npx", args: ["-y", "devcoach@next", "mcp"] });
+    });
+
+    it("the server command: in npx's cache, or not installed at all", () => {
+      const inputs = { entry: npx, execPath: "/x/node", platform: "darwin" as const };
+      const next = { command: "npx", args: ["-y", "devcoach@next", "mcp"] };
+      expect(chooseServerCommand({ ...inputs, hit: npx, version: NEXT })).toEqual(next);
+      expect(chooseServerCommand({ ...inputs, hit: null, version: NEXT })).toEqual(next);
+      expect(chooseServerCommand({ ...inputs, hit: npx, version: "2.13.0" })).toEqual(NPX_COMMAND);
+      // Windows: the same choice when the script lives in npx's cache
+      const win =
+        "C:\\Users\\a\\AppData\\Local\\npm-cache\\_npx\\0123\\node_modules\\devcoach\\dist\\bin.js";
+      expect(
+        chooseServerCommand({
+          hit: null,
+          entry: win,
+          execPath: "C:\\node\\node.exe",
+          platform: "win32",
+          version: NEXT,
+        }),
+      ).toEqual(next);
+      // installed for good, it is registered by its path, whatever its channel
+      const installed = "/opt/homebrew/bin/devcoach";
+      expect(
+        chooseServerCommand({ ...inputs, hit: installed, entry: installed, version: NEXT }).command,
+      ).toBe(installed);
+    });
+
+    it("the hooks: the same package as the server, so both run one devcoach", () => {
+      expect(hookPrefixFor(npx, NEXT)).toBe("npx -y devcoach@next");
+      expect(hookPrefixFor(null, NEXT)).toBe("npx -y devcoach@next");
+      expect(hookPrefixFor(npx, "2.13.0")).toBe("npx -y devcoach");
+      expect(hookPrefixFor(null, "2.13.0")).toBe("npx -y devcoach");
+      expect(withSubcommand(npxCommand(NEXT), "stop-hook")).toEqual({
+        command: "npx",
+        args: ["-y", "devcoach@next", "stop-hook"],
+      });
+    });
+
+    it("the hooks of an installed devcoach keep its path, or its bare name in an fnm shell", () => {
+      expect(hookPrefixFor("/opt/homebrew/bin/devcoach", NEXT)).toBe("/opt/homebrew/bin/devcoach");
+      expect(hookPrefixFor("/Users/a b/bin/devcoach", NEXT)).toBe('"/Users/a b/bin/devcoach"');
+      expect(hookPrefixFor("/run/user/1/fnm_multishells/9_1/bin/devcoach", NEXT)).toBe("devcoach");
+    });
+  });
+
   it("Windows: node.exe + devcoach's bin.js — a .cmd shim cannot be spawned without a shell", () => {
     const winEntry = "C:\\Users\\A\\AppData\\Roaming\\npm\\node_modules\\devcoach\\dist\\bin.js";
     expect(
@@ -717,6 +776,10 @@ describe("a host's log and why it cannot start devcoach", () => {
         text: "starts via `npx -y devcoach` — needs the npx cache (or the network) at every start",
       },
     ]);
+    // an entry on another channel is named as it is written
+    expect(
+      checkServerCommand(npxCommand("2.14.0-next.1031.gef25b7a"), { pathSource: "PATH" })[0]?.text,
+    ).toContain("starts via `npx -y devcoach@next` — ");
     const node = bin(dir, "node", "#!/bin/sh\n");
     const missing = checkServerCommand(
       { command: node, args: [join(dir, "gone.js"), "mcp"] },
