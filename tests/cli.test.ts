@@ -2312,6 +2312,39 @@ describe("the copies of devcoach on this computer", () => {
   );
 
   it.skipIf(process.platform === "win32")(
+    "run through npx: the `devcoach` command is the terminal's, not the copy npx fetched",
+    async () => {
+      const settings = cleanClaudeSettings();
+      // npx puts the folder of the copy it fetched first on the PATH of what it runs
+      const npxBin = join(
+        mkdtempSync(join(tmpdir(), "dc-copies-npx-")),
+        "_npx",
+        "0123",
+        "node_modules",
+        ".bin",
+      );
+      mkdirSync(npxBin, { recursive: true });
+      writeFileSync(join(npxBin, "devcoach"), "#!/bin/sh\n", { mode: 0o755 });
+      const savedPath = process.env.PATH;
+      try {
+        enablePlugin(settings);
+        process.env.PATH = [npxBin, commandOnPath("9.8.0")].join(":");
+        const both = (await run(["doctor"])).out;
+        expect(both).toContain("9.8.0 · the `devcoach` command · ");
+        expect(both).not.toContain("_npx");
+
+        // nothing behind it: no terminal command, so the plugin is the only copy
+        process.env.PATH = npxBin;
+        expect((await run(["doctor"])).out).not.toContain("Copies of devcoach on this computer");
+      } finally {
+        process.env.PATH = savedPath;
+        rmSync(join(plugins(), "installed_plugins.json"), { force: true });
+        cleanClaudeSettings();
+      }
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
     "install: the command it writes into Claude Desktop, beside a plugin from another version",
     async () => {
       const settings = cleanClaudeSettings();

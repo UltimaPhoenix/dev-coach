@@ -146,6 +146,12 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   offline zip of a release.
 
 ### Fixed
+- **The unreleased version, run through npx, sets up the unreleased version.**
+  `npx devcoach@next install` wrote `npx -y devcoach` into your agents and their hooks: they ran
+  the newest release, beside the skill the unreleased version had copied. It now writes
+  `npx -y devcoach@next`, for the server and for the hooks. `devcoach doctor` names the package
+  such an entry asks npm for, and its list of copies no longer takes the copy npx fetched for
+  the `devcoach` of your terminal.
 - **`devcoach doctor` dates Claude Desktop's last error.** It quoted the last error in Claude
   Desktop's log with no date: one from two weeks before read as today's failure, even after many
   good starts. It now gives the day and time on your clock, and says so when devcoach has started

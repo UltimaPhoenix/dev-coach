@@ -49,6 +49,7 @@ import {
   describeLastError,
   type Finding,
   hookCommandFor,
+  hookPrefixFor,
   readHostLog,
   resolveCommand,
   type ServerCommand,
@@ -169,18 +170,9 @@ function detectInstallMethod(): ServerCommand {
   });
 }
 
-/**
- * Hook command prefix. Hooks may run with a minimal GUI PATH, so prefer the absolute
- * binary path — except when the PATH hit lives in an ephemeral per-shell dir (fnm
- * multishells), where the bare name outlives the path. `npx -y devcoach` is the last
- * resort: it works everywhere but needs the npx cache (or network) on every stop — and
- * the only choice when the hit itself is npx's cache (`npx -y devcoach install`).
- */
+/** The prefix of a shell-form hook on this computer — see `hookPrefixFor`. */
 function hookPrefix(): string {
-  const hit = findOnPath("devcoach");
-  if (!hit || hit.includes("/_npx/") || hit.includes("\\_npx\\")) return "npx -y devcoach";
-  if (hit.includes("fnm_multishells")) return "devcoach";
-  return hit.includes(" ") ? `"${hit}"` : hit;
+  return hookPrefixFor(findOnPath("devcoach"));
 }
 
 /**
@@ -1706,6 +1698,20 @@ function wiredInAnotherAgent(): boolean {
 }
 
 /**
+ * The `devcoach` a terminal runs. npx puts the folder of the copy it fetched first on the PATH of
+ * what it runs, so inside `npx devcoach install` the first hit is that temporary copy: the
+ * lookup leaves those folders out, as a terminal does not have them.
+ */
+function terminalCommand(): string | null {
+  const separator = process.platform === "win32" ? ";" : ":";
+  const path = (process.env.PATH ?? "")
+    .split(separator)
+    .filter((dir) => classifyPath(dir).channel !== "npx")
+    .join(separator);
+  return resolveCommand("devcoach", { path });
+}
+
+/**
  * Every copy of devcoach this computer starts: the command on the PATH, the enabled Claude Code
  * plugins, a server entry in Claude Code or Claude Desktop, the Claude Desktop and Gemini
  * extensions, and the copy that runs now (left out when nothing else starts it and it is no
@@ -1715,7 +1721,7 @@ function copiesHere(runtime: RuntimeInfo): Copy[] {
   const found: Found[] = [];
   const installed = !runtime.where.ephemeral && runtime.where.channel !== "source";
   found.push({ use: "", file: runtime.entry, version: VERSION, current: true, installed });
-  const onPath = resolveCommand("devcoach");
+  const onPath = terminalCommand();
   if (onPath) found.push({ use: "the `devcoach` command", file: onPath });
   const settings = readJsonFile<HooksFile>(CLAUDE_CODE_SETTINGS);
   for (const id of settings.ok ? enabledDevcoachPlugins(settings.data) : []) {
