@@ -205,4 +205,18 @@ describe("what doctor says about the copies", () => {
     expect(report.rows[2]).toContain("2.13.0 · run for this report · ");
     expect(report.findings).toEqual([]);
   });
+
+  it("install says the same of them, and names itself as what runs the install", () => {
+    const copies = [
+      copy("2.13.0", "the `devcoach` command", true),
+      copy("2.14.0", "Claude Code plugin x"),
+      copy("2.13.0", "", false),
+    ];
+    const told = copiesReport(copies, DATA, "install");
+    expect(told.rows[0]).toBe(
+      "2.13.0 · the `devcoach` command · /opt/the-devcoach-command · runs this install",
+    );
+    expect(told.rows[2]).toContain("2.13.0 · run for this install · ");
+    expect(told.findings).toEqual(copiesReport(copies, DATA).findings);
+  });
 });

@@ -2238,7 +2238,7 @@ describe("gracefulShutdown", () => {
   });
 });
 
-describe("doctor lists the copies of devcoach on this computer", () => {
+describe("the copies of devcoach on this computer", () => {
   /** A devcoach package of that version, reached through a link in a folder to put on the PATH. */
   const commandOnPath = (version: string): string => {
     const base = mkdtempSync(join(tmpdir(), "dc-copies-cli-"));
@@ -2250,18 +2250,35 @@ describe("doctor lists the copies of devcoach on this computer", () => {
     symlinkSync(join(root, "dist", "bin.js"), join(base, "bin", "devcoach"));
     return join(base, "bin");
   };
+  const plugins = (): string => join(process.env.HOME as string, ".claude", "plugins");
+  /** The beta plugin, version 9.9.9, installed and enabled for the user. Returns its folder. */
+  const enablePlugin = (settings: string): string => {
+    const installPath = join(plugins(), "cache", "ultimaphoenix-beta", "devcoach", "9.9.9");
+    mkdirSync(join(installPath, ".claude-plugin"), { recursive: true });
+    writeFileSync(
+      join(installPath, ".claude-plugin", "plugin.json"),
+      JSON.stringify({ name: "devcoach", version: "9.9.9" }),
+    );
+    writeFileSync(
+      settings,
+      JSON.stringify({ enabledPlugins: { "devcoach@ultimaphoenix-beta": true } }),
+    );
+    writeFileSync(
+      join(plugins(), "installed_plugins.json"),
+      JSON.stringify({
+        version: 2,
+        plugins: {
+          "devcoach@ultimaphoenix-beta": [{ scope: "user", installPath, version: "9.9.9" }],
+        },
+      }),
+    );
+    return installPath;
+  };
 
   it.skipIf(process.platform === "win32")(
-    "a command from one version beside a plugin from another: both, and one note",
+    "doctor: a command from one version beside a plugin from another: both, and one note",
     async () => {
       const settings = cleanClaudeSettings();
-      const plugins = join(process.env.HOME as string, ".claude", "plugins");
-      const installPath = join(plugins, "cache", "ultimaphoenix-beta", "devcoach", "9.9.9");
-      mkdirSync(join(installPath, ".claude-plugin"), { recursive: true });
-      writeFileSync(
-        join(installPath, ".claude-plugin", "plugin.json"),
-        JSON.stringify({ name: "devcoach", version: "9.9.9" }),
-      );
       const savedPath = process.env.PATH;
       try {
         process.env.PATH = commandOnPath("9.8.0");
@@ -2269,19 +2286,7 @@ describe("doctor lists the copies of devcoach on this computer", () => {
         writeFileSync(settings, JSON.stringify({}));
         expect((await run(["doctor"])).out).not.toContain("Copies of devcoach on this computer");
 
-        writeFileSync(
-          settings,
-          JSON.stringify({ enabledPlugins: { "devcoach@ultimaphoenix-beta": true } }),
-        );
-        writeFileSync(
-          join(plugins, "installed_plugins.json"),
-          JSON.stringify({
-            version: 2,
-            plugins: {
-              "devcoach@ultimaphoenix-beta": [{ scope: "user", installPath, version: "9.9.9" }],
-            },
-          }),
-        );
+        const installPath = enablePlugin(settings);
         const both = (await run(["doctor"])).out;
         expect(both).toContain("Copies of devcoach on this computer");
         expect(both).toContain("9.8.0 · the `devcoach` command · ");
@@ -2300,7 +2305,56 @@ describe("doctor lists the copies of devcoach on this computer", () => {
         expect(same).not.toContain("these copies are");
       } finally {
         process.env.PATH = savedPath;
-        rmSync(join(plugins, "installed_plugins.json"), { force: true });
+        rmSync(join(plugins(), "installed_plugins.json"), { force: true });
+        cleanClaudeSettings();
+      }
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "install: the command it writes into Claude Desktop, beside a plugin from another version",
+    async () => {
+      const settings = cleanClaudeSettings();
+      const desktop = claudeDesktopConfigPath();
+      const savedPath = process.env.PATH;
+      /** A first install each time: what an earlier one registered is taken out before it. */
+      const install = async (): Promise<string> => {
+        await run(["uninstall"]);
+        return (await run(["install"])).out;
+      };
+      try {
+        // one copy, in Claude Code and in Claude Desktop: nothing to tell apart
+        const bin = commandOnPath("9.8.0");
+        process.env.PATH = bin;
+        const alone = await install();
+        expect(alone).toContain("Claude Desktop");
+        expect(alone).not.toContain("Copies of devcoach on this computer");
+
+        // beside the plugin, Claude Code is left to it and Claude Desktop gets the command
+        const installPath = enablePlugin(settings);
+        const both = await install();
+        expect(JSON.parse(readFileSync(desktop, "utf8")).mcpServers.devcoach.command).toBe(
+          join(bin, "devcoach"),
+        );
+        expect(both).toContain("Copies of devcoach on this computer");
+        expect(both).toContain("9.8.0 · the `devcoach` command, Claude Desktop entry · ");
+        expect(both).toContain(
+          `9.9.9 · Claude Code plugin devcoach@ultimaphoenix-beta · ${displayPath(installPath)}`,
+        );
+        expect(both).toContain("these copies are 2 versions (9.8.0, 9.9.9)");
+        // the list comes after the agents and before what is left to do
+        expect(both.indexOf("Copies of devcoach")).toBeGreaterThan(both.indexOf("Claude Desktop"));
+        expect(both.indexOf("Copies of devcoach")).toBeLessThan(both.indexOf("Restart Claude"));
+
+        // the same version in both: the list, and nothing to say about it
+        process.env.PATH = commandOnPath("9.9.9");
+        const same = await install();
+        expect(same).toContain("9.9.9 · the `devcoach` command, Claude Desktop entry · ");
+        expect(same).not.toContain("these copies are");
+      } finally {
+        process.env.PATH = savedPath;
+        rmSync(join(plugins(), "installed_plugins.json"), { force: true });
+        await run(["uninstall"]);
         cleanClaudeSettings();
       }
     },

@@ -41,7 +41,7 @@ import {
   checkShellCommand,
   removeApiPermission,
 } from "./cli-setup";
-import { copiesOf, copiesReport, entryTarget, type Found } from "./copies";
+import { type Copy, copiesOf, copiesReport, entryTarget, type Found } from "./copies";
 import {
   checkServerCommand,
   chooseServerCommand,
@@ -1152,6 +1152,7 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
     log();
   }
 
+  installCopies();
   if (needsRestart) log(`${c.yellow("→")} Restart Claude Desktop to pick up the new server.\n`);
   log(
     c.dim(
@@ -1705,14 +1706,12 @@ function wiredInAnotherAgent(): boolean {
 }
 
 /**
- * Every copy of devcoach this computer starts, when there is more than one: the command on the
- * PATH, the enabled Claude Code plugins, a server entry in Claude Code or Claude Desktop, the
- * Claude Desktop and Gemini extensions, and the copy that writes this report (left out when
- * nothing else starts it and it is no installed copy: npx's temporary one, a source checkout).
- * Several copies are a normal setup; what the list adds is their versions, and one note when
- * they are not the same.
+ * Every copy of devcoach this computer starts: the command on the PATH, the enabled Claude Code
+ * plugins, a server entry in Claude Code or Claude Desktop, the Claude Desktop and Gemini
+ * extensions, and the copy that runs now (left out when nothing else starts it and it is no
+ * installed copy: npx's temporary one, a source checkout).
  */
-function doctorCopies(r: Reporter, runtime: RuntimeInfo): void {
+function copiesHere(runtime: RuntimeInfo): Copy[] {
   const found: Found[] = [];
   const installed = !runtime.where.ephemeral && runtime.where.channel !== "source";
   found.push({ use: "", file: runtime.entry, version: VERSION, current: true, installed });
@@ -1752,11 +1751,36 @@ function doctorCopies(r: Reporter, runtime: RuntimeInfo): void {
       file: dirname(GEMINI_EXTENSION_MANIFEST),
       version: geminiExtensionVersion(),
     });
-  const { rows, findings } = copiesReport(copiesOf(found), db.DEVCOACH_DIR);
+  return copiesOf(found);
+}
+
+const COPIES_HEADING = "Copies of devcoach on this computer";
+
+/**
+ * Doctor's list of the copies, when there is more than one. Several copies are a normal setup;
+ * what the list adds is their versions, and one note when they are not the same.
+ */
+function doctorCopies(r: Reporter, runtime: RuntimeInfo): void {
+  const { rows, findings } = copiesReport(copiesHere(runtime), db.DEVCOACH_DIR);
   if (!rows.length) return;
-  log(c.bold("\nCopies of devcoach on this computer"));
+  log(c.bold(`\n${COPIES_HEADING}`));
   for (const row of rows) log(`    ${row}`);
   report(r, findings);
+}
+
+/**
+ * The end of an install: the copies as the install leaves them, so the command it has just
+ * written into an agent stands beside what the other agents run. It writes the `devcoach` of the
+ * PATH, which can be an older one than a plugin or an extension, and said nothing of it.
+ */
+function installCopies(): void {
+  const copies = copiesHere(describeRuntime());
+  const { rows, findings } = copiesReport(copies, db.DEVCOACH_DIR, "install");
+  if (!rows.length) return;
+  log(c.bold(COPIES_HEADING));
+  for (const row of rows) log(`  ${row}`);
+  for (const finding of findings) log(`  ${FINDING_MARK[finding.level]} ${finding.text}`);
+  log();
 }
 
 /**

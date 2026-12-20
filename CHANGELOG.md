@@ -97,6 +97,11 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   described only the copy that ran it. With more than one, it now lists them: version, what starts
   it, where it is. When they are not one version it says so, and which one `devcoach` in a
   terminal is. Copies of one version are listed and nothing more: that is a normal setup.
+- **`devcoach install` ends with the same list.** It writes the `devcoach` of your terminal into
+  the agents it sets up, and beside the Claude Code plugin it sets up Claude Desktop only. When
+  that command and the plugin are not one version, the two agents run different versions of
+  devcoach on the same data, and install did not say so. With more than one copy it now ends with
+  the list as the install leaves it, and with the same note when they are not one version.
 - **devcoach has its own logo: a graduation cap on a terminal.** The dashboard, the
   app, the Claude Desktop extension, the lesson card there and the docs site used the 🎓 emoji,
   which every system draws its own way. The terminal and the cards written as text keep it.
