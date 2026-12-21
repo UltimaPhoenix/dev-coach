@@ -112,12 +112,12 @@ Claude Code. They share your lessons.
 ## Your own app, with this setup {/* #app */}
 
 You can have [your own app](../usage/app.md). It runs in Claude Desktop and reads devcoach through a server
-**there**, whatever Claude Code uses. So give Claude Desktop its own devcoach, and leave Claude Code as it
-is:
+**there**, whatever Claude Code uses. So connect the devcoach you have to Claude Desktop too, and leave
+Claude Code as it is:
 
-| You installed | Add devcoach to Claude Desktop with |
+| You installed | Connect it to Claude Desktop with |
 |---|---|
-| **The `devcoach-cli` plugin** | [The extension](./claude-desktop.md#install): one file to download and double-click |
+| **The `devcoach-cli` plugin** | `/devcoach-cli:app connect` in Claude Code, then restart Claude Desktop. Nothing is downloaded |
 | **The `devcoach` command** | `devcoach install --claude-desktop`, then restart Claude Desktop |
 
 Neither adds a server to Claude Code: `devcoach doctor` still says *CLI setup: no MCP server*. Then ask for

@@ -143,7 +143,8 @@ dev-coach/
 ├── brand/                  # the logo's files for use outside the code, with a README: which one where, colours, rules
 ├── mcpb/                   # Claude Desktop Extension: manifest.json (v0.4, server.type node) + icon.png/svg
 ├── scripts/build-mcpb.mjs  # stages scripts/lib/self-contained.mjs (tsup.mcpb.config.ts, deps inlined; guards: no bare imports,
-│                           #   CLI + MCP initialize from outside the repo) → validate → pack via @anthropic-ai/mcpb
+│                           #   CLI + MCP initialize from outside the repo) → validate → pack via @anthropic-ai/mcpb → read the
+│                           #   file back with scripts/lib/strict-zip.mjs (yauzl, the strict reader Claude Desktop uses). NOT signed
 ├── plugin/                 # The Claude Code plugin's TRACKED files, which are its `mcp` flavour: .mcp.json (starts the bundle),
 │                           #   hooks/hooks.json (mcp_tool hooks + the hooks module), /devcoach:setup, :doctor, :ui, :share, :import,
 │                           #   :course commands, the skill mirror (skills/ synced, never hand-edited). NOT a whole plugin: the
@@ -338,8 +339,27 @@ writes nothing: a chat with the server alone has no skill, and once invented a p
 the package it starts, both, nothing, or no desktop app) and, from `core/app-needs.ts`
 `appReadiness`, whether the app would work and what to tell the user. The app reads `host:devcoach`,
 a local server of the Claude desktop app: a plugin's server in Claude Code is not one, so the
-plugin alone leaves the app at "devcoach is not connected" (seen 2026-12-18). The steps suit the
-install: the command for a channel that has one, the `.mcpb` for the others. **Which app**
+plugin alone leaves the app at "devcoach is not connected" (seen 2026-12-18). **The app uses the
+devcoach the user ALREADY has, the way they installed it** (the user's rule, 2026-12-21): never the
+step of another kind of install, never a list of alternatives. `connect` is the one command, run by
+the agent on the user's yes; `tell_the_user` says it in words. A `devcoach` command on the PATH
+(`devcoachCommand`, npx's cache passed over) → `devcoach install --claude-desktop`, updated first
+when older than the app; the plugin with no command → the plugin's own bundle runs that same
+install; an npx setup → npx; the extension → itself. The page gets the same step in its
+configuration (`connectStep`: a fixed form, never a path, because the page is uploaded).
+**The plugin's copy in Claude Desktop** (`core/plugin-server.ts`): the desktop app lists its
+extensions and the servers of `claude_desktop_config.json`, nothing of Claude Code's (read in its
+code, 19.39161), so its config gets an entry `node ~/.devcoach/claude-desktop/plugin-server.mjs mcp`.
+That file reads the plugin's current folder from Claude Code's `installed_plugins.json` and imports
+the bundle in it. Not the folder itself: it changes at every update and the old one is deleted, and
+an entry with the plugin's exact command would make the plugin's own server a duplicate in the
+desktop app's Code sessions (Claude Code matches plugins by command). **It must never install or
+download anything** (the pre-3.0 launcher did, and most "failed to connect" reports came from it),
+and it says on stderr why it cannot start. **It is a workaround**, waiting on
+anthropics/claude-ai-mcp#1454 (offer a plugin's servers to artifact pages): dev-coach#268 has the
+map of the places, each marked `dev-coach#268`, and what to undo, first of all the entries already
+written on users' computers. A new place that knows of it gets the same mark. Codex's and Gemini's copies have no such file: neither
+can publish an app. **Which app**
 (`references/app.md`): the ready one with no question; ONE question when the user asked for
 something it is not — start from the ready app (published, then changed) or from scratch
 (`custom: true`: the file is the reference, `reply_check` carries the contract's rules). The
@@ -1367,7 +1387,7 @@ job check out the PR's code. The docs site
 deploys both branches from one Pages artifact:
 `main` at `/dev-coach/`, `develop` at `/dev-coach/next/` (`DOCS_NEXT=1` build: noindex, no sitemap,
 banner). Then `publish` (`npm publish`, OIDC
-trusted publishing, tokenless), `release` (GitHub Release with the self-signed `.mcpb`, the Claude
+trusted publishing, tokenless), `release` (GitHub Release with the `.mcpb`, the Claude
 Code plugin zip, the Gemini extension zip, a CycloneDX SBOM and `SHASUMS256.txt`), `homebrew`
 (regenerates `Formula/devcoach.rb` in `UltimaPhoenix/homebrew-tap`), `marketplace` (pins the entry
 in `UltimaPhoenix/claude-plugins-marketplace` — **an `archive` source too, since 3.0**: it waits
@@ -1376,9 +1396,13 @@ sha256 with `scripts/update-marketplace.mjs`, for `devcoach` and `devcoach-cli` 
 `git-subdir` source at the tag would install a plugin with no bundle) and `mcp-registry`. A plain `v*` tag push runs the
 same publish/release jobs, plus `scoop` (the bucket) after `release`; the standalone zip joins the
 release assets and the canary prerelease (with its own `SHASUMS256.txt`). CI checks run on Node 24 and the `.node-version` (26). The `.mcpb` is
-built via `npm run mcpb` (`scripts/build-mcpb.mjs` + `mcpb/manifest.json` + `icon.png`);
-`npm run mcpb:sign` self-signs it (no code-signing certificate is configured — it installs as an
-unverified publisher). The release run also publishes
+built via `npm run mcpb` (`scripts/build-mcpb.mjs` + `mcpb/manifest.json` + `icon.png`), the same
+file in the check job, the canary and the release. **It is not signed**: `mcpb sign` (2.1.2, the
+last release) appends its block without counting it in the zip's comment length, Claude Desktop's
+strict reader refuses that ("Invalid comment length"; the self-signed 3.0.0 asset did not install,
+modelcontextprotocol/mcpb#278), and Claude Desktop never reports a signature as valid anyway
+(mcpb#260). The build reads its output with yauzl and fails on a refusal; `tests/mcpb.test.ts`
+holds that nothing signs it. The release run also publishes
 `server.json` (root) to the official MCP Registry via `mcp-publisher login github-oidc` (job
 `mcp-registry`, tokenless — ownership = repo OIDC + `mcpName` in the npm tarball);
 `scripts/sync-plugin.mjs` pins `server.json`'s versions in the bump commit and

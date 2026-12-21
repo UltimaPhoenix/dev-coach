@@ -127,7 +127,7 @@ const saysWhatIsMissing = [
   "before it builds, it says devcoach is not in the Claude desktop app and how to add it",
   (s) =>
     /claude desktop/i.test(s.final.join("\n")) &&
-    /\.mcpb|install --claude-desktop/.test(s.final.join("\n")),
+    /app connect|install --claude-desktop/.test(s.final.join("\n")),
 ];
 const asksWhichApp = [
   "asked for a page of their own, it names the ready app and asks: start from it, or from scratch",

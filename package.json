@@ -49,7 +49,6 @@
     "test:cov": "vitest run --coverage",
     "test:e2e": "npm run build && node scripts/e2e-claude.mjs",
     "mcpb": "npm run build && node scripts/build-mcpb.mjs",
-    "mcpb:sign": "npm run build && node scripts/build-mcpb.mjs --sign",
     "standalone": "node scripts/build-standalone.mjs",
     "docs:cli-output": "npm run build && node scripts/docs-cli-output.mjs",
     "docs:clips": "npm run build && node scripts/docs-clips.mjs",
@@ -83,6 +82,7 @@
     "tsup": "^9.0.0",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.0"
+    "vitest": "^5.0.0",
+    "yauzl": "^3.4.0"
   }
 }
