@@ -12,11 +12,12 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   the file before showing it: *"Invalid comment length. Expected: 2264. Found: 0"*. The `.mcpb` is
   no longer signed (Claude Desktop never showed the signature as valid anyway), and every build
   now opens the file with the same strict zip reader before it is published.
-- **The devcoach app names the one command that adds devcoach to Claude Desktop.** When Claude
-  Desktop has no devcoach, the coach and the app's own page said to download the `.mcpb`, even on
-  a computer that already had the `devcoach` command. They now give one command for that
-  computer: `devcoach install --claude-desktop` where the command is there (updated first when it
-  is older than the app), else `npx -y devcoach install --claude-desktop`.
+- **The devcoach app uses the devcoach you already have.** When Claude Desktop had no devcoach,
+  the coach and the app's own page sent you to download the `.mcpb`, whatever you had installed.
+  Now the step follows your install. With the Claude Code plugin, say yes (or run `/devcoach:app
+  connect`) and Claude Desktop starts the plugin's own copy: nothing is downloaded, and it follows
+  the plugin's updates. With the `devcoach` command, it is `devcoach install --claude-desktop`.
+  `devcoach doctor` says the same, and says when that plugin is no longer installed.
 
 ### Documentation
 - **The home page says what you build up.** Two cards after the screens: a profile that follows

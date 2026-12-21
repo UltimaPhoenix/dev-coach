@@ -16,7 +16,7 @@
   menuBar  an item in the menu bar (macOS) or the tray (Windows) while the app is open
   icon     auto (it follows the system's theme, light or dark), or always black, or always white
 -->
-<script type="application/json" id="devcoach-app-config">{"server":"host:devcoach","views":["today","lessons","knowledge","courses"],"ask":true,"courses":true,"menuBar":true,"icon":"auto"}</script>
+<script type="application/json" id="devcoach-app-config">{"server":"host:devcoach","views":["today","lessons","knowledge","courses"],"ask":true,"courses":true,"menuBar":true,"icon":"auto","connect":{"where":"terminal","run":"npx -y devcoach install --claude-desktop"}}</script>
 <style>
   /* Neutrals follow the devcoach dashboard, the accent is its teal. Light, then dark. */
   :root {
@@ -226,9 +226,15 @@ const T = {
   done: "Done", opened: "It is open in your browser:", savedLater: "Saved. It is under Courses, here and in the dashboard.",
   cutShort: "The course was cut short. Ask for fewer steps and try again.",
   badDocument: "Claude's answer was not a complete course document. Try again.",
-  outside: "devcoach answers only inside the Claude desktop app. In a browser? Open this page there. Already there? devcoach has to be added to it: in a terminal, run devcoach install --claude-desktop (with no devcoach command there, npx -y devcoach install --claude-desktop). Restart the Claude desktop app, then refresh.",
+  // The one step for the devcoach this user has: `connect` in the configuration, set by create_app.
+  connect: {
+    terminal: (run) => `In a terminal, run ${run}.`,
+    "claude-code": (run) => `In Claude Code, run ${run}. It connects the devcoach of your plugin: nothing is downloaded.`,
+    extension: () => "In that app's settings, under Extensions, check that devcoach is there and turned on.",
+  },
+  outside: (step) => `devcoach answers only inside the Claude desktop app. In a browser? Open this page there. Already there? devcoach has to be connected to it. ${step} Restart the Claude desktop app, then refresh.`,
+  notConnected: (step) => `devcoach is not connected in the Claude desktop app: devcoach in Claude Code does not count, this app cannot reach it there. ${step} Restart the Claude desktop app, then press Try again.`,
   errors: {
-    server_not_connected: "devcoach is not connected in the Claude app. This app needs devcoach added to the Claude desktop app itself: devcoach in Claude Code is not enough. In a terminal, run devcoach install --claude-desktop (with no devcoach command there, npx -y devcoach install --claude-desktop). Restart the Claude desktop app, then press Try again.",
     not_in_manifest: "This app is not allowed to use devcoach here. Allow it when the Claude app asks, then refresh.",
     approval_required: "This needs your approval in the Claude app.",
     cancelled: "Cancelled.", needs_reauth: "devcoach needs to be connected again in the Claude app.",
@@ -310,7 +316,8 @@ const LEVELS = ["junior", "mid", "senior"];
 const levelClass = (lesson) => (LEVELS.includes(lesson.level) ? `level-${lesson.level}` : "");
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const clip = (text, max) => (String(text ?? "").length > max ? `${String(text).slice(0, max)}…` : String(text ?? ""));
-const said = (error) => T.errors[error?.code] ?? T.failed(error?.message ?? String(error));
+const step = T.connect[config.connect.where](config.connect.run);
+const said = (error) => error?.code === "server_not_connected" ? T.notConnected(step) : T.errors[error?.code] ?? T.failed(error?.message ?? String(error));
 
 // ── The platform: every capability can be missing ───────────────────────────────────────────
 const use = (name) => (window.claude ? window.claude.use(name).catch(() => null) : Promise.resolve(null));
@@ -655,7 +662,7 @@ function render() {
   Object.assign($("settings"), { hidden: !canSet(), title: T.settings, ariaLabel: T.settings, ariaPressed: String(current === "settings") });
   const blocking = blocked();
   $("notice").hidden = !blocking;
-  if (blocking) $("notice").replaceChildren(h("p", { style: "margin:0 0 9px", text: desktop?.window || !DENIED.has(blocking.code) ? said(blocking) : T.outside }), h("button", { text: T.tryAgain, onclick: () => connect() }));
+  if (blocking) $("notice").replaceChildren(h("p", { style: "margin:0 0 9px", text: desktop?.window || !DENIED.has(blocking.code) ? said(blocking) : T.outside(step) }), h("button", { text: T.tryAgain, onclick: () => connect() }));
   const body = sheet && draft ? courseSheet(draft) : blocking && !state.lessons?.length ? ""
     : state.lessons === null ? pending("lessons") : views[state.view]();
   // Fresh data draws the page again: whoever is half way through a lesson stays there.
@@ -1059,7 +1066,7 @@ if (config.ask && sample) Object.assign($("ask-toggle"), { hidden: false, textCo
 setUpDesktop();
 if (!mcp) {
   $("view").replaceChildren();
-  Object.assign($("notice"), { hidden: false, textContent: T.outside });
+  Object.assign($("notice"), { hidden: false, textContent: T.outside(step) });
 } else {
   if (desktop?.window) await onScreen();
   // Back at the window, perhaps from connecting devcoach in the Claude app: look again.

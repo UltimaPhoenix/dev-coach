@@ -23,6 +23,15 @@ import {
 import * as coach from "../core/coach";
 import * as db from "../core/db";
 import {
+  type ClaudePlugin,
+  claudePluginOf,
+  lastingNode,
+  pluginServed,
+  removePluginServer,
+  startsPlugin,
+  writePluginServer,
+} from "../core/plugin-server";
+import {
   classifyPath,
   describeRuntime,
   describeWhere,
@@ -170,6 +179,22 @@ function detectInstallMethod(): ServerCommand {
     execPath: stableExecPath(),
     platform: process.platform,
   });
+}
+
+/** The Claude Code plugin this runs from, on a computer with no `devcoach` command; else null. */
+function servingPlugin(): ClaudePlugin | null {
+  return terminalCommand() ? null : claudePluginOf(describeRuntime().entry);
+}
+
+/**
+ * What Claude Desktop starts: the `devcoach` command, as every host does. With no command, and run
+ * from a Claude Code plugin, that plugin's own copy — never a second devcoach through npx.
+ */
+function desktopServer(method: ServerCommand): { command: string; args: string[] } {
+  const plugin = servingPlugin();
+  return plugin
+    ? { command: lastingNode(), args: [writePluginServer(plugin), "mcp"] }
+    : { command: method.command, args: method.args };
 }
 
 /** The prefix of a shell-form hook on this computer — see `hookPrefixFor`. */
@@ -1046,10 +1071,14 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
   const m = { command: method.command, args: method.args };
   const skills: SkillRun = { force: o.force, declined: new Set() };
   let needsRestart = false;
+  const starts =
+    !doCode && servingPlugin()
+      ? "your Claude Code plugin's own copy"
+      : `${m.command} ${m.args.join(" ")}`;
 
   log(
     c.bold("Setting up devcoach") +
-      c.dim(viaServer ? `  (${m.command} ${m.args.join(" ")})` : "  (CLI setup: no MCP server)"),
+      c.dim(viaServer ? `  (${starts})` : "  (CLI setup: no MCP server)"),
   );
   if (method.note) log(c.yellow(`  ${method.note}`));
   log();
@@ -1110,7 +1139,8 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
           log(`  ${c.red("✗")} ${line}`);
       }
     } else {
-      log(`  MCP server…  ${installTo(claudeDesktopConfigPath(), m, o.force)}`);
+      const server = desktopServer(method);
+      log(`  MCP server…  ${installTo(claudeDesktopConfigPath(), server, o.force)}`);
       needsRestart = true;
     }
     log();
@@ -1408,10 +1438,23 @@ function doctorClaudeDesktop(r: Reporter, codePlugins: string[]): void {
   }
   if (!entry) {
     // Not an error: most setups use devcoach from Claude Code only.
-    log(c.dim(`    not registered — add it with ${c.bold("devcoach install --claude-desktop")}`));
+    const plugin = servingPlugin();
+    const how = plugin
+      ? `${c.bold(`/${plugin.id.split("@")[0]}:app connect`)} in Claude Code (it starts the plugin's own devcoach)`
+      : c.bold("devcoach install --claude-desktop");
+    log(c.dim(`    not registered — add it with ${how}`));
     return;
   }
   r.ok(`registered: ${[entry.command, ...entry.args].join(" ")}`);
+  if (startsPlugin(entry)) {
+    const served = pluginServed();
+    if (served?.folder) r.ok(`it starts the devcoach of the Claude Code plugin ${served.id}`);
+    else
+      r.bad(
+        `the Claude Code plugin it starts (${served?.id ?? "unknown"}) is not installed — reinstall ` +
+          "the plugin, or remove this entry from the file",
+      );
+  }
   const logPath = claudeDesktopLogPath();
   const hostLog = existsSync(logPath)
     ? readHostLog(tailOf(logPath))
@@ -1875,7 +1918,9 @@ function copiesHere(runtime: RuntimeInfo): Copy[] {
   ];
   for (const [use, value] of entries) {
     const entry = asServerEntry(value);
-    const target = entry ? entryTarget(entry, resolveCommand) : null;
+    const served = entry && startsPlugin(entry) ? pluginServed()?.folder : null;
+    if (served) found.push({ use, file: served, version: pluginVersionAt(served, null) });
+    const target = entry && !startsPlugin(entry) ? entryTarget(entry, resolveCommand) : null;
     if (target) found.push({ use, ...target });
   }
   const extension = devcoachDesktopExtension();
@@ -2310,6 +2355,7 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
   if (doDesktop) {
     log(c.bold("Claude Desktop"));
     log(`  MCP server…  ${removeMcpEntry(claudeDesktopConfigPath())}`);
+    removePluginServer();
     log(`  ${c.yellow("→")} Restart Claude Desktop to drop the server.`);
     log();
   }
