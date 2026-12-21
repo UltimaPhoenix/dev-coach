@@ -6,6 +6,16 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+## [3.0.1] — 2026-12-21
+
+### Security
+- **A lesson's text can no longer act on the dashboard.** The markup of a lesson, one somebody
+  shared with you included, could make the dashboard act or load another site's page into itself
+  when the lesson, or the preview of its import, was opened. Lessons, previews and the notebook now
+  keep only inert markup, inside their own box; the share page on the docs site does the same.
+  Pictures in a lesson still load from where they are. Update before opening lessons from people
+  you do not know.
+
 ### Fixed
 - **The Claude Desktop extension installs again.** The release's `.mcpb` was self-signed, and the
   signature tool appends its block after the zip without declaring it, so Claude Desktop refused
