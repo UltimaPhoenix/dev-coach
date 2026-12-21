@@ -930,7 +930,8 @@ function printCourseInvitation(shared: SharedCourse): void {
   const who = shared_by ? `from ${shared_by}` : "shared anonymously";
   const seed = lesson?.lesson ? printable(lesson.lesson) : null;
   const label = seed ? c.green("✓ Course invitation") : c.cyan("Course invitation");
-  log(`${label} ${c.bold(`"${course.title}"`)} (${who})`);
+  const title = c.bold(`"${course.title}"`);
+  log(`${label} ${title} (${who})`);
   if (course.goal) log(`  ${c.dim("Goal:")}   ${course.goal}`);
   else if (!seed) log(`  ${c.dim("Goal:")}   not given: your coach asks what you want to learn`);
   log(`  ${c.dim("Topic:")}  ${c.cyan(course.topic_id)}`);

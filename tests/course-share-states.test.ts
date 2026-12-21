@@ -3,6 +3,9 @@
 // or its lesson. Four states, each on every surface a course is shared from (the operation, the
 // command line, the dashboard) and taken in on (the docs page's decoder, the operation, the
 // command line, the dashboard).
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { runOperation } from "../src/api/operation";
 import { findOperation } from "../src/api/operations";
@@ -12,7 +15,6 @@ import * as db from "../src/core/db";
 import { parseLesson } from "../src/core/models";
 import { decodeCourseShareCode, encodeCourseShareCode, type SharedCourse } from "../src/core/share";
 import { createApp } from "../src/web/app";
-import { decodeAnyShareCode } from "../website/src/lib/shareCode";
 
 const app = createApp();
 const get = (path: string) => app.fetch(new Request(`http://localhost${path}`));
@@ -50,6 +52,21 @@ async function cli(...args: string[]): Promise<{ out: string; code: number | nul
     for (const spy of [...spies, exit]) spy.mockRestore();
   }
   return { out: lines.join("\n"), code };
+}
+
+/**
+ * What the docs site's share page reads in a code, by its own decoder. In a plain Node, which
+ * strips the types as the site's own tests do: imported here, it would be compiled with the
+ * site's tsconfig, whose base is a package only an installed website has.
+ */
+function sharePage(code: string): unknown {
+  const decoder = pathToFileURL(join(import.meta.dirname, "../website/src/lib/shareCode.ts")).href;
+  const script =
+    "const [url, code] = process.argv.slice(1);" +
+    "const { decodeAnyShareCode } = await import(url);" +
+    "console.log(JSON.stringify(await decodeAnyShareCode(code)));";
+  const args = ["--input-type=module", "-e", script, decoder, code];
+  return JSON.parse(execFileSync(process.execPath, args, { encoding: "utf8", stdio: "pipe" }));
 }
 
 const GOAL = "Explain why two writers wait for each other.";
@@ -98,7 +115,9 @@ async function sharedBy(id: string): Promise<SharedCourse[]> {
   for (const words of [said, terminal.out.split("\n").at(-1) ?? "", op.result.text]) {
     expect(/lesson/.test(words)).toBe(lessonTravels);
   }
-  return codes.map(decodeCourseShareCode);
+  const invitations = codes.map(decodeCourseShareCode);
+  expect(sharePage(codes.at(-1) ?? "")).toEqual({ kind: "course", payload: invitations.at(-1) });
+  return invitations;
 }
 
 /** Every way out of here closed, each with the way to get a goal. */
@@ -243,10 +262,7 @@ describe("taking in an invitation that has no lesson", () => {
     const before = lessons();
     const aimless = !goal?.trim();
 
-    expect(await decodeAnyShareCode(code)).toMatchObject({
-      kind: "course",
-      payload: { lesson: null },
-    });
+    expect(sharePage(code)).toMatchObject({ kind: "course", payload: { lesson: null } });
 
     const op = await operation("import_course", { payload: code });
     expect(op.result).toMatchObject({ lesson: null, lesson_outcome: "none" });
