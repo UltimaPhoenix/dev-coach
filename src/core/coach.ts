@@ -34,6 +34,7 @@ import {
 } from "./models";
 import {
   isSameSharedLesson,
+  normalizeGoal,
   parseSharedInput,
   type SharedCourse,
   SharedCourseSchema,
@@ -293,7 +294,11 @@ export function importCourseInvitation(
   if (!clean.success) {
     throw new ShareInputError("This is not a valid devcoach course invitation.");
   }
-  const invitation = clean.data;
+  const { course } = clean.data;
+  const invitation = {
+    ...clean.data,
+    course: { ...course, goal: normalizeGoal(course.goal) },
+  };
   const seed = invitation.lesson && { ...invitation.lesson, shared_by: invitation.shared_by };
   return { invitation, lesson: seed ? importSharedLesson(db, seed) : null };
 }

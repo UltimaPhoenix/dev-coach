@@ -1618,7 +1618,9 @@ describe("web course sharing: an invitation, never the course", () => {
 
   it("a course with no lesson offers no lesson choice", async () => {
     const bare = db.withConnection(
-      (c) => courses.createCourse(c, { title: "Bare invite", topic_id: "redis" }).id,
+      (c) =>
+        courses.createCourse(c, { title: "Bare invite", topic_id: "redis", goal: "Read a plan" })
+          .id,
     );
     const page = await (await get(`/courses/${bare}`)).text();
     expect(page).toContain("Share this course");

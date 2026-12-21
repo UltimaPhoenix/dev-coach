@@ -1116,11 +1116,25 @@ Same codec and caps (`devcoach:course:1:<base64url(deflate)>`, `inflateCodeJson`
 text and link, no file. `findCourseInvitation(text)` is asked FIRST wherever a user may hand over
 anything (CLI `import`, `POST /lessons/import`, `GET /lessons/import?code=`), then
 `parseSharedInput`; `needsFetch` (`share-fetch.ts`) keeps both kinds of link local.
-Import (`coach.importCourseInvitation`) creates no course: the seed joins the log through
+**An invitation always says what the course is for: its goal or its lesson** (user decision,
+2026-12-21: sharing works only when the course already has one of the two). A course need not have a
+lesson, so `buildCourseSharePayload` answers null when neither would travel and the types make every
+surface handle it: `share_course` fails naming the operation that saves a goal, the CLI exits 1, the
+route answers 422, **↗ Share** stays visible turned off (`aria-disabled`, it opens the line), and the
+popover's copy buttons go off when the lesson is unticked. The three that cannot write a goal say one
+line, `noGoalToShare`: what to tell the coach in chat. No field and no flag for it, on purpose: the
+sentence is the coach's to write from the course (title, topic, steps) and the user's to confirm, and
+`update_course_progress({course_id, goal})` keeps it in `courses.goal`, so every surface can share
+the course afterwards. `create_course` refuses a course with neither a `lesson_id` nor a `goal`
+(checked in `run`; the app's template catches a plan with no goal before the document is written).
+Rows made earlier, and courses whose lesson was deleted, are why the check cannot live there alone.
+What travelled is said from `invitationContents`, so nothing speaks of a lesson that is not there.
+Import (`coach.importCourseInvitation`) creates no course: the seed, if there is one, joins the log through
 `importSharedLesson` with the invitation's sender, duplicates included, and the title, topic and
 goal are the answer. The course flow is user-initiated, so `import_course`'s `reply_check` has the
 coach ask ONE question, start it now?, and a yes runs `references/course.md` §1 *From an
-invitation* (the prerequisites come first). The dashboard and the CLI cannot write a course: they
+invitation* (the prerequisites come first; with neither a goal nor a lesson, an invitation made by
+hand, what the user wants to be able to do is asked before them). The dashboard and the CLI cannot write a course: they
 store the lesson and say to paste the invitation to the agent. Two operations, one per thing:
 `share_course` / `import_course`; `import_lesson` refuses an invitation and names `import_course`.
 Surfaces: CLI `share --course <id> [--without-lesson]`, the course page's **↗ Share** popover

@@ -243,19 +243,19 @@ export default function LessonPage(): ReactNode {
   return (
     <Layout
       title={course ? "A course invitation" : "A lesson shared with you"}
-      description="Someone shared a devcoach lesson with you."
+      description="Someone shared a devcoach lesson with you, or invited you to a course."
     >
       <Head>
         <meta name="robots" content="noindex, nofollow" />
-        <meta property="og:title" content="Someone shared a devcoach lesson with you" />
+        <meta property="og:title" content="Someone shared something from devcoach with you" />
         <meta
           property="og:description"
-          content="Open the link to read the lesson and add it to your own devcoach in one click. The lesson never leaves your browser."
+          content="Open the link to read the lesson, or the invitation to a course, and take it into your own devcoach. What the link carries never leaves your browser."
         />
         <style>{codeColours}</style>
       </Head>
       <main className={styles.wrap}>
-        {status === "reading" && <p className={styles.eyebrow}>Reading the lesson…</p>}
+        {status === "reading" && <p className={styles.eyebrow}>Reading the link…</p>}
         <noscript>
           <p className={styles.hint}>
             This page reads the lesson in your browser, which needs JavaScript. Without it, copy the whole
@@ -462,7 +462,7 @@ export default function LessonPage(): ReactNode {
                     🤝 shared by <strong>{course.shared_by ?? "anonymous"}</strong> · {localDate(course.shared_at)}
                   </span>
                 </div>
-                {course.course.goal && (
+                {course.course.goal?.trim() && (
                   <div className={styles.tldr}>
                     <p className={styles.tldrLabel}>Goal</p>
                     <p>{course.course.goal}</p>
@@ -487,6 +487,12 @@ export default function LessonPage(): ReactNode {
                       </details>
                     )}
                   </section>
+                )}
+                {!course.course.goal?.trim() && !course.lesson && (
+                  <p>
+                    The invitation does not say what the course is for: your coach first asks what you want to be
+                    able to do.
+                  </p>
                 )}
                 <div className={styles.context}>
                   A course is written for one person. <strong>Your own coach writes yours</strong>: it asks what you

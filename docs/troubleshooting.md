@@ -371,7 +371,8 @@ Your copy of the marketplace still points at a very old release, whose manifest 
 
 ## Sharing or importing a lesson {/* #sharing */}
 
-The first four rows come up when you import a shared lesson, the last four on the share link's page.
+The rows up to `Only public http(s) URLs` come up when you import or share, the last four on the share
+link's page.
 How sharing works is in [Sharing lessons](./usage/sharing.md).
 
 | You see | Cause | Fix |
@@ -379,6 +380,7 @@ How sharing works is in [Sharing lessons](./usage/sharing.md).
 | `This lesson code is damaged or incomplete` | A character of the code was changed: an email client wrapped it, a chat trimmed it, a model retyped it | Copy the whole text again; devcoach re-joins wrapped lines, but not edited characters |
 | `too large to be a lesson` | The code is bigger than a real lesson (64,000 characters / 256 KB decoded) | Ask the sender for the `.devcoach.md` file instead |
 | `shared by a newer devcoach` | The sender runs a newer share format | [Update devcoach](./install/upgrade.md) |
+| `This course has no goal to share yet`, or **↗ Share** is turned off on a course | The course has no goal and no lesson to send, so an invitation would not say what it is for | Tell your coach *"write a goal for my course … and share it"* ([Sharing a course](./usage/sharing.md#sharing-a-course)) |
 | `Only public http(s) URLs can be imported` | The URL points at localhost, a private network or a link-local address | Copy the lesson text instead of the URL |
 | The link page says no dashboard answered | The dashboard is not running, or runs on another port | Start it (`devcoach ui`, `/devcoach:ui`) or set the port in the panel, then *retry the check*; the Import button works either way |
 | Safari says it can't check my dashboard | Safari (WebKit) blocks the background request an https page would make to `http://127.0.0.1`, so the page skips the check. Nothing is wrong | If the dashboard is running, **Import** works as usual: it opens your dashboard as a normal link. Otherwise use **Copy code** or **Download .devcoach.md** |

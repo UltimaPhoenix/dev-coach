@@ -242,7 +242,7 @@ and level), and:
   the site; the docs page decodes it in your browser.
 
 A [course you share](../usage/sharing.md#sharing-a-course) is an invitation: its title, topic and goal,
-and the lesson it started from, shared as above but never with where it happened. The course page, its
+and the lesson it started from, if it has one, shared as above but never with where it happened. The course page, its
 steps, your progress and your answers to the coach's questions stay on your machine.
 
 <details>

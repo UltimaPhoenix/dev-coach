@@ -225,6 +225,7 @@ const T = {
   ready: (title, n) => `${title} is ready: ${n} steps. Open it now?`, openIt: "Open it", notNow: "Not now",
   done: "Done", opened: "It is open in your browser:", savedLater: "Saved. It is under Courses, here and in the dashboard.",
   cutShort: "The course was cut short. Ask for fewer steps and try again.",
+  noGoal: "The plan came back without a goal: what you will be able to do. Try again, or say it in your own words.",
   badDocument: "Claude's answer was not a complete course document. Try again.",
   outside: "devcoach answers only inside the Claude desktop app. In a browser? Open this page there. Already there? devcoach has to be installed in it: the devcoach extension (a .mcpb file), or devcoach install --claude-desktop in a terminal. Restart the Claude desktop app, then refresh.",
   errors: {
@@ -806,8 +807,11 @@ ${seedText(draft.lesson)}What they track, with a confidence from 0 to 10: ${trac
   const steps = (Array.isArray(answer?.steps) ? answer.steps : []).filter((step) => step?.title).slice(0, 8)
     .map((step) => ({ title: String(step.title), kind: ["concept", "example", "practice", "check"].includes(step.kind) ? step.kind : "concept" }));
   if (!answer?.title || steps.length === 0) throw new Error(T.badDocument);
+  // devcoach keeps no course that says nothing of what it is for: found here, not after the writing.
+  const goal = String(answer.goal ?? "").trim();
+  if (!goal) throw new Error(T.noGoal);
   draft.plan = { title: String(answer.title), topic_id: String(answer.topic_id || draft.lesson?.topic_id || "general").toLowerCase().replace(/[^a-z0-9_]+/g, "_"),
-    goal: String(answer.goal ?? ""), prerequisites: (Array.isArray(answer.prerequisites) ? answer.prerequisites : []).slice(0, 3).map(String), steps };
+    goal, prerequisites: (Array.isArray(answer.prerequisites) ? answer.prerequisites : []).slice(0, 3).map(String), steps };
   setStage(draft, "plan");
 });
 /** The document arrives as it is written: the last step that has begun is the one under way. */
@@ -844,7 +848,7 @@ ${seedText(draft.lesson)}`, { signal, cache: false, modelTier: "complex", onText
   if (!html || plan.steps.some((_, i) => !new RegExp(`\\sid=["']step-${i + 1}["']`).test(html))) throw new Error(T.badDocument);
 
   setStage(draft, "saving");
-  const course = await call("create_course", { title: plan.title, topic_id: plan.topic_id, goal: plan.goal || null, lesson_id: draft.lesson && !draft.lesson.imported ? draft.lesson.id : null,
+  const course = await call("create_course", { title: plan.title, topic_id: plan.topic_id, goal: plan.goal, lesson_id: draft.lesson && !draft.lesson.imported ? draft.lesson.id : null,
     prerequisites: plan.prerequisites.map((concept) => ({ concept, known: draft.known[concept] === "yes" })) });
   await call("save_course_document", { course_id: course.id, html });
   for (const [i, step] of plan.steps.entries()) await call("add_course_step", { course_id: course.id, title: step.title, kind: step.kind, anchor: `step-${i + 1}` });

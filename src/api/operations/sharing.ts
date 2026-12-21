@@ -11,11 +11,13 @@ import {
   encodeCourseShareCode,
   encodeShareCode,
   findCourseInvitation,
+  invitationContents,
   renderCourseShareText,
   renderShareLink,
   renderShareMarkdownFile,
   renderShareText,
   resolveSharedBy,
+  type SharedCourse,
   ShareInputError,
   sharedLessonFilename,
   shareLinkFor,
@@ -167,18 +169,31 @@ export const importLesson = defineOperation({
 
 // ── Courses: an invitation ───────────────────────────────────────────────────
 
-const COURSE_SHARE_REPLY_CHECK: Record<"text" | "link", string> = {
-  text:
-    "Reply with `text` verbatim as the final message: the invitation as markdown, then the last " +
-    "line (devcoach:course:1:…) inside a fenced code block, character for character — never " +
-    "paraphrase, wrap, truncate or split it. Then say in one line what travelled: the title, " +
-    "the topic and the goal, plus the starting lesson when lesson_included is true — never the " +
-    "course page, its steps, the progress or the answers to the prerequisite questions.",
-  link:
-    "Reply with `link` on its own line, unchanged. Then say in one line what travelled: the " +
-    "title, the topic and the goal, plus the starting lesson when lesson_included is true — " +
-    "never the course page, its steps, the progress or the answers to the prerequisite questions.",
-};
+/** How the model must answer a share_course call; what it says travelled is what did. */
+function courseShareReplyCheck(transport: "text" | "link", invitation: SharedCourse): string {
+  const reply =
+    transport === "text"
+      ? "Reply with `text` verbatim as the final message: the invitation as markdown, then the " +
+        "last line (devcoach:course:1:…) inside a fenced code block, character for character — " +
+        "never paraphrase, wrap, truncate or split it."
+      : "Reply with `link` on its own line, unchanged.";
+  return (
+    `${reply} Then say in one line what travelled: ${invitationContents(invitation)} — never ` +
+    "the course page, its steps, the progress or the answers to the prerequisite questions."
+  );
+}
+
+/** The refusal of an invitation that would be only a title, with the way out. */
+function nothingToAimAt(courseId: string, lessonLeftOut: boolean): string {
+  return (
+    "share_course: this course has no goal and no lesson would travel, so nothing would say what " +
+    "it is for. Write ONE sentence on what it teaches, from its title, topic and steps (never " +
+    "the user's progress, answers or project), show it to the user for a yes or a correction, " +
+    `save it with update_course_progress({course_id: "${courseId}", goal}), then call ` +
+    "share_course again" +
+    (lessonLeftOut ? " — or leave the starting lesson in (include_lesson: true)" : "")
+  );
+}
 
 export const shareCourse = defineOperation({
   name: "share_course",
@@ -188,7 +203,8 @@ export const shareCourse = defineOperation({
     "topic and goal and, unless include_lesson is false, the lesson it grew from (shared like " +
     "a lesson, without context). The course page, its steps, the progress and the answers to " +
     "the prerequisite questions never travel: the other person's coach writes their own " +
-    "course. transport 'text' (default) returns the invitation plus a one-line code to paste " +
+    "course. A course that has neither a goal nor a lesson to share is refused, with how to give " +
+    "it a goal. transport 'text' (default) returns the invitation plus a one-line code to paste " +
     "anywhere; 'link' a server-less URL that shows it. Pick the course with get_courses first.",
   input: z.object({
     course_id: z.string().describe("Course id (from get_courses)"),
@@ -213,6 +229,7 @@ export const shareCourse = defineOperation({
     text: z.string().nullable(),
     link: z.string().nullable(),
     shared_by: z.string().nullable(),
+    goal: z.string().nullable(),
     lesson_included: z.boolean(),
     reply_check: z.string(),
   }),
@@ -222,29 +239,34 @@ export const shareCourse = defineOperation({
       const found = db.withConnection((c) => {
         const course = courses.getCourse(c, args.course_id);
         if (!course) return null;
-        const seed =
-          args.include_lesson && course.lesson_id ? db.getLessonById(c, course.lesson_id) : null;
+        const seed = course.lesson_id ? db.getLessonById(c, course.lesson_id) : null;
         const sharedBy = resolveSharedBy({
           explicit: args.shared_by ?? null,
           setting: db.getSettings(c).share_name,
           gitUserName: detectGitUserName(),
         });
-        return buildCourseSharePayload(course, seed, { sharedBy });
+        const invitation = buildCourseSharePayload(course, args.include_lesson ? seed : null, {
+          sharedBy,
+        });
+        return { invitation, lessonLeftOut: seed !== null && !args.include_lesson };
       });
       if (!found) {
         return fail(
           `share_course: course '${args.course_id}' not found — call get_courses to pick one`,
         );
       }
-      const code = encodeCourseShareCode(found);
+      const { invitation } = found;
+      if (!invitation) return fail(nothingToAimAt(args.course_id, found.lessonLeftOut));
+      const code = encodeCourseShareCode(invitation);
       return ok({
         transport: args.transport,
         code,
-        text: args.transport === "text" ? renderCourseShareText(found, code) : null,
+        text: args.transport === "text" ? renderCourseShareText(invitation, code) : null,
         link: args.transport === "link" ? shareLinkFor(code) : null,
-        shared_by: found.shared_by,
-        lesson_included: found.lesson !== null,
-        reply_check: COURSE_SHARE_REPLY_CHECK[args.transport],
+        shared_by: invitation.shared_by,
+        goal: invitation.course.goal,
+        lesson_included: invitation.lesson !== null,
+        reply_check: courseShareReplyCheck(args.transport, invitation),
       });
     } catch (err) {
       return fail(`share_course failed: ${err}`, err);
@@ -254,17 +276,40 @@ export const shareCourse = defineOperation({
 
 // The course flow is user-initiated: an invitation is an offer to start it, never a course
 // written on arrival. The receiver's own coach asks the prerequisite questions and writes it.
-const IMPORT_COURSE_REPLY_CHECK =
-  "Nothing is created yet: do NOT write a course from this answer. Tell the user in two lines " +
-  "who invites them (shared_by; null = someone) to which course (course.title, and " +
-  "course.goal when there is one) and, when lesson is not null, that the lesson it starts " +
-  "from is in their log now (lesson.title; already there when lesson_outcome is " +
-  "'already_in_log'). Then ask ONE yes/no question: start this course now? Yes → the course " +
-  "flow of the devcoach skill (references/course.md, from an invitation): the seed is " +
-  "lesson.id when lesson is not null, else a free concept on course.topic_id; course.title and " +
-  "course.goal are the target; explore the prerequisites one question per message before " +
-  "create_course — the course is written for this user, never copied. No → say they can start " +
-  "it any time by handing you the invitation again.";
+// It says only what is true of THIS invitation: one without a lesson saved nothing, and one that
+// says neither a goal nor a lesson (made by hand) leaves the aim to be asked first.
+function importCourseReplyCheck(goal: string | null, outcome: SeedOutcome): string {
+  const hasLesson = outcome === "imported" || outcome === "already_in_log";
+  const invited = goal
+    ? "Tell the user in two lines who invites them (shared_by; null = someone) to which course " +
+      "(course.title) and its goal (course.goal)"
+    : "Tell the user who invites them (shared_by; null = someone) to which course (course.title)";
+  const target = goal
+    ? "course.title and course.goal are the target"
+    : "course.title is the target, and the lesson is what the course must make clear";
+  const askTheAim =
+    "the invitation does not say what the course is for, so first ask, alone in its message, " +
+    "what they want to be able to do at the end: their answer is the goal of the course. Then ";
+  return (
+    `Nothing is created yet: do NOT write a course from this answer. ${invited}. ` +
+    `${SEED_REPLY[outcome]} Then ask ONE yes/no question: start this course now? Yes → ` +
+    (goal || hasLesson ? "" : askTheAim) +
+    "the course flow of the devcoach skill (references/course.md, from an invitation): the seed " +
+    `is ${hasLesson ? "lesson.id" : "a free concept on course.topic_id, with no lesson_id"}; ` +
+    (goal || hasLesson ? `${target}; ` : "") +
+    "explore the prerequisites one question per message before create_course — the course is " +
+    "written for this user, never copied. No → say they can start it any time by handing you " +
+    "the invitation again."
+  );
+}
+
+/** What to say of the lesson an invitation starts from. */
+const SEED_REPLY: Record<SeedOutcome, string> = {
+  imported: "Say that the lesson it starts from is in their log now (lesson.title).",
+  already_in_log: "Say that the lesson it starts from was already in their log (lesson.title).",
+  invalid: "Say that the lesson it starts from could not be stored.",
+  none: "It comes without a lesson, so nothing was saved: do not say that anything was.",
+};
 
 export const importCourse = defineOperation({
   name: "import_course",
@@ -272,9 +317,10 @@ export const importCourse = defineOperation({
   description:
     "Take in a course invitation someone shared. Pass what the user handed you, verbatim: the " +
     "devcoach:course:1:… code, the whole copied invitation, its share link or a URL to its " +
-    "text. No course is created: the lesson the course starts from (when the invitation has " +
-    "one) joins the coaching log as a shared lesson, and the answer carries the title, topic " +
-    "and goal for the course flow, which starts only when the user says so.",
+    "text. No course is created: the lesson the course starts from joins the coaching log as a " +
+    "shared lesson (an invitation may have none: nothing is saved then), and the answer " +
+    "carries the title, topic and goal for the course flow, which starts only when the user " +
+    "says so.",
   input: z.object({
     payload: z
       .string()
@@ -302,12 +348,13 @@ export const importCourse = defineOperation({
       const { invitation, lesson } = db.withConnection((c) =>
         coach.importCourseInvitation(c, shared),
       );
+      const outcome = seedOutcome(lesson);
       return ok({
         course: invitation.course,
         shared_by: invitation.shared_by,
         lesson: lesson?.lesson ? lessonForModel(lesson.lesson) : null,
-        lesson_outcome: seedOutcome(lesson),
-        reply_check: IMPORT_COURSE_REPLY_CHECK,
+        lesson_outcome: outcome,
+        reply_check: importCourseReplyCheck(invitation.course.goal, outcome),
       });
     } catch (err) {
       if (err instanceof ShareInputError) return fail(`import_course: ${err.message}`, err);
@@ -316,10 +363,10 @@ export const importCourse = defineOperation({
   },
 });
 
+type SeedOutcome = "imported" | "already_in_log" | "invalid" | "none";
+
 /** What became of the lesson an invitation starts from. */
-function seedOutcome(
-  lesson: coach.SharedImportResult | null,
-): "imported" | "already_in_log" | "invalid" | "none" {
+function seedOutcome(lesson: coach.SharedImportResult | null): SeedOutcome {
   if (!lesson) return "none";
   if (lesson.inserted) return "imported";
   return lesson.duplicated ? "already_in_log" : "invalid";

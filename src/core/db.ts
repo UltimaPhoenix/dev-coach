@@ -1223,6 +1223,16 @@ export function updateCourseStatus(
   );
 }
 
+export function updateCourseGoal(
+  db: DatabaseSync,
+  courseId: string,
+  goal: string,
+  now: string,
+): boolean {
+  const sql = "UPDATE courses SET goal = ?, updated_at = ? WHERE id = ?";
+  return runSql(db, sql, goal, now, courseId) > 0;
+}
+
 export function touchCourse(db: DatabaseSync, courseId: string, now: string): void {
   runSql(db, "UPDATE courses SET updated_at = ? WHERE id = ?", now, courseId);
 }

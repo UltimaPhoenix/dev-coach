@@ -508,7 +508,7 @@ describe("MCP: the model gets the local clock", () => {
     expect(db.withConnection((c) => db.getLessonById(c, "rome-0030"))?.timestamp).toBe(ROME_0030);
     const course: any = await client.callTool({
       name: "create_course",
-      arguments: { title: "Local", topic_id: "sqlite", prerequisites: [] },
+      arguments: { title: "Local", topic_id: "sqlite", goal: "Read a plan", prerequisites: [] },
     });
     expect(course.structuredContent.created_at).toBe("2026-12-06T00:30:00+01:00");
     vi.useRealTimers();

@@ -1462,7 +1462,7 @@ describe("cli share / import", () => {
     expect(text.out).toContain("🎯 Order the steps of any Dockerfile.");
     expect(text.out).toContain("Starts from the lesson **Layer cache c-seed**");
     expect(text.out).toContain(
-      'Travels: its title, topic and goal, and the lesson "Layer cache c-seed"',
+      "Travels: the title, the topic and the goal, and the lesson it started from. Never",
     );
     expect(text.out).not.toContain("image layers");
     expect(text.out).not.toContain("/Users/someone");
@@ -1472,7 +1472,7 @@ describe("cli share / import", () => {
     expect(link.out).toMatch(
       /^https:\/\/ultimaphoenix\.github\.io\/dev-coach\/lesson#devcoach:course:1:/,
     );
-    expect(link.out).toContain("Travels: its title, topic and goal. Never the course page");
+    expect(link.out).toContain("Travels: the title, the topic and the goal. Never the course page");
     expect(link.out).toContain("Shared anonymously");
     // what is for a lesson only, and a course that is not there
     const refused = await run(["share", "--course", id, "--file", "--with-context"]);

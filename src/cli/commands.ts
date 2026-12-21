@@ -29,6 +29,8 @@ import {
   encodeCourseShareCode,
   encodeShareCode,
   findCourseInvitation,
+  invitationContents,
+  noGoalToShare,
   renderCourseShareText,
   renderShareLink,
   renderShareMarkdownFile,
@@ -810,20 +812,24 @@ function cmdShareCourse(id: string, o: ShareOpts): void {
       setting: settings.share_name,
       gitUserName: detectGitUserName(),
     });
-    const remembered = Boolean(o.by?.trim() && !settings.share_name);
+    const payload = buildCourseSharePayload(course, seed, { sharedBy });
+    const remembered = Boolean(payload && o.by?.trim() && !settings.share_name);
     if (remembered) db.setSetting(conn, "share_name", db.normalizeShareName(o.by ?? ""));
-    return { payload: buildCourseSharePayload(course, seed, { sharedBy }), remembered };
+    return { payload, remembered, title: course.title };
   });
   if (!found) {
     log(c.red(`Course '${id}' not found — devcoach courses lists them.`));
     process.exit(1);
   }
   const { payload, remembered } = found;
+  if (!payload) {
+    log(c.red(sanitizeForTerminal(noGoalToShare(found.title))));
+    process.exit(1);
+  }
   const code = encodeCourseShareCode(payload);
   log(o.link ? shareLinkFor(code) : sanitizeForTerminal(renderCourseShareText(payload, code)));
-  const lesson = payload.lesson ? `, and the lesson "${payload.lesson.lesson.title}"` : "";
   note(
-    `Travels: its title, topic and goal${lesson}. Never the course page, its steps, your progress or your answers.`,
+    `Travels: ${invitationContents(payload)}. Never the course page, its steps, your progress or your answers.`,
   );
   if (remembered)
     note("(remembered as share_name — change it with: devcoach set share_name <name>)");
@@ -913,8 +919,8 @@ async function cmdImport(source: string | undefined): Promise<void> {
 }
 
 /**
- * A course invitation: the lesson it starts from joins the log; the course is the user's own
- * coach's to write, so the answer says how to hand the invitation to the agent.
+ * A course invitation: the lesson it starts from, when it has one, joins the log; the course is
+ * the user's own coach's to write, so the answer says how to hand the invitation to the agent.
  */
 function printCourseInvitation(shared: SharedCourse): void {
   const { invitation, lesson } = db.withConnection((conn) =>
@@ -922,15 +928,19 @@ function printCourseInvitation(shared: SharedCourse): void {
   );
   const { course, shared_by } = printable(invitation);
   const who = shared_by ? `from ${shared_by}` : "shared anonymously";
-  log(`${c.green("✓ Course invitation")} ${c.bold(`"${course.title}"`)} (${who})`);
-  if (course.goal) log(`  ${c.dim("Goal:")}   ${course.goal}`);
-  log(`  ${c.dim("Topic:")}  ${c.cyan(course.topic_id)}`);
   const seed = lesson?.lesson ? printable(lesson.lesson) : null;
+  const label = seed ? c.green("✓ Course invitation") : c.cyan("Course invitation");
+  log(`${label} ${c.bold(`"${course.title}"`)} (${who})`);
+  if (course.goal) log(`  ${c.dim("Goal:")}   ${course.goal}`);
+  else if (!seed) log(`  ${c.dim("Goal:")}   not given: your coach asks what you want to learn`);
+  log(`  ${c.dim("Topic:")}  ${c.cyan(course.topic_id)}`);
   if (seed) {
     const state = lesson?.inserted ? c.green("imported") : c.yellow("already in your log");
     log(`  ${c.dim("Starts from the lesson")} "${seed.title}" — ${state} as ${c.cyan(seed.id)}`);
   } else if (lesson) {
     log(`  ${c.red("The lesson it starts from could not be stored.")}`);
+  } else {
+    log("  It comes without a lesson, so nothing was saved: keep the invitation.");
   }
   log("");
   log(
@@ -1302,7 +1312,7 @@ function buildProgram(): Command {
     .description(
       "Import a shared lesson: a devcoach:lesson code, a share link, a URL, a .devcoach.md or " +
         "lessons .json file, - for stdin — or the clipboard when omitted. A course invitation " +
-        "(devcoach:course code) stores the lesson it starts from",
+        "(devcoach:course code) stores the lesson it starts from, when it has one",
     )
     .argument("[source]", "Code, link, URL, file path, or - (stdin); omit to read the clipboard")
     .action((source: string | undefined) => cmdImport(source));

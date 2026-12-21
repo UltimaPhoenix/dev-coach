@@ -34,9 +34,9 @@ import {
 } from "../src/core/models";
 import { buildPromptForLevel, formatLessonForDisplay, stripCardChrome } from "../src/core/prompts";
 import {
-  buildCourseSharePayload,
   buildSharePayload,
   renderShareText,
+  type SharedCourse,
   ShareInputError,
 } from "../src/core/share";
 import { stripControlCharsDeep } from "../src/core/text";
@@ -1258,12 +1258,20 @@ describe("course invitations (import side)", () => {
   let conn: DatabaseSync | undefined;
   afterEach(() => conn?.close());
 
-  const invitationFor = (sharedBy: string | null = "Ada", withSeed = true) =>
-    buildCourseSharePayload(
-      { title: "From a miss to a stampede", topic_id: "redis", goal: "Flatten the spike." },
-      withSeed ? lesson({ id: "stampede", topic_id: "redis", title: "Cache stampede" }) : null,
-      { sharedBy },
-    );
+  const invitationFor = (sharedBy: string | null = "Ada", withSeed = true): SharedCourse => ({
+    format: "devcoach.course",
+    version: 1,
+    course: { title: "From a miss to a stampede", topic_id: "redis", goal: "Flatten the spike." },
+    lesson: withSeed
+      ? buildSharePayload(lesson({ id: "stampede", topic_id: "redis", title: "Cache stampede" }), {
+          includeContext: false,
+          sharedBy,
+        })
+      : null,
+    shared_by: sharedBy,
+    shared_at: "2026-12-06T10:30:00Z",
+    app_version: VERSION,
+  });
 
   it("creates no course: the lesson it starts from joins the log, named after the sender", () => {
     conn = freshDb();

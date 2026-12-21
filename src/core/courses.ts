@@ -17,6 +17,7 @@ import {
   MAX_COURSE_DOCUMENT_BYTES,
   shiftCourseStepsFrom,
   touchCourse,
+  updateCourseGoal,
   updateCourseStatus,
   updateCourseStepStatus,
   withTransaction,
@@ -31,7 +32,7 @@ import type {
   CourseWithSteps,
   Prerequisite,
 } from "./models";
-import { slugify } from "./share";
+import { normalizeGoal, slugify } from "./share";
 
 export const COURSE_ID_RE = /^[a-z0-9-]+$/;
 export const DOCUMENT_NAME = COURSE_DOCUMENT_NAME;
@@ -176,7 +177,7 @@ export function createCourse(db: DatabaseSync, input: NewCourse): CourseWithStep
     lesson_id: input.lesson_id ?? null,
     topic_id: input.topic_id,
     title: input.title,
-    goal: input.goal ?? null,
+    goal: normalizeGoal(input.goal),
     prerequisites: input.prerequisites ?? [],
     status: "active",
     created_at: now,
@@ -186,6 +187,18 @@ export function createCourse(db: DatabaseSync, input: NewCourse): CourseWithStep
   insertCourse(db, course);
   mkdirSync(courseDir(course.id), { recursive: true });
   return { ...course, steps: [] };
+}
+
+/** Keeps what a course is for (one line): the one thing a course with no lesson is shared by. */
+export function setCourseGoal(
+  db: DatabaseSync,
+  courseId: string,
+  goal: string,
+): CourseWithSteps | null {
+  if (!COURSE_ID_RE.test(courseId)) return null;
+  return updateCourseGoal(db, courseId, goal, new Date().toISOString())
+    ? getCourse(db, courseId)
+    : null;
 }
 
 export function getCourse(db: DatabaseSync, id: string): CourseWithSteps | null {

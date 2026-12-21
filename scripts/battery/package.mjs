@@ -82,7 +82,11 @@ async function theServer({ rpc, call, hello }) {
 
 /** Makes a course over MCP, checking each step, and returns its id. */
 async function aCourse({ call }) {
-  const created = await call("create_course", { title: "Integration course", topic_id: "sqlite" });
+  const created = await call("create_course", {
+    title: "Integration course",
+    topic_id: "sqlite",
+    goal: "Read a query plan",
+  });
   const { id, how_to_open, reply_check } = created.structuredContent;
   check(
     "create_course answers how_to_open and the hand-over",

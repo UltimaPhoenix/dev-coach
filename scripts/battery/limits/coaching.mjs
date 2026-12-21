@@ -84,7 +84,11 @@ function cues({ section, check, fresh }) {
 
   set("nudge_every", "1");
   set("nudge_in_course", "pause");
-  const course = devcoach.api("create_course", { title: "Course", topic_id: "sql" });
+  const course = devcoach.api("create_course", {
+    title: "Course",
+    topic_id: "sql",
+    goal: "Read a query plan",
+  });
   check("paused during a course", course.ok && stop("in-course") === "");
   set("nudge_in_course", "continue");
   check("back on without restarting anything", stop("in-course").includes("devcoach"));

@@ -131,7 +131,7 @@ course. You **invite** someone to it, and their own coach writes theirs.
 
 | | |
 |---|---|
-| **What travels** | The course's title, topic and goal, and the lesson it started from (the lesson alone, without project or branch). Your name, unless you remove it. The date you shared it and your devcoach version. |
+| **What travels** | The course's title, topic and goal, and the lesson it started from, if it has one (the lesson alone, without project or branch). Your name, unless you remove it. The date you shared it and your devcoach version. |
 | **What never does** | The course page, its steps and your progress. Your answers to *"do you know…?"*: they say what you did not know. Your answer under the lesson, and every local path. |
 
 - **On the dashboard:** open the course and click **↗ Share**, then **Copy text** or **Copy link**.
@@ -143,8 +143,14 @@ course. You **invite** someone to it, and their own coach writes theirs.
 
 The title and the goal travel as they are written: read them first, in case they name your project.
 
+**No goal, no lesson?** An invitation must say what the course is for: by its goal, or by the lesson it
+started from. A course may have neither: it began with a concept and nobody wrote its goal, or its lesson
+was deleted. Then **↗ Share** is turned off, and the terminal says why. Tell your coach *"write a goal
+for my course … and share it"*: it writes one sentence from the course and asks you to confirm it. The
+goal stays on the course, so you can share it from anywhere after that.
+
 **Receiving an invitation** works like receiving a lesson: hand it to your agent, paste it in
-**＋ Import**, run `devcoach import`, or open the link. The lesson it starts from joins your log, and no
+**＋ Import**, run `devcoach import`, or open the link. The lesson it starts from, if there is one, joins your log, and no
 course is created yet. In your agent, the coach then asks one question: *start this course now?* Say
 yes and it goes on as for [any course](./courses.md): it asks what you already know, then writes the
 course for you. The dashboard and the terminal cannot write a course, so they tell you to paste the

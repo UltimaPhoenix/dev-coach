@@ -673,7 +673,7 @@ describe("mcp server error paths", () => {
     ["update_settings", { key: "max_per_day", value: "5" }],
     ["share_lesson", { lesson_id: "x" }],
     ["import_lesson", { payload: "devcoach:lesson:1:eJw" }],
-    ["create_course", { title: "T", topic_id: "python" }],
+    ["create_course", { title: "T", topic_id: "python", goal: "g" }],
     ["add_course_step", { course_id: "x", title: "s", kind: "concept", anchor: "step-1" }],
     ["update_course_progress", { course_id: "x", position: 1, status: "done" }],
   ];
@@ -1114,7 +1114,11 @@ describe("mcp open_ui on a course", () => {
     try {
       const created: any = await client.callTool({
         name: "create_course",
-        arguments: { title: "Reading a flame graph", topic_id: "performance" },
+        arguments: {
+          title: "Reading a flame graph",
+          topic_id: "performance",
+          goal: "Find a hot path",
+        },
       });
       const id = created.structuredContent.id;
       const page = `http://localhost:${port}/courses/${id}`;
@@ -1388,7 +1392,7 @@ describe("mcp courses", () => {
     // created, and its document not there yet: a model is writing it
     const started: any = await client.callTool({
       name: "create_course",
-      arguments: { title: "Still being written", topic_id: "math" },
+      arguments: { title: "Still being written", topic_id: "math", goal: "Sum a series" },
     });
     const listed: any = await client.callTool({
       name: "get_courses",
@@ -1417,7 +1421,11 @@ describe("mcp courses", () => {
     try {
       const created: any = await client.callTool({
         name: "create_course",
-        arguments: { title: "Dalle potenze ai logaritmi", topic_id: "math" },
+        arguments: {
+          title: "Dalle potenze ai logaritmi",
+          topic_id: "math",
+          goal: "Leggere un logaritmo",
+        },
       });
       expect(created.isError).toBeFalsy();
       const sc = created.structuredContent;
@@ -1520,7 +1528,7 @@ describe("mcp tools for a client that is not a model (an app)", () => {
     const { client, server } = await connect();
     const created: any = await client.callTool({
       name: "create_course",
-      arguments: { title: "Written by an app", topic_id: "javascript" },
+      arguments: { title: "Written by an app", topic_id: "javascript", goal: "Chain two promises" },
     });
     const id = created.structuredContent.id;
     const html =

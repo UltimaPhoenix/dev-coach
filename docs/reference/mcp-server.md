@@ -127,7 +127,7 @@ Each name links to the tool's entry under [Tool details](#tool-details).
 | [`create_course`](#create_course) | Start a course from a seed lesson or from a concept | write |
 | [`save_course_document`](#save_course_document) | Store a course's document, for a caller with no file tools | write |
 | [`add_course_step`](#add_course_step) | Register a section of the course document as a step | write |
-| [`update_course_progress`](#update_course_progress) | Set the status of a step, or of the whole course | write |
+| [`update_course_progress`](#update_course_progress) | Set the status of a step or of the whole course, or save the course's goal | write |
 | [`get_courses`](#get_courses) | List courses with their steps | *read-only* |
 | [`share_course`](#share_course) | Invite another person to a course | *read-only* |
 | [`import_course`](#import_course) | Take in a course invitation someone shared | write · open-world |
@@ -424,7 +424,8 @@ duplicate is not an error.
 
 Start a [course](../usage/courses.md) from a seed lesson (`lesson_id`) or from a concept, with the
 prerequisite chain explored with you (`[{concept, known}]`). The id is a slug of the title (`-2`, `-3`
-on a clash); an unknown `lesson_id` fails. Returns:
+on a clash); an unknown `lesson_id` fails. `goal` is one sentence, what you will be able to do: a course
+with no `lesson_id` is refused without it. Returns:
 
 - the course and `course_dir`
 - `document_path`: where the model writes the single HTML document itself
@@ -462,6 +463,8 @@ when the document has code.
 - With `position`: set that step to `todo`, `done` or `skipped`. The course completes itself once
   every step is done or skipped.
 - Without it: set the course to `active`, `completed` or `abandoned`.
+- With `goal`: save on the course the sentence that says what it is for, alone or beside a `status`. It
+  replaces the goal the course has.
 
 Returns the course with its steps.
 
@@ -476,16 +479,17 @@ its page not there yet) or `missing` (left unfinished).
 [Invite another person to a course](../usage/sharing.md#sharing-a-course) (`course_id`). What travels is
 the title, the topic, the goal and the lesson the course started from, without its context;
 `include_lesson: false` leaves the lesson out. The course page, its steps, the progress and the answers
-to the prerequisite questions never travel. `transport` is `text` (default: the invitation plus one
+to the prerequisite questions never travel. With no goal and no lesson to send it fails, and says how to
+save a goal with [`update_course_progress`](#update_course_progress). `transport` is `text` (default: the invitation plus one
 `devcoach:course:1:…` line) or `link` (the same page a lesson link opens). `shared_by` works as in
-[`share_lesson`](#share_lesson). Returns the `code`, the chosen form, `lesson_included` and a
-`reply_check`.
+[`share_lesson`](#share_lesson). Returns the `code`, the chosen form, `goal`, `lesson_included`
+and a `reply_check`.
 
 #### `import_course` <Tag>write · open-world</Tag> {/* #import_course */}
 
 Take in a course invitation: `payload` is the code, the whole text, the share link or a web address
 (the same limits as [`import_lesson`](#import_lesson)), verbatim. No course is created. The lesson it
-starts from is stored like any shared lesson. Returns the invitation's `course` (`title`, `topic_id`,
+starts from, if it has one, is stored like any shared lesson. Returns the invitation's `course` (`title`, `topic_id`,
 `goal`), `shared_by`, the stored `lesson` or null, `lesson_outcome` (`imported`, `already_in_log`,
 `invalid`, `none`) and a `reply_check` that has the coach ask whether to start the course.
 `import_lesson` refuses an invitation and names this tool.

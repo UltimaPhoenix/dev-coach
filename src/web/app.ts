@@ -33,6 +33,8 @@ import {
   encodeCourseShareCode,
   encodeShareCode,
   findCourseInvitation,
+  invitationContents,
+  noGoalToShare,
   renderCourseShareText,
   renderShareLink,
   renderShareMarkdownFile,
@@ -194,7 +196,8 @@ function shareState(
 /**
  * The course share popover's state: the invitation is built and encoded once for the current
  * name and choice. Only the title, the topic, the goal and (when chosen) the lesson the course
- * grew from go into it; `buildCourseSharePayload` reads nothing else of the course.
+ * grew from go into it; `buildCourseSharePayload` reads nothing else of the course, and makes no
+ * invitation when neither a goal nor a lesson would travel.
  */
 function courseShareState(
   course: CourseWithSteps,
@@ -209,15 +212,22 @@ function courseShareState(
   });
   const includeLesson = o.includeLesson ?? true;
   const payload = buildCourseSharePayload(course, includeLesson ? seed : null, { sharedBy });
-  const code = encodeCourseShareCode(payload);
+  const code = payload && encodeCourseShareCode(payload);
   return {
     id: course.id,
     open: o.open ?? false,
     name: sharedBy ?? "",
     hasLesson: seed !== null,
     includeLesson,
-    text: renderCourseShareText(payload, code),
-    link: shareLinkFor(code),
+    invitation:
+      payload && code
+        ? {
+            text: renderCourseShareText(payload, code),
+            link: shareLinkFor(code),
+            contents: invitationContents(payload),
+          }
+        : null,
+    refusal: noGoalToShare(course.title),
   };
 }
 
@@ -798,7 +808,10 @@ export function createApp(opts: AppOptions = {}): Hono {
   // A course's invitation (see core/share.ts): `?format=text|link` → text/plain, no format → the
   // #share-payloads fragment the popover re-renders. The popover's POST carries the name, the
   // lesson choice (an unchecked box posts nothing: left out) and `persist`, as the lesson's does.
-  // A GET keeps the lesson unless `include_lesson=0`. Same-origin only, reads included.
+  // A GET keeps the lesson unless `include_lesson=0`. With neither a goal nor a lesson there is
+  // nothing to share: 422 and how to get a goal. The popover's lesson left out is the one
+  // refusal the fragment shows itself, its buttons off (HTMX does not swap an error in).
+  // Same-origin only, reads included.
   app.on(["GET", "POST"], "/courses/:course_id/share", async (c: Context) => {
     if (isCrossSite(c)) return c.text("Forbidden", 403);
     let name: string | undefined;
@@ -828,8 +841,9 @@ export function createApp(opts: AppOptions = {}): Hono {
       includeLesson,
     });
     const format = c.req.query("format");
-    if (format === "text") return c.text(state.text);
-    if (format === "link") return c.text(state.link);
+    if (!state.invitation && (format || !state.hasLesson)) return c.text(state.refusal, 422);
+    if (format === "text") return c.text(state.invitation?.text ?? "");
+    if (format === "link") return c.text(state.invitation?.link ?? "");
     return c.html(courseShareFragment(state));
   });
 

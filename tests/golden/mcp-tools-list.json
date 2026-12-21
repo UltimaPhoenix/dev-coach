@@ -1616,7 +1616,7 @@
             "description": "The lesson-style topic id the course belongs to"
           },
           "goal": {
-            "description": "One sentence: what the user will be able to do",
+            "description": "One sentence: what the user will be able to do. Always give it; required with no lesson_id. It is kept on the course, and says what it is for when it is shared",
             "type": [
               "string",
               "null"
@@ -2225,7 +2225,7 @@
     {
       "name": "update_course_progress",
       "title": "Update Course Progress",
-      "description": "With position: set that step to todo | done | skipped (the course completes itself once every step is done or skipped). Without position: set the course to active | completed | abandoned.",
+      "description": "With goal: keep on the course the sentence that says what it is for (alone, or beside a status); only one the user confirmed. With position: set that step to todo | done | skipped (the course completes itself once every step is done or skipped). Without position: set the course to active | completed | abandoned.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2248,13 +2248,22 @@
             ]
           },
           "status": {
-            "type": "string",
-            "description": "Step: todo | done | skipped — course: active | completed | abandoned"
+            "description": "Step: todo | done | skipped — course: active | completed | abandoned",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goal": {
+            "description": "One sentence: what the course teaches somebody to do. Replaces the goal it has. Never the user's progress, answers or project: it travels when the course is shared",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "course_id",
-          "status"
+          "course_id"
         ]
       },
       "annotations": {
@@ -2610,7 +2619,7 @@
     {
       "name": "share_course",
       "title": "Share Course",
-      "description": "Invite another person to a course. What travels is what the course is about: its title, topic and goal and, unless include_lesson is false, the lesson it grew from (shared like a lesson, without context). The course page, its steps, the progress and the answers to the prerequisite questions never travel: the other person's coach writes their own course. transport 'text' (default) returns the invitation plus a one-line code to paste anywhere; 'link' a server-less URL that shows it. Pick the course with get_courses first.",
+      "description": "Invite another person to a course. What travels is what the course is about: its title, topic and goal and, unless include_lesson is false, the lesson it grew from (shared like a lesson, without context). The course page, its steps, the progress and the answers to the prerequisite questions never travel: the other person's coach writes their own course. A course that has neither a goal nor a lesson to share is refused, with how to give it a goal. transport 'text' (default) returns the invitation plus a one-line code to paste anywhere; 'link' a server-less URL that shows it. Pick the course with get_courses first.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2684,6 +2693,12 @@
               "null"
             ]
           },
+          "goal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "lesson_included": {
             "type": "boolean"
           },
@@ -2697,6 +2712,7 @@
           "text",
           "link",
           "shared_by",
+          "goal",
           "lesson_included",
           "reply_check"
         ],
@@ -2706,7 +2722,7 @@
     {
       "name": "import_course",
       "title": "Import Course Invitation",
-      "description": "Take in a course invitation someone shared. Pass what the user handed you, verbatim: the devcoach:course:1:… code, the whole copied invitation, its share link or a URL to its text. No course is created: the lesson the course starts from (when the invitation has one) joins the coaching log as a shared lesson, and the answer carries the title, topic and goal for the course flow, which starts only when the user says so.",
+      "description": "Take in a course invitation someone shared. Pass what the user handed you, verbatim: the devcoach:course:1:… code, the whole copied invitation, its share link or a URL to its text. No course is created: the lesson the course starts from joins the coaching log as a shared lesson (an invitation may have none: nothing is saved then), and the answer carries the title, topic and goal for the course flow, which starts only when the user says so.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",

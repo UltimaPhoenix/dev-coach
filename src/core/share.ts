@@ -535,21 +535,33 @@ export interface BuildCourseShareOptions {
   now?: Date;
 }
 
+/** A course's goal as it is kept and shared: one line, or null when it says nothing. */
+export function normalizeGoal(goal: string | null | undefined): string | null {
+  return oneLine(goal ?? "") || null;
+}
+
 /**
- * The invitation for a course. `seed` is the lesson the course grew from, or null to share the
- * goal alone; it is shared as any lesson is, without its context (the receiver's course draws
+ * The invitation for a course. `seed` is the lesson the course grew from, or null when there is
+ * none to share; it is shared as any lesson is, without its context (the receiver's course draws
  * its examples from the receiver's own work).
+ *
+ * An invitation always says what the course is for, by its goal or by its lesson: a title alone
+ * gives the receiver's coach nothing to aim at. A course with neither (it started from a concept
+ * and nobody wrote its goal, or its lesson was deleted) has no invitation: null. Its goal is
+ * then written once, in chat, and kept on the course (`noGoalToShare` says how to ask).
  */
 export function buildCourseSharePayload(
   course: CourseToShare,
   seed: Lesson | null,
   opts: BuildCourseShareOptions,
-): SharedCourse {
+): SharedCourse | null {
+  const goal = normalizeGoal(course.goal);
+  if (!goal && !seed) return null;
   const now = opts.now ?? new Date();
   return {
     format: COURSE_SHARE_FORMAT,
     version: COURSE_SHARE_VERSION,
-    course: { title: course.title, topic_id: course.topic_id, goal: course.goal },
+    course: { title: course.title, topic_id: course.topic_id, goal },
     lesson: seed
       ? buildSharePayload(seed, { includeContext: false, sharedBy: opts.sharedBy, now })
       : null,
@@ -598,6 +610,25 @@ export function findCourseInvitation(text: string): SharedCourse | null {
 /** A sentence on one line: a quote block ends where a line has no `>`. */
 const oneLine = (s: string): string => s.replace(/\s+/g, " ").trim();
 
+/**
+ * Why a course cannot be shared yet, and the sentence that gets it a goal: the coach writes it
+ * from the course, the user confirms it, and from then on every surface can share the course.
+ */
+export function noGoalToShare(title: string): string {
+  return (
+    "This course has no goal to share yet. Tell your coach in chat: " +
+    `“write a goal for my course "${oneLine(title)}" and share it”.`
+  );
+}
+
+/** What an invitation carries, in words: every surface that says it takes it from here. */
+export function invitationContents(payload: SharedCourse): string {
+  const about = payload.course.goal
+    ? "the title, the topic and the goal"
+    : "the title and the topic";
+  return payload.lesson ? `${about}, and the lesson it started from` : about;
+}
+
 /** The invitation as a quoted card, a one-line hint, and the code as the very last line. */
 export function renderCourseShareText(
   payload: SharedCourse,
@@ -617,10 +648,14 @@ export function renderCourseShareText(
   const who = payload.shared_by
     ? `${payload.shared_by} invites you to this course with devcoach`
     : "An invitation to this course, shared with devcoach";
+  // `devcoach import` stores the lesson: with none there is nothing it could do.
+  const how = payload.lesson
+    ? "paste this to your agent or run: devcoach import"
+    : "paste this to your agent";
   return [
     ...card,
     "",
-    `${who}. Your own coach writes it for you, from what you already know: paste this to your agent or run: devcoach import`,
+    `${who}. Your own coach writes it for you, from what you already know: ${how}`,
     code,
   ].join("\n");
 }

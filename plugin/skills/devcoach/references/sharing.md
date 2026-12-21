@@ -58,7 +58,7 @@ just starred a lesson                            →  The one offer (below)
 
 A course is written for one person: its page is pitched at their level, after their answers to
 the prerequisite questions. So it travels as an **invitation**: what it is about — the title,
-the topic, the goal — and the lesson it started from. The other person's own coach writes their
+the topic, the goal — and the lesson it started from, when it has one. The other person's own coach writes their
 own course from that. The course page, its steps, the progress and the answers to the
 prerequisite questions never travel (those answers say what the user did not know).
 
@@ -71,10 +71,21 @@ prerequisite questions never travel (those answers say what the user did not kno
    `include_lesson: false`. The sender name follows the lesson rules (step 3 of Share).
    A title, a goal or a lesson can itself name the user's own work (a project, a client): when
    one does, say so in one line and ask before you share it.
-4. **Call `share_course({course_id, transport?, include_lesson?, shared_by?})`** and reply as its
+4. **Something must say what the course is for**: its goal or its lesson. A course can have
+   neither (it started from a concept and nobody wrote its goal, or its lesson was deleted), and
+   "just the goal" needs a goal: `share_course` then refuses. Give the course its goal, once:
+   - Write ONE sentence on what the course teaches somebody to do, from its title, topic and
+     steps (`get_courses`; read its document only when those do not say enough). It names the
+     subject, never the user's progress, answers or project.
+   - Show it and ask for a yes or a correction, as a choice when the client has a question UI.
+     Only then save it: `update_course_progress({course_id, goal})`. Then share.
+   - It stays on the course, so the dashboard and the terminal can share it from then on. They
+     send the user here with *"write a goal for my course X and share it"*: do exactly this. A
+     course that already has a goal keeps it unless the user asks to change it.
+5. **Call `share_course({course_id, transport?, include_lesson?, shared_by?})`** and reply as its
    `reply_check` says: the text verbatim with the code line in a fenced block, or the link on its
-   own line. Then ONE line on what travelled — the title, the topic, the goal (and the lesson
-   when `lesson_included`) — and what did not: the course page, its steps, the progress, the
+   own line. Then ONE line on what travelled, as the `reply_check` lists it (no word of a lesson
+   when `lesson_included` is false), and what did not: the course page, its steps, the progress, the
    answers.
 
 ## Import a course invitation
@@ -87,10 +98,12 @@ prerequisite questions never travel (those answers say what the user did not kno
    Never write the course on arrival and never copy anything from the sender's course: there is
    nothing to copy.
 3. Reply as its `reply_check` says: two lines (who invites them to which course and its goal;
-   the starting lesson is in their log now), then ONE yes/no question — *start this course
+   the starting lesson is in their log now — an invitation without a lesson saved nothing, so
+   say nothing of one), then ONE yes/no question — *start this course
    now?* — as a choice when the client has a question UI. **Yes** → the course flow,
    `references/course.md` §1 *From an invitation*: the prerequisite questions come first, one
-   per message, and the course is written for this user. **No** → say they can start it any time
+   per message, and the course is written for this user. When it says neither a goal nor a lesson,
+   ask what they want to be able to do before anything else. **No** → say they can start it any time
    by handing you the invitation again; nothing else.
 4. A failed call → relay its message (damaged or incomplete, too large, newer devcoach) and
    suggest the fix — usually "copy the whole text again".

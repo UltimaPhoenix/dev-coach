@@ -43,7 +43,11 @@ async function dashboardPorts({ section, check, fresh }) {
   const otherProgram = await listen((_request, response) => response.end("another program"));
   const taken = otherProgram.address().port;
   await devcoach.withServer({}, async ({ call }) => {
-    const created = await call("create_course", { title: "Course", topic_id: "sql" });
+    const created = await call("create_course", {
+      title: "Course",
+      topic_id: "sql",
+      goal: "Read a query plan",
+    });
     const course_id = created.structuredContent.id;
     const start = Date.now();
     const answer = (await call("open_ui", { port: taken, course_id, open: true }))

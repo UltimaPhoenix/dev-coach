@@ -206,8 +206,8 @@ A [course](./sharing.md#sharing-a-course) is shared from here too, as an invitat
 | Command | What it does |
 |---|---|
 | `share [id]` `--last` `--link` `--file [path]` `--with-context` `--by <name>` `--anonymous` | Share a lesson (`--last`: your newest) as text to paste, or as a link, or as a `.devcoach.md` file. Your name goes with it unless you remove it: `--by <name>`, else the `share_name` setting, else your git `user.name`; `--anonymous` drops it. `--by` also saves the name as `share_name` when that is empty. `--with-context` adds the project, branch, commit and task; a local folder path never travels. |
-| `share --course <id>` `--link` `--without-lesson` `--by <name>` `--anonymous` | Invite someone to a course: its title, topic and goal, and the lesson it started from unless `--without-lesson`. Never the course page, its steps, your progress or your answers. |
-| `import [source]` | Add a lesson someone shared with you: the code, the whole copied text, a link, a URL, a `.devcoach.md` or lessons `.json` file, or `-` for stdin. With no argument it reads the clipboard. A course invitation adds the lesson it starts from; your agent writes the course. |
+| `share --course <id>` `--link` `--without-lesson` `--by <name>` `--anonymous` | Invite someone to a course: its title, topic and goal, and the lesson it started from unless `--without-lesson`. A course with neither a goal nor a lesson to send [is refused](./sharing.md#sharing-a-course). Never the course page, its steps, your progress or your answers. |
+| `import [source]` | Add a lesson someone shared with you: the code, the whole copied text, a link, a URL, a `.devcoach.md` or lessons `.json` file, or `-` for stdin. With no argument it reads the clipboard. A course invitation adds the lesson it starts from, if it has one; your agent writes the course. |
 
 </RefTable>
 

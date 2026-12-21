@@ -1743,22 +1743,28 @@ export interface CourseShareState {
   /** The course grew from a lesson that is still in the log, so it can travel with the invitation. */
   hasLesson: boolean;
   includeLesson: boolean;
-  text: string;
-  link: string;
+  /** What the buttons copy; null = neither a goal nor a lesson would travel: nothing to share. */
+  invitation: { text: string; link: string; contents: string } | null;
+  /** Why there is nothing to share, and what to say in chat to change that. */
+  refusal: string;
 }
 
 const SHARE_ACTION =
-  "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-800 hover:bg-accent-100 dark:hover:bg-accent-900/40 text-gray-700 dark:text-gray-200 hover:text-accent-700 dark:hover:text-accent-300 transition";
+  "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-800 enabled:hover:bg-accent-100 dark:enabled:hover:bg-accent-900/40 text-gray-700 dark:text-gray-200 enabled:hover:text-accent-700 dark:enabled:hover:text-accent-300 disabled:opacity-50 disabled:cursor-not-allowed transition";
 
 /** The invitation's copy buttons and what travels; re-rendered by HTMX when a choice changes. */
 export function courseShareFragment(sh: CourseShareState): Html {
-  const lesson = sh.hasLesson && sh.includeLesson;
-  return html`<div id="share-payloads" data-text="${sh.text}" data-link="${sh.link}" class="space-y-2">
+  const inv = sh.invitation;
+  const off = inv ? "" : "disabled";
+  const sender = sh.name
+    ? html`Shared by <span class="text-gray-600 dark:text-gray-300">${sh.name}</span>`
+    : "Shared anonymously";
+  return html`<div id="share-payloads" data-text="${inv?.text ?? ""}" data-link="${inv?.link ?? ""}" class="space-y-2">
   <div class="flex flex-wrap gap-2">
-    <button type="button" onclick="copyShare('text', this)" class="${SHARE_ACTION}">📋 Copy text</button>
-    <button type="button" onclick="copyShare('link', this)" class="${SHARE_ACTION}">🔗 Copy link</button>
+    <button type="button" onclick="copyShare('text', this)" class="${SHARE_ACTION}" ${off}>📋 Copy text</button>
+    <button type="button" onclick="copyShare('link', this)" class="${SHARE_ACTION}" ${off}>🔗 Copy link</button>
   </div>
-  <p class="text-[11px] text-gray-400 dark:text-gray-500">${sh.name ? html`Shared by <span class="text-gray-600 dark:text-gray-300">${sh.name}</span>` : "Shared anonymously"} · travels: the title, the topic, the goal${lesson ? " and the lesson it started from" : ""}.</p>
+  ${inv ? html`<p class="text-[11px] text-gray-400 dark:text-gray-500">${sender} · travels: ${inv.contents}.</p>` : html`<p role="status" class="text-xs leading-snug text-gray-600 dark:text-gray-300">${sh.refusal}</p>`}
 </div>`;
 }
 
@@ -1779,11 +1785,20 @@ export function courseSharePanel(courseId: string, sh: CourseShareState): Html {
 `;
 }
 
+/**
+ * ↗ Share on the course's bar. A course with nothing to share keeps it, turned off: pressing it
+ * opens the one line that says why and what to tell the coach (a `disabled` button would say
+ * nothing to a keyboard or a finger).
+ */
 function courseShareButton(courseId: string, sh: CourseShareState): Html {
+  const canShare = sh.invitation !== null || sh.hasLesson;
+  const look = canShare
+    ? "text-gray-700 dark:text-gray-200 hover:border-accent-400"
+    : "text-gray-400 dark:text-gray-500 cursor-not-allowed";
   return html`<div class="relative shrink-0 ml-auto" x-data="{ open: ${String(sh.open)} }" @click.outside="open = false" @keydown.escape="open = false">
-    <button type="button" @click="open = !open" title="Invite someone to this course" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-accent-400">↗ Share</button>
+    <button type="button" @click="open = !open" title="${canShare ? "Invite someone to this course" : sh.refusal}" ${canShare ? "" : raw('aria-disabled="true" aria-describedby="share-refusal"')} class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 ${look}">↗ Share</button>
     <div x-show="open" x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" class="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg w-80 p-4 space-y-3" style="display:none">
-      ${courseSharePanel(courseId, sh)}
+      ${canShare ? courseSharePanel(courseId, sh) : html`<p id="share-refusal" class="text-xs leading-snug text-gray-600 dark:text-gray-300">${sh.refusal}</p>`}
     </div>
   </div>`;
 }
@@ -1791,7 +1806,7 @@ function courseShareButton(courseId: string, sh: CourseShareState): Html {
 /** What became of the lesson an invitation starts from, once it was taken in. */
 export type InvitationLessonOutcome = "imported" | "already_in_log" | "invalid" | "none";
 
-const INVITATION_BANNERS: Record<InvitationLessonOutcome, { text: string; tone: string } | null> = {
+const INVITATION_BANNERS: Record<InvitationLessonOutcome, { text: string; tone: string }> = {
   imported: {
     text: "✓ The lesson it starts from is in your log now. It never counts against your daily limit.",
     tone: "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700 text-green-700 dark:text-green-300",
@@ -1804,15 +1819,17 @@ const INVITATION_BANNERS: Record<InvitationLessonOutcome, { text: string; tone: 
     text: "The lesson it starts from could not be stored.",
     tone: "bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-700 text-rose-700 dark:text-rose-300",
   },
-  none: null,
+  none: {
+    text: "It comes without a lesson, so nothing was saved. Keep the invitation: your agent needs it.",
+    tone: "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300",
+  },
 };
 
 function invitationBanner(stored: {
   outcome: InvitationLessonOutcome;
   lessonId: string | null;
-}): Html | string {
+}): Html {
   const banner = INVITATION_BANNERS[stored.outcome];
-  if (!banner) return "";
   const open = stored.lessonId
     ? html` <a href="/lessons/${encodeURIComponent(stored.lessonId)}" class="underline">Open it</a>`
     : "";
@@ -1822,7 +1839,7 @@ function invitationBanner(stored: {
 /**
  * A course someone shared: the invitation, never a course. Opened from a share link (`stored`
  * null: nothing is saved until the visitor clicks) or after an import (the lesson it starts
- * from is in the log). The course itself is written by the visitor's own coach, in their agent.
+ * from, when it has one, is in the log). The course itself is written by the visitor's own coach, in their agent.
  */
 export function courseInvitationPage(d: {
   code: string;
@@ -1846,7 +1863,7 @@ export function courseInvitationPage(d: {
     <span>🤝 shared by <span class="text-gray-700 dark:text-gray-200">${inv.shared_by ?? "anonymous"}</span> · ${localDate(inv.shared_at)}</span>
   </div>
   ${
-    inv.course.goal
+    inv.course.goal?.trim()
       ? html`<div class="my-5 pl-4 border-l-4 border-accent-400 dark:border-accent-500 bg-accent-50 dark:bg-accent-950/40 rounded-r-lg py-3 pr-4">
     <p class="text-xs font-semibold uppercase tracking-wide text-accent-500 dark:text-accent-400 mb-1">Goal</p>
     <p class="text-sm text-accent-900 dark:text-accent-100">${inv.course.goal}</p>
@@ -1868,6 +1885,11 @@ export function courseInvitationPage(d: {
     </details>
   </div>`
       : ""
+  }
+  ${
+    inv.course.goal?.trim() || seed
+      ? ""
+      : html`<p class="my-5 text-sm text-gray-600 dark:text-gray-300">The invitation does not say what the course is for: your coach first asks what you want to be able to do.</p>`
   }
   <div class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-800 space-y-3">
     <p class="text-sm text-gray-600 dark:text-gray-300">A course is written for one person. <strong class="text-gray-800 dark:text-gray-100">Your coach writes yours</strong>: it asks what you already know, one question at a time, then writes the course here, under Courses. Nothing of ${who === "Someone" ? "the sender" : who}'s course came with this invitation — not its page, not its steps, not their answers.</p>

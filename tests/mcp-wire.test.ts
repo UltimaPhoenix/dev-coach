@@ -16,9 +16,10 @@ import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { provideDiagnostics } from "../src/api/diagnostics";
+import * as courses from "../src/core/courses";
 import * as db from "../src/core/db";
 import { writtenAs } from "../src/core/models";
-import { decodeCourseShareCode, decodeShareCode } from "../src/core/share";
+import { decodeCourseShareCode, decodeShareCode, encodeCourseShareCode } from "../src/core/share";
 import { createServer } from "../src/mcp/server";
 import { readLessonFormat, readSkillFiles } from "../src/skill";
 import { VERSION } from "../src/version";
@@ -357,7 +358,13 @@ describe("the MCP wire, as recorded", () => {
       ],
     });
     await call("update_settings", { key: "language", value: "auto" });
-    await call("create_course", { title: "Plain course", topic_id: "typescript" });
+    await call("create_course", { title: "Plain course", topic_id: "typescript" }); // no goal
+    await call("create_course", { title: "Plain course", topic_id: "typescript", goal: " " });
+    await call("create_course", {
+      title: "Plain course",
+      topic_id: "typescript",
+      goal: "Type a function that takes a callback",
+    });
     await call("create_course", {
       title: "Orphan",
       topic_id: "sqlite",
@@ -447,6 +454,25 @@ describe("the MCP wire, as recorded", () => {
     await call("import_course", { payload: "devcoach:course:1:AAAA" });
     await call("import_lesson", { payload: invitation }); // an invitation is not a lesson
     await call("delete_lesson", { lesson_id: "explicit-context-shared" });
+    // A course with no goal, as an older devcoach made them: refused until its goal is saved.
+    const old = db.withConnection((c) => {
+      const about = { title: "Old course", topic_id: "typescript" };
+      return courses.createCourse(c, { ...about, lesson_id: "explicit-context" }).id;
+    });
+    await call("share_course", { course_id: old, include_lesson: false });
+    db.withConnection((c) => c.exec(`UPDATE courses SET lesson_id = NULL WHERE id = '${old}'`));
+    await call("share_course", { course_id: old });
+    await call("update_course_progress", { course_id: old });
+    await call("update_course_progress", { course_id: old, position: 1, goal: "a step has none" });
+    await call("update_course_progress", { course_id: "no-such-course", goal: "Type a callback" });
+    await call("update_course_progress", { course_id: old, goal: "Type  a\ncallback" });
+    const seedless = await call("share_course", { course_id: old });
+    await call("import_course", { payload: seedless.structuredContent.code as string });
+    // and an invitation made by hand that says neither: taken in, the aim is asked first
+    const titleOnly = decodeCourseShareCode(seedless.structuredContent.code as string);
+    titleOnly.course.goal = null;
+    await call("import_course", { payload: encodeCourseShareCode(titleOnly) });
+    db.withConnection((c) => courses.deleteCourse(c, old));
 
     // ── The dashboard ──────────────────────────────────────────────────────────
     await call("open_ui", { port: 80 });
@@ -495,7 +521,7 @@ describe("the MCP wire, as recorded", () => {
       await call("complete_onboarding", { topics: { zig: 1 } });
       await call("import_lesson", { payload: code });
       await call("import_course", { payload: invitation });
-      await call("create_course", { title: "Refused", topic_id: "sqlite" });
+      await call("create_course", { title: "Refused", topic_id: "sqlite", goal: "g" });
       await call("add_course_step", {
         course_id: courseId,
         title: "Refused",
@@ -585,7 +611,7 @@ describe("the MCP wire, as recorded", () => {
       await call("complete_onboarding", { topics: { zig: 1 } });
       await call("share_lesson", { lesson_id: "n-plus-one" });
       await call("import_lesson", { payload: code });
-      await call("create_course", { title: "Boom", topic_id: "sqlite" });
+      await call("create_course", { title: "Boom", topic_id: "sqlite", goal: "g" });
       await call("add_course_step", {
         course_id: courseId,
         title: "Boom",

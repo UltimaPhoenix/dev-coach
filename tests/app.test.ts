@@ -68,6 +68,17 @@ describe("the app template and the tools it may call", () => {
     }
   });
 
+  it("a plan with no goal is caught before the document is written, not by create_course after", () => {
+    // devcoach refuses a course with neither a goal nor a lesson, and writing one takes minutes
+    const planning = template.slice(
+      template.indexOf("const planCourse"),
+      template.indexOf("const writeCourse"),
+    );
+    expect(planning).toContain("if (!goal) throw new Error(T.noGoal)");
+    expect(template).toMatch(/noGoal: "[^"]*goal[^"]*Try again/);
+    expect(template).toContain("goal: plan.goal, lesson_id");
+  });
+
   it("the page asks for the menu bar and nothing else: no access to files or commands", () => {
     const manifest = JSON.parse(
       /id="claude-artifacts-manifest">([^<]+)</.exec(template)?.[1] ?? "null",

@@ -60,7 +60,9 @@ writes in.
   question the course answers — not a plan: the chain, the steps and the depth come from THIS
   user's answers and profile, exactly as for any course, and `create_course` takes the title
   and the goal in the course's language. Nothing of the sender's course came with it, so there
-  is nothing to reuse; mention the sender once, when you reflect the chain back.
+  is nothing to reuse; mention the sender once, when you reflect the chain back. With no lesson
+  there is no `lesson_id` and nothing to say of one. With neither a goal nor a lesson, first
+  ask, alone in its message, what the user wants to be able to do at the end: that is the goal.
 - From that briefing, the profile's confidence on the topic sets the depth of every step, and
   a tracked topic at confidence ≥ 6 is a floor the exploration never digs below.
 
@@ -89,6 +91,9 @@ with *(yes / no / roughly)*.
   that fits in working memory — a step the reader finishes in a few minutes beats a
   complete one. Kinds: `concept` (the idea), `example` (worked, from the user's own work
   when `seed_context` allows), `practice` (try it), `check` (a question with a reveal).
+- **Always give the `goal`**: one sentence, what the user will be able to do at the end. You know
+  it best now, and it stays on the course: it is what the course is shared by, so it names the
+  subject, never the user's project. A course with no `lesson_id` is refused without one.
 - `create_course({title, topic_id, goal, lesson_id?, prerequisites})`. Its result carries
   `course_dir`, `document_path` and `seed_context`.
 
