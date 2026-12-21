@@ -116,7 +116,9 @@ const pluginAdd = (plugin: ClaudePlugin) => `/${plugin.id.split("@")[0]}:app con
 
 /** How devcoach gets into the desktop app here, or got there, in one step for the app's page. */
 export function connectStep(found: DesktopDevcoach, here: OnThisMachine): ConnectStep {
-  const { command, plugin, entry, canary } = here;
+  const { command, plugin, canary } = here;
+  // an entry with nothing behind it says nothing about the way to connect
+  const entry = found.presence === "entry" ? here.entry : null;
   if (found.presence === "extension" || found.presence === "both")
     return { where: "extension", run: "" };
   const viaPlugin = entry ? startsPlugin(entry) : !command;
@@ -124,6 +126,10 @@ export function connectStep(found: DesktopDevcoach, here: OnThisMachine): Connec
   const viaCommand = entry ? entry.command !== "npx" : command !== null;
   return { where: "terminal", run: viaCommand ? ADD : npxAdd(canary) };
 }
+
+/** A path as one word of a shell command, whatever is in it. */
+const quoted = (path: string) =>
+  process.platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", String.raw`'\''`)}'`;
 
 /** Connecting the devcoach this machine has: what to say, and the command that does it. */
 function connecting(here: OnThisMachine): Pick<AppReadiness, "tell_the_user" | "connect"> {
@@ -146,7 +152,7 @@ function connecting(here: OnThisMachine): Pick<AppReadiness, "tell_the_user" | "
           "and follows its updates.",
         `I can connect it now, on your yes. Later: \`${pluginAdd(plugin)}\` in Claude Code.`,
       ],
-      connect: `node "${join(plugin.folder, "dist", "bin.js")}" install --claude-desktop`,
+      connect: `node ${quoted(join(plugin.folder, "dist", "bin.js"))} install --claude-desktop`,
     };
   }
   const run = command ? ADD : npxAdd(canary);

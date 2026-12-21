@@ -106,5 +106,4 @@ HOME=$(mktemp -d) npm run dev -- mcp               # or sandbox the whole home d
 
 ```bash
 npm run mcpb          # → dist-mcpb/devcoach-<version>.mcpb
-npm run mcpb:sign     # self-sign (shows as unverified publisher)
 ```

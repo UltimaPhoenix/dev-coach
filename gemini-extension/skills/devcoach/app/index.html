@@ -317,7 +317,8 @@ const LEVELS = ["junior", "mid", "senior"];
 const levelClass = (lesson) => (LEVELS.includes(lesson.level) ? `level-${lesson.level}` : "");
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const clip = (text, max) => (String(text ?? "").length > max ? `${String(text).slice(0, max)}…` : String(text ?? ""));
-const step = T.connect[config.connect.where](config.connect.run);
+const connecting = config.connect ?? { where: "terminal", run: "devcoach install --claude-desktop" };
+const step = T.connect[connecting.where](connecting.run);
 const said = (error) => error?.code === "server_not_connected" ? T.notConnected(step) : T.errors[error?.code] ?? T.failed(error?.message ?? String(error));
 
 // ── The platform: every capability can be missing ───────────────────────────────────────────

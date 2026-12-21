@@ -123,6 +123,8 @@ devcoach backup before-reset.zip   # optional
 rm -r ~/.devcoach
 ```
 
+If the plugin serves [your own app](../usage/app.md), connect it again with `/devcoach:app connect`.
+
 Deleting only `coaching.db` would leave the notebook and the courses behind. Removing devcoach as well? `devcoach uninstall --all --data` takes it out of
 every agent and deletes `~/.devcoach` after asking.
 

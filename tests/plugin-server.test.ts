@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -40,6 +42,8 @@ const server = await import("../src/core/plugin-server");
 const ID = "devcoach@ultimaphoenix";
 /** A link needs a privilege on Windows. */
 const noLinks = process.platform === "win32";
+/** A path as `connect` quotes it for a shell. */
+const word = (path: string) => (process.platform === "win32" ? `"${path}"` : `'${path}'`);
 const record = (...installs: object[]) =>
   writeFileSync(
     join(root, "installed_plugins.json"),
@@ -120,7 +124,7 @@ describe("the plugin's own devcoach in the Claude desktop app", () => {
       `devcoach cannot start: the Claude Code plugin ${ID} is no longer installed.\n`,
     );
     expect(server.pluginServed()).toEqual({ id: ID, folder: null });
-    expect(desktop.devcoachInDesktop()).toEqual({ presence: "entry", version: null });
+    expect(desktop.devcoachInDesktop()).toEqual({ presence: "missing", version: null });
     expect(doctorLines().join("\n")).toContain(
       `the Claude Code plugin it starts (${ID}) is not installed`,
     );
@@ -130,6 +134,53 @@ describe("the plugin's own devcoach in the Claude desktop app", () => {
     expect(failure()).toContain("Claude Code's list of plugins cannot be read");
     const text = readFileSync(server.PLUGIN_SERVER, "utf8");
     expect(text).not.toMatch(/child_process|npm |npx|fetch\(/);
+  });
+
+  it("passes over a broken line of Claude Code's record, and a folder that is gone", async () => {
+    await connect();
+    writeFileSync(
+      join(root, "installed_plugins.json"),
+      JSON.stringify({
+        plugins: { [ID]: [null, { scope: "user" }, install("9.9.9"), install("3.0.0", "project")] },
+      }),
+    );
+    expect(JSON.parse(start().stdout)[0]).toBe("3.0.0");
+    expect(server.pluginServed()?.folder).toBe(folderOf("3.0.0"));
+  });
+
+  it("an entry with nothing left to start is no devcoach: it is offered again, and renewed", async () => {
+    await connect();
+    rmSync(server.PLUGIN_SERVER); // the data folder deleted to start over
+    expect(desktop.devcoachInDesktop().presence).toBe("missing");
+    expect(doctorLines().join("\n")).toContain("the file it runs is gone");
+    const again = () =>
+      quietly(() => cmdInstall({ ...TARGETS, force: false, skipHook: false, transport: null }));
+    await again();
+    expect(desktop.devcoachInDesktop()).toEqual({ presence: "entry", version: "3.0.0" });
+
+    record(); // the plugin removed, then a `devcoach` command installed: no --force needed
+    const bin = mkdtempSync(join(tmpdir(), "dc-bin-"));
+    writeFileSync(join(bin, noLinks ? "devcoach.cmd" : "devcoach"), "", { mode: 0o755 });
+    vi.stubEnv("PATH", bin);
+    await again();
+    expect(entry()?.args).not.toContain(server.PLUGIN_SERVER);
+  });
+
+  it("the entry goes with the data it needs, and the file stays while the entry may be there", async () => {
+    await connect();
+    const config = desktop.claudeDesktopConfigPath();
+    const good = readFileSync(config, "utf8");
+    writeFileSync(config, "{ not json");
+    const remove = (what: object) =>
+      quietly(async () =>
+        cmdUninstall({ ...TARGETS, all: false, data: false, yes: true, ...what }),
+      );
+    await remove({});
+    expect(existsSync(server.PLUGIN_SERVER)).toBe(true);
+    writeFileSync(config, good);
+    await remove({ claudeCode: true, claudeDesktop: false, data: true });
+    expect(entry()).toBeNull();
+    expect(existsSync(server.PLUGIN_SERVER)).toBe(false);
   });
 
   it("create_app offers it, doctor names the step, and uninstall takes it away", async () => {
@@ -146,7 +197,7 @@ describe("the plugin's own devcoach in the Claude desktop app", () => {
     if (!answer?.ok) throw new Error("create_app failed");
     const made = answer.result as { path: string; desktop_app: { connect: string } };
     const bundle = join(folderOf("3.0.0"), "dist", "bin.js");
-    expect(made.desktop_app.connect).toBe(`node "${bundle}" install --claude-desktop`);
+    expect(made.desktop_app.connect).toBe(`node ${word(bundle)} install --claude-desktop`);
     const page = readFileSync(made.path, "utf8");
     expect(page).toContain('"connect":{"where":"claude-code","run":"/devcoach:app connect"}');
     expect(page).not.toContain(home); // the page is uploaded: no path of this computer in it

@@ -17,6 +17,7 @@ import { createInterface } from "node:readline/promises";
 import { currentTransport, devcoachCommand, type Transport } from "../api/transport";
 import {
   claudeDesktopConfigPath,
+  devcoachDesktopEntry,
   devcoachDesktopExtension,
   doubleRegistrationAdvice,
 } from "../core/claude-desktop";
@@ -26,6 +27,7 @@ import {
   type ClaudePlugin,
   claudePluginOf,
   lastingNode,
+  PLUGIN_SERVER,
   pluginServed,
   removePluginServer,
   startsPlugin,
@@ -198,6 +200,12 @@ function desktopServer(method: ServerCommand): { command: string; args: string[]
   return plugin
     ? { command: lastingNode(), args: [writePluginServer(plugin), "mcp"] }
     : { command: method.command, args: method.args };
+}
+
+/** True when Claude Desktop's entry is the one that starts a plugin's copy (dev-coach#268). */
+function desktopStartsPlugin(): boolean {
+  const entry = devcoachDesktopEntry();
+  return entry !== null && startsPlugin(entry);
 }
 
 /** The prefix of a shell-form hook on this computer — see `hookPrefixFor`. */
@@ -1143,7 +1151,9 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
       }
     } else {
       const server = desktopServer(method);
-      log(`  MCP server…  ${installTo(claudeDesktopConfigPath(), server, o.force)}`);
+      // dev-coach#268: an entry that starts a plugin's copy is devcoach's own, so it is renewed.
+      const force = o.force || desktopStartsPlugin();
+      log(`  MCP server…  ${installTo(claudeDesktopConfigPath(), server, force)}`);
       needsRestart = true;
     }
     log();
@@ -1418,7 +1428,7 @@ function desktopBesidePlugin(plugins: string[]): string[] {
       `(${withServer.join(", ")}): devcoach's tools are listed twice there. Replies are still ` +
       "counted once: the hooks are the plugin's alone.",
     "The chat needs this entry. If you only open Code sessions in the app, remove it: " +
-      c.bold("devcoach uninstall --claude-desktop"),
+      c.bold(`${terminalCommand() ? "devcoach" : "npx -y devcoach"} uninstall --claude-desktop`),
   ];
 }
 
@@ -1453,10 +1463,15 @@ function doctorClaudeDesktop(r: Reporter, codePlugins: string[]): void {
   if (startsPlugin(entry)) {
     const served = pluginServed();
     if (served?.folder) r.ok(`it starts the devcoach of the Claude Code plugin ${served.id}`);
+    else if (served)
+      r.bad(
+        `the Claude Code plugin it starts (${served.id}) is not installed — reinstall ` +
+          "the plugin, or remove this entry from the file",
+      );
     else
       r.bad(
-        `the Claude Code plugin it starts (${served?.id ?? "unknown"}) is not installed — reinstall ` +
-          "the plugin, or remove this entry from the file",
+        `the file it runs is gone (${displayPath(PLUGIN_SERVER)}) — connect devcoach again: ` +
+          "/devcoach:app connect in Claude Code, or devcoach install --claude-desktop",
       );
   }
   const logPath = claudeDesktopLogPath();
@@ -2322,7 +2337,8 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
   // Bare `devcoach uninstall` mirrors bare `install`: the Claude pair. --all covers every client.
   const anyExplicit = o.claudeCode || o.claudeDesktop || o.gemini || o.codex;
   const doCode = o.all || o.claudeCode || !anyExplicit;
-  const doDesktop = o.all || o.claudeDesktop || !anyExplicit;
+  // dev-coach#268: with the data goes the file that entry runs, so the entry goes too.
+  const doDesktop = o.all || o.claudeDesktop || !anyExplicit || (o.data && desktopStartsPlugin());
   const doGemini = o.all || o.gemini;
   const doCodex = o.all || o.codex;
 
@@ -2360,7 +2376,8 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
   if (doDesktop) {
     log(c.bold("Claude Desktop"));
     log(`  MCP server…  ${removeMcpEntry(claudeDesktopConfigPath())}`);
-    removePluginServer(); // dev-coach#268
+    // dev-coach#268: a config that could not be read may still have the entry that runs the file
+    if (readJsonFile<McpConfig>(claudeDesktopConfigPath()).ok) removePluginServer();
     log(`  ${c.yellow("→")} Restart Claude Desktop to drop the server.`);
     log();
   }

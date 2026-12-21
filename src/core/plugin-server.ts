@@ -59,10 +59,13 @@ try {
 } catch (error) {
   stop(\`Claude Code's list of plugins cannot be read (\${error.message}).\`);
 }
-const install = installs.find((one) => one.scope === "user") ?? installs[0];
-if (!install) stop(\`the Claude Code plugin \${plugin.id} is no longer installed.\`);
-const bundle = join(install.installPath, "dist", "bin.js");
-if (!existsSync(bundle)) stop(\`the Claude Code plugin \${plugin.id} is not complete: no \${bundle}.\`);
+const bundles = installs
+  .filter((one) => typeof one?.installPath === "string")
+  .sort((a, b) => (b.scope === "user") - (a.scope === "user"))
+  .map((one) => join(one.installPath, "dist", "bin.js"));
+if (!bundles.length) stop(\`the Claude Code plugin \${plugin.id} is no longer installed.\`);
+const bundle = bundles.find((file) => existsSync(file));
+if (!bundle) stop(\`the Claude Code plugin \${plugin.id} is not complete: no \${bundles[0]}.\`);
 process.argv[1] = bundle;
 await import(pathToFileURL(bundle).href);
 `;
@@ -89,10 +92,15 @@ export function pluginServed(): { id: string; folder: string | null } | null {
     const line = /^const plugin = (.*);$/m.exec(readFileSync(PLUGIN_SERVER, "utf8"));
     const { id, root } = JSON.parse(line?.[1] ?? "") as ClaudePlugin;
     const record = JSON.parse(readFileSync(join(root, "installed_plugins.json"), "utf8"));
-    const installs = [record.plugins?.[id] ?? []].flat();
-    const folder = (installs.find((one) => one.scope === "user") ?? installs[0])?.installPath;
-    const there = typeof folder === "string" && existsSync(join(folder, "dist", "bin.js"));
-    return { id, folder: there ? folder : null };
+    const installs: { scope?: string; installPath?: unknown }[] = [
+      record.plugins?.[id] ?? [],
+    ].flat();
+    const folders = installs
+      .filter((one) => typeof one?.installPath === "string")
+      .sort((a, b) => Number(b.scope === "user") - Number(a.scope === "user"))
+      .map((one) => one.installPath as string);
+    const there = folders.find((folder) => existsSync(join(folder, "dist", "bin.js")));
+    return { id, folder: there ?? null };
   } catch {
     return null;
   }

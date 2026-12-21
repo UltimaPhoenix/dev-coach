@@ -473,9 +473,13 @@ describe("what the app needs from the Claude desktop app", () => {
     expect(text(others.plugin)).toContain("Nothing is downloaded or installed");
     expect(text(others.plugin)).toContain("`/devcoach:app connect` in Claude Code");
     expect(text(others.plugin)).not.toMatch(/npx|devcoach install/);
+    const posix = process.platform !== "win32";
+    const q = posix ? "'" : '"';
     expect(others.plugin.connect).toBe(
-      `node "${join(plugin.folder, "dist", "bin.js")}" install --claude-desktop`,
+      `node ${q}${join(plugin.folder, "dist", "bin.js")}${q} install --claude-desktop`,
     );
+    const odd = said(missing, { plugin: { ...plugin, folder: "/it's $HOME/x" } }).connect;
+    if (posix) expect(odd).toContain(String.raw`node '/it'\''s $HOME/x/dist/bin.js' install`);
     expect(text(others.command)).toContain("run `devcoach install --claude-desktop`");
     expect(text(others.command)).not.toContain("npx");
     expect(others.npx.connect).toBe("npx -y devcoach install --claude-desktop");

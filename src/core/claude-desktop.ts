@@ -106,7 +106,8 @@ export interface DesktopDevcoach {
  * What a page of the Claude desktop app would find under `host:devcoach`: the extension, the
  * entry, both (Desktop then starts neither), or nothing. The server a Claude Code plugin starts is
  * not there: it lives inside Claude Code (the desktop app lists its extensions and the servers of
- * claude_desktop_config.json, read in its code, 19.39161).
+ * claude_desktop_config.json, read in its code, 19.39161). An entry that starts a plugin's copy with
+ * nothing left to start is as good as none (dev-coach#268): the page finds no server there.
  */
 export function devcoachInDesktop(desktopDir = claudeDesktopDir()): DesktopDevcoach {
   if (!existsSync(desktopDir)) return { presence: "no_claude_desktop", version: null };
@@ -114,7 +115,8 @@ export function devcoachInDesktop(desktopDir = claudeDesktopDir()): DesktopDevco
   const entry = devcoachDesktopEntry(join(desktopDir, "claude_desktop_config.json"));
   if (extension && entry) return { presence: "both", version: extension.version };
   if (extension) return { presence: "extension", version: extension.version };
-  if (entry) return { presence: "entry", version: desktopEntryVersion(entry) };
+  const starts = entry && (!startsPlugin(entry) || pluginServed()?.folder);
+  if (starts) return { presence: "entry", version: desktopEntryVersion(entry) };
   return { presence: "missing", version: null };
 }
 
