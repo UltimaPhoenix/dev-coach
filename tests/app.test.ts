@@ -217,6 +217,9 @@ describe("the app template and the tools it may call", () => {
   });
 });
 
+/** Links and execute bits are the POSIX layout: a link needs a privilege on Windows. */
+const noLinks = process.platform === "win32";
+
 /** A devcoach package of `version` in a folder of its own: its `dist/bin.js`. */
 function withPackage(version: string): string {
   const pkg = join(mkdtempSync(join(tmpdir(), "dc-pkg-")), "lib", "node_modules", "devcoach");
@@ -327,24 +330,27 @@ describe("create_app: the page, ready on disk", () => {
     }
   });
 
-  it("connects the devcoach this machine has, in the answer and in the page", async () => {
-    mkdirSync(claudeDesktopDir(), { recursive: true });
-    try {
-      const viaNpx = await run({});
-      expect(viaNpx.desktop_app.connect).toBe("npx -y devcoach install --claude-desktop");
-      vi.stubEnv("PATH", commandIn(withPackage("3.0.0")));
-      const own = await run({});
-      expect(own.desktop_app.connect).toBe("devcoach install --claude-desktop");
-      expect(own.desktop_app.tell_the_user.join(" ")).not.toMatch(/npx|\.mcpb/);
-      expect(own.page).toContain(
-        '"connect":{"where":"terminal","run":"devcoach install --claude-desktop"}',
-      );
-      expect(own.reply_check).toContain("run `connect` in your shell");
-      expect(own.reply_check).toContain("Never offer another way to install devcoach");
-    } finally {
-      rmSync(claudeDesktopDir(), { recursive: true, force: true });
-    }
-  });
+  it.skipIf(noLinks)(
+    "connects the devcoach this machine has, in the answer and in the page",
+    async () => {
+      mkdirSync(claudeDesktopDir(), { recursive: true });
+      try {
+        const viaNpx = await run({});
+        expect(viaNpx.desktop_app.connect).toBe("npx -y devcoach install --claude-desktop");
+        vi.stubEnv("PATH", commandIn(withPackage("3.0.0")));
+        const own = await run({});
+        expect(own.desktop_app.connect).toBe("devcoach install --claude-desktop");
+        expect(own.desktop_app.tell_the_user.join(" ")).not.toMatch(/npx|\.mcpb/);
+        expect(own.page).toContain(
+          '"connect":{"where":"terminal","run":"devcoach install --claude-desktop"}',
+        );
+        expect(own.reply_check).toContain("run `connect` in your shell");
+        expect(own.reply_check).toContain("Never offer another way to install devcoach");
+      } finally {
+        rmSync(claudeDesktopDir(), { recursive: true, force: true });
+      }
+    },
+  );
 
   it("an app of their own design is asked for by name: the file is then the reference", async () => {
     const own = await run({ custom: true });
@@ -526,23 +532,25 @@ describe("what the app needs from the Claude desktop app", () => {
       expect(template).toContain(`${where}: (`);
   });
 
-  it("finds the devcoach a terminal runs, its version and its install, passing over npx's cache", () => {
-    if (process.platform === "win32") return; // links and execute bits: the POSIX layout
-    const current = withPackage("3.0.0");
-    const found = devcoachCommand(commandIn(current));
-    expect(found).toMatchObject({ version: "3.0.0", channel: "npm-global" });
-    expect(found?.path.endsWith("devcoach")).toBe(true);
-    const cache = join(mkdtempSync(join(tmpdir(), "dc-npx-")), "_npx", "f00", "node_modules");
-    mkdirSync(join(cache, ".bin"), { recursive: true });
-    symlinkSync(current, join(cache, ".bin", "devcoach"));
-    const plain = mkdtempSync(join(tmpdir(), "dc-plain-"));
-    writeFileSync(join(plain, "devcoach"), "not a program"); // not executable: no command
-    const later = commandIn(withPackage("2.12.2"));
-    const path = ["", join(cache, ".bin"), plain, later].join(":");
-    expect(devcoachCommand(path)).toMatchObject({ version: "2.12.2", channel: "npm-global" });
-    expect(devcoachCommand(`${join(cache, ".bin")}:${plain}`)).toBeNull();
-    expect(devcoachCommand("")).toBeNull();
-  });
+  it.skipIf(noLinks)(
+    "finds the devcoach a terminal runs, its version and its install, passing over npx's cache",
+    () => {
+      const current = withPackage("3.0.0");
+      const found = devcoachCommand(commandIn(current));
+      expect(found).toMatchObject({ version: "3.0.0", channel: "npm-global" });
+      expect(found?.path.endsWith("devcoach")).toBe(true);
+      const cache = join(mkdtempSync(join(tmpdir(), "dc-npx-")), "_npx", "f00", "node_modules");
+      mkdirSync(join(cache, ".bin"), { recursive: true });
+      symlinkSync(current, join(cache, ".bin", "devcoach"));
+      const plain = mkdtempSync(join(tmpdir(), "dc-plain-"));
+      writeFileSync(join(plain, "devcoach"), "not a program"); // not executable: no command
+      const later = commandIn(withPackage("2.12.2"));
+      const path = ["", join(cache, ".bin"), plain, later].join(":");
+      expect(devcoachCommand(path)).toMatchObject({ version: "2.12.2", channel: "npm-global" });
+      expect(devcoachCommand(`${join(cache, ".bin")}:${plain}`)).toBeNull();
+      expect(devcoachCommand("")).toBeNull();
+    },
+  );
 });
 
 describe("the skill that builds the app", () => {

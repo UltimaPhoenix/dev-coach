@@ -37,6 +37,8 @@ const desktop = await import("../src/core/claude-desktop");
 const server = await import("../src/core/plugin-server");
 
 const ID = "devcoach@ultimaphoenix";
+/** A link needs a privilege on Windows. */
+const noLinks = process.platform === "win32";
 const record = (...installs: object[]) =>
   writeFileSync(
     join(root, "installed_plugins.json"),
@@ -149,8 +151,7 @@ describe("the plugin's own devcoach in the Claude desktop app", () => {
     expect(page).not.toContain(home); // the page is uploaded: no path of this computer in it
   });
 
-  it("a devcoach command on the PATH is the one it registers", async () => {
-    if (process.platform === "win32") return; // links: the POSIX layout
+  it.skipIf(noLinks)("a devcoach command on the PATH is the one it registers", async () => {
     const bin = mkdtempSync(join(tmpdir(), "dc-bin-"));
     symlinkSync(process.execPath, join(bin, "devcoach")); // any program will do
     vi.stubEnv("PATH", bin);
@@ -158,8 +159,7 @@ describe("the plugin's own devcoach in the Claude desktop app", () => {
     expect(entry()).toEqual({ command: join(bin, "devcoach"), args: ["mcp"] });
   });
 
-  it("starts Node by a path that outlives an upgrade of it", () => {
-    if (process.platform === "win32") return;
+  it.skipIf(noLinks)("starts Node by a path that outlives an upgrade of it", () => {
     const bin = mkdtempSync(join(tmpdir(), "dc-node-"));
     symlinkSync(process.execPath, join(bin, "node"));
     expect(server.lastingNode(`/no/such:${bin}`)).toBe(join(bin, "node"));
