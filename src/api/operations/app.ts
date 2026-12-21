@@ -7,10 +7,10 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { appReadiness } from "../../core/app-needs";
+import { appReadiness, type DevcoachCommand, devcoachCommand } from "../../core/app-needs";
 import { devcoachInDesktop } from "../../core/claude-desktop";
 import * as db from "../../core/db";
-import { describeRuntime } from "../../core/runtime";
+import { type Channel, describeRuntime, hasCommand } from "../../core/runtime";
 import { readSkillApp, readSkillReference } from "../../skill";
 import { VERSION } from "../../version";
 import { defineOperation, fail, ok } from "../operation";
@@ -69,6 +69,16 @@ const OWN =
   "tool that is not in it. 5) Hand it over as the ready app: the link, open it in the Claude " +
   "desktop app, Install as app.";
 
+/**
+ * The `devcoach` a terminal runs here: the first on the PATH, else this very copy when its install
+ * put one there (the PATH of a server Claude Desktop started can be shorter than a terminal's).
+ */
+function terminalCommand(channel: Channel): DevcoachCommand | null {
+  const found = devcoachCommand();
+  if (found || !hasCommand(channel)) return found;
+  return { path: "devcoach", version: VERSION, channel };
+}
+
 export const createApp = defineOperation({
   name: "create_app",
   title: "Create the devcoach App",
@@ -78,8 +88,8 @@ export const createApp = defineOperation({
     "page, a dashboard or a widget of their own over their devcoach data ('make me a devcoach " +
     "app'). devcoach ships the page, designed and tested: this writes a ready copy on this machine " +
     "and returns its path, what to declare, the steps, and whether the Claude desktop app has " +
-    "devcoach in it (`desktop_app`): the app works only with devcoach installed there (the " +
-    "devcoach extension, or `devcoach install --claude-desktop`). Never write such a page " +
+    "devcoach in it (`desktop_app`): the app works only with devcoach added there, by one " +
+    "command in a terminal that `desktop_app` spells for this machine. Never write such a page " +
     "yourself. When the user asks for " +
     "something this app is not (their own layout, a widget), ask ONE question before any call: " +
     "start from this ready app and change it (recommended), or a page of their own from " +
@@ -164,7 +174,7 @@ export const createApp = defineOperation({
       return fail(`create_app: could not write ${path} (${(err as Error).message}).`, err);
     }
     const found = devcoachInDesktop();
-    const channel = describeRuntime().where.channel;
+    const command = terminalCommand(describeRuntime().where.channel);
     return ok({
       path,
       title: "devcoach",
@@ -174,7 +184,7 @@ export const createApp = defineOperation({
       desktop_app: {
         devcoach: found.presence,
         version: found.version,
-        ...appReadiness(found, channel, /-next\./.test(VERSION)),
+        ...appReadiness(found, command, /-next\./.test(VERSION)),
       },
       reply_check: args.custom ? OWN : NEXT,
     });

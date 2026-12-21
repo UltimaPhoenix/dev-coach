@@ -35,9 +35,9 @@ What §1 needs and the yes of §2 hold for all three.
 
 Check these first:
 
-- **The Claude desktop app, with devcoach connected in it** as a local MCP server (the
-  devcoach extension, or the entry `devcoach install` writes). A page reaches a local server
-  only inside that app, and only for the artifact's owner. That is why each user builds their
+- **The Claude desktop app, with devcoach connected in it** as a local MCP server (the entry
+  `devcoach install --claude-desktop` writes, or an extension installed before). A page reaches
+  a local server only inside that app, and only for the artifact's owner. That is why each user builds their
   own app, and why one cannot be handed to somebody else. devcoach in Claude Code is not it: a
   plugin's server lives inside Claude Code, where the app cannot reach it. A setup with no MCP
   server in Claude Code can have the app all the same: Claude Desktop gets its own devcoach, and
@@ -47,8 +47,9 @@ Check these first:
   `no_claude_desktop`), that devcoach's `version` where a file says it, and `ready`. When
   `ready` is false, say what `tell_the_user` says before anything is published, in the user's
   language, with its commands and links as they are, and ask whether to build now or once that
-  is done: until then the app opens and says that devcoach is not connected. Run a command of
-  those lines only if the user asks you to; the extension is theirs to download and install.
+  is done: until then the app opens and says that devcoach is not connected. The way in is the
+  one command those lines give, for this machine: never send the user to download a `.mcpb`
+  instead. Run it only if the user asks you to.
   `create_app` uploads nothing, so call it before the yes of §2, and after the question of
   *Which app* when there is one.
 - **A way to publish an artifact from this session** and to declare what its page may use. If

@@ -6,6 +6,18 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Fixed
+- **The Claude Desktop extension installs again.** The release's `.mcpb` was self-signed, and the
+  signature tool appends its block after the zip without declaring it, so Claude Desktop refused
+  the file before showing it: *"Invalid comment length. Expected: 2264. Found: 0"*. The `.mcpb` is
+  no longer signed (Claude Desktop never showed the signature as valid anyway), and every build
+  now opens the file with the same strict zip reader before it is published.
+- **The devcoach app names the one command that adds devcoach to Claude Desktop.** When Claude
+  Desktop has no devcoach, the coach and the app's own page said to download the `.mcpb`, even on
+  a computer that already had the `devcoach` command. They now give one command for that
+  computer: `devcoach install --claude-desktop` where the command is there (updated first when it
+  is older than the app), else `npx -y devcoach install --claude-desktop`.
+
 ### Documentation
 - **The home page says what you build up.** Two cards after the screens: a profile that follows
   your answers, and one profile for all the agents on your computer, which you can back up and

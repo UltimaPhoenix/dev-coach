@@ -16,9 +16,9 @@ it by asking: *add a streak*, *show only this project*, *make it Italian*.
 
 :::warning[It needs devcoach installed in Claude Desktop]
 
-The app works only where devcoach is installed **in Claude Desktop**, as its MCP server: the
-[extension](../install/claude-desktop.md#install), or what `devcoach install --claude-desktop` writes.
-devcoach in Claude Code is not enough, with either plugin. Claude Code itself can stay as you set it
+The app works only where devcoach is installed **in Claude Desktop**, as its MCP server: what
+`devcoach install --claude-desktop` writes, run in a terminal. devcoach in Claude Code is not enough,
+with either plugin. Claude Code itself can stay as you set it
 up, with or without a server. [What to add for your install](#what-you-need)
 
 :::
@@ -45,7 +45,7 @@ complete place for your data, with every agent.
 
   | You use devcoach through | Claude Desktop has it | To add it |
   |---|---|---|
-  | The Claude Code plugin, `devcoach` or `devcoach-cli` | No | [The extension](../install/claude-desktop.md#install) |
+  | The Claude Code plugin, `devcoach` or `devcoach-cli` | No | `npx -y devcoach install --claude-desktop`, or `devcoach install --claude-desktop` if you also have the command |
   | The `devcoach` command, after `devcoach install` | Yes | Nothing. Keep the command up to date |
   | The `devcoach` command, [with no server](../install/no-server.md#app) | No | `devcoach install --claude-desktop` |
   | The Claude Desktop extension | Yes | Nothing |

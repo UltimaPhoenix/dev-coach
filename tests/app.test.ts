@@ -1,11 +1,24 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { OPERATIONS } from "../src/api/operations";
-import { appReadiness, olderThanTheApp } from "../src/core/app-needs";
+import {
+  appReadiness,
+  type DevcoachCommand,
+  devcoachCommand,
+  olderThanTheApp,
+} from "../src/core/app-needs";
 import {
   claudeDesktopConfigPath,
   claudeDesktopDir,
@@ -199,6 +212,23 @@ describe("the app template and the tools it may call", () => {
   });
 });
 
+/** A devcoach package of `version` in a folder of its own: its `dist/bin.js`. */
+function withPackage(version: string): string {
+  const pkg = join(mkdtempSync(join(tmpdir(), "dc-pkg-")), "lib", "node_modules", "devcoach");
+  mkdirSync(join(pkg, "dist"), { recursive: true });
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "devcoach", version }));
+  writeFileSync(join(pkg, "dist", "bin.js"), "#!/usr/bin/env node\n");
+  chmodSync(join(pkg, "dist", "bin.js"), 0o755);
+  return join(pkg, "dist", "bin.js");
+}
+
+/** A folder for the PATH whose `devcoach` leads to `script`, as npm's and Homebrew's links do. */
+function commandIn(script: string): string {
+  const bin = mkdtempSync(join(tmpdir(), "dc-bin-"));
+  symlinkSync(script, join(bin, "devcoach"));
+  return bin;
+}
+
 describe("create_app: the page, ready on disk", () => {
   type Made = {
     path: string;
@@ -282,6 +312,23 @@ describe("create_app: the page, ready on disk", () => {
     }
   });
 
+  it("spells the one command for this machine: its own devcoach, else npx", async () => {
+    mkdirSync(claudeDesktopDir(), { recursive: true });
+    try {
+      vi.stubEnv("PATH", "");
+      const bare = (await run({})).desktop_app.tell_the_user.join(" ");
+      expect(bare).toContain("run `npx -y devcoach install --claude-desktop` in a terminal");
+      vi.stubEnv("PATH", commandIn(withPackage("3.0.0")));
+      const own = (await run({})).desktop_app.tell_the_user.join(" ");
+      expect(own).toContain("run `devcoach install --claude-desktop` in a terminal");
+      expect(own).not.toContain("npx");
+      for (const told of [bare, own]) expect(told).not.toMatch(/\.mcpb|releases/);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(claudeDesktopDir(), { recursive: true, force: true });
+    }
+  });
+
   it("an app of their own design is asked for by name: the file is then the reference", async () => {
     const own = await run({ custom: true });
     expect(differing(own.page)).toEqual([]); // still the ready app, to read
@@ -321,9 +368,9 @@ describe("what the app needs from the Claude desktop app", () => {
   };
   const said = (
     found: Parameters<typeof appReadiness>[0],
-    channel = "claude-plugin",
+    command: DevcoachCommand | null = null,
     canary = false,
-  ) => appReadiness(found, channel as Parameters<typeof appReadiness>[1], canary);
+  ) => appReadiness(found, command, canary);
 
   it("finds no desktop app, no devcoach, the extension, the entry, or both", () => {
     const absent = join(folder(), "Claude");
@@ -380,37 +427,75 @@ describe("what the app needs from the Claude desktop app", () => {
       expect(said(found)).toEqual({ ready: true, tell_the_user: [] });
   });
 
-  it("says what to do for each thing that is missing, in the way that suits the install", () => {
-    const plugin = said({ presence: "missing", version: null }).tell_the_user.join(" ");
+  const brew = (version: string): DevcoachCommand => ({
+    path: "/opt/homebrew/bin/devcoach",
+    version,
+    channel: "homebrew",
+  });
+
+  it("says what to do for each thing that is missing, with the one command for this machine", () => {
+    const missing = { presence: "missing", version: null } as const;
+    const plugin = said(missing).tell_the_user.join(" ");
     expect(plugin).toContain("devcoach in Claude Code does not count");
     expect(plugin).toContain(
-      "ends in .mcpb from https://github.com/UltimaPhoenix/dev-coach/releases/latest",
+      "Add it: run `npx -y devcoach install --claude-desktop` in a terminal.",
     );
     expect(plugin).toContain("Then restart the Claude desktop app.");
     expect(plugin).toContain(
       "Nothing changes in Claude Code: a setup with no MCP server there stays one.",
     );
-    expect(plugin).toContain("https://ultimaphoenix.github.io/dev-coach/install/claude-desktop");
-    expect(plugin).not.toContain("devcoach install");
-    const command = said({ presence: "missing", version: null }, "homebrew").tell_the_user.join(
-      " ",
+    const command = said(missing, brew("3.0.0")).tell_the_user.join(" ");
+    expect(command).toContain("Add it: run `devcoach install --claude-desktop` in a terminal.");
+    expect(command).not.toContain("npx");
+    const older = said(missing, brew("2.12.2")).tell_the_user;
+    expect(older[1]).toBe(
+      "Your `devcoach` command is version 2.12.2, from before this app: update it first with " +
+        "`brew upgrade devcoach`.",
     );
-    expect(command).toContain("run `devcoach install --claude-desktop` in a terminal");
-    expect(command).not.toContain(".mcpb");
-    const canary = said({ presence: "no_claude_desktop", version: null }, "claude-plugin", true);
+    expect(older[2]).toBe("Then add it: run `devcoach install --claude-desktop` in a terminal.");
+    const elsewhere = said(missing, { path: "/x/devcoach", version: "2.0.0", channel: "unknown" });
+    expect(elsewhere.tell_the_user[1]).toContain("`brew upgrade devcoach`, `npm install -g");
+    const canary = said({ presence: "no_claude_desktop", version: null }, null, true);
     expect(canary.ready).toBe(false);
     expect(canary.tell_the_user[0]).toContain("was not found on this computer");
-    expect(canary.tell_the_user.join(" ")).toContain("/releases/tag/next");
-    expect(canary.tell_the_user.join(" ")).toContain("/dev-coach/next/install/claude-desktop");
+    expect(canary.tell_the_user.join(" ")).toContain(
+      "run `npx -y devcoach@next install --claude-desktop`",
+    );
     const twice = said({ presence: "both", version: "3.0.0" });
     expect(twice.ready).toBe(false);
     expect(twice.tell_the_user[0]).toContain("devcoach is in Claude Desktop twice");
-    const oldExtension = said({ presence: "extension", version: "2.13.0" });
+    const oldExtension = said({ presence: "extension", version: "2.13.0" }, brew("3.0.0"));
     expect(oldExtension.ready).toBe(false);
     expect(oldExtension.tell_the_user[0]).toContain("is version 2.13.0, from before this app");
-    expect(oldExtension.tell_the_user[1]).toContain("Install the current extension over it");
+    expect(oldExtension.tell_the_user[1]).toBe(
+      "Remove the devcoach extension in the Claude desktop app's settings (Extensions).",
+    );
+    expect(oldExtension.tell_the_user[2]).toContain("run `devcoach install --claude-desktop`");
     const oldEntry = said({ presence: "entry", version: "2.13.0" });
     expect(oldEntry.tell_the_user[1]).toContain("`brew upgrade devcoach`");
+    // The .mcpb is never the way: the release's file did not install in Claude Desktop.
+    for (const told of [plugin, command, older, canary, oldExtension, oldEntry].map((t) =>
+      JSON.stringify(t),
+    ))
+      expect(told).not.toMatch(/\.mcpb|releases|download/);
+  });
+
+  it("finds the devcoach a terminal runs, its version and its install, passing over npx's cache", () => {
+    if (process.platform === "win32") return; // links and execute bits: the POSIX layout
+    const current = withPackage("3.0.0");
+    const found = devcoachCommand(commandIn(current));
+    expect(found).toMatchObject({ version: "3.0.0", channel: "npm-global" });
+    expect(found?.path.endsWith("devcoach")).toBe(true);
+    const cache = join(mkdtempSync(join(tmpdir(), "dc-npx-")), "_npx", "f00", "node_modules");
+    mkdirSync(join(cache, ".bin"), { recursive: true });
+    symlinkSync(current, join(cache, ".bin", "devcoach"));
+    const plain = mkdtempSync(join(tmpdir(), "dc-plain-"));
+    writeFileSync(join(plain, "devcoach"), "not a program"); // not executable: no command
+    const later = commandIn(withPackage("2.12.2"));
+    const path = ["", join(cache, ".bin"), plain, later].join(":");
+    expect(devcoachCommand(path)).toMatchObject({ version: "2.12.2", channel: "npm-global" });
+    expect(devcoachCommand(`${join(cache, ".bin")}:${plain}`)).toBeNull();
+    expect(devcoachCommand("")).toBeNull();
   });
 });
 
