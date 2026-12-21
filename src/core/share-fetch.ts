@@ -52,6 +52,14 @@ export function isHttpUrl(text: string): boolean {
   return /^https?:\/\/\S+$/i.test(text.trim());
 }
 
+/**
+ * A URL whose text must be fetched: an http(s) URL that is not a share link. A share link carries
+ * its lesson or course invitation in the fragment, and is decoded locally, never fetched.
+ */
+export function needsFetch(text: string): boolean {
+  return isHttpUrl(text) && !/#devcoach:(?:lesson|course):/.test(text);
+}
+
 function isPrivateIPv4(ip: string): boolean {
   const [a = 0, b = 0] = ip.split(".").map(Number);
   return (

@@ -54,6 +54,13 @@ writes in.
 - Keep the lesson's `topic_id`; its `task_context` and git metadata come back from
   `create_course` as `seed_context` — draw examples from that work.
 - From a free concept ("teach me logarithms"): pick a `topic_id` as for a lesson.
+- **From an invitation** (someone shared a course: `import_course` answered, and the user said
+  *yes* to starting it): the seed is the invitation's `lesson.id` when it has one, else a free
+  concept on its `course.topic_id`. Its `course.title` and `course.goal` are the target — the
+  question the course answers — not a plan: the chain, the steps and the depth come from THIS
+  user's answers and profile, exactly as for any course, and `create_course` takes the title
+  and the goal in the course's language. Nothing of the sender's course came with it, so there
+  is nothing to reuse; mention the sender once, when you reflect the chain back.
 - From that briefing, the profile's confidence on the topic sets the depth of every step, and
   a tracked topic at confidence ≥ 6 is a floor the exploration never digs below.
 

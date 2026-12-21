@@ -24,16 +24,22 @@ import {
   wholeNumber,
 } from "../core/models";
 import {
+  buildCourseSharePayload,
   buildSharePayload,
+  encodeCourseShareCode,
   encodeShareCode,
+  findCourseInvitation,
+  renderCourseShareText,
   renderShareLink,
   renderShareMarkdownFile,
   renderShareText,
   resolveSharedBy,
+  type SharedCourse,
   ShareInputError,
   sharedLessonFilename,
+  shareLinkFor,
 } from "../core/share";
-import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
+import { fetchSharedInput, needsFetch } from "../core/share-fetch";
 import { stripControlCharsDeep } from "../core/text";
 import { isDateBound, localDate, localDateTime } from "../core/time";
 import { VERSION } from "../version";
@@ -709,12 +715,22 @@ interface ShareOpts {
   withContext?: boolean;
   by?: string;
   anonymous?: boolean;
+  course?: string;
+  withoutLesson?: boolean;
 }
 
 function cmdShare(id: string | undefined, o: ShareOpts): void {
   if (o.by !== undefined && o.anonymous) {
     log(c.red("Use either --by <name> or --anonymous, not both."));
     process.exit(1);
+  }
+  if (o.course !== undefined) {
+    cmdShareCourse(o.course, o);
+    return;
+  }
+  if (o.withoutLesson) {
+    log(c.red("--without-lesson is for a course: devcoach share --course <id> --without-lesson"));
+    process.exit(2);
   }
   if (!id && !o.last) {
     log(c.red("Give a lesson id, or --last for the most recent one."));
@@ -764,6 +780,58 @@ function cmdShare(id: string | undefined, o: ShareOpts): void {
   }
 }
 
+/**
+ * A course travels as an invitation: what it is about, and the lesson it grew from unless
+ * `--without-lesson`. Text (default) or a link; never a file, never context, never the course.
+ */
+function cmdShareCourse(id: string, o: ShareOpts): void {
+  const refused = [
+    o.file !== undefined && o.file !== false && "--file",
+    o.withContext && "--with-context",
+    o.last && "--last",
+  ].filter(Boolean);
+  if (refused.length > 0) {
+    log(
+      c.red(
+        `${refused.join(", ")}: not for a course. A course travels as an invitation — text, or --link.`,
+      ),
+    );
+    process.exit(2);
+  }
+  const found = db.withConnection((conn) => {
+    const course = courses.getCourse(conn, id);
+    if (!course) return null;
+    const seed =
+      !o.withoutLesson && course.lesson_id ? db.getLessonById(conn, course.lesson_id) : null;
+    const settings = db.getSettings(conn);
+    const sharedBy = resolveSharedBy({
+      explicit: o.by ?? null,
+      anonymous: o.anonymous,
+      setting: settings.share_name,
+      gitUserName: detectGitUserName(),
+    });
+    const remembered = Boolean(o.by?.trim() && !settings.share_name);
+    if (remembered) db.setSetting(conn, "share_name", db.normalizeShareName(o.by ?? ""));
+    return { payload: buildCourseSharePayload(course, seed, { sharedBy }), remembered };
+  });
+  if (!found) {
+    log(c.red(`Course '${id}' not found — devcoach courses lists them.`));
+    process.exit(1);
+  }
+  const { payload, remembered } = found;
+  const code = encodeCourseShareCode(payload);
+  log(o.link ? shareLinkFor(code) : sanitizeForTerminal(renderCourseShareText(payload, code)));
+  const lesson = payload.lesson ? `, and the lesson "${payload.lesson.lesson.title}"` : "";
+  note(
+    `Travels: its title, topic and goal${lesson}. Never the course page, its steps, your progress or your answers.`,
+  );
+  if (remembered)
+    note("(remembered as share_name — change it with: devcoach set share_name <name>)");
+  if (payload.shared_by === null) {
+    note("Shared anonymously (set a name with: devcoach set share_name <name>)");
+  }
+}
+
 function readClipboard(): string {
   const candidates: [string, string[]][] =
     process.platform === "darwin"
@@ -797,14 +865,19 @@ async function readImportSource(source: string | undefined): Promise<string> {
   if (source === undefined) return readClipboard();
   if (source === "-") return readStream(process.stdin);
   if (existsSync(source)) return readFileSync(source, "utf8");
-  // A share link carries the lesson in its fragment — decoded locally, never fetched.
-  if (isHttpUrl(source) && !source.includes("#devcoach:lesson:")) return fetchSharedInput(source);
+  // A share link carries the lesson (or the course invitation) in its fragment — decoded locally.
+  if (needsFetch(source)) return fetchSharedInput(source);
   return source;
 }
 
 async function cmdImport(source: string | undefined): Promise<void> {
   try {
     const raw = await readImportSource(source);
+    const invitation = findCourseInvitation(raw);
+    if (invitation) {
+      printCourseInvitation(invitation);
+      return;
+    }
     const result = db.withConnection((conn) => coach.importSharedInput(conn, raw));
     if (result.kind === "lessons") {
       const parts = [`${c.cyan(String(result.inserted))} imported`];
@@ -837,6 +910,33 @@ async function cmdImport(source: string | undefined): Promise<void> {
     log(c.red(err.message));
     process.exit(1);
   }
+}
+
+/**
+ * A course invitation: the lesson it starts from joins the log; the course is the user's own
+ * coach's to write, so the answer says how to hand the invitation to the agent.
+ */
+function printCourseInvitation(shared: SharedCourse): void {
+  const { invitation, lesson } = db.withConnection((conn) =>
+    coach.importCourseInvitation(conn, shared),
+  );
+  const { course, shared_by } = printable(invitation);
+  const who = shared_by ? `from ${shared_by}` : "shared anonymously";
+  log(`${c.green("✓ Course invitation")} ${c.bold(`"${course.title}"`)} (${who})`);
+  if (course.goal) log(`  ${c.dim("Goal:")}   ${course.goal}`);
+  log(`  ${c.dim("Topic:")}  ${c.cyan(course.topic_id)}`);
+  const seed = lesson?.lesson ? printable(lesson.lesson) : null;
+  if (seed) {
+    const state = lesson?.inserted ? c.green("imported") : c.yellow("already in your log");
+    log(`  ${c.dim("Starts from the lesson")} "${seed.title}" — ${state} as ${c.cyan(seed.id)}`);
+  } else if (lesson) {
+    log(`  ${c.red("The lesson it starts from could not be stored.")}`);
+  }
+  log("");
+  log(
+    "Your own coach writes this course for you: it asks what you already know first. To start " +
+      "it, paste the same invitation to your agent.",
+  );
 }
 
 // ── Setup wizard (interactive) ───────────────────────────────────────────────
@@ -1190,13 +1290,19 @@ function buildProgram(): Command {
     .option("--with-context", "Include project/branch/commit/task context (off by default)")
     .option("--by <name>", "Sender name (remembered as share_name when unset)")
     .option("--anonymous", "Share without a sender name")
+    .option(
+      "--course <id>",
+      "Invite someone to a course instead: its title, topic, goal and starting lesson travel, never the course",
+    )
+    .option("--without-lesson", "With --course: leave out the lesson the course started from")
     .action((id: string | undefined, opts: ShareOpts) => cmdShare(id, opts));
 
   program
     .command("import")
     .description(
       "Import a shared lesson: a devcoach:lesson code, a share link, a URL, a .devcoach.md or " +
-        "lessons .json file, - for stdin — or the clipboard when omitted",
+        "lessons .json file, - for stdin — or the clipboard when omitted. A course invitation " +
+        "(devcoach:course code) stores the lesson it starts from",
     )
     .argument("[source]", "Code, link, URL, file path, or - (stdin); omit to read the clipboard")
     .action((source: string | undefined) => cmdImport(source));

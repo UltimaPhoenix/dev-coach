@@ -3,6 +3,8 @@
 // The lesson travels in the URL fragment, which browsers never send to the server — this page
 // decodes it locally (native DecompressionStream), renders it, and hands it to the visitor's
 // own dashboard (127.0.0.1) with one click. Nothing is uploaded anywhere.
+// A course is shared through the same page as an invitation (`#devcoach:course:1:<code>`): what
+// it is about and the lesson it started from. The visitor's own coach writes their course.
 import Head from "@docusaurus/Head";
 import Link from "@docusaurus/Link";
 import { useThemeConfig } from "@docusaurus/theme-common";
@@ -14,11 +16,13 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { codeThemeCss, colourCodeBlocks } from "../lib/colourCode";
 import {
-  decodeShareCode,
+  COURSE_CODE_PREFIX,
+  decodeAnyShareCode,
   extractShareCodeCandidates,
   renderShareMarkdownFile,
   SHARE_CODE_PREFIX,
   ShareCodeError,
+  type SharedCourse,
   type SharedLesson,
   sharedLessonFilename,
 } from "../lib/shareCode";
@@ -76,6 +80,7 @@ export default function LessonPage(): ReactNode {
   const [status, setStatus] = useState<Status>("reading");
   const [code, setCode] = useState("");
   const [lesson, setLesson] = useState<SharedLesson | null>(null);
+  const [course, setCourse] = useState<SharedCourse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [port, setPort] = useState(DEFAULT_PORT);
   // What the port field shows while it is being edited: it becomes the port (and is saved) on
@@ -102,6 +107,7 @@ export default function LessonPage(): ReactNode {
         // A malformed percent-escape in the fragment throws URIError — show the paste form, not a spinner.
         setCode("");
         setLesson(null);
+        setCourse(null);
         setError("This link is malformed — ask for it again, or paste the code below.");
         setStatus("error");
         return;
@@ -109,20 +115,23 @@ export default function LessonPage(): ReactNode {
       if (!raw) {
         setStatus("empty");
         setLesson(null);
+        setCourse(null);
         return;
       }
       setStatus("reading");
       try {
-        const payload = await decodeShareCode(raw);
+        const item = await decodeAnyShareCode(raw);
         if (stale()) return;
         setCode(raw);
-        setLesson(payload);
+        setLesson(item.kind === "lesson" ? item.payload : null);
+        setCourse(item.kind === "course" ? item.payload : null);
         setError(null);
         setStatus("ready");
       } catch (err) {
         if (stale()) return;
         setCode(raw);
         setLesson(null);
+        setCourse(null);
         setError(err instanceof ShareCodeError ? err.message : "This code could not be read.");
         setStatus("error");
       }
@@ -192,7 +201,7 @@ export default function LessonPage(): ReactNode {
     let lastError = "Nothing in that text looks like a devcoach lesson code.";
     for (const candidate of candidates) {
       try {
-        await decodeShareCode(candidate);
+        await decodeAnyShareCode(candidate);
         window.location.hash = candidate;
         return;
       } catch (err) {
@@ -223,14 +232,19 @@ export default function LessonPage(): ReactNode {
     [prism],
   );
   // Parsed, cleaned and coloured once for a lesson, not again for each key typed in the port field.
-  const summaryHtml = useMemo(() => (lesson ? render(lesson.lesson.summary) : ""), [lesson]);
-  const bodyHtml = useMemo(() => (lesson?.lesson.body ? render(lesson.lesson.body) : ""), [lesson]);
+  // A course invitation shows the lesson it starts from the same way.
+  const shown = lesson ?? course?.lesson ?? null;
+  const summaryHtml = useMemo(() => (shown ? render(shown.lesson.summary) : ""), [shown]);
+  const bodyHtml = useMemo(() => (shown?.lesson.body ? render(shown.lesson.body) : ""), [shown]);
 
   const importUrl = `http://127.0.0.1:${port}/lessons/import?code=${encodeURIComponent(code)}`;
   const tooLongForLink = code.length > MAX_LINK_CODE;
 
   return (
-    <Layout title="A lesson shared with you" description="Someone shared a devcoach lesson with you.">
+    <Layout
+      title={course ? "A course invitation" : "A lesson shared with you"}
+      description="Someone shared a devcoach lesson with you."
+    >
       <Head>
         <meta name="robots" content="noindex, nofollow" />
         <meta property="og:title" content="Someone shared a devcoach lesson with you" />
@@ -430,14 +444,136 @@ export default function LessonPage(): ReactNode {
           </>
         )}
 
+        {status === "ready" && course && (
+          <>
+            <p className={styles.eyebrow}>
+              {course.shared_by ? `${course.shared_by} invites you` : "Someone invites you"} to a devcoach course
+            </p>
+            <div className={styles.layout}>
+              <article className={styles.card}>
+                <div className={styles.titleRow}>
+                  <h1 className={styles.title}>🎓 {course.course.title}</h1>
+                </div>
+                <div className={styles.meta}>
+                  <span>
+                    🏷 <span className={styles.topic}>{course.course.topic_id}</span>
+                  </span>
+                  <span>
+                    🤝 shared by <strong>{course.shared_by ?? "anonymous"}</strong> · {localDate(course.shared_at)}
+                  </span>
+                </div>
+                {course.course.goal && (
+                  <div className={styles.tldr}>
+                    <p className={styles.tldrLabel}>Goal</p>
+                    <p>{course.course.goal}</p>
+                  </div>
+                )}
+                {course.lesson && (
+                  <section className={styles.seed}>
+                    <p className={styles.tldrLabel}>Starts from the lesson</p>
+                    <div className={styles.titleRow}>
+                      <h2 className={styles.seedTitle}>{course.lesson.lesson.title}</h2>
+                      <span className={`${styles.level} ${styles[course.lesson.lesson.level] ?? ""}`}>
+                        {course.lesson.lesson.level}
+                      </span>
+                    </div>
+                    {/* biome-ignore lint/security/noDangerouslySetInnerHtml: markdown sanitized by DOMPurify */}
+                    <div dangerouslySetInnerHTML={{ __html: summaryHtml }} />
+                    {bodyHtml && (
+                      <details>
+                        <summary>Full lesson</summary>
+                        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: markdown sanitized by DOMPurify */}
+                        <div className={`markdown ${styles.body}`} dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+                      </details>
+                    )}
+                  </section>
+                )}
+                <div className={styles.context}>
+                  A course is written for one person. <strong>Your own coach writes yours</strong>: it asks what you
+                  already know, one question at a time, then writes the course for you. Nothing of{" "}
+                  {course.shared_by ? `${course.shared_by}'s` : "the sender's"} course came with this link — not its
+                  page, not its steps, not their answers.
+                </div>
+              </article>
+
+              <aside className={styles.aside}>
+                <div className={styles.panel}>
+                  <p className={styles.panelTitle}>Take this course</p>
+                  <p className={styles.hint}>
+                    Copy the invitation and paste it to your agent: it offers to start the course, then asks what you
+                    already know.
+                  </p>
+                  <div className={styles.buttons}>
+                    <button
+                      type="button"
+                      className={`button button--primary button--block ${styles.mainButton}`}
+                      onClick={copyCode}
+                    >
+                      {copied ? "✓ Copied" : "📋 Copy invitation"}
+                    </button>
+                    <span className="dc-sr-only" role="status">
+                      {copied ? "Invitation copied" : ""}
+                    </span>
+                    {course.lesson && !tooLongForLink && (
+                      <a className="button button--secondary button--block" href={importUrl}>
+                        ＋ Add the lesson to my devcoach
+                      </a>
+                    )}
+                  </div>
+                  {course.lesson && (
+                    <p className={styles.hint}>
+                      The lesson goes to your dashboard (<code>devcoach ui</code>, or <code>/devcoach:ui</code> in
+                      Claude Code) on port {port}.
+                    </p>
+                  )}
+                  <p className={styles.hint}>
+                    Or tell your agent: <em>start this devcoach course:</em> <code>{COURSE_CODE_PREFIX}…</code>
+                  </p>
+                  <p className={styles.hint}>
+                    <Link to="/usage/sharing">What is this?</Link> — how devcoach shares lessons and courses, what
+                    travels, and what never does.
+                  </p>
+                </div>
+                {dashboard !== "up" && dashboard !== "checking" && (
+                  <div className={`${styles.panel} ${styles.newcomer}`}>
+                    <p className={styles.panelTitle}>New to devcoach?</p>
+                    <p className={styles.newcomerText}>
+                      devcoach is a coach for your AI agent: when it finishes a task, it teaches you one thing from it
+                      that you don't know yet, and it writes courses for what you want to learn. Free and 100% local.
+                    </p>
+                    <div className={styles.buttons}>
+                      <Link className={`button button--primary button--block ${styles.mainButton}`} to="/install">
+                        Install devcoach
+                      </Link>
+                      <Link className="button button--secondary button--block" to="/">
+                        See how it works
+                      </Link>
+                    </div>
+                    <p className={styles.hint}>Then come back: this link keeps the invitation.</p>
+                  </div>
+                )}
+              </aside>
+            </div>
+            <p className={styles.footer}>
+              made with{" "}
+              <Link to="/">
+                <span className="devcoach-wm">
+                  dev<span>coach</span>
+                </span>
+              </Link>{" "}
+              · nothing was uploaded — the invitation lives in this link
+            </p>
+          </>
+        )}
+
         {(status === "empty" || status === "error") && (
           <>
             <p className={styles.eyebrow}>Read a shared devcoach lesson</p>
             <div className={styles.card}>
               {status === "error" && <div className={styles.error}>{error}</div>}
               <p>
-                A devcoach share link carries the whole lesson after the <code>#</code>. Paste the code, the link,
-                or the whole shared text below to read it here — nothing is sent anywhere.
+                A devcoach share link carries the whole lesson (or course invitation) after the <code>#</code>.
+                Paste the code, the link, or the whole shared text below to read it here — nothing is sent anywhere.
               </p>
               <textarea
                 className={styles.paste}

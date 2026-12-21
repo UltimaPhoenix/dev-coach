@@ -1444,6 +1444,78 @@ describe("cli share / import", () => {
     expect(junk.out).not.toContain("    at ");
   });
 
+  it("share --course prints an invitation (never the course); import stores only its lesson", async () => {
+    seed("c-seed");
+    const id = db.withConnection((c) => {
+      const course = courses.createCourse(c, {
+        title: "Layer cache course",
+        topic_id: "docker",
+        goal: "Order the steps of any Dockerfile.",
+        lesson_id: "c-seed",
+        prerequisites: [{ concept: "image layers", known: false }],
+      });
+      return course.id;
+    });
+    const text = await run(["share", "--course", id, "--by", "Ada"]);
+    expect(text.code).toBeNull();
+    expect(text.out).toContain("> **Layer cache course**");
+    expect(text.out).toContain("🎯 Order the steps of any Dockerfile.");
+    expect(text.out).toContain("Starts from the lesson **Layer cache c-seed**");
+    expect(text.out).toContain(
+      'Travels: its title, topic and goal, and the lesson "Layer cache c-seed"',
+    );
+    expect(text.out).not.toContain("image layers");
+    expect(text.out).not.toContain("/Users/someone");
+    const code = /devcoach:course:1:[A-Za-z0-9_-]+/.exec(text.out)?.[0] ?? "";
+    expect(code).not.toBe("");
+    const link = await run(["share", "--course", id, "--link", "--without-lesson", "--anonymous"]);
+    expect(link.out).toMatch(
+      /^https:\/\/ultimaphoenix\.github\.io\/dev-coach\/lesson#devcoach:course:1:/,
+    );
+    expect(link.out).toContain("Travels: its title, topic and goal. Never the course page");
+    expect(link.out).toContain("Shared anonymously");
+    // what is for a lesson only, and a course that is not there
+    const refused = await run(["share", "--course", id, "--file", "--with-context"]);
+    expect(refused.code).toBe(2);
+    expect(refused.out).toContain("--file, --with-context: not for a course");
+    expect((await run(["share", "c-seed", "--without-lesson"])).code).toBe(2);
+    const missing = await run(["share", "--course", "nope"]);
+    expect(missing.code).toBe(1);
+    expect(missing.out).toContain("Course 'nope' not found");
+
+    db.withConnection((c) => c.exec("DELETE FROM lessons WHERE id = 'c-seed'"));
+    const coursesBefore = db.withConnection((c) => courses.listCourses(c).length);
+    const imported = await run(["import", text.out]);
+    expect(imported.out).toContain('✓ Course invitation "Layer cache course" (from Ada)');
+    expect(imported.out).toContain("Goal:   Order the steps of any Dockerfile.");
+    expect(imported.out).toMatch(
+      /Starts from the lesson "Layer cache c-seed" — imported as c-seed/,
+    );
+    expect(imported.out).toContain("paste the same invitation to your agent");
+    expect(db.withConnection((c) => db.getLessonById(c, "c-seed"))).toMatchObject({
+      imported: true,
+      shared_by: "Ada",
+      folder: null,
+    });
+    expect(db.withConnection((c) => courses.listCourses(c).length)).toBe(coursesBefore);
+    expect((await run(["import", code])).out).toContain("already in your log as c-seed");
+    const goalOnly = link.out.split("\n")[0] ?? "";
+    const fetchSpy = vi.mocked(fetchSharedInput).mockImplementation(async () => {
+      throw new Error("must not fetch a share link");
+    });
+    try {
+      const alone = await run(["import", goalOnly]);
+      expect(alone.out).toContain("(shared anonymously)");
+      expect(alone.out).not.toContain("Starts from the lesson");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockReset();
+    }
+    const broken = await run(["import", "devcoach:course:1:AAAA"]);
+    expect(broken.code).toBe(1);
+    expect(broken.out).toContain("This course invitation is damaged or incomplete");
+  });
+
   it("import with no argument reads the clipboard, and says so when there is none", async () => {
     const path = process.env.PATH;
     process.env.PATH = ""; // no pbpaste/xclip reachable → friendly error, no spawn of anything real

@@ -28,7 +28,7 @@ from the program. Nothing on this page touches them. If you want a backup first,
 | **The plugin from `UltimaPhoenix/dev-coach`** worked | It does not run | [Move to the marketplace](#old-marketplace) |
 | **One setup**: an MCP server | Two: an MCP server, or [no server at all](./no-server.md) | Nothing. Enable one devcoach plugin at a time |
 | **A number out of range** was stored | It is refused, with the range it accepts | In a script, stop the lesson cues with `devcoach set nudge off`, not with `max_per_day 0` |
-| **25 tools** for your agent | 33. None was removed or renamed | Nothing |
+| **25 tools** for your agent | 35. None was removed or renamed | Nothing |
 | **`DEVCOACH_RUNTIME_DIR` and `DEVCOACH_RUNTIME_SPEC`** moved what the plugin downloaded | They are gone, with the download | Take them out of your scripts |
 
 **New in 3**, with nothing to migrate: `/devcoach:doctor` in Claude Code, [your own app](../usage/app.md),

@@ -6,6 +6,17 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **Invite someone to a course.** A course is written for one person, so sharing one hands over what
+  it is about, never the course: its title, topic and goal, and the lesson it started from (you can
+  leave the lesson out). The course page, its steps, your progress and your answers to the coach's
+  questions stay with you. Share from the course's page in the dashboard (**↗ Share**: copy text or
+  link), with `devcoach share --course <id>`, or by asking your agent (*"share my course on
+  caching"*). The other person takes the invitation in the same way as a lesson: the lesson it starts
+  from joins their log, no course is created, and their own coach offers to start the course, asks
+  what they already know, and writes it for them. The share link's page shows the invitation. Two new
+  tools for your agent: `share_course` and `import_course`.
+
 ### Documentation
 - **The home page says what you build up.** Two cards after the screens: a profile that follows
   your answers, and one profile for all the agents on your computer, which you can back up and

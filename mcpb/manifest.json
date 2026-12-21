@@ -129,6 +129,14 @@
       "description": "List courses with steps and progress"
     },
     {
+      "name": "share_course",
+      "description": "Invite someone to a course: its title, goal and starting lesson, never the course"
+    },
+    {
+      "name": "import_course",
+      "description": "Take in a course invitation someone shared"
+    },
+    {
       "name": "get_settings",
       "description": "Current coaching settings"
     },

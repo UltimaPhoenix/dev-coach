@@ -163,6 +163,9 @@ on the HTMX redirect lesson"*.
   pick one from a list, or *none* for a free concept.
 - **If that lesson already has a course**, the coach asks first: continue it, redo it, keep both, or
   cancel.
+- **Someone invited you to a course?** Hand your agent the invitation: it offers to start a course with
+  the same goal, written for you. To invite someone to yours, use **↗ Share** on its page:
+  [Sharing a course](./sharing.md#sharing-a-course).
 
 ## The dashboard
 

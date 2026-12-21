@@ -1,7 +1,7 @@
 ---
 title: Sharing lessons
 sidebar_label: Sharing lessons
-description: Hand a devcoach lesson to a teammate as text, a link or a .devcoach.md file, import theirs, and see exactly what a share carries and what never travels.
+description: Hand a devcoach lesson to a teammate as text, a link or a .devcoach.md file, invite them to a course, import theirs, and see exactly what a share carries and what never travels.
 keywords: [devcoach share lesson, share coaching lesson, devcoach import, devcoach.md, team learning, MCP coaching share]
 ---
 
@@ -123,6 +123,32 @@ file. With the Claude Code plugin,
 `/devcoach:share about docker with context`.
 
 The coach offers to share only once, right after you **star** a lesson.
+
+## Sharing a course
+
+A course is written for one person: it starts from what *you* already know. So you don't hand over the
+course. You **invite** someone to it, and their own coach writes theirs.
+
+| | |
+|---|---|
+| **What travels** | The course's title, topic and goal, and the lesson it started from (the lesson alone, without project or branch). Your name, unless you remove it. The date you shared it and your devcoach version. |
+| **What never does** | The course page, its steps and your progress. Your answers to *"do you know…?"*: they say what you did not know. Your answer under the lesson, and every local path. |
+
+- **On the dashboard:** open the course and click **↗ Share**, then **Copy text** or **Copy link**.
+  Untick *Include the lesson it started from* to send the goal alone.
+- **In a terminal:** `devcoach share --course <id>`, with `--link` for the link and `--without-lesson`
+  for the goal alone (`devcoach courses` lists the IDs).
+- **In your agent:** *"share my course on caching as a link"*, or `/devcoach:share course caching`
+  with the Claude Code plugin.
+
+The title and the goal travel as they are written: read them first, in case they name your project.
+
+**Receiving an invitation** works like receiving a lesson: hand it to your agent, paste it in
+**＋ Import**, run `devcoach import`, or open the link. The lesson it starts from joins your log, and no
+course is created yet. In your agent, the coach then asks one question: *start this course now?* Say
+yes and it goes on as for [any course](./courses.md): it asks what you already know, then writes the
+course for you. The dashboard and the terminal cannot write a course, so they tell you to paste the
+invitation to your agent.
 
 ## Receiving a lesson
 

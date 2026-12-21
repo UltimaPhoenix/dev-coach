@@ -247,6 +247,10 @@ Click a course to follow it one step at a time, and mark each step done:
 Lessons page, adds one you were given. [Sharing lessons](./sharing.md#from-the-dashboard) shows both, and
 what travels with a lesson.
 
+A course's page has **↗ Share** too. It sends an
+[invitation](./sharing.md#sharing-a-course) (the title, the goal and the starting lesson), never the
+course.
+
 ## Settings {/* #settings-settings */}
 
 Address: `/settings`

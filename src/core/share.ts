@@ -5,6 +5,10 @@
 // The receiving side (`parseSharedInput`) accepts any of them — a bare code, the whole copied card,
 // the link, the file text, or a legacy lessons JSON array — so the user never has to know which
 // one they were handed. Pure module: no I/O, no DB.
+//
+// A course travels as an INVITATION, through the same codec (`devcoach:course:1:…`, the same
+// share page): what it is about — title, topic, goal — and the lesson it grew from, as a lesson
+// share of its own. Never the course itself: see "Courses: an invitation" below.
 import { deflateSync, Inflate, strFromU8, strToU8 } from "fflate";
 import { z } from "zod";
 import { VERSION } from "../version";
@@ -157,6 +161,29 @@ function inflateBounded(data: Uint8Array, limit: number): Uint8Array {
   return out;
 }
 
+/** How the messages of a code name what it carries ("This lesson code is too large to be a lesson."). */
+interface CodeWords {
+  code: string;
+  thing: string;
+}
+const LESSON_CODE_WORDS: CodeWords = { code: "lesson code", thing: "a lesson" };
+
+/** The JSON a code's base64url part carries: inflated within the byte budget, or a friendly error. */
+function inflateCodeJson(encoded: string, words: CodeWords): string {
+  const tooLarge = `This ${words.code} is too large to be ${words.thing}.`;
+  if (encoded.length > MAX_CODE_CHARS) throw new ShareInputError(tooLarge);
+  try {
+    const bytes = inflateBounded(
+      new Uint8Array(Buffer.from(encoded, "base64url")),
+      MAX_DECODED_BYTES,
+    );
+    return strFromU8(bytes);
+  } catch (err) {
+    if (err instanceof TooLargeError) throw new ShareInputError(tooLarge);
+    throw new ShareInputError(`This ${words.code} is damaged or incomplete — copy it again.`);
+  }
+}
+
 export function decodeShareCode(code: string): SharedLesson {
   const m = new RegExp(`^${CODE_RE.source}$`).exec(code.trim());
   if (!m) throw new ShareInputError("That is not a devcoach lesson code.");
@@ -165,24 +192,7 @@ export function decodeShareCode(code: string): SharedLesson {
       `This lesson was shared by a newer devcoach (format ${m[1]}) — upgrade to import it.`,
     );
   }
-  const encoded = m[2] ?? "";
-  if (encoded.length > MAX_CODE_CHARS) {
-    throw new ShareInputError("This lesson code is too large to be a lesson.");
-  }
-  let json: string;
-  try {
-    const bytes = inflateBounded(
-      new Uint8Array(Buffer.from(encoded, "base64url")),
-      MAX_DECODED_BYTES,
-    );
-    json = strFromU8(bytes);
-  } catch (err) {
-    if (err instanceof TooLargeError) {
-      throw new ShareInputError("This lesson code is too large to be a lesson.");
-    }
-    throw new ShareInputError("This lesson code is damaged or incomplete — copy it again.");
-  }
-  return parsePayloadJson(json);
+  return parsePayloadJson(inflateCodeJson(m[2] ?? "", LESSON_CODE_WORDS));
 }
 
 function parsePayloadJson(json: string): SharedLesson {
@@ -385,17 +395,27 @@ export function parseSharedInput(text: string): SharedInput {
       "Not a devcoach lesson: expected a devcoach:lesson code, a share link, a .devcoach.md file or a lessons JSON export.",
     );
   }
-  // The real code is the LAST line of a card, and a lesson body may quote a devcoach:lesson:…
-  // example of its own — so try every match, last first, each also re-joined with the base64
-  // continuation lines email clients wrap it into.
+  return { kind: "shared", source: "code", payload: decodeLastCode(t, matches, decodeShareCode) };
+}
+
+/**
+ * The real code is the LAST line of a card, and a lesson body may quote a devcoach:lesson:…
+ * example of its own — so every match is tried, last first, each also re-joined with the base64
+ * continuation lines email clients wrap it into. The last error is thrown when none decodes.
+ */
+function decodeLastCode<T>(
+  text: string,
+  matches: RegExpExecArray[],
+  decode: (code: string) => T,
+): T {
   let lastError: unknown;
-  for (const m of matches.reverse()) {
+  for (const m of [...matches].reverse()) {
     const candidates = [m[0]];
-    const rejoined = rejoinWrappedCode(t.slice(m.index ?? 0));
+    const rejoined = rejoinWrappedCode(text.slice(m.index));
     if (rejoined !== m[0]) candidates.push(rejoined);
     for (const candidate of candidates) {
       try {
-        return { kind: "shared", source: "code", payload: decodeShareCode(candidate) };
+        return decode(candidate);
       } catch (err) {
         lastError = err;
       }
@@ -471,4 +491,141 @@ export function isSameSharedLesson(existing: Lesson, payload: SharedLesson): boo
     existing.topic_id === payload.lesson.topic_id &&
     (existing.shared_by ?? null) === (payload.shared_by ?? null)
   );
+}
+
+// ── Courses: an invitation, never the course ─────────────────────────────────
+// A course is written for one person: its document is pitched at their level, after their own
+// answers to the prerequisite questions. So it is shared as what it is about — the title, the
+// topic and the goal — plus the lesson it grew from, which travels as a lesson share of its own
+// (the lesson rules, never its context). The receiver's coach writes the receiver's course from
+// that. The document, the steps, the progress and the prerequisite answers never leave: those
+// answers say what the sender did not know.
+
+export const COURSE_SHARE_FORMAT = "devcoach.course";
+export const COURSE_SHARE_VERSION = 1;
+export const COURSE_SHARE_CODE_PREFIX = `devcoach:course:${COURSE_SHARE_VERSION}:`;
+const COURSE_CODE_RE = /devcoach:course:(\d+):([A-Za-z0-9_-]+)/;
+const COURSE_CODE_WORDS: CodeWords = { code: "course invitation", thing: "one" };
+
+export const SharedCourseSchema = z.object({
+  format: z.literal(COURSE_SHARE_FORMAT),
+  version: z.literal(COURSE_SHARE_VERSION),
+  course: z.object({
+    title: z.string().min(1),
+    topic_id: z.string().min(1),
+    goal: z.string().nullable(),
+  }),
+  /** The lesson the course grew from, as a lesson share; null = the goal alone travels. */
+  lesson: SharedLessonSchema.nullable(),
+  shared_by: z.string().nullable(),
+  shared_at: z.string(),
+  app_version: z.string(),
+});
+export type SharedCourse = z.infer<typeof SharedCourseSchema>;
+
+/** What of a course may be shared: nothing else of it is ever read here. */
+export interface CourseToShare {
+  title: string;
+  topic_id: string;
+  goal: string | null;
+}
+
+export interface BuildCourseShareOptions {
+  sharedBy: string | null;
+  now?: Date;
+}
+
+/**
+ * The invitation for a course. `seed` is the lesson the course grew from, or null to share the
+ * goal alone; it is shared as any lesson is, without its context (the receiver's course draws
+ * its examples from the receiver's own work).
+ */
+export function buildCourseSharePayload(
+  course: CourseToShare,
+  seed: Lesson | null,
+  opts: BuildCourseShareOptions,
+): SharedCourse {
+  const now = opts.now ?? new Date();
+  return {
+    format: COURSE_SHARE_FORMAT,
+    version: COURSE_SHARE_VERSION,
+    course: { title: course.title, topic_id: course.topic_id, goal: course.goal },
+    lesson: seed
+      ? buildSharePayload(seed, { includeContext: false, sharedBy: opts.sharedBy, now })
+      : null,
+    shared_by: opts.sharedBy,
+    shared_at: formatIsoZ(now),
+    app_version: VERSION,
+  };
+}
+
+export function encodeCourseShareCode(payload: SharedCourse): string {
+  const bytes = deflateSync(strToU8(JSON.stringify(payload)), { level: 9 });
+  return COURSE_SHARE_CODE_PREFIX + Buffer.from(bytes).toString("base64url");
+}
+
+export function decodeCourseShareCode(code: string): SharedCourse {
+  const m = new RegExp(`^${COURSE_CODE_RE.source}$`).exec(code.trim());
+  if (!m) throw new ShareInputError("That is not a devcoach course invitation.");
+  if (Number(m[1]) !== COURSE_SHARE_VERSION) {
+    throw new ShareInputError(
+      `This course was shared by a newer devcoach (format ${m[1]}) — upgrade to import it.`,
+    );
+  }
+  const json = inflateCodeJson(m[2] ?? "", COURSE_CODE_WORDS);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    throw new ShareInputError("This course invitation is damaged or incomplete — copy it again.");
+  }
+  const parsed = SharedCourseSchema.safeParse(raw);
+  if (!parsed.success) throw new ShareInputError("This is not a valid devcoach course invitation.");
+  return parsed.data;
+}
+
+/**
+ * The course invitation inside whatever the user handed over — the bare code, the whole copied
+ * text, the share link, wrapped by an email client — or null when it holds none, which leaves the
+ * text to `parseSharedInput`. A code that is there but does not decode throws its reason.
+ */
+export function findCourseInvitation(text: string): SharedCourse | null {
+  const matches = [...text.matchAll(new RegExp(COURSE_CODE_RE.source, "g"))];
+  if (matches.length === 0) return null;
+  return decodeLastCode(text, matches, decodeCourseShareCode);
+}
+
+/** A sentence on one line: a quote block ends where a line has no `>`. */
+const oneLine = (s: string): string => s.replace(/\s+/g, " ").trim();
+
+/** The invitation as a quoted card, a one-line hint, and the code as the very last line. */
+export function renderCourseShareText(
+  payload: SharedCourse,
+  code = encodeCourseShareCode(payload),
+): string {
+  const c = payload.course;
+  const card = [
+    `> \`🎓 devcoach\` · course · ${oneLine(c.topic_id)}`,
+    ">",
+    `> **${oneLine(c.title)}**`,
+  ];
+  if (c.goal) card.push(">", `> 🎯 ${oneLine(c.goal)}`);
+  if (payload.lesson) {
+    const seed = payload.lesson.lesson;
+    card.push(">", `> Starts from the lesson **${oneLine(seed.title)}**: ${oneLine(seed.summary)}`);
+  }
+  const who = payload.shared_by
+    ? `${payload.shared_by} invites you to this course with devcoach`
+    : "An invitation to this course, shared with devcoach";
+  return [
+    ...card,
+    "",
+    `${who}. Your own coach writes it for you, from what you already know: paste this to your agent or run: devcoach import`,
+    code,
+  ].join("\n");
+}
+
+/** The share page's link for any code: the page reads the fragment, which no server ever sees. */
+export function shareLinkFor(code: string): string {
+  return `${SHARE_PAGE_URL}#${code}`;
 }

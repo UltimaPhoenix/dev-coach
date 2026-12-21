@@ -33,7 +33,12 @@ import {
   parseLesson,
 } from "../src/core/models";
 import { buildPromptForLevel, formatLessonForDisplay, stripCardChrome } from "../src/core/prompts";
-import { buildSharePayload, renderShareText, ShareInputError } from "../src/core/share";
+import {
+  buildCourseSharePayload,
+  buildSharePayload,
+  renderShareText,
+  ShareInputError,
+} from "../src/core/share";
 import { stripControlCharsDeep } from "../src/core/text";
 import { VERSION } from "../src/version";
 
@@ -1246,5 +1251,64 @@ describe("courses — the inlined highlighter", () => {
     expect(readFileSync(courses.documentPath(a.id), "utf8")).toBe(onDisk); // self-contained again
     courses.deleteCourse(c2, a.id);
     c2.close();
+  });
+});
+
+describe("course invitations (import side)", () => {
+  let conn: DatabaseSync | undefined;
+  afterEach(() => conn?.close());
+
+  const invitationFor = (sharedBy: string | null = "Ada", withSeed = true) =>
+    buildCourseSharePayload(
+      { title: "From a miss to a stampede", topic_id: "redis", goal: "Flatten the spike." },
+      withSeed ? lesson({ id: "stampede", topic_id: "redis", title: "Cache stampede" }) : null,
+      { sharedBy },
+    );
+
+  it("creates no course: the lesson it starts from joins the log, named after the sender", () => {
+    conn = freshDb();
+    const first = coach.importCourseInvitation(conn, invitationFor());
+    expect(first.invitation.course).toEqual({
+      title: "From a miss to a stampede",
+      topic_id: "redis",
+      goal: "Flatten the spike.",
+    });
+    expect(first.lesson).toMatchObject({ inserted: 1, duplicated: 0 });
+    expect(db.getLessonById(conn, "stampede")).toMatchObject({ imported: true, shared_by: "Ada" });
+    expect(courses.listCourses(conn)).toEqual([]);
+    // the same invitation again: the lesson is a duplicate, still no course
+    expect(coach.importCourseInvitation(conn, invitationFor()).lesson).toMatchObject({
+      inserted: 0,
+      duplicated: 1,
+    });
+    expect(courses.listCourses(conn)).toEqual([]);
+    // the goal alone: nothing is stored at all
+    expect(coach.importCourseInvitation(conn, invitationFor(null, false)).lesson).toBeNull();
+    expect(db.getLessons(conn, {}).map((l) => l.id)).toEqual(["stampede"]);
+  });
+
+  it("the starting lesson takes the invitation's sender, whatever it claims itself", () => {
+    conn = freshDb();
+    const p = invitationFor("Ada");
+    if (p.lesson) p.lesson.shared_by = "Mallory";
+    coach.importCourseInvitation(conn, p);
+    expect(db.getLessonById(conn, "stampede")?.shared_by).toBe("Ada");
+  });
+
+  it("someone else's text is made inert; what is left without a title is refused", () => {
+    conn = freshDb();
+    const ESC = "\x1b";
+    const p = invitationFor(`${ESC}]8;;javascript:alert(1)\x07Ada${ESC}]8;;\x07`);
+    p.course.title = `Stampede${ESC}[2J${ESC}[H course`;
+    p.course.goal = `Flatten${ESC}]52;c;ZWNobw==\x07 it`;
+    const r = coach.importCourseInvitation(conn, p);
+    expect(r.invitation.course).toMatchObject({ title: "Stampede course", goal: "Flatten it" });
+    expect(r.invitation.shared_by).toBe("Ada");
+    expect(db.getLessonById(conn, "stampede")?.shared_by).toBe("Ada");
+    const empty = invitationFor();
+    empty.course.title = `${ESC}[2J`;
+    expect(() => coach.importCourseInvitation(conn as DatabaseSync, empty)).toThrow(
+      ShareInputError,
+    );
   });
 });

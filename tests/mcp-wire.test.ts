@@ -1,6 +1,6 @@
 // The golden record of what the MCP server puts on the wire: `tools/list` whole (names, titles,
 // descriptions, input and output JSON Schemas, annotations, in order) and the raw result of a
-// scripted run of `tools/call` over the 33 tools — every shape a tool answers with, and every
+// scripted run of `tools/call` over the 35 tools — every shape a tool answers with, and every
 // kind of failure (not found, validation by the SDK and by the tool, a database newer than this
 // build, a database that throws). The snapshots in tests/golden/ were taken from the server as
 // it was before the tools moved into the operations registry: a refactor of the server passes
@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { provideDiagnostics } from "../src/api/diagnostics";
 import * as db from "../src/core/db";
 import { writtenAs } from "../src/core/models";
-import { decodeShareCode } from "../src/core/share";
+import { decodeCourseShareCode, decodeShareCode } from "../src/core/share";
 import { createServer } from "../src/mcp/server";
 import { readLessonFormat, readSkillFiles } from "../src/skill";
 import { VERSION } from "../src/version";
@@ -67,6 +67,7 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonObject = { [key: string]: Json };
 
 const CODE = /devcoach:lesson:\d+:[A-Za-z0-9_-]+/g;
+const COURSE_CODE = /devcoach:course:\d+:[A-Za-z0-9_-]+/g;
 const isObject = (v: Json | undefined): v is JsonObject =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -76,7 +77,11 @@ function scrubText(text: string): string {
   for (const home of new Set([HOME, realpathSync(HOME)])) out = out.split(home).join("<home>");
   // a path under the sandbox home reads the same on every system
   out = out.replace(/<home>[^\s"'<>]*/g, (path) => path.replaceAll("\\", "/"));
-  return out.split(VERSION).join("<version>").replace(CODE, "<share-code>");
+  return out
+    .split(VERSION)
+    .join("<version>")
+    .replace(CODE, "<share-code>")
+    .replace(COURSE_CODE, "<course-invitation-code>");
 }
 
 /** Every string of a value scrubbed; a lesson format's instructions named by their file. */
@@ -128,8 +133,13 @@ function readable(result: JsonObject): Json {
 
 /** The share codes of a result, decoded: what travels, without the version that made it. */
 function sharedPayloads(result: JsonObject): Json[] {
-  const codes = new Set(JSON.stringify(result).match(CODE) ?? []);
-  return [...codes].map((code) => scrub(decodeShareCode(code) as unknown as Json));
+  const text = JSON.stringify(result);
+  const codes = new Set(text.match(CODE) ?? []);
+  const invitations = new Set(text.match(COURSE_CODE) ?? []);
+  return [
+    ...[...codes].map((code) => scrub(decodeShareCode(code) as unknown as Json)),
+    ...[...invitations].map((code) => scrub(decodeCourseShareCode(code) as unknown as Json)),
+  ];
 }
 
 interface Recorded {
@@ -212,7 +222,7 @@ describe("the MCP wire, as recorded", () => {
   it("tools/list: every tool, its schemas and its annotations", async () => {
     await client.listTools();
     const listed = lastResult();
-    expect((listed.tools as Json[]).length).toBe(33);
+    expect((listed.tools as Json[]).length).toBe(35);
     await expect(pretty(scrub(listed))).toMatchFileSnapshot(golden("mcp-tools-list.json"));
   });
 
@@ -421,6 +431,23 @@ describe("the MCP wire, as recorded", () => {
     await call("get_courses", { course_id: "no-such-course" });
     await call("get_courses", { status: "sleeping" });
 
+    // ── A course shared: an invitation, never the course ───────────────────────
+    // The seed has context (project, branch, a folder): none of it travels, nor the steps, the
+    // progress or the prerequisite answers — the decoded invitations beside each result show it.
+    const invited = await call("share_course", { course_id: courseId });
+    await call("share_course", { course_id: courseId, transport: "link", shared_by: "" });
+    await call("share_course", { course_id: courseId, include_lesson: false });
+    await call("share_course", { course_id: "plain-course" });
+    await call("share_course", { course_id: "no-such-course" });
+    await call("share_course", { course_id: courseId, transport: "file" });
+    const invitation = invited.structuredContent.code as string;
+    await call("import_course", { payload: `Join me:\n\n${invitation}\n` });
+    await call("import_course", { payload: invitation }); // the lesson is already in the log
+    await call("import_course", { payload: code }); // a lesson code is not an invitation
+    await call("import_course", { payload: "devcoach:course:1:AAAA" });
+    await call("import_lesson", { payload: invitation }); // an invitation is not a lesson
+    await call("delete_lesson", { lesson_id: "explicit-context-shared" });
+
     // ── The dashboard ──────────────────────────────────────────────────────────
     await call("open_ui", { port: 80 });
     await call("open_ui", { port: 7999 });
@@ -453,6 +480,7 @@ describe("the MCP wire, as recorded", () => {
       await call("get_lessons", { limit: 1 });
       await call("get_courses", { status: "abandoned" });
       await call("share_lesson", { lesson_id: "n-plus-one", transport: "link" });
+      await call("share_course", { course_id: courseId, transport: "link" });
       await call("log_lesson", lesson({ id: "refused" }));
       await call("skip_lesson", { reason: "refused" });
       await call("star_lesson", { lesson_id: "n-plus-one", starred: false });
@@ -466,6 +494,7 @@ describe("the MCP wire, as recorded", () => {
       await call("update_settings", { key: "max_per_day", value: "3" });
       await call("complete_onboarding", { topics: { zig: 1 } });
       await call("import_lesson", { payload: code });
+      await call("import_course", { payload: invitation });
       await call("create_course", { title: "Refused", topic_id: "sqlite" });
       await call("add_course_step", {
         course_id: courseId,

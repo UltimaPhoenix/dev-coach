@@ -1,19 +1,26 @@
-// Lesson sharing: handing one to another person, storing one that was given.
+// Lesson sharing: handing one to another person, storing one that was given. A course is shared
+// as an invitation (what it is about, and the lesson it grew from), never as the course itself.
 import { z } from "zod";
 import * as coach from "../../core/coach";
+import * as courses from "../../core/courses";
 import * as db from "../../core/db";
 import { detectGitUserName } from "../../core/git";
 import {
+  buildCourseSharePayload,
   buildSharePayload,
+  encodeCourseShareCode,
   encodeShareCode,
+  findCourseInvitation,
+  renderCourseShareText,
   renderShareLink,
   renderShareMarkdownFile,
   renderShareText,
   resolveSharedBy,
   ShareInputError,
   sharedLessonFilename,
+  shareLinkFor,
 } from "../../core/share";
-import { fetchSharedInput, isHttpUrl } from "../../core/share-fetch";
+import { fetchSharedInput, needsFetch } from "../../core/share-fetch";
 import { lessonForModel } from "../for-model";
 import { defineOperation, fail, ok, READ_ONLY } from "../operation";
 import { lessonOutput } from "./shapes";
@@ -127,7 +134,8 @@ export const importLesson = defineOperation({
     "devcoach:lesson:1:… code, the whole copied card, the share link, a URL to the lesson " +
     "text, the contents of a .devcoach.md file, or a lessons JSON export. The lesson joins the " +
     "coaching log as their own (feedback works as usual) but never counts against the daily " +
-    "limit; re-importing the same share is reported as a duplicate, not an error.",
+    "limit; re-importing the same share is reported as a duplicate, not an error. A course " +
+    "invitation (devcoach:course:1:…) goes to import_course.",
   input: z.object({
     payload: z
       .string()
@@ -138,10 +146,12 @@ export const importLesson = defineOperation({
   annotations: { readOnly: false, destructive: false, idempotent: true, openWorld: true },
   async run(args) {
     try {
-      const raw =
-        isHttpUrl(args.payload) && !args.payload.includes("#devcoach:lesson:")
-          ? await fetchSharedInput(args.payload)
-          : args.payload;
+      const raw = needsFetch(args.payload) ? await fetchSharedInput(args.payload) : args.payload;
+      if (findCourseInvitation(raw)) {
+        return fail(
+          "import_lesson: this is a course invitation, not a lesson — pass it to import_course",
+        );
+      }
       const result = db.withConnection((c) => coach.importSharedInput(c, raw));
       return ok({
         ...result,
@@ -154,3 +164,163 @@ export const importLesson = defineOperation({
     }
   },
 });
+
+// ── Courses: an invitation ───────────────────────────────────────────────────
+
+const COURSE_SHARE_REPLY_CHECK: Record<"text" | "link", string> = {
+  text:
+    "Reply with `text` verbatim as the final message: the invitation as markdown, then the last " +
+    "line (devcoach:course:1:…) inside a fenced code block, character for character — never " +
+    "paraphrase, wrap, truncate or split it. Then say in one line what travelled: the title, " +
+    "the topic and the goal, plus the starting lesson when lesson_included is true — never the " +
+    "course page, its steps, the progress or the answers to the prerequisite questions.",
+  link:
+    "Reply with `link` on its own line, unchanged. Then say in one line what travelled: the " +
+    "title, the topic and the goal, plus the starting lesson when lesson_included is true — " +
+    "never the course page, its steps, the progress or the answers to the prerequisite questions.",
+};
+
+export const shareCourse = defineOperation({
+  name: "share_course",
+  title: "Share Course",
+  description:
+    "Invite another person to a course. What travels is what the course is about: its title, " +
+    "topic and goal and, unless include_lesson is false, the lesson it grew from (shared like " +
+    "a lesson, without context). The course page, its steps, the progress and the answers to " +
+    "the prerequisite questions never travel: the other person's coach writes their own " +
+    "course. transport 'text' (default) returns the invitation plus a one-line code to paste " +
+    "anywhere; 'link' a server-less URL that shows it. Pick the course with get_courses first.",
+  input: z.object({
+    course_id: z.string().describe("Course id (from get_courses)"),
+    transport: z
+      .enum(["text", "link"])
+      .default("text")
+      .describe("text = the invitation + code to paste; link = share URL"),
+    include_lesson: z
+      .boolean()
+      .default(true)
+      .describe("Include the lesson the course grew from (false = the title and the goal alone)"),
+    shared_by: z
+      .string()
+      .nullish()
+      .describe(
+        "Sender name. Omit → the share_name setting, then git user.name. Empty string → anonymous.",
+      ),
+  }),
+  output: z.object({
+    transport: z.enum(["text", "link"]),
+    code: z.string(),
+    text: z.string().nullable(),
+    link: z.string().nullable(),
+    shared_by: z.string().nullable(),
+    lesson_included: z.boolean(),
+    reply_check: z.string(),
+  }),
+  annotations: READ_ONLY,
+  run(args) {
+    try {
+      const found = db.withConnection((c) => {
+        const course = courses.getCourse(c, args.course_id);
+        if (!course) return null;
+        const seed =
+          args.include_lesson && course.lesson_id ? db.getLessonById(c, course.lesson_id) : null;
+        const sharedBy = resolveSharedBy({
+          explicit: args.shared_by ?? null,
+          setting: db.getSettings(c).share_name,
+          gitUserName: detectGitUserName(),
+        });
+        return buildCourseSharePayload(course, seed, { sharedBy });
+      });
+      if (!found) {
+        return fail(
+          `share_course: course '${args.course_id}' not found — call get_courses to pick one`,
+        );
+      }
+      const code = encodeCourseShareCode(found);
+      return ok({
+        transport: args.transport,
+        code,
+        text: args.transport === "text" ? renderCourseShareText(found, code) : null,
+        link: args.transport === "link" ? shareLinkFor(code) : null,
+        shared_by: found.shared_by,
+        lesson_included: found.lesson !== null,
+        reply_check: COURSE_SHARE_REPLY_CHECK[args.transport],
+      });
+    } catch (err) {
+      return fail(`share_course failed: ${err}`, err);
+    }
+  },
+});
+
+// The course flow is user-initiated: an invitation is an offer to start it, never a course
+// written on arrival. The receiver's own coach asks the prerequisite questions and writes it.
+const IMPORT_COURSE_REPLY_CHECK =
+  "Nothing is created yet: do NOT write a course from this answer. Tell the user in two lines " +
+  "who invites them (shared_by; null = someone) to which course (course.title, and " +
+  "course.goal when there is one) and, when lesson is not null, that the lesson it starts " +
+  "from is in their log now (lesson.title; already there when lesson_outcome is " +
+  "'already_in_log'). Then ask ONE yes/no question: start this course now? Yes → the course " +
+  "flow of the devcoach skill (references/course.md, from an invitation): the seed is " +
+  "lesson.id when lesson is not null, else a free concept on course.topic_id; course.title and " +
+  "course.goal are the target; explore the prerequisites one question per message before " +
+  "create_course — the course is written for this user, never copied. No → say they can start " +
+  "it any time by handing you the invitation again.";
+
+export const importCourse = defineOperation({
+  name: "import_course",
+  title: "Import Course Invitation",
+  description:
+    "Take in a course invitation someone shared. Pass what the user handed you, verbatim: the " +
+    "devcoach:course:1:… code, the whole copied invitation, its share link or a URL to its " +
+    "text. No course is created: the lesson the course starts from (when the invitation has " +
+    "one) joins the coaching log as a shared lesson, and the answer carries the title, topic " +
+    "and goal for the course flow, which starts only when the user says so.",
+  input: z.object({
+    payload: z
+      .string()
+      .min(1)
+      .describe("The code, link, URL or the whole invitation text — verbatim"),
+  }),
+  output: z.object({
+    course: z.object({ title: z.string(), topic_id: z.string(), goal: z.string().nullable() }),
+    shared_by: z.string().nullable(),
+    lesson: lessonOutput.nullable(),
+    lesson_outcome: z.enum(["imported", "already_in_log", "invalid", "none"]),
+    reply_check: z.string(),
+  }),
+  annotations: { readOnly: false, destructive: false, idempotent: true, openWorld: true },
+  async run(args) {
+    try {
+      const raw = needsFetch(args.payload) ? await fetchSharedInput(args.payload) : args.payload;
+      const shared = findCourseInvitation(raw);
+      if (!shared) {
+        return fail(
+          "import_course: no course invitation here — expected a devcoach:course code or its " +
+            "share link (a devcoach:lesson code goes to import_lesson)",
+        );
+      }
+      const { invitation, lesson } = db.withConnection((c) =>
+        coach.importCourseInvitation(c, shared),
+      );
+      return ok({
+        course: invitation.course,
+        shared_by: invitation.shared_by,
+        lesson: lesson?.lesson ? lessonForModel(lesson.lesson) : null,
+        lesson_outcome: seedOutcome(lesson),
+        reply_check: IMPORT_COURSE_REPLY_CHECK,
+      });
+    } catch (err) {
+      if (err instanceof ShareInputError) return fail(`import_course: ${err.message}`, err);
+      return fail(`import_course failed: ${err}`, err);
+    }
+  },
+});
+
+/** What became of the lesson an invitation starts from. */
+function seedOutcome(
+  lesson: coach.SharedImportResult | null,
+): "imported" | "already_in_log" | "invalid" | "none" {
+  if (!lesson) return "none";
+  if (lesson.inserted) return "imported";
+  return lesson.duplicated ? "already_in_log" : "invalid";
+}

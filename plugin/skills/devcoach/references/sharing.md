@@ -1,8 +1,9 @@
-# devcoach — Sharing lessons
+# devcoach — Sharing lessons and courses
 
 Read this file before the first share or import of a session — when the user wants to hand a
 lesson to someone ("share this / the last lesson", "share the one about X as a link / file"),
-hands you a lesson they were given (a `devcoach:lesson:` code, a share link, a URL, a
+to invite someone to a course ("share my course on X"), hands you a lesson or an invitation
+they were given (a `devcoach:lesson:` or `devcoach:course:` code, a share link, a URL, a
 `.devcoach.md` file), or asks to see a lesson someone shared with them. Sharing is
 **user-initiated**: the only time you bring it up yourself is the single offer after a star.
 
@@ -10,7 +11,9 @@ Route by intent:
 
 ```
 share this / the last lesson / the one about X   →  Share (below)
+share / send my course on X                      →  Share a course (below)
 import this / a pasted code, link, URL or file   →  Import (below)
+a devcoach:course: code, or a link holding one   →  Import a course invitation (below)
 show me / read me the lesson X shared            →  Show a shared lesson (below)
 just starred a lesson                            →  The one offer (below)
 ```
@@ -51,6 +54,47 @@ just starred a lesson                            →  The one offer (below)
 3. Do not deliver a lesson in the same turn and do not add the feedback line: an import is an
    ordinary reply.
 
+## Share a course — an invitation, never the course
+
+A course is written for one person: its page is pitched at their level, after their answers to
+the prerequisite questions. So it travels as an **invitation**: what it is about — the title,
+the topic, the goal — and the lesson it started from. The other person's own coach writes their
+own course from that. The course page, its steps, the progress and the answers to the
+prerequisite questions never travel (those answers say what the user did not know).
+
+1. **Pick the course.** `get_courses` — by title words when they name one ("my course on
+   caching"); with 2+ matches list them and ask, never guess.
+2. **Transport.** `text` (default: the invitation plus one `devcoach:course:1:…` line) or `link`
+   (the same share page as a lesson, which shows the invitation). There is no file for a course.
+3. **The lesson it started from** travels by default, as a lesson share without context
+   (never the project, the branch or a path). "Just the goal", "without the lesson" →
+   `include_lesson: false`. The sender name follows the lesson rules (step 3 of Share).
+   A title, a goal or a lesson can itself name the user's own work (a project, a client): when
+   one does, say so in one line and ask before you share it.
+4. **Call `share_course({course_id, transport?, include_lesson?, shared_by?})`** and reply as its
+   `reply_check` says: the text verbatim with the code line in a fenced block, or the link on its
+   own line. Then ONE line on what travelled — the title, the topic, the goal (and the lesson
+   when `lesson_included`) — and what did not: the course page, its steps, the progress, the
+   answers.
+
+## Import a course invitation
+
+1. Hand `import_course({payload})` **exactly what the user gave you**, as for a lesson. A
+   `devcoach:course:` code (or a link whose `#` holds one) is never a lesson: `import_lesson`
+   refuses it and points here.
+2. **Nothing is created.** The lesson the course starts from (when the invitation has one)
+   joins the log as a shared lesson; the answer carries the title, the topic and the goal.
+   Never write the course on arrival and never copy anything from the sender's course: there is
+   nothing to copy.
+3. Reply as its `reply_check` says: two lines (who invites them to which course and its goal;
+   the starting lesson is in their log now), then ONE yes/no question — *start this course
+   now?* — as a choice when the client has a question UI. **Yes** → the course flow,
+   `references/course.md` §1 *From an invitation*: the prerequisite questions come first, one
+   per message, and the course is written for this user. **No** → say they can start it any time
+   by handing you the invitation again; nothing else.
+4. A failed call → relay its message (damaged or incomplete, too large, newer devcoach) and
+   suggest the fix — usually "copy the whole text again".
+
 ## Show a shared lesson
 
 "Show me what Ada shared", "read me the lesson I imported", "the lesson about X someone sent":
@@ -70,7 +114,10 @@ import, or twice for the same lesson.
 
 ## Never
 
-- Reflow, abbreviate or reconstruct a `devcoach:lesson:` code — any changed character breaks it.
+- Reflow, abbreviate or reconstruct a `devcoach:lesson:` or `devcoach:course:` code — any
+  changed character breaks it.
+- Share a course's page, steps, progress or prerequisite answers in any form — not as an
+  artifact link, not retold in the message: a course travels as `share_course`'s invitation.
 - Import anything the user did not hand you, or fetch a URL they did not paste.
 - Include context or a name the user did not ask for.
 - Mention the rate limit unless they ask why an imported lesson "did not count".

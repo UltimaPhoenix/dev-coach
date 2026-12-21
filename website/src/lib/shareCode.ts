@@ -1,10 +1,13 @@
-// Browser-side decoder for `devcoach:lesson:1:<base64url(raw deflate JSON)>` share codes.
-// Mirrors src/core/share.ts in the main package (encodeShareCode / decodeShareCode) — the docs
-// site must stay dependency-free here, so it uses the native DecompressionStream instead of fflate.
+// Browser-side decoder for `devcoach:lesson:1:<base64url(raw deflate JSON)>` share codes, and for
+// the course invitations that travel the same way (`devcoach:course:1:…`).
+// Mirrors src/core/share.ts in the main package (encodeShareCode / decodeShareCode,
+// decodeCourseShareCode) — the docs site must stay dependency-free here, so it uses the native
+// DecompressionStream instead of fflate.
 // Nothing leaves the browser: the code lives in the URL fragment, which is never sent to a server.
 
 export const SHARE_CODE_PREFIX = "devcoach:lesson:1:";
-const CODE_RE = /devcoach:lesson:(\d+):([A-Za-z0-9_-]+)/;
+export const COURSE_CODE_PREFIX = "devcoach:course:1:";
+const CODE_RE = /devcoach:(?:lesson|course):(\d+):([A-Za-z0-9_-]+)/;
 const MAX_DECODED_BYTES = 256 * 1024;
 // A real code is ~1–3 K chars; this bounds the compressed input before anything is inflated.
 const MAX_CODE_CHARS = 64_000;
@@ -32,6 +35,23 @@ export interface SharedLesson {
   shared_at: string;
   app_version: string;
 }
+
+/**
+ * A course shared as an invitation: what it is about and the lesson it started from, never the
+ * course (its page, steps, progress and the sender's answers stay with the sender).
+ */
+export interface SharedCourse {
+  format: "devcoach.course";
+  version: number;
+  course: { title: string; topic_id: string; goal: string | null };
+  lesson: SharedLesson | null;
+  shared_by: string | null;
+  shared_at: string;
+  app_version: string;
+}
+
+/** What a share code holds: a lesson, or a course invitation. */
+export type SharedItem = { kind: "lesson"; payload: SharedLesson } | { kind: "course"; payload: SharedCourse };
 
 export class ShareCodeError extends Error {}
 
@@ -63,16 +83,12 @@ function base64urlToBytes(s: string): Uint8Array {
   return out;
 }
 
-export async function decodeShareCode(code: string): Promise<SharedLesson> {
-  const m = /^devcoach:lesson:(\d+):([A-Za-z0-9_-]+)$/.exec(code.trim());
-  if (!m) throw new ShareCodeError("This is not a devcoach lesson code.");
-  if (Number(m[1]) > 1) {
-    throw new ShareCodeError("This lesson was shared by a newer devcoach — update yours to read it.");
-  }
-  if (m[2].length > MAX_CODE_CHARS) throw new ShareCodeError(TOO_LARGE);
+/** The JSON a code's base64url part carries, inflated within the byte budget. */
+async function inflateCode(encoded: string): Promise<string> {
+  if (encoded.length > MAX_CODE_CHARS) throw new ShareCodeError(TOO_LARGE);
   let text: string;
   try {
-    const bytes = base64urlToBytes(m[2]);
+    const bytes = base64urlToBytes(encoded);
     const reader = new Blob([bytes as BlobPart])
       .stream()
       .pipeThrough(new DecompressionStream("deflate-raw"))
@@ -100,25 +116,73 @@ export async function decodeShareCode(code: string): Promise<SharedLesson> {
     text = new TextDecoder().decode(joined);
   } catch (err) {
     if (err instanceof ShareCodeError) throw err;
-    throw new ShareCodeError("The code is damaged or incomplete — ask for it again.");
+    throw new ShareCodeError(DAMAGED);
   }
-  let payload: SharedLesson;
+  return text;
+}
+
+const DAMAGED = "The code is damaged or incomplete — ask for it again.";
+
+function parseJson(text: string): unknown {
   try {
-    payload = JSON.parse(text) as SharedLesson;
+    return JSON.parse(text);
   } catch {
-    throw new ShareCodeError("The code is damaged or incomplete — ask for it again.");
+    throw new ShareCodeError(DAMAGED);
   }
-  const l = payload?.lesson;
-  if (
-    payload?.format !== "devcoach.lesson" ||
-    typeof l?.title !== "string" ||
-    typeof l?.summary !== "string" ||
-    typeof l?.topic_id !== "string" ||
-    !Array.isArray(l?.categories)
-  ) {
-    throw new ShareCodeError("This is not a devcoach lesson.");
+}
+
+/** The checks a lesson must pass to be shown: the fields the page reads have their types. */
+function isLesson(payload: unknown): payload is SharedLesson {
+  const p = payload as SharedLesson | null;
+  const l = p?.lesson;
+  return (
+    p?.format === "devcoach.lesson" &&
+    typeof l?.title === "string" &&
+    typeof l?.summary === "string" &&
+    typeof l?.topic_id === "string" &&
+    Array.isArray(l?.categories)
+  );
+}
+
+function isCourse(payload: unknown): payload is SharedCourse {
+  const p = payload as SharedCourse | null;
+  const c = p?.course;
+  return (
+    p?.format === "devcoach.course" &&
+    typeof c?.title === "string" &&
+    typeof c?.topic_id === "string" &&
+    (c?.goal === null || typeof c?.goal === "string") &&
+    (p?.lesson === null || isLesson(p?.lesson))
+  );
+}
+
+export async function decodeShareCode(code: string): Promise<SharedLesson> {
+  const m = /^devcoach:lesson:(\d+):([A-Za-z0-9_-]+)$/.exec(code.trim());
+  if (!m) throw new ShareCodeError("This is not a devcoach lesson code.");
+  if (Number(m[1]) > 1) {
+    throw new ShareCodeError("This lesson was shared by a newer devcoach — update yours to read it.");
   }
+  const payload = parseJson(await inflateCode(m[2]));
+  if (!isLesson(payload)) throw new ShareCodeError("This is not a devcoach lesson.");
   return payload;
+}
+
+export async function decodeCourseCode(code: string): Promise<SharedCourse> {
+  const m = /^devcoach:course:(\d+):([A-Za-z0-9_-]+)$/.exec(code.trim());
+  if (!m) throw new ShareCodeError("This is not a devcoach course invitation.");
+  if (Number(m[1]) > 1) {
+    throw new ShareCodeError("This course was shared by a newer devcoach — update yours to read it.");
+  }
+  const payload = parseJson(await inflateCode(m[2]));
+  if (!isCourse(payload)) throw new ShareCodeError("This is not a devcoach course invitation.");
+  return payload;
+}
+
+/** A lesson code or a course invitation, told apart by the code's own prefix. */
+export async function decodeAnyShareCode(code: string): Promise<SharedItem> {
+  return code.trim().startsWith("devcoach:course:")
+    ? { kind: "course", payload: await decodeCourseCode(code) }
+    : { kind: "lesson", payload: await decodeShareCode(code) };
 }
 
 // ── .devcoach.md (mirror of renderShareMarkdownFile / sharedLessonFilename in src/core/share.ts) ──

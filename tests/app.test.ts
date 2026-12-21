@@ -48,12 +48,13 @@ const NEVER = [
   "remove_topic",
   "remove_group",
   "import_lesson",
+  "import_course",
   "stop_ui",
 ];
 
 describe("the app template and the tools it may call", () => {
   it("the declaration, the template and the server name the same tools", () => {
-    expect(serverTools).toHaveLength(33);
+    expect(serverTools).toHaveLength(35);
     expect(declared.filter((tool) => !serverTools.includes(tool))).toEqual([]);
     expect([...used].sort()).toEqual([...declared].sort());
   });

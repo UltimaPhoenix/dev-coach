@@ -6,7 +6,7 @@ import * as courses from "../src/core/courses";
 import * as db from "../src/core/db";
 import { HIGHLIGHTER_FILES } from "../src/core/highlighter";
 import { parseLesson } from "../src/core/models";
-import { buildSharePayload, encodeShareCode } from "../src/core/share";
+import { buildSharePayload, decodeCourseShareCode, encodeShareCode } from "../src/core/share";
 import { fetchSharedInput } from "../src/core/share-fetch";
 import { createApp, isInside, resolveHomePath } from "../src/web/app";
 
@@ -1518,5 +1518,165 @@ describe("web request guard: another site or another host name changes nothing",
     } finally {
       await new Promise<void>((r) => server.close(() => r()));
     }
+  });
+});
+
+describe("web course sharing: an invitation, never the course", () => {
+  const setUp = () =>
+    db.withConnection((c) => {
+      db.insertLesson(
+        c,
+        parseLesson({
+          id: "inv-seed",
+          timestamp: "2026-06-16T10:00:00Z",
+          topic_id: "redis",
+          categories: ["redis"],
+          title: "Cache stampede",
+          level: "mid",
+          summary: "Many readers miss at once.",
+          body: "Jitter **the** TTL.",
+          project: "secret-project",
+          folder: "/Users/me/secret",
+          feedback: "dont_know",
+        }),
+      );
+      const course = courses.createCourse(c, {
+        title: "Invited stampede",
+        topic_id: "redis",
+        goal: "Flatten the spike.",
+        lesson_id: "inv-seed",
+        prerequisites: [{ concept: "thundering herd", known: false }],
+      });
+      writeFileSync(courses.documentPath(course.id), '<section id="step-1">secret step</section>');
+      courses.addStep(c, course.id, { title: "Secret step", kind: "concept", anchor: "step-1" });
+      return course.id;
+    });
+
+  let id = "";
+  beforeAll(() => {
+    id = setUp();
+  });
+
+  it("the course page has a share popover; text and link carry the invitation only", async () => {
+    const page = await (await get(`/courses/${id}?share=1`)).text();
+    expect(page).toContain("↗ Share");
+    expect(page).toContain('x-data="{ open: true }"');
+    expect(page).toContain("Share this course");
+    expect(page).toContain("Include the lesson it started from");
+    expect(page).toContain("/static/share.js");
+    expect(page).toContain("devcoach:course:1:");
+
+    const text = await (await get(`/courses/${id}/share?format=text&name=Ada`)).text();
+    const code = text.trim().split("\n").at(-1) ?? "";
+    expect(code).toMatch(/^devcoach:course:1:/);
+    const invitation = decodeCourseShareCode(code);
+    expect(invitation.course).toEqual({
+      title: "Invited stampede",
+      topic_id: "redis",
+      goal: "Flatten the spike.",
+    });
+    expect(invitation.lesson?.lesson.title).toBe("Cache stampede");
+    expect(invitation.shared_by).toBe("Ada");
+    const json = JSON.stringify(invitation);
+    for (const secret of [
+      "thundering herd",
+      "Secret step",
+      "step-1",
+      "secret-project",
+      "/Users/me",
+      "dont_know",
+    ]) {
+      expect(json).not.toContain(secret);
+    }
+    const link = await (await get(`/courses/${id}/share?format=link&include_lesson=0`)).text();
+    expect(link).toMatch(
+      /^https:\/\/ultimaphoenix\.github\.io\/dev-coach\/lesson#devcoach:course:1:/,
+    );
+    expect(decodeCourseShareCode(link.split("#")[1] ?? "").lesson).toBeNull();
+
+    const frag = await (await get(`/courses/${id}/share`)).text();
+    expect(frag).toContain('id="share-payloads"');
+    expect(frag).toContain("and the lesson it started from");
+    // the popover's form: an unchecked box posts nothing, so the lesson stays home
+    const without = await (await postForm(`/courses/${id}/share`, { name: "Ada" })).text();
+    expect(without).not.toContain("and the lesson it started from");
+    const withIt = await (
+      await postForm(`/courses/${id}/share`, { name: "Ada", include_lesson: "1", persist: "1" })
+    ).text();
+    expect(withIt).toContain("and the lesson it started from");
+    expect(db.withConnection((c) => db.getSettings(c).share_name)).toBe("Ada");
+    await post("/settings", { max_per_day: "2", min_gap_minutes: "240", share_name: "" });
+
+    expect((await get("/courses/nope/share")).status).toBe(404);
+    const cross = await app.fetch(
+      new Request(`http://localhost/courses/${id}/share?format=text`, {
+        headers: { "sec-fetch-site": "cross-site" },
+      }),
+    );
+    expect(cross.status).toBe(403);
+  });
+
+  it("a course with no lesson offers no lesson choice", async () => {
+    const bare = db.withConnection(
+      (c) => courses.createCourse(c, { title: "Bare invite", topic_id: "redis" }).id,
+    );
+    const page = await (await get(`/courses/${bare}`)).text();
+    expect(page).toContain("Share this course");
+    expect(page).not.toContain("Include the lesson it started from");
+    const code = (await (await get(`/courses/${bare}/share?format=text`)).text())
+      .trim()
+      .split("\n")
+      .at(-1);
+    expect(decodeCourseShareCode(code ?? "").lesson).toBeNull();
+  });
+
+  it("the share link's preview writes nothing; importing stores the lesson and no course", async () => {
+    const code = (await (await get(`/courses/${id}/share?format=text&name=Ada`)).text())
+      .trim()
+      .split("\n")
+      .at(-1) as string;
+    db.withConnection((c) => db.deleteLesson(c, "inv-seed"));
+    const coursesBefore = db.withConnection((c) => courses.listCourses(c).length);
+
+    const preview = await (await get(`/lessons/import?code=${encodeURIComponent(code)}`)).text();
+    expect(preview).toContain("Ada invites you to a course");
+    expect(preview).toContain("Invited stampede");
+    expect(preview).toContain("Flatten the spike.");
+    expect(preview).toContain("Starts from the lesson");
+    expect(preview).toContain("＋ Add the lesson to my lessons");
+    expect(preview).toContain("📋 Copy invitation");
+    expect(preview).toMatch(/innerHTML = DOMPurify\.sanitize\(marked\.parse\(/);
+    expect(db.withConnection((c) => db.getLessonById(c, "inv-seed"))).toBeNull();
+
+    const imported = await postForm("/lessons/import", { from: "lessons", text: code });
+    expect(imported.status).toBe(200);
+    const page = await imported.text();
+    expect(page).toContain("✓ The lesson it starts from is in your log now");
+    expect(page).not.toContain("＋ Add the lesson to my lessons");
+    expect(db.withConnection((c) => db.getLessonById(c, "inv-seed"))).toMatchObject({
+      imported: true,
+      shared_by: "Ada",
+      folder: null,
+      project: null,
+    });
+    expect(db.withConnection((c) => courses.listCourses(c).length)).toBe(coursesBefore);
+
+    const again = await (
+      await postForm("/lessons/import", {
+        from: "lessons",
+        text: `https://ultimaphoenix.github.io/dev-coach/lesson#${code}`,
+      })
+    ).text();
+    expect(again).toContain("was already in your log");
+
+    const broken = await get(
+      `/lessons/import?code=${encodeURIComponent("devcoach:course:1:AAAA")}`,
+    );
+    expect(await broken.text()).toContain("This course invitation is damaged or incomplete");
+    const junk = await postForm("/lessons/import", {
+      from: "lessons",
+      text: "devcoach:course:1:AAAA",
+    });
+    expect(junk.headers.get("location")).toBe("/lessons?import=1&error=invalid");
   });
 });

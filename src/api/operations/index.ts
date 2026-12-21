@@ -26,7 +26,7 @@ import {
 import { completeOnboarding, previewDeepScan } from "./onboarding";
 import { getBriefing, getOnboarding, getProfile, getStats } from "./reads";
 import { getSettings, updateSettings } from "./settings";
-import { importLesson, shareLesson } from "./sharing";
+import { importCourse, importLesson, shareCourse, shareLesson } from "./sharing";
 import { getSkill } from "./skill";
 
 export const OPERATIONS: readonly Operation[] = [
@@ -56,6 +56,8 @@ export const OPERATIONS: readonly Operation[] = [
   addCourseStep,
   updateCourseProgress,
   getCourses,
+  shareCourse,
+  importCourse,
   getSettings,
   getStats,
   getDiagnostics,
