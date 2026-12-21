@@ -111,7 +111,7 @@ export function devcoachCommand(path = process.env.PATH ?? ""): DevcoachCommand 
 
 const npxAdd = (canary: boolean) =>
   `npx -y ${canary ? "devcoach@next" : "devcoach"} install --claude-desktop`;
-/** What a plugin's user types in Claude Code: `/devcoach:app connect`. */
+/** What a plugin's user types in Claude Code: `/devcoach:app connect` (dev-coach#268). */
 const pluginAdd = (plugin: ClaudePlugin) => `/${plugin.id.split("@")[0]}:app connect`;
 
 /** How devcoach gets into the desktop app here, or got there, in one step for the app's page. */
@@ -137,6 +137,7 @@ function connecting(here: OnThisMachine): Pick<AppReadiness, "tell_the_user" | "
       connect: null,
     };
   }
+  // dev-coach#268
   if (!command && plugin) {
     return {
       tell_the_user: [

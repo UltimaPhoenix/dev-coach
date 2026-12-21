@@ -47,6 +47,8 @@ complete place for your data, with every agent.
   | The `devcoach` command | `devcoach install --claude-desktop`. A plain `devcoach install` has done it already, unless you chose [no server](../install/no-server.md#app) |
   | The Claude Desktop extension | Nothing |
 
+  {/* The plugin's row is a workaround for anthropics/claude-ai-mcp#1454: dev-coach#268. */}
+
   Then restart Claude Desktop. The app has been tried with the entry of the `devcoach` command, not yet
   with the plugin's copy or the extension.
 

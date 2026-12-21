@@ -72,6 +72,7 @@ export function devcoachDesktopEntry(configPath = claudeDesktopConfigPath()): De
  * no file says it, as for `npx -y devcoach mcp`. An entry that starts a plugin's copy: the plugin's.
  */
 export function desktopEntryVersion(entry: DesktopEntry): string | null {
+  // dev-coach#268
   if (startsPlugin(entry)) {
     const manifest = join(pluginServed()?.folder ?? "", ".claude-plugin", "plugin.json");
     const version = readManifest(manifest)?.version;

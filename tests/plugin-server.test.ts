@@ -13,7 +13,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The devcoach of a Claude Code plugin, started by the Claude desktop app (core/plugin-server.ts):
 // the entry `devcoach install --claude-desktop` writes when it runs from a plugin on a computer with
-// no `devcoach` command. The bundle in these plugin folders is a stand-in that says it ran.
+// no `devcoach` command (a workaround: dev-coach#268). The bundle in these plugin folders is a
+// stand-in that says it ran.
 const home = realpathSync(mkdtempSync(join(tmpdir(), "dc-plugins-")));
 const root = join(home, ".claude", "plugins");
 const folderOf = (version: string) => join(root, "cache", "ultimaphoenix", "devcoach", version);

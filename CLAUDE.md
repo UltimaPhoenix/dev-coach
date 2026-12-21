@@ -355,7 +355,10 @@ the bundle in it. Not the folder itself: it changes at every update and the old 
 an entry with the plugin's exact command would make the plugin's own server a duplicate in the
 desktop app's Code sessions (Claude Code matches plugins by command). **It must never install or
 download anything** (the pre-3.0 launcher did, and most "failed to connect" reports came from it),
-and it says on stderr why it cannot start. Codex's and Gemini's copies have no such file: neither
+and it says on stderr why it cannot start. **It is a workaround**, waiting on
+anthropics/claude-ai-mcp#1454 (offer a plugin's servers to artifact pages): dev-coach#268 has the
+map of the places, each marked `dev-coach#268`, and what to undo, first of all the entries already
+written on users' computers. A new place that knows of it gets the same mark. Codex's and Gemini's copies have no such file: neither
 can publish an app. **Which app**
 (`references/app.md`): the ready one with no question; ONE question when the user asked for
 something it is not — start from the ready app (published, then changed) or from scratch

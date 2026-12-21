@@ -227,6 +227,7 @@ const T = {
   cutShort: "The course was cut short. Ask for fewer steps and try again.",
   badDocument: "Claude's answer was not a complete course document. Try again.",
   // The one step for the devcoach this user has: `connect` in the configuration, set by create_app.
+  // `claude-code` is a workaround for anthropics/claude-ai-mcp#1454: dev-coach#268.
   connect: {
     terminal: (run) => `In a terminal, run ${run}.`,
     "claude-code": (run) => `In Claude Code, run ${run}. It connects the devcoach of your plugin: nothing is downloaded.`,

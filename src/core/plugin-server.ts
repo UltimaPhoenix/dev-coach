@@ -7,6 +7,10 @@
 // the same command, which would leave the plugin's hooks without theirs. So the entry runs a small
 // file of devcoach's, which reads the current folder from Claude Code's own record and runs the
 // copy in it. It installs nothing, and says on stderr (the desktop app's log) why it cannot start.
+//
+// A workaround for anthropics/claude-ai-mcp#1454 (an artifact page is never offered a plugin's
+// server): dev-coach#268 says what goes when it is solved, and `git grep "dev-coach#268"` finds
+// every place that knows of it.
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DEVCOACH_DIR } from "./db";

@@ -80,7 +80,7 @@ const OWN =
 /** What this machine has for the app: the command a terminal runs, the plugin this is, the entry. */
 function onThisMachine(): OnThisMachine {
   const { entry: folder, where } = describeRuntime();
-  const plugin = claudePluginOf(folder);
+  const plugin = claudePluginOf(folder); // dev-coach#268
   // This very copy may be the command's, on a PATH shorter than a terminal's.
   const own = hasCommand(where.channel)
     ? { path: "devcoach", version: VERSION, channel: where.channel }

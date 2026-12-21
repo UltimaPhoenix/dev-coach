@@ -181,7 +181,10 @@ function detectInstallMethod(): ServerCommand {
   });
 }
 
-/** The Claude Code plugin this runs from, on a computer with no `devcoach` command; else null. */
+/**
+ * The Claude Code plugin this runs from, on a computer with no `devcoach` command; else null.
+ * Here and below, what serves a plugin's user in Claude Desktop is a workaround: dev-coach#268.
+ */
 function servingPlugin(): ClaudePlugin | null {
   return terminalCommand() ? null : claudePluginOf(describeRuntime().entry);
 }
@@ -1446,6 +1449,7 @@ function doctorClaudeDesktop(r: Reporter, codePlugins: string[]): void {
     return;
   }
   r.ok(`registered: ${[entry.command, ...entry.args].join(" ")}`);
+  // dev-coach#268
   if (startsPlugin(entry)) {
     const served = pluginServed();
     if (served?.folder) r.ok(`it starts the devcoach of the Claude Code plugin ${served.id}`);
@@ -1918,6 +1922,7 @@ function copiesHere(runtime: RuntimeInfo): Copy[] {
   ];
   for (const [use, value] of entries) {
     const entry = asServerEntry(value);
+    // dev-coach#268: an entry that starts a plugin's copy names no package of its own.
     const served = entry && startsPlugin(entry) ? pluginServed()?.folder : null;
     if (served) found.push({ use, file: served, version: pluginVersionAt(served, null) });
     const target = entry && !startsPlugin(entry) ? entryTarget(entry, resolveCommand) : null;
@@ -2355,7 +2360,7 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
   if (doDesktop) {
     log(c.bold("Claude Desktop"));
     log(`  MCP server…  ${removeMcpEntry(claudeDesktopConfigPath())}`);
-    removePluginServer();
+    removePluginServer(); // dev-coach#268
     log(`  ${c.yellow("→")} Restart Claude Desktop to drop the server.`);
     log();
   }

@@ -516,6 +516,7 @@ describe("what the app needs from the Claude desktop app", () => {
     const command = brew("3.0.0");
     const typed = { where: "terminal", run: "devcoach install --claude-desktop" };
     const npx = { where: "terminal", run: "npx -y devcoach install --claude-desktop" };
+    // dev-coach#268
     const inClaudeCode = { where: "claude-code", run: "/devcoach:app connect" };
     expect(step(missing, { plugin })).toEqual(inClaudeCode);
     expect(step(missing, { plugin: { ...plugin, id: "devcoach-cli@ultimaphoenix" } }).run).toBe(
