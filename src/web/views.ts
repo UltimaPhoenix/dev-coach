@@ -1627,6 +1627,27 @@ export interface CourseDetailData {
   uiTheme: string;
 }
 
+/**
+ * An abandoned course is set aside, not gone: what it holds is kept as it was left, and this is
+ * the way back. Its steps are not ticked off while it is set aside; resuming opens it on the
+ * first step not done (or completes it, when none is left).
+ */
+function resumeNotice(c: CourseWithSteps): Html {
+  const next = c.steps.find((s) => s.status === "todo");
+  const done = c.steps.filter((s) => s.status !== "todo").length;
+  const where = next
+    ? `Resume it to go on from step ${next.position} · ${next.title}.`
+    : c.steps.length
+      ? "Every step is done or skipped: resuming marks it completed."
+      : "Resume it to take it up again.";
+  return html`<div role="status" class="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 rounded-xl border bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-sm">
+  <p class="flex-1 min-w-[16rem] text-gray-600 dark:text-gray-300"><span class="font-medium text-gray-900 dark:text-white">You set this course aside.</span> ${c.steps.length ? `Your steps are as you left them, ${done} of ${c.steps.length} done. ` : ""}${where}</p>
+  <form method="post" action="/courses/${encodeURIComponent(c.id)}/resume" class="shrink-0">
+    <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-accent-600 text-white hover:bg-accent-500 transition"><span aria-hidden="true">▶</span> Resume course</button>
+  </form>
+</div>`;
+}
+
 export function courseDetailPage(d: CourseDetailData): Html {
   const c = d.course;
   const done = c.steps.filter((s) => s.status !== "todo").length;
@@ -1651,6 +1672,7 @@ export function courseDetailPage(d: CourseDetailData): Html {
     "ml-auto shrink-0",
   )}
 </div>
+${c.status === "abandoned" ? resumeNotice(c) : ""}
 <div class="grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] gap-6 lg:gap-8">
   <aside id="course-steps" class="lg:sticky lg:top-16 self-start">
     <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 px-2 mb-2">Steps</p>
@@ -1664,10 +1686,14 @@ export function courseDetailPage(d: CourseDetailData): Html {
           <span class="${s.status === "done" ? "text-green-500" : s.status === "skipped" ? "text-gray-400" : "text-accent-400"}">${STEP_ICON[s.status] ?? "○"}</span>
           <span class="min-w-0 flex-1"><span class="block text-gray-800 dark:text-gray-100">${s.position}. ${s.title}</span><span class="block text-[11px] text-gray-400 dark:text-gray-500">${s.kind}${s.status !== "todo" ? ` · ${s.status}` : ""}</span></span>
         </a>
-        <div data-step-actions class="flex flex-wrap gap-1.5 mt-2 pl-6 ${current && s.position === current.position ? "" : "hidden"}">
+        ${
+          c.status === "abandoned"
+            ? ""
+            : html`<div data-step-actions class="flex flex-wrap gap-1.5 mt-2 pl-6 ${current && s.position === current.position ? "" : "hidden"}">
           ${s.status !== "done" ? stepAction(s.position, "done", "✓ Mark done", `${btn} hover:border-green-400 hover:text-green-700 dark:hover:text-green-300`) : stepAction(s.position, "todo", "↺ Reopen", btn)}
           ${s.status === "todo" ? stepAction(s.position, "skipped", "Skip", btn) : ""}
-        </div>
+        </div>`
+        }
       </li>`,
           )}</ol>`
         : html`<p class="text-sm text-gray-500 dark:text-gray-400 px-2">No steps registered yet.</p>`

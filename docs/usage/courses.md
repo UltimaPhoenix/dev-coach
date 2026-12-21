@@ -139,6 +139,11 @@ you ticked off on the dashboard count.
 
 - **Coming back.** *Continue the course* says where you are and opens it on the next step. *Continue
   here* goes on in the chat.
+- **Set aside, not lost.** Tell the coach to drop a course and it is *abandoned*: its steps stay as you
+  left them. To take it up again, say *resume my course*, press **Resume course** on its
+  [dashboard page](#the-dashboard), or run `devcoach course <id> --resume`. It goes on from the first
+  step you have not done. With no course in progress, *continue the course* offers the ones you set
+  aside, and resumes only the one you pick.
 - **Lessons keep coming** for the rest of your work. None
   interrupts the course itself. [To stop them until the course is over](./coaching.md#staying-unobtrusive),
   set `nudge_in_course` to `pause`.
@@ -179,6 +184,10 @@ on the HTMX redirect lesson"*.
 course opens on the first step you have not done. Beside the document is the list of steps: click one
 to show it, then *Mark done*, *Skip* or *Reopen* it. *About this course* has the goal and what you
 said you knew. *⋯ → Delete course…* removes the course and its folder; the lesson stays.
+
+A course you abandoned can still be read. Its steps are not ticked off while it is set aside: the bar
+above the document says how far you got, and **Resume course** makes it active again, on the first
+step you have not done.
 
 While your agent writes a course, it is listed as *being written*, and the page looks again by itself
 until the course is there. If the document has not come after half an hour, it is listed as *not
@@ -231,8 +240,8 @@ next to your lessons. A [backup](./cli.md#backup-export--import) includes both.
 
 ## In a terminal {/* #cli */}
 
-`devcoach courses` lists your courses with their progress, and `devcoach course <id>` shows one:
-[Command line](./cli.md#courses).
+`devcoach courses` lists your courses with their progress, `devcoach course <id>` shows one, and
+`devcoach course <id> --resume` takes up a course you abandoned: [Command line](./cli.md#courses).
 
 ## Editing a course document
 

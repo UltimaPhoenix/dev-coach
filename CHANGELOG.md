@@ -6,6 +6,15 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
 
 ## [Unreleased]
 
+### Added
+- **An abandoned course can be resumed.** A course you set aside keeps its steps, and now comes
+  back where you left it: say *resume my course*, press **Resume course** on its dashboard page,
+  press **Resume** in your devcoach app, or run `devcoach course <id> --resume`. It opens on the
+  first step you have not done; one whose steps are all done or skipped comes back completed. With
+  no course in progress, *continue the course* offers the ones you set aside and resumes only the
+  one you pick. On the dashboard an abandoned course can still be read, and its steps are ticked
+  off again once it is resumed.
+
 ### Documentation
 - **The home page says what you build up.** Two cards after the screens: a profile that follows
   your answers, and one profile for all the agents on your computer, which you can back up and

@@ -261,8 +261,9 @@ checkpoints, never touch the notebook.
 - "Coaching log" → `get_lessons({period: "all"})`
 - "Lessons to revisit" / "the ones I couldn't follow" → `get_lessons({feedback: "dont_know"})`
 - "My courses" → `get_courses` · "Continue the course" → `get_courses({status: "active"})`
-  then `references/course.md` §5 · "Start a course on X" → `references/course.md` · "Open my
-  course" → `open_ui({course_id, open: true})`; report the `url`
+  then `references/course.md` §5 (none active → the abandoned ones, offered, never resumed
+  silently) · "Start a course on X" → `references/course.md` · "Open my course" →
+  `open_ui({course_id, open: true})`; report the `url`
 - "Share this / the last lesson" / "share the lesson about X" → `get_lessons` then
   `share_lesson({lesson_id})` (see Sharing)
 - "Import this lesson" / a pasted `devcoach:lesson:` code, link or URL →

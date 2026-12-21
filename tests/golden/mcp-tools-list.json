@@ -2225,7 +2225,7 @@
     {
       "name": "update_course_progress",
       "title": "Update Course Progress",
-      "description": "With position: set that step to todo | done | skipped (the course completes itself once every step is done or skipped). Without position: set the course to active | completed | abandoned.",
+      "description": "With position: set that step to todo | done | skipped (the course completes itself once every step is done or skipped). Without position: set the course to active | completed | abandoned. active takes a course back up where it was left, the way back from abandoned (only when the user asks): its steps keep their status, so it reopens on the first todo step; one with no todo step left becomes completed.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2402,7 +2402,7 @@
     {
       "name": "get_courses",
       "title": "Get Courses",
-      "description": "List courses with their steps and progress; filter by id, seed lesson or status. 'continue the course' = status active. document says where the course's page stands: ready, writing (a model is on it: do not start it again) or missing (left unfinished).",
+      "description": "List courses with their steps and progress; filter by id, seed lesson or status. 'continue the course' = status active; an abandoned course is resumed only when the user says so. document says where the course's page stands: ready, writing (a model is on it: do not start it again) or missing (left unfinished).",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",

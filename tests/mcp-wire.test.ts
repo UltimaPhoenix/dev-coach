@@ -412,6 +412,8 @@ describe("the MCP wire, as recorded", () => {
     await call("update_course_progress", { course_id: courseId, position: 9, status: "done" });
     await call("update_course_progress", { course_id: courseId, position: 2, status: "finished" });
     await call("update_course_progress", { course_id: "plain-course", status: "abandoned" });
+    await call("update_course_progress", { course_id: "plain-course", status: "active" }); // resumed
+    await call("update_course_progress", { course_id: "plain-course", status: "abandoned" });
     await call("update_course_progress", { course_id: "no-such-course", status: "completed" });
     await call("update_course_progress", { course_id: courseId, status: "paused" });
     await call("get_courses");

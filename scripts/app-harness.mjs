@@ -423,6 +423,40 @@ if (!flag("--check") && !flag("--shots")) {
         opened[0],
       );
 
+      // A course set aside in a chat comes back from the app, on a click, as it was left.
+      const aside = coursesBefore.find((course) => course.status === "active");
+      await tool("update_course_progress", { course_id: aside.id, status: "abandoned" });
+      await view.locator("#refresh").click();
+      const resume = view.getByRole("button", { name: "Resume" });
+      await resume.waitFor();
+      check(
+        "an abandoned course offers to resume it, and only that one",
+        (await resume.count()) === 1 &&
+          /You set it aside\. Resume it to go on from step \d/.test(
+            (await view.locator(".grid .card").filter({ has: resume }).textContent()) ?? "",
+          ),
+      );
+      await resume.click();
+      await resume.waitFor({ state: "detached" });
+      const back = (await tool("get_courses", { course_id: aside.id })).courses[0];
+      check(
+        "resuming makes it active again, its steps as they were",
+        back.status === "active" &&
+          back.steps.map((step) => step.status).join() ===
+            aside.steps.map((step) => step.status).join(),
+        `${back.status}: ${back.steps.map((step) => step.status).join(" ")}`,
+      );
+      const resumed = await view.evaluate(() =>
+        window.__calls.filter((call) => call.tool === "update_course_progress"),
+      );
+      check(
+        "the app resumes and ticks no step off",
+        resumed.length === 1 &&
+          JSON.stringify(resumed[0].input) ===
+            JSON.stringify({ course_id: aside.id, status: "active" }),
+        JSON.stringify(resumed.map((call) => call.input)),
+      );
+
       await view.getByRole("button", { name: "Ask" }).click();
       await view.locator("#ask-box").fill("What did I learn last?");
       await view.getByRole("button", { name: "Send" }).click();

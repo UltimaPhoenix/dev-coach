@@ -1133,6 +1133,49 @@ describe("courses — storage, validation, backup", () => {
     expect(courses.deleteCourse(c, "../x")).toBe(false);
   });
 
+  it("an abandoned course is resumed where it was left: steps kept, completed when none is left", () => {
+    c = freshDb();
+    const a = courses.createCourse(c, { title: "Resume me", topic_id: "math" });
+    writeFileSync(
+      courses.documentPath(a.id),
+      '<section id="step-1"></section><section id="step-2"></section>',
+    );
+    courses.addStep(c, a.id, { title: "One", kind: "concept", anchor: "step-1" });
+    courses.addStep(c, a.id, { title: "Two", kind: "check", anchor: "step-2" });
+    courses.setStepStatus(c, a.id, 1, "done");
+    const abandoned = courses.setCourseStatus(c, a.id, "abandoned");
+    expect(abandoned?.status).toBe("abandoned");
+    expect(courses.hasActiveCourse(c)).toBe(false);
+    const resumed = courses.resumeCourse(c, a.id);
+    expect(resumed?.status).toBe("active");
+    expect(resumed?.completed_at).toBeNull();
+    expect(resumed?.created_at).toBe(a.created_at);
+    expect(resumed?.steps.map((s) => s.status)).toEqual(["done", "todo"]); // where it was left
+    expect(resumed && resumed.updated_at >= (abandoned?.updated_at ?? "")).toBe(true);
+    expect(courses.hasActiveCourse(c)).toBe(true);
+    // already active: nothing to do, nothing written
+    expect(courses.resumeCourse(c, a.id)).toEqual(resumed);
+
+    // set aside with every step finished: it comes back completed, as its last step would make it
+    courses.setCourseStatus(c, a.id, "abandoned");
+    courses.setStepStatus(c, a.id, 2, "skipped");
+    expect(courses.getCourse(c, a.id)?.status).toBe("abandoned"); // a tick does not resume it
+    const finished = courses.setCourseStatus(c, a.id, "active"); // the tool's way: the same rule
+    expect(finished?.status).toBe("completed");
+    expect(finished?.completed_at).not.toBeNull();
+    // a completed course stays as it is, its completion date included
+    expect(courses.resumeCourse(c, a.id)?.completed_at).toBe(finished?.completed_at);
+
+    // no step registered yet (its document still to be written): active, to be finished
+    const bare = courses.createCourse(c, { title: "Bare", topic_id: "math" });
+    courses.setCourseStatus(c, bare.id, "abandoned");
+    expect(courses.resumeCourse(c, bare.id)?.status).toBe("active");
+
+    expect(courses.resumeCourse(c, "no-such-course")).toBeNull();
+    expect(courses.resumeCourse(c, "../etc")).toBeNull();
+    expect(courses.setCourseStatus(c, "no-such-course", "active")).toBeNull();
+  });
+
   it("backup carries courses + documents; restore refuses stray paths and never overwrites", () => {
     c = freshDb();
     const a = courses.createCourse(c, { title: "Backed up", topic_id: "math" });

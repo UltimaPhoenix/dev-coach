@@ -172,8 +172,8 @@ call only the ones its declaration lists. The same split holds for any client th
 
 | | Tools |
 |---|---|
-| **The app's template calls** | `get_lessons`, `get_profile`, `get_courses`, `get_stats`, `get_settings`, `get_skill`; on a click: `star_lesson`, `submit_feedback`, `open_ui`, `update_settings`, `create_course`, `save_course_document`, `add_course_step` |
-| **An app may add** | `update_course_progress`, `add_topic` |
+| **The app's template calls** | `get_lessons`, `get_profile`, `get_courses`, `get_stats`, `get_settings`, `get_skill`; on a click: `star_lesson`, `submit_feedback`, `open_ui`, `update_settings`, `create_course`, `save_course_document`, `add_course_step`, `update_course_progress` (to resume an abandoned course) |
+| **An app may add** | `add_topic` |
 | **Never from an app** | `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`: they move the lesson pacing or rewrite the profile. `delete_lesson`, `remove_topic`, `remove_group`, `import_lesson`, `stop_ui`, `export_backup`, `restore_backup`, `create_app`: the dashboard and the chat do these. |
 
 </RefTable>
@@ -459,7 +459,10 @@ when the document has code.
 
 - With `position`: set that step to `todo`, `done` or `skipped`. The course completes itself once
   every step is done or skipped.
-- Without it: set the course to `active`, `completed` or `abandoned`.
+- Without it: set the course to `active`, `completed` or `abandoned`. `active` is also how an
+  abandoned course is resumed: its steps keep their status, so it opens on the first `todo` step,
+  and a course with no `todo` step left becomes `completed` instead. The skill resumes a course only
+  when you ask for it.
 
 Returns the course with its steps.
 

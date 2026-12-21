@@ -2716,6 +2716,62 @@
   {
     "call": "update_course_progress",
     "arguments": {
+      "course_id": "plain-course",
+      "status": "active"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "plain-course",
+        "lesson_id": null,
+        "topic_id": "typescript",
+        "title": "Plain course",
+        "goal": null,
+        "prerequisites": [],
+        "status": "active",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": []
+      }
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "plain-course",
+      "status": "abandoned"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "plain-course",
+        "lesson_id": null,
+        "topic_id": "typescript",
+        "title": "Plain course",
+        "goal": null,
+        "prerequisites": [],
+        "status": "abandoned",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": []
+      }
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
       "course_id": "no-such-course",
       "status": "completed"
     },
@@ -4064,7 +4120,8 @@
                   "update_settings",
                   "create_course",
                   "save_course_document",
-                  "add_course_step"
+                  "add_course_step",
+                  "update_course_progress"
                 ]
               }
             ]

@@ -186,7 +186,7 @@
 // The contract with devcoach (references/app.md in the devcoach skill):
 //   reads    get_lessons, get_profile, get_courses, get_stats, get_settings, get_skill
 //   writes   star_lesson, submit_feedback, open_ui, create_course, save_course_document,
-//            add_course_step
+//            add_course_step, update_course_progress (only to resume an abandoned course)
 //   never    log_lesson, skip_lesson, complete_onboarding: they belong to the coach in the chat
 //            (they move the lesson pacing or rewrite the profile). Deleting stays in the dashboard.
 // Claude is asked only when the person presses a button (Ask, Plan it, Write it).
@@ -212,6 +212,7 @@ const T = {
   beingWritten: "Claude is writing it in a chat. It appears here when it is done.",
   unfinished: "It was never finished. Ask the coach in a chat to continue it.",
   openCourse: "Open course", newCourse: "New course", next: "Next", sharedBy: "shared by",
+  setAside: (step) => (step ? `You set it aside. Resume it to go on from step ${step.position} · ${step.title}.` : "You set it aside. Resume it to take it up again."), resume: "Resume",
   courseTopic: "What should the course teach?", plan: "Plan it", write: "Write it", back: "Back", cancel: "Cancel",
   prerequisites: "Do you already know these?", yes: "Yes", roughly: "Roughly", no: "No",
   planning: "Planning the course", preparing: "Claude is getting ready to write", saving: "Saving it",
@@ -455,13 +456,20 @@ function courseCard(course, compact) {
       h("span", { class: `chip ${course.status === "active" ? "accent" : ""}`, text: course.status }),
       h("span", { class: "meta", text: `${done(course)}/${course.steps.length}` })),
     progressBar(course),
+    course.status === "abandoned" ? h("p", { class: "meta", text: T.setAside(step) }) : null,
     compact
       ? (step ? h("p", { class: "meta", text: `${T.next}: ${step.position} · ${step.title}` }) : null)
       : h("div", { style: "margin-top:9px" }, course.steps.map((s) =>
           h("div", { class: `step ${s.status === "todo" ? "" : "done"}` },
             h("span", { text: s.status === "done" ? "✓" : s.status === "skipped" ? "–" : "○" }),
             h("span", { text: `${s.position}. ${s.title}` })))),
-    h("div", { class: "actions" }, h("button", { text: T.openCourse, onclick: (event) => run(event.target, () => openCourse(course.id)) })));
+    h("div", { class: "actions" },
+      course.status === "abandoned" && has("update_course_progress") ? h("button", { class: "primary", text: T.resume, onclick: (event) => run(event.target, () => resumeCourse(course.id)) }) : null,
+      h("button", { text: T.openCourse, onclick: (event) => run(event.target, () => openCourse(course.id)) })));
+}
+/** The way back from abandoned: devcoach keeps the steps as they were, so the course goes on where it was left. */
+function resumeCourse(id) {
+  return act("update_course_progress", { course_id: id, status: "active" }, "get_courses");
 }
 async function openCourse(id) {
   // The course is read in the dashboard, where its document runs in a sandboxed frame.
