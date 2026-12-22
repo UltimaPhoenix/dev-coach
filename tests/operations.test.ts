@@ -34,7 +34,7 @@ const run = (name: string, input: unknown = {}): Promise<OperationResult> =>
 const printed = async (name: string, input: unknown = {}) =>
   JSON.parse(JSON.stringify(envelope(await run(name, input))));
 
-/** Characters. The answer is about 850 today; a new field must be worth what every lesson pays for it. */
+/** Characters. The answer is about 950 today; a new field must be worth what every lesson pays for it. */
 const LOG_LESSON_ANSWER_CEILING = 1_200;
 const sum = <T>(list: T[], pick: (one: T) => number) => list.reduce((n, one) => n + pick(one), 0);
 

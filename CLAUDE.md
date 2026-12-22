@@ -440,7 +440,7 @@ tool-approval pause → double card); instead the `structuredContent` carries a 
 self-check ("tool ARGUMENTS are invisible to the user … write the card as the final text") — it
 must live there because Claude Code surfaces structured output to the model and drops the
 plain-text content blocks. **Nor does it send the lesson back**: the answer is `id`, `topic_id`
-and `timestamp` as saved, `lesson_format` and `reply_check` (about 850 characters, where the
+and `timestamp` as saved, `lesson_format` and `reply_check` (about 950 characters, where the
 whole lesson made it 2,400 to 3,000). The model wrote the lesson in the call's arguments a
 moment before, read the echo at once, and every later call of the session read it again. The
 whole lesson is in the answer only with `card_shown`, where the card's page draws it from there.
@@ -737,7 +737,12 @@ language, the feedback line), *Feedback* (how an answer is read and recorded, th
 a course). It used to be eight sections that said some rules two or three times (silence, the
 card at the bottom, what the card holds, never mention the rate limit), and copies drift: put a
 new rule in the step it belongs to, once, and check that no other step already says it. The
-three hard rules above it are word for word what they were. Everything else has ONE table,
+three hard rules above it are word for word what they were. **Two sentences of *Show* were
+added after the battery's sessions, and are not to be folded away**: "copy it, do not write it
+again … nothing saved is shortened or left out" (with the rule left in one short clause, more
+cards came out as a shorter rewrite of the saved lesson: 11 of 168 against 3 of 174), and "the
+lesson never replaces the answer" (a model that starts the lesson before answering sometimes
+ended the turn with the card alone: 2 replies of 60, none of 60 once the sentence was there). Everything else has ONE table,
 *Everything else*: the profile and notebook reviews (`references/review.md`), the
 questions about the user's own record (`queries.md`: their week, their level, their courses, the
 dashboard), courses, sharing, the app, and what may follow a lesson's feedback

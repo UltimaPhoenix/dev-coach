@@ -27,7 +27,7 @@ const read = (...path: string[]): string => readFileSync(join(root, ...path), "u
 const lf = (text: string): string => text.replaceAll("\r\n", "\n");
 const source = lf(read("assets", "SKILL.md"));
 /** The body's size for the server's transport, in characters; the shell's text is longer. */
-const BODY_CEILING = 11_700;
+const BODY_CEILING = 11_900;
 const references = readdirSync(join(root, "assets", "references")).map((name) => ({
   name,
   text: lf(read("assets", "references", name)),
@@ -153,6 +153,7 @@ describe("the skill's body holds the lesson, and sends elsewhere for the rest", 
       "never touch the notebook",
       "Never call `update_knowledge`",
       "is the only line allowed after the card",
+      "The lesson never replaces the answer",
     ])
       expect(body.split(once), once).toHaveLength(2);
   });
