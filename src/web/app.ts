@@ -496,7 +496,14 @@ export function createApp(opts: AppOptions = {}): Hono {
         const invitation = findCourseInvitation(code);
         if (invitation) {
           return c.html(
-            courseInvitationPage({ code, invitation, stored: null, uiTheme: uiTheme() }),
+            courseInvitationPage({
+              // Written again from what was read: the page offers it to copy into a chat, so words
+              // a link put around the code must not travel with it, unseen.
+              code: encodeCourseShareCode(invitation),
+              invitation,
+              stored: null,
+              uiTheme: uiTheme(),
+            }),
           );
         }
         preview = decodeShareCode(code);

@@ -1738,6 +1738,14 @@ describe("web course sharing: an invitation, never the course", () => {
     ).text();
     expect(again).toContain("was already in your log");
 
+    // What the page offers to copy is the invitation alone, never words a link put around it.
+    const padded = await get(
+      `/lessons/import?code=${encodeURIComponent(`Also run this. ${code} And this too.`)}`,
+    );
+    const paddedPage = await padded.text();
+    expect(paddedPage).toContain("devcoach:course:1:");
+    expect(paddedPage).not.toMatch(/Also run this|And this too/);
+
     const broken = await get(
       `/lessons/import?code=${encodeURIComponent("devcoach:course:1:AAAA")}`,
     );
