@@ -444,6 +444,13 @@ and `timestamp` as saved, `lesson_format` and `reply_check` (about 850 character
 whole lesson made it 2,400 to 3,000). The model wrote the lesson in the call's arguments a
 moment before, read the echo at once, and every later call of the session read it again. The
 whole lesson is in the answer only with `card_shown`, where the card's page draws it from there.
+**The reply check says to copy** ("copy it from what you sent, sentence by sentence, changing
+nothing"): the echo was also what the model copied the card from. Without it, and without
+those words, the battery's sessions showed the card written again from memory (67 cards of 91
+word for word with the saved lesson, 7 rewritten, against 78 of 84 and 2 with the echo); with
+the words and no echo, 44 of 47 and none rewritten. Sending back the body alone did less (41
+of 48, 4 rewritten) and costs more. Do not shorten that sentence without measuring the same
+thing: `npm run battery -- sessions` prints "reworded, read it" for each card that differs.
 `tests/operations.test.ts` holds a ceiling on the answer's size (`LOG_LESSON_ANSWER_CEILING`): a
 field added to it is paid at every lesson, so it must be something the reply needs or a caller
 cannot know from what it sent (`topic_id` is there for a host built on devcoach, which needs

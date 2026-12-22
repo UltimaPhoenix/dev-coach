@@ -55,6 +55,10 @@ const logLessonOutput = lessonOutput
  * The self-check log_lesson answers with. The card must show the lesson that was saved: a model
  * writes the lesson twice (the tool's arguments, then the reply) and nothing else ties the two —
  * a real session saved three English paragraphs and showed an Italian card with a tip.
+ * "Copy it … changing nothing" is there because the answer no longer holds the lesson. In the
+ * battery's sessions a model with the lesson in front of it copied it (78 cards of 84 word for
+ * word); with neither the lesson nor these words it wrote the card again from memory (67 of 91
+ * word for word, 7 rewritten); with these words and no lesson it copied again (44 of 47).
  */
 function cardReplyCheck(language: Language | null): string {
   const inLanguage = language ? `, ${language.name} (${language.tag})` : "";
@@ -65,9 +69,10 @@ function cardReplyCheck(language: Language | null): string {
     "already write the full card (in the lesson format the briefing gave you: its header, the " +
     "title, then the body you saved) as plain reply text, outside any tool call? If yes: output " +
     "nothing. If no: write the card now, as the final text of your reply. The card shows the " +
-    `saved body word for word, in the same language${inLanguage}: a tip appears in the card ` +
-    "only if it is in the saved body, and nothing that was not saved goes in the card. " +
-    "Never write it twice."
+    `saved body word for word, in the same language${inLanguage}: copy it from what you sent, ` +
+    "sentence by sentence, changing nothing (no rewording, no shortening, no better phrase). " +
+    "A tip appears in the card only if it is in the saved body, and nothing that was not saved " +
+    "goes in the card. Never write it twice."
   );
 }
 

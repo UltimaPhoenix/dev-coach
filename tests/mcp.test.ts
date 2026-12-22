@@ -243,7 +243,11 @@ describe("mcp server", () => {
       "The card shows the saved body word for word, in the same language:",
     );
     expect(log.structuredContent.reply_check).toContain(
-      "a tip appears in the card only if it is in the saved body",
+      "A tip appears in the card only if it is in the saved body",
+    );
+    // The lesson is not in the answer, so the check says where the card's text comes from.
+    expect(log.structuredContent.reply_check).toContain(
+      "copy it from what you sent, sentence by sentence, changing nothing",
     );
     expect(text(log)).not.toContain("🎓 devcoach");
 

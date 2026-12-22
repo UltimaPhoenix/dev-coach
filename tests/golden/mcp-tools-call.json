@@ -883,7 +883,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
+          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: copy it from what you sent, sentence by sentence, changing nothing (no rewording, no shortening, no better phrase). A tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
         },
         {
           "type": "text",
@@ -898,7 +898,7 @@
         "id": "n-plus-one",
         "timestamp": "2026-12-06T10:30:00+00:00",
         "topic_id": "sqlite",
-        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
+        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: copy it from what you sent, sentence by sentence, changing nothing (no rewording, no shortening, no better phrase). A tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
         "lesson_format": "quote-color"
       }
     }
@@ -927,7 +927,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
+          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: copy it from what you sent, sentence by sentence, changing nothing (no rewording, no shortening, no better phrase). A tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
         },
         {
           "type": "text",
@@ -942,7 +942,7 @@
         "id": "explicit-context",
         "timestamp": "2026-12-06T10:30:00+00:00",
         "topic_id": "typescript",
-        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
+        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: copy it from what you sent, sentence by sentence, changing nothing (no rewording, no shortening, no better phrase). A tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
         "lesson_format": "quote-color"
       }
     }
@@ -1005,7 +1005,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
+          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: copy it from what you sent, sentence by sentence, changing nothing (no rewording, no shortening, no better phrase). A tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
         },
         {
           "type": "text",
@@ -1020,7 +1020,7 @@
         "id": "n-plus-one",
         "timestamp": "2026-12-06T10:30:00+00:00",
         "topic_id": "sqlite",
-        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
+        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: copy it from what you sent, sentence by sentence, changing nothing (no rewording, no shortening, no better phrase). A tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
         "lesson_format": "quote-color"
       }
     }
@@ -1833,7 +1833,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language, Italian (it): a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
+          "text": "Lesson saved. Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language, Italian (it): copy it from what you sent, sentence by sentence, changing nothing (no rewording, no shortening, no better phrase). A tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice."
         },
         {
           "type": "text",
@@ -1848,7 +1848,7 @@
         "id": "in-italian",
         "timestamp": "2026-12-06T10:30:00+00:00",
         "topic_id": "sqlite",
-        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language, Italian (it): a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
+        "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language, Italian (it): copy it from what you sent, sentence by sentence, changing nothing (no rewording, no shortening, no better phrase). A tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
         "lesson_format": "quote-color"
       }
     }
