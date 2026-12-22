@@ -143,10 +143,12 @@ formats, and never change format because another one would look better. (A brief
 older devcoach: read `formats/<name>.md` in this skill's directory, `formats/quote-color.md`
 when no format is named.)
 
-The card is its header, the title, then the body you saved, word for word, in the same
-language: the briefing's `language` when it is set (as its `instructions` say), else the
-language the user is writing in. A tip appears in the card only if it is in the saved body;
-nothing goes in the card that was not saved.
+The card is its header, the title, then the body you saved, word for word: copy it, do not
+write it again. What the user reads is what their log holds: the same sentences, in the same
+order, in the same language (the briefing's `language` when it is set, as its `instructions`
+say; else the language the user is writing in). A tip appears in the card only if it is in the
+saved body; nothing goes in the card that was not saved, and nothing saved is shortened or left
+out.
 
 Under the card, OUTSIDE it, where the format says: "Did that land? ✅ knew it (y) · 💡
 understood (u) · ❌ couldn't follow (n)". It is the only line allowed after the card, and it
