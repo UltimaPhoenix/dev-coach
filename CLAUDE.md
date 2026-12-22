@@ -1362,9 +1362,18 @@ runs from (`DEVCOACH_REPO` names another).
 2. `npm run battery -- all`: lint/types/tests, the package from scratch, edge cases, hooks for each
    install method, the lab in a fake home, the app page in a browser, Claude Desktop's wiring, the
    extension. No tokens, and nothing installed here is touched.
-3. When the skill, a hook or the pacing changed: `npm run battery -- sessions base maps permissions`
-   (real sessions, SPENDS TOKENS, Haiku unless `--model` says otherwise; `--repeat 3` before calling
-   a lone ✗ a defect). Courses, formats or language: `sessions courses config`.
+3. When the skill, a hook or the pacing changed: `npm run battery -- sessions base paths uses maps
+   permissions` (real sessions, SPENDS TOKENS, Haiku unless `--model` says otherwise; `--repeat 3`
+   before calling a lone ✗ a defect). Courses, formats or language: `sessions courses config`.
+   `base` is the lesson a hook asks for at the prompt and the one the user asks for; `paths` the
+   other ways to one (the stop hook where no prime came, a request in Italian, the skill called by
+   name); `uses` what the user asks besides (their week, their level, a share, feedback).
+   Then `npm run battery -- cost`: what the lessons and declines of that round cost (extra model
+   calls, tokens read again, new, written, what stays in the conversation), priced at several
+   context sizes, apart for the lessons a hook asked for and the ones nobody did. It spends no
+   tokens and prints no word of a conversation; it reads Claude Code's own transcripts too.
+   A change to the skill, to a cue or to what an operation answers is measured with it, before
+   and after, on the same scenarios.
 4. To use it for real: `npm run lab` (macOS) installs the build one way at a time and puts everything
    back. It changes the real configuration, so an agent never picks a menu action without the
    user's yes for that time; `--status` and `--dry-run` are free.
