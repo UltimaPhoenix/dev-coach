@@ -682,7 +682,32 @@ describe("cli", () => {
     expect(show).toContain("✓ loops");
     expect(show).toContain("1. Loops");
     expect(show).toContain("index.html");
+    expect(show).not.toContain("--resume");
     expect((await run(["course", "missing"])).code).toBe(1);
+
+    // set aside: the list and the course say how to take it up again, and --resume does
+    db.withConnection((c) => {
+      courses.setStepStatus(c, course.id, 1, "todo");
+      courses.setCourseStatus(c, course.id, "abandoned");
+    });
+    expect((await run(["courses"])).out).toContain(
+      "Resume an abandoned course: devcoach course <id> --resume",
+    );
+    expect((await run(["course", course.id])).out).toContain(
+      `Set aside. Resume it: devcoach course ${course.id} --resume`,
+    );
+    const resumed = (await run(["course", course.id, "--resume"])).out;
+    expect(resumed).toContain("Resumed: the course is active again");
+    expect(resumed).toMatch(/Status:.*active/);
+    expect((await run(["courses"])).out).not.toContain("--resume");
+    db.withConnection((c) => {
+      courses.setStepStatus(c, course.id, 1, "done");
+      courses.setCourseStatus(c, course.id, "abandoned");
+    });
+    expect((await run(["course", course.id, "--resume"])).out).toContain(
+      "Every step is done or skipped: the course is completed.",
+    );
+    expect((await run(["course", "missing", "--resume"])).code).toBe(1);
   });
 
   it("lesson commands (lesson/star/feedback/delete)", async () => {

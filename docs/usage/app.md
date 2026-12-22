@@ -14,12 +14,11 @@ Claude account, and you install that page from Claude Desktop. It opens in its o
 lessons, your knowledge map and your courses, and with Claude inside to ask about them. Then you change
 it by asking: *add a streak*, *show only this project*, *make it Italian*.
 
-:::warning[It needs devcoach installed in Claude Desktop]
+:::warning[It needs devcoach connected to Claude Desktop]
 
-The app works only where devcoach is installed **in Claude Desktop**, as its MCP server: the
-[extension](../install/claude-desktop.md#install), or what `devcoach install --claude-desktop` writes.
-devcoach in Claude Code is not enough, with either plugin. Claude Code itself can stay as you set it
-up, with or without a server. [What to add for your install](#what-you-need)
+The app reads devcoach through **Claude Desktop**. devcoach in Claude Code is not enough: the app cannot
+reach it there. You do not install a second devcoach for it: the coach connects the one you have, on
+your yes. [What it does for your install](#what-you-need)
 
 :::
 
@@ -38,17 +37,20 @@ complete place for your data, with every agent.
 
 ## What you need
 
-- **devcoach in [Claude Desktop](../install/claude-desktop.md)**, however you set up Claude Code.
-  The plugin in Claude Code is not it: the app cannot reach it. **The coach checks before it builds**
-  and tells you how to add devcoach to Claude Desktop when it is missing, there twice or too old for
-  the app. It has been tried with the entry that `devcoach install` writes, not yet with the extension.
+- **devcoach connected to [Claude Desktop](../install/claude-desktop.md)**. **The coach checks before
+  it builds.** When it is missing, there twice or too old for the app, the coach tells you the one step
+  for the devcoach you have:
 
-  | You use devcoach through | Claude Desktop has it | To add it |
-  |---|---|---|
-  | The Claude Code plugin, `devcoach` or `devcoach-cli` | No | [The extension](../install/claude-desktop.md#install) |
-  | The `devcoach` command, after `devcoach install` | Yes | Nothing. Keep the command up to date |
-  | The `devcoach` command, [with no server](../install/no-server.md#app) | No | `devcoach install --claude-desktop` |
-  | The Claude Desktop extension | Yes | Nothing |
+  | You have | The step |
+  |---|---|
+  | The Claude Code plugin, `devcoach` or `devcoach-cli` | Say yes when the coach asks, or run `/devcoach:app connect` (`/devcoach-cli:app connect`). Claude Desktop then starts the plugin's own copy, and follows its updates |
+  | The `devcoach` command | `devcoach install --claude-desktop`. A plain `devcoach install` has done it already, unless you chose [no server](../install/no-server.md#app) |
+  | The Claude Desktop extension | Nothing |
+
+  {/* The plugin's row is a workaround for anthropics/claude-ai-mcp#1454: dev-coach#268. */}
+
+  Then restart Claude Desktop. The app has been tried with the entry of the `devcoach` command, not yet
+  with the plugin's copy or the extension.
 
 - **Claude, in a session that can publish an artifact** to your account, to make the page: Claude Code or
   the Claude desktop app. A session that cannot says so: ask in the Claude desktop app.
@@ -84,7 +86,7 @@ shows the other icon the next time you open the app.
 | **Today** | Lesson counts, today's lessons, the lessons waiting for your answer (✅ 💡 ❌), the course in progress with its next step. |
 | **Lessons** | Each level in its colour. Search, filter (starred, couldn't follow, shared with you, level) or click a tag, then read a lesson, its code in colour where the block names its language, star it, answer it. |
 | **Knowledge** | Your topics by group, each with its confidence. |
-| **Courses** | Every course with its steps and progress. **Open course** opens it on the [dashboard](./courses.md#the-dashboard). |
+| **Courses** | Every course with its steps and progress. **Open course** opens it on the [dashboard](./courses.md#the-dashboard). A course you abandoned has **Resume**, which makes it active again where you left it. |
 | **Settings** (the gear, or the menu bar item) | Pacing, the look of the lesson card, language, your name for sharing. Each change is saved at once. |
 | **Menu bar** (the tray on Windows) | While the app is open: today's count, the next step of your course, the settings. It never reminds you of anything. |
 

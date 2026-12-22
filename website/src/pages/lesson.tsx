@@ -45,7 +45,13 @@ type Status = "reading" | "empty" | "ready" | "error";
  */
 function render(md: string): string {
   const html = marked.parse(md, { async: false, breaks: true, gfm: true }) as string;
-  const clean = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
+  const clean = DOMPurify.sanitize(html, {
+    RETURN_DOM_FRAGMENT: true,
+    ALLOW_DATA_ATTR: false,
+    // What could pass for the page's own: a lesson is read here, not filled in.
+    FORBID_TAGS: ["style", "form", "button", "textarea", "select"],
+    FORBID_ATTR: ["style", "popover", "popovertarget"],
+  });
   if (!clean) return "";
   colourCodeBlocks(clean, Prism);
   const holder = clean.ownerDocument.createElement("div");

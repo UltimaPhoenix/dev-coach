@@ -1,6 +1,6 @@
 {
   "name": "devcoach",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "mcpName": "io.github.UltimaPhoenix/devcoach",
   "description": "Learn from the code your AI writes: one short lesson at a time on what you don't know yet, drawn from a task your agent just finished. Free and 100% local.",
   "license": "AGPL-3.0-only",
@@ -49,7 +49,6 @@
     "test:cov": "vitest run --coverage",
     "test:e2e": "npm run build && node scripts/e2e-claude.mjs",
     "mcpb": "npm run build && node scripts/build-mcpb.mjs",
-    "mcpb:sign": "npm run build && node scripts/build-mcpb.mjs --sign",
     "standalone": "node scripts/build-standalone.mjs",
     "docs:cli-output": "npm run build && node scripts/docs-cli-output.mjs",
     "docs:clips": "npm run build && node scripts/docs-clips.mjs",
@@ -66,8 +65,8 @@
     "test:mod": "node scripts/test-mod.mjs"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.12",
-    "@modelcontextprotocol/server": "^2.5.0",
+    "@hono/node-server": "^2.1.13",
+    "@modelcontextprotocol/server": "^2.6.0",
     "commander": "^15.1.0",
     "fflate": "^0.8.4",
     "hono": "^5.0.3",
@@ -75,14 +74,15 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
-    "@modelcontextprotocol/client": "^2.5.0",
-    "@modelcontextprotocol/ext-apps": "^2.1.0",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "tsup": "^9.0.0",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
-    "vitest": "^5.0.0"
+    "typescript": "^7.1.2",
+    "vitest": "^5.0.0",
+    "yauzl": "^3.4.0"
   }
 }

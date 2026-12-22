@@ -32,6 +32,24 @@ function jsonForScript(v: unknown): string {
   );
 }
 
+/**
+ * The script line that puts markdown into the element `id` of a page: the one way a lesson's text,
+ * or the notebook's, becomes HTML here. The text may be somebody else's (an imported lesson, an
+ * invitation still being previewed), and DOMPurify's defaults are not enough on these pages: htmx
+ * acts on `data-hx-*` attributes, which are plain data attributes to a sanitiser, so a lesson could
+ * have the dashboard send requests or load another site's page into itself. No data attribute stays,
+ * nor a form, a button, a style or a popover; `class` does (code colours need it), so the box itself
+ * keeps what is in it inside (`contain` in style.css: a lesson cannot cover the page). The element
+ * carries `hx-disable` as well, and `layout` tells htmx to stay on this origin and run no script.
+ * Pictures and players are left alone: they load from where the lesson says.
+ */
+function showMarkdown(id: string, text: string | null | undefined): string {
+  return (
+    `document.getElementById('${id}').innerHTML = DOMPurify.sanitize(marked.parse(${jsonForScript(text)}), ` +
+    "{ ALLOW_DATA_ATTR: false, FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'], FORBID_ATTR: ['style', 'popover', 'popovertarget'] });"
+  );
+}
+
 /** CSS-selector-safe element id \u2014 topic/lesson ids are free text and may start with a digit. */
 function domId(prefix: string, key: string): string {
   return (
@@ -179,6 +197,7 @@ export function layout(o: {
       tailwind.config = { darkMode: 'class', theme: { extend: { colors: { gray: scale('gray'), accent: scale('accent') } } } };
     })();
   </script>
+  <meta name="htmx-config" content='{"selfRequestsOnly":true,"allowEval":false,"allowScriptTags":false}' />
   <script src="/static/vendor/htmx.min.js"></script>
   <script src="/static/vendor/alpinejs.min.js" defer></script>
   <link rel="stylesheet" href="/static/style.css" />
@@ -1233,9 +1252,9 @@ ${
   </div>
   <div class="my-5 pl-4 border-l-4 border-accent-400 dark:border-accent-500 bg-accent-50 dark:bg-accent-950/40 rounded-r-lg py-3 pr-4">
     <p class="text-xs font-semibold uppercase tracking-wide text-accent-500 dark:text-accent-400 mb-1">TL;DR</p>
-    <div id="summary-content" class="markdown-body text-sm text-accent-900 dark:text-accent-100"></div>
+    <div id="summary-content" hx-disable class="markdown-body text-sm text-accent-900 dark:text-accent-100"></div>
   </div>
-  <div id="body-content" class="markdown-body"></div>
+  <div id="body-content" hx-disable class="markdown-body"></div>
   ${l.task_context ? html`<div class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-800 text-sm text-gray-500 dark:text-gray-400"><span class="text-gray-400 dark:text-gray-500">Context:</span> ${l.task_context}</div>` : ""}
   ${
     hasMeta
@@ -1289,8 +1308,8 @@ ${dangerDialog(
     },
     breaks: true, gfm: true,
   });
-  document.getElementById('summary-content').innerHTML = DOMPurify.sanitize(marked.parse(${raw(jsonForScript(l.summary))}));
-  document.getElementById('body-content').innerHTML = DOMPurify.sanitize(marked.parse(${raw(jsonForScript(l.body))}));
+  ${raw(showMarkdown("summary-content", l.summary))}
+  ${raw(showMarkdown("body-content", l.body))}
 </script>`;
 
   return layout({
@@ -1330,8 +1349,8 @@ function sharedLessonScripts(lesson: { summary: string; body: string | null } | 
   });
   ${
     lesson
-      ? raw(`document.getElementById('summary-content').innerHTML = DOMPurify.sanitize(marked.parse(${jsonForScript(lesson.summary)}));
-  document.getElementById('body-content').innerHTML = DOMPurify.sanitize(marked.parse(${jsonForScript(lesson.body ?? "")}));`)
+      ? raw(`${showMarkdown("summary-content", lesson.summary)}
+  ${showMarkdown("body-content", lesson.body)}`)
       : ""
   }
 </script>`;
@@ -1377,11 +1396,11 @@ export function importPage(d: {
   </div>
   <div class="my-5 pl-4 border-l-4 border-accent-400 dark:border-accent-500 bg-accent-50 dark:bg-accent-950/40 rounded-r-lg py-3 pr-4">
     <p class="text-xs font-semibold uppercase tracking-wide text-accent-500 dark:text-accent-400 mb-1">TL;DR</p>
-    <div id="summary-content" class="markdown-body text-sm text-accent-900 dark:text-accent-100"></div>
+    <div id="summary-content" hx-disable class="markdown-body text-sm text-accent-900 dark:text-accent-100"></div>
   </div>
   <details class="group" open ${p.lesson.body ? "" : "hidden"}>
     <summary class="cursor-pointer text-sm text-accent-600 dark:text-accent-400 hover:text-accent-500 select-none">Full lesson</summary>
-    <div id="body-content" class="markdown-body mt-3"></div>
+    <div id="body-content" hx-disable class="markdown-body mt-3"></div>
   </details>
   ${p.lesson.task_context ? html`<div class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-800 text-sm text-gray-500 dark:text-gray-400"><span class="text-gray-400 dark:text-gray-500">Context:</span> ${p.lesson.task_context}</div>` : ""}
   <form method="post" action="/lessons/import" class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center gap-3">
@@ -1634,6 +1653,27 @@ export interface CourseDetailData {
   uiTheme: string;
 }
 
+/**
+ * An abandoned course is set aside, not gone: what it holds is kept as it was left, and this is
+ * the way back. Its steps are not ticked off while it is set aside; resuming opens it on the
+ * first step not done (or completes it, when none is left).
+ */
+function resumeNotice(c: CourseWithSteps): Html {
+  const next = c.steps.find((s) => s.status === "todo");
+  const done = c.steps.filter((s) => s.status !== "todo").length;
+  const where = next
+    ? `Resume it to go on from step ${next.position} · ${next.title}.`
+    : c.steps.length
+      ? "Every step is done or skipped: resuming marks it completed."
+      : "Resume it to take it up again.";
+  return html`<div role="status" class="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 rounded-xl border bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-sm">
+  <p class="flex-1 min-w-[16rem] text-gray-600 dark:text-gray-300"><span class="font-medium text-gray-900 dark:text-white">You set this course aside.</span> ${c.steps.length ? `Your steps are as you left them, ${done} of ${c.steps.length} done. ` : ""}${where}</p>
+  <form method="post" action="/courses/${encodeURIComponent(c.id)}/resume" class="shrink-0">
+    <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-accent-600 text-white hover:bg-accent-500 transition"><span aria-hidden="true">▶</span> Resume course</button>
+  </form>
+</div>`;
+}
+
 export function courseDetailPage(d: CourseDetailData): Html {
   const c = d.course;
   const done = c.steps.filter((s) => s.status !== "todo").length;
@@ -1659,6 +1699,7 @@ export function courseDetailPage(d: CourseDetailData): Html {
     "shrink-0",
   )}
 </div>
+${c.status === "abandoned" ? resumeNotice(c) : ""}
 <div class="grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] gap-6 lg:gap-8">
   <aside id="course-steps" class="lg:sticky lg:top-16 self-start">
     <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 px-2 mb-2">Steps</p>
@@ -1672,10 +1713,14 @@ export function courseDetailPage(d: CourseDetailData): Html {
           <span class="${s.status === "done" ? "text-green-500" : s.status === "skipped" ? "text-gray-400" : "text-accent-400"}">${STEP_ICON[s.status] ?? "○"}</span>
           <span class="min-w-0 flex-1"><span class="block text-gray-800 dark:text-gray-100">${s.position}. ${s.title}</span><span class="block text-[11px] text-gray-400 dark:text-gray-500">${s.kind}${s.status !== "todo" ? ` · ${s.status}` : ""}</span></span>
         </a>
-        <div data-step-actions class="flex flex-wrap gap-1.5 mt-2 pl-6 ${current && s.position === current.position ? "" : "hidden"}">
+        ${
+          c.status === "abandoned"
+            ? ""
+            : html`<div data-step-actions class="flex flex-wrap gap-1.5 mt-2 pl-6 ${current && s.position === current.position ? "" : "hidden"}">
           ${s.status !== "done" ? stepAction(s.position, "done", "✓ Mark done", `${btn} hover:border-green-400 hover:text-green-700 dark:hover:text-green-300`) : stepAction(s.position, "todo", "↺ Reopen", btn)}
           ${s.status === "todo" ? stepAction(s.position, "skipped", "Skip", btn) : ""}
-        </div>
+        </div>`
+        }
       </li>`,
           )}</ol>`
         : html`<p class="text-sm text-gray-500 dark:text-gray-400 px-2">No steps registered yet.</p>`
@@ -1878,10 +1923,10 @@ export function courseInvitationPage(d: {
       <p class="font-semibold text-gray-800 dark:text-gray-100 flex-1 min-w-0">${seed.title}</p>
       <span class="text-xs font-semibold px-2 py-0.5 rounded-full border ${LEVEL_BADGE[seed.level] ?? ""} shrink-0">${seed.level}</span>
     </div>
-    <div id="summary-content" class="markdown-body text-sm"></div>
+    <div id="summary-content" hx-disable class="markdown-body text-sm"></div>
     <details class="mt-2" ${seed.body ? "" : "hidden"}>
       <summary class="cursor-pointer text-sm text-accent-600 dark:text-accent-400 hover:text-accent-500 select-none">Full lesson</summary>
-      <div id="body-content" class="markdown-body mt-3"></div>
+      <div id="body-content" hx-disable class="markdown-body mt-3"></div>
     </details>
   </div>`
       : ""
@@ -2154,7 +2199,7 @@ ${
         <a href="vscode://file/${d.notebookPath}" title="Open in VS Code" class="inline-flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-medium rounded px-3 py-1.5 text-xs transition"><img src="/static/vscode.svg" class="w-4 h-4" alt="VS Code" />Open in VS Code</a>
       </div>
     </div>
-    <div x-show="nbMode === 'preview'" id="notebook-preview-settings" class="markdown-body min-h-24"></div>
+    <div x-show="nbMode === 'preview'" id="notebook-preview-settings" hx-disable class="markdown-body min-h-24"></div>
     <pre x-show="nbMode === 'source'" style="display:none" class="text-xs font-mono bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-3 overflow-x-auto whitespace-pre-wrap text-gray-700 dark:text-gray-200 min-h-24">${d.notebookContent}</pre>
 </div>`;
 
@@ -2177,7 +2222,7 @@ function updateLabel(inputId, labelId, submitId) {
   });
 })();
 marked.setOptions({ breaks: true, gfm: true });
-document.getElementById('notebook-preview-settings').innerHTML = DOMPurify.sanitize(marked.parse(${raw(jsonForScript(d.notebookContent))}));
+${raw(showMarkdown("notebook-preview-settings", d.notebookContent))}
 </script>`;
 
   return layout({

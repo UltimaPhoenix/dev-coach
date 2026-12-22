@@ -792,6 +792,53 @@ describe("web lesson sharing", () => {
     expect((await get("/static/vendor/purify.min.js")).status).toBe(200);
   });
 
+  it("no text of a lesson can drive htmx: no data attribute, a closed box, no other origin", async () => {
+    seed("quiet", "Quiet");
+    const course = db.withConnection((c) =>
+      courses.createCourse(c, { title: "Quiet course", topic_id: "quiet", lesson_id: "quiet" }),
+    );
+    const invitation = (await (await get(`/courses/${course.id}/share?format=text`)).text())
+      .trim()
+      .split("\n")
+      .at(-1);
+    db.withConnection((c) => courses.deleteCourse(c, course.id));
+    const code = (await (await get("/lessons/quiet/share?format=text")).text())
+      .trim()
+      .split("\n")
+      .at(-1);
+    const pages = {
+      "/lessons/quiet": ["summary-content", "body-content"],
+      [`/lessons/import?code=${encodeURIComponent(code ?? "")}`]: [
+        "summary-content",
+        "body-content",
+      ],
+      // An invitation to a course shows the lesson it starts from, which is someone else's text too.
+      [`/lessons/import?code=${encodeURIComponent(invitation ?? "")}`]: [
+        "summary-content",
+        "body-content",
+      ],
+      "/settings": ["notebook-preview-settings"],
+    };
+    for (const [path, boxes] of Object.entries(pages)) {
+      const page = await (await get(path)).text();
+      const inserts = page.match(/innerHTML = DOMPurify\.sanitize\(.*$/gm) ?? [];
+      expect(inserts, path).toHaveLength(boxes.length);
+      for (const line of inserts) {
+        expect(line).toContain("ALLOW_DATA_ATTR: false");
+        expect(line).toContain("FORBID_ATTR: ['style', 'popover', 'popovertarget']");
+      }
+      for (const id of boxes) expect(page).toContain(`id="${id}" hx-disable`);
+      const config = /<meta name="htmx-config" content='([^']+)'/.exec(page)?.[1] ?? "{}";
+      expect(JSON.parse(config)).toEqual({
+        selfRequestsOnly: true,
+        allowEval: false,
+        allowScriptTags: false,
+      });
+    }
+    const css = await (await get("/static/style.css")).text();
+    expect(css).toMatch(/\.markdown-body \{\s*contain: layout paint;/);
+  });
+
   it("a lesson's page and the import preview load the whole highlighter, the library first", async () => {
     const stored = parseLesson({
       id: "docker",
@@ -1364,6 +1411,26 @@ describe("web courses", () => {
     const after = await (await get(`/courses/${course.id}?step=2`)).text();
     expect(after).toContain("1/2 steps");
     expect(after).toContain(`#step-2"`);
+    expect(after).not.toContain("You set this course aside");
+    expect(after).toContain("data-step-actions");
+
+    // Set aside: kept as it was left, read but not ticked off, and one button takes it back up
+    db.withConnection((c) => courses.setCourseStatus(c, course.id, "abandoned"));
+    const aside = await (await get(`/courses/${course.id}`)).text();
+    expect(aside).toContain("You set this course aside.");
+    expect(aside).toContain("Your steps are as you left them, 1 of 2 done.");
+    expect(aside).toContain("Resume it to go on from step 2 · Powers.");
+    expect(aside).toContain(`action="/courses/${course.id}/resume"`);
+    expect(aside).not.toContain("data-step-actions");
+    expect(aside).toContain('id="course-frame"'); // still readable
+    const resumed = await post(`/courses/${course.id}/resume`, {});
+    expect(resumed.status).toBe(303);
+    expect(resumed.headers.get("location")).toBe(`/courses/${course.id}`);
+    expect(db.withConnection((c) => courses.getCourse(c, course.id))?.status).toBe("active");
+    const back = await (await get(`/courses/${course.id}`)).text();
+    expect(back).not.toContain("You set this course aside");
+    expect(back).toContain(`#step-2"`); // it opens on the first step not done
+    expect((await post("/courses/no-such-course/resume", {})).status).toBe(404);
 
     const cross = await postForm(
       "/courses/delete",

@@ -429,6 +429,8 @@ describe("the MCP wire, as recorded", () => {
     await call("update_course_progress", { course_id: courseId, position: 9, status: "done" });
     await call("update_course_progress", { course_id: courseId, position: 2, status: "finished" });
     await call("update_course_progress", { course_id: "plain-course", status: "abandoned" });
+    await call("update_course_progress", { course_id: "plain-course", status: "active" }); // resumed
+    await call("update_course_progress", { course_id: "plain-course", status: "abandoned" });
     await call("update_course_progress", { course_id: "no-such-course", status: "completed" });
     await call("update_course_progress", { course_id: courseId, status: "paused" });
     await call("get_courses");
@@ -546,7 +548,10 @@ describe("the MCP wire, as recorded", () => {
     await call("get_skill", { file: "formats/boxed.md" });
     await call("get_skill", { file: "references/no-such-file.md" });
     await call("get_skill", { file: "../SKILL.md" }); // refused by the schema (the SDK answers)
+    // The command it spells depends on the `devcoach` this machine has: none, here.
+    vi.stubEnv("PATH", "");
     await call("create_app", { views: ["lessons"], courses: false, icon: "black" });
+    vi.unstubAllEnvs();
     // The page's size and sum change with the page: tests/app.test.ts holds them.
     const app = recorded.at(-1)?.result as { structuredContent: JsonObject };
     Object.assign(app.structuredContent, { bytes: "<its size>", sha256: "<its sum>" });

@@ -7,9 +7,10 @@ still moving.
 
 The app is the user's own: an artifact in their Claude account that they install as a desktop
 app from the Claude desktop app. It shows their lessons, their knowledge and their courses,
-lets them star a lesson and say whether it landed, and has Claude inside: a panel to ask about
-their lessons, and a form that has a new course written. It is a client of this devcoach: it
-reads and writes through devcoach's tools, and keeps nothing itself.
+lets them star a lesson, say whether it landed and resume a course they set aside, and has
+Claude inside: a panel to ask about their lessons, and a form that has a new course written. It
+is a client of this devcoach: it reads and writes through devcoach's tools, and keeps nothing
+itself.
 
 It is user-initiated. Never offer it unprompted, and never build it inside a cued turn.
 
@@ -35,20 +36,21 @@ What §1 needs and the yes of §2 hold for all three.
 
 Check these first:
 
-- **The Claude desktop app, with devcoach connected in it** as a local MCP server (the
-  devcoach extension, or the entry `devcoach install` writes). A page reaches a local server
-  only inside that app, and only for the artifact's owner. That is why each user builds their
-  own app, and why one cannot be handed to somebody else. devcoach in Claude Code is not it: a
-  plugin's server lives inside Claude Code, where the app cannot reach it. A setup with no MCP
-  server in Claude Code can have the app all the same: Claude Desktop gets its own devcoach, and
-  Claude Code stays as it is.
+- **The Claude desktop app, with devcoach connected to it** as a local MCP server. A page reaches
+  a local server only inside that app, and only for the artifact's owner. That is why each user
+  builds their own app, and why one cannot be handed to somebody else. devcoach in Claude Code is
+  not it: a plugin's server lives inside Claude Code, where the app cannot reach it. A setup with
+  no MCP server in Claude Code can have the app all the same, and Claude Code stays as it is.
   **Do not assume it: `create_app` looks.** Its answer has `desktop_app`: what the Claude
   desktop app on this machine has (`devcoach`: `extension`, `entry`, `both`, `missing` or
   `no_claude_desktop`), that devcoach's `version` where a file says it, and `ready`. When
   `ready` is false, say what `tell_the_user` says before anything is published, in the user's
-  language, with its commands and links as they are, and ask whether to build now or once that
-  is done: until then the app opens and says that devcoach is not connected. Run a command of
-  those lines only if the user asks you to; the extension is theirs to download and install.
+  language, with its commands and links as they are, and wait for their answer.
+  **The app uses the devcoach they already have**, the way they installed it: the plugin's own
+  copy, their `devcoach` command, or the extension. `connect` is the command that does it here: on
+  their yes, run it in your shell exactly as it is (null, or no shell: the step is theirs), then
+  have them restart the Claude desktop app. Never offer another way to install devcoach beside it,
+  and never run `connect` without the yes: it changes the Claude desktop app's configuration.
   `create_app` uploads nothing, so call it before the yes of §2, and after the question of
   *Which app* when there is one.
 - **A way to publish an artifact from this session** and to declare what its page may use. If
@@ -113,7 +115,8 @@ No yes, no app.
              "update_settings",
              "create_course",
              "save_course_document",
-             "add_course_step"
+             "add_course_step",
+             "update_course_progress"
            ]
          }
        ]
@@ -128,7 +131,7 @@ No yes, no app.
    **Install as app*** (the artifact's menu, or the button in the page); the app asks once to
    use devcoach, and asks again when they press *Show in the menu bar* and the first time
    it asks Claude; a click that changes something (a star, an answer to a lesson, a new
-   course) may ask for a confirmation in the app.
+   course, a course resumed) may ask for a confirmation in the app.
 
 ## 4. Changing it later
 
@@ -154,8 +157,8 @@ change that page here. It is theirs to reshape, within these rules:
 
 | | Tools |
 |---|---|
-| **The template uses** | reads: `get_lessons`, `get_profile`, `get_courses`, `get_stats`, `get_settings`, `get_skill` · on a click: `star_lesson`, `submit_feedback`, `open_ui`, `update_settings` (its settings page), `create_course`, `save_course_document`, `add_course_step` |
-| **May be added when the user asks** | `update_course_progress` (tick a step off), `add_topic` |
+| **The template uses** | reads: `get_lessons`, `get_profile`, `get_courses`, `get_stats`, `get_settings`, `get_skill` · on a click: `star_lesson`, `submit_feedback`, `open_ui`, `update_settings` (its settings page), `create_course`, `save_course_document`, `add_course_step`, `update_course_progress` (resume an abandoned course) |
+| **May be added when the user asks** | `add_topic`; with `update_course_progress`, already declared, a step ticked off |
 | **Never from an app** | `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`: they are the coach's own, they move the lesson pacing or rewrite the profile · `delete_lesson`, `remove_topic`, `remove_group`, `import_lesson`, `import_course`, `stop_ui`: the dashboard and the chat do these |
 
 What the reads answer:
@@ -167,7 +170,9 @@ What the reads answer:
   `imported`, `period`.
 - `get_profile`: `knowledge` (`topic`, `confidence` 0–10) and `groups` (`name`, `topics`).
 - `get_courses`: `courses`, each with `id`, `title`, `goal`, `status` and `steps` (`position`,
-  `title`, `kind`, `status`).
+  `title`, `kind`, `status`). An `abandoned` course comes back with
+  `update_course_progress({course_id, status: "active"})`, on the user's click: its steps are
+  kept, and it goes on from the first `todo` one.
 - `get_stats`: `total_lessons`, `lessons_today`, `lessons_this_week`, `imported_lessons`,
   `weakest_topics`, `strongest_topics`.
 - `get_settings`: `language`, `lesson_format`, the pacing settings.

@@ -289,8 +289,7 @@ export function setStepStatus(
       status === "done" ? now : null,
     );
     if (!ok) return null;
-    const steps = getCourseSteps(db, courseId);
-    const finished = steps.length > 0 && steps.every((s) => s.status !== "todo");
+    const finished = allStepsFinished(getCourseSteps(db, courseId));
     const course = getCourseRow(db, courseId);
     if (course && finished && course.status === "active") {
       updateCourseStatus(db, courseId, "completed", now);
@@ -309,9 +308,35 @@ export function setCourseStatus(
   status: CourseStatus,
 ): CourseWithSteps | null {
   if (!COURSE_ID_RE.test(courseId)) return null;
+  if (status === "active") return resumeCourse(db, courseId);
   return updateCourseStatus(db, courseId, status, new Date().toISOString())
     ? getCourse(db, courseId)
     : null;
+}
+
+/** Every step is done or skipped: what makes a course complete itself. */
+function allStepsFinished(steps: CourseStep[]): boolean {
+  return steps.length > 0 && steps.every((s) => s.status !== "todo");
+}
+
+/**
+ * Takes a course back up where it was left: an abandoned one above all, the way back from
+ * `abandoned`. Its steps keep their status, so it opens on the first `todo` step. One with no
+ * `todo` step left is `completed` instead, as its last step would have made it: an active
+ * course with nothing to do would hold the cues forever under `nudge_in_course=pause`.
+ * `updated_at` moves to now (the course comes first in the list); `created_at` stays. A course
+ * already where this would put it is left as it is, its completion date included.
+ */
+export function resumeCourse(db: DatabaseSync, courseId: string): CourseWithSteps | null {
+  if (!COURSE_ID_RE.test(courseId)) return null;
+  return withTransaction(db, () => {
+    const course = getCourse(db, courseId);
+    if (!course) return null;
+    const status = allStepsFinished(course.steps) ? "completed" : "active";
+    if (course.status === status) return course;
+    updateCourseStatus(db, courseId, status, new Date().toISOString());
+    return getCourse(db, courseId);
+  });
 }
 
 /** Rows and directory go together; the directory is only ever the validated one. */

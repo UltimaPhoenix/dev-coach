@@ -15,12 +15,12 @@
       "sizes": ["any"]
     }
   ],
-  "version": "3.0.0",
+  "version": "3.0.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "devcoach",
-      "version": "3.0.0",
+      "version": "3.0.1",
       "packageArguments": [{ "type": "positional", "value": "mcp" }],
       "transport": { "type": "stdio" }
     }

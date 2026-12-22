@@ -323,21 +323,36 @@ function cmdCourses(): void {
     ];
   });
   log(renderTable("Courses", columns, rows));
+  if (list.some((course) => course.status === "abandoned")) {
+    log(c.dim("Resume an abandoned course: devcoach course <id> --resume"));
+  }
 }
 
-function cmdCourse(id: string): void {
-  const stored = db.withConnection((conn) => courses.getCourse(conn, id));
+function cmdCourse(id: string, opts: { resume?: boolean } = {}): void {
+  const stored = db.withConnection((conn) =>
+    opts.resume ? courses.resumeCourse(conn, id) : courses.getCourse(conn, id),
+  );
   if (stored === null) {
     log(c.red(`Course '${id}' not found.`));
     process.exit(1);
   }
   const course = printable(stored);
   const p = courses.progress(course);
+  if (opts.resume) {
+    log(
+      course.status === "completed"
+        ? c.green("Every step is done or skipped: the course is completed.")
+        : c.green("Resumed: the course is active again, its steps as you left them."),
+    );
+  }
   log(rule(c.bold(course.title)));
   log(`${c.dim("ID:")}        ${course.id}`);
   log(
     `${c.dim("Topic:")}     ${c.cyan(course.topic_id)}   ${c.dim("Status:")} ${courseStatusLabel(course.status)}   ${c.dim("Progress:")} ${p.done}/${p.total}`,
   );
+  if (course.status === "abandoned") {
+    log(c.dim(`           Set aside. Resume it: devcoach course ${course.id} --resume`));
+  }
   if (course.goal) log(`${c.dim("Goal:")}      ${course.goal}`);
   if (course.lesson_id) log(`${c.dim("From:")}      lesson ${c.cyan(course.lesson_id)}`);
   const doc = courses.courseDocument(course.id);
@@ -1264,7 +1279,8 @@ function buildProgram(): Command {
     .command("course")
     .description("Show a course: steps, progress, document path")
     .argument("<id>", "Course ID")
-    .action((id: string) => cmdCourse(id));
+    .option("--resume", "Take an abandoned course up again where you left it, then show it")
+    .action((id: string, opts: { resume?: boolean }) => cmdCourse(id, opts));
 
   program
     .command("star")

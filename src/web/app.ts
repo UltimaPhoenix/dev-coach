@@ -865,6 +865,14 @@ export function createApp(opts: AppOptions = {}): Hono {
     );
   });
 
+  // The way back from `abandoned`: the course opens again on its first step not done.
+  app.post("/courses/:course_id/resume", (c) => {
+    const id = c.req.param("course_id");
+    const resumed = db.withConnection((conn) => courses.resumeCourse(conn, id));
+    if (!resumed) return c.text("Course not found", 404);
+    return c.redirect(`/courses/${encodeURIComponent(id)}`, 303);
+  });
+
   app.post("/courses/delete", async (c) => {
     const body = await c.req.parseBody();
     db.withConnection((conn) => courses.deleteCourse(conn, textField(body, "id")));
