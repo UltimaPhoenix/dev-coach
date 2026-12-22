@@ -249,7 +249,9 @@ export const updateCourseProgress = defineOperation({
   description:
     "With position: set that step to todo | done | skipped (the course completes itself once " +
     "every step is done or skipped). Without position: set the course to active | completed | " +
-    "abandoned.",
+    "abandoned. active takes a course back up where it was left, the way back from abandoned " +
+    "(only when the user asks): its steps keep their status, so it reopens on the first todo " +
+    "step; one with no todo step left becomes completed.",
   input: z.object({
     course_id: z.string().describe("Course id"),
     position: z
@@ -292,7 +294,8 @@ export const getCourses = defineOperation({
   title: "Get Courses",
   description:
     "List courses with their steps and progress; filter by id, seed lesson or status. " +
-    "'continue the course' = status active. document says where the course's page stands: " +
+    "'continue the course' = status active; an abandoned course is resumed only when the user " +
+    "says so. document says where the course's page stands: " +
     "ready, writing (a model is on it: do not start it again) or missing (left unfinished).",
   input: z.object({
     course_id: z.string().nullish().describe("One course"),

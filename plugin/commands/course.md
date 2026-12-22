@@ -8,13 +8,15 @@ Each operation named below is the devcoach tool of the same name: run it by call
 
 Run a devcoach course, following the devcoach skill's `references/course.md` exactly. Resolve the
 seed from $ARGUMENTS: `continue` → `get_courses` with `status: "active"`, say where it stands and
-open it (`open_ui` with `course_id` and `open: true`, then the link); empty or `last` → the newest
-lesson marked couldn't-follow (`get_lessons` with `feedback: "dont_know"`, `limit: 1`), else the
+open it (`open_ui` with `course_id` and `open: true`, then the link) — none active but some
+`abandoned` → offer those as choices (title · progress) plus "No", and resume only the one
+picked (`update_course_progress` with `course_id` and `status: "active"`), then open it the same
+way; empty or `last` → the newest lesson marked couldn't-follow (`get_lessons` with `feedback: "dont_know"`, `limit: 1`), else the
 newest lesson; anything else → first look for a lesson it describes (`get_lessons` with `search` on its 2–3 most
 specific words, `limit: 5`): one match is the seed, several are offered as choices plus "none — a
 free concept", none means a free concept with no seed lesson; if a course already exists for that
-seed (`get_courses`), ask first whether to continue, redo or keep both. Read `get_briefing` once,
-then explore the prerequisites ONE question per message — offered as Yes / Roughly / No choices
+seed (`get_courses`), ask first whether to continue (resume, when it is abandoned), redo or keep
+both. Read `get_briefing` once, then explore the prerequisites ONE question per message — offered as Yes / Roughly / No choices
 when the client has a question UI — until you reach something the user knows, run `create_course`
 with the chain, write the single HTML document at the returned `document_path` with your file
 tools (self-contained, one step shown at a time with a side step menu, code in the seed's

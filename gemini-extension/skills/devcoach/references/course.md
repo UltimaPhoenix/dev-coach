@@ -21,7 +21,10 @@ taught in chat).
 There the course is the teaching: answer that cue with `skip_lesson` (reason: a course turn)
 and go on with the course, never a lesson card in the middle of it. A user who wants no cue
 at all until the course is over sets `nudge_in_course` to `pause` (`update_settings`). Finish
-a course, or set it `abandoned`, rather than leaving it hanging.
+a course, or set it `abandoned`, rather than leaving it hanging. Abandoned is set aside, not
+lost: its steps are kept, and it comes back when the user asks (§5, *Coming back*). When you
+set one `abandoned` at the user's word, say so in the same line (*"say **resume my course**
+to take it up again"*).
 
 **Ask with choices when the answer is a pick; ask in text when the answer must be typed.**
 In a client with a question UI (AskUserQuestion in Claude Code) every yes / no / roughly
@@ -45,12 +48,13 @@ writes in.
   (title · date · feedback icon) plus a last *"None of these — a free concept"*. None → a
   free concept. No argument at all → the newest `get_lessons({feedback: "dont_know", limit: 1})`,
   else the newest lesson.
-- **A course may already exist for that seed**: check `get_courses({lesson_id})` (or
-  `get_courses({status: "active"})` for a free concept with the same title). If one does,
-  ask before anything else, as choices: **Continue it** (only when active — resume at its
-  first `todo` step), **Redo it** (set it `abandoned`, then create a fresh one), **Keep both**
-  (a second course, the id gets a `-2` suffix), **Cancel**. Never overwrite a course
-  document without this question.
+- **A course may already exist for that seed**: check `get_courses({lesson_id})` (or, for a
+  free concept, a course with the same title in `get_courses()`, active or abandoned). If one
+  does, ask before anything else, as choices: **Continue it** (an active one — resume at its
+  first `todo` step; an `abandoned` one is offered as **Resume it**: set it `active` again, then
+  as in §5, *Coming back*), **Redo it** (set it `abandoned` if it is not, then create a fresh
+  one), **Keep both** (a second course, the id gets a `-2` suffix), **Cancel**. Never
+  overwrite a course document without this question.
 - Keep the lesson's `topic_id`; its `task_context` and git metadata come back from
   `create_course` as `seed_context` — draw examples from that work.
 - From a free concept ("teach me logarithms"): pick a `topic_id` as for a lesson.
@@ -303,6 +307,15 @@ answer to a check**, no step, no lesson.
 `get_courses({status: "active"})`, say where it stands in one line (*"**<title>** · 2 of 5
 done · next: 3 · Powers"*) and open it as in *Yes* — they asked for it. "Continue here", "in
 the chat" → §6.
+
+**None active, one set aside**: `get_courses({status: "abandoned"})`. The user set it aside, so
+never resume it silently: say there is no course in progress and offer the abandoned ones as
+choices — title · progress (*"Powers · 2 of 5 done"*), newest first, at most three — and a last
+**No**. A pick → `update_course_progress({course_id, status: "active"})` (resume): its steps
+are as the user left them, so go on as above, from its first `todo` step; one that comes back
+`completed` (no `todo` step left) is closed as in §7. **No** → nothing changes. The user
+already named it ("resume the logarithms course", "take up the course I dropped") → that is
+the yes: resume it and open it, without the question.
 
 ### 5b. A copy as an artifact — an offer, with the disclosure
 

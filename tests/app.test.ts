@@ -75,6 +75,13 @@ describe("the app template and the tools it may call", () => {
     expect([...used].sort()).toEqual([...declared].sort());
   });
 
+  it("update_course_progress only resumes a course: the template ticks no step off", () => {
+    const calls = [...template.matchAll(/"update_course_progress",\s*(\{[^}]*\})/g)].map(
+      (match) => match[1],
+    );
+    expect(calls).toEqual(['{ course_id: id, status: "active" }']);
+  });
+
   it("never the coach's own tools, never a tool that deletes", () => {
     for (const tool of NEVER) {
       expect(serverTools, tool).toContain(tool);

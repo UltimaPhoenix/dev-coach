@@ -99,7 +99,7 @@ dev-coach/
 │   │                       #   note and exits 130, never a stack. `bin.ts` exits 0 on EPIPE (`| head`), for hooks and the MCP server too
 │   │                       #   + skill-copy.ts (the skill copies: state by content, atomic write, removal)
 │   │                       #   + hooks.ts: the hooks as processes — read the payload on stdin, print what api/hooks.ts decides, exit 0
-│   └── web/app.ts          # Hono app (33 routes incl. POST /shutdown) + views.ts (hono/html pages); assets/static/share.js
+│   └── web/app.ts          # Hono app (34 routes incl. POST /shutdown) + views.ts (hono/html pages); assets/static/share.js
 │                           #   startUi returns the server; SIGINT/SIGTERM/SIGHUP → gracefulShutdown (close, 2 s drain, exit);
 │                           #   the open_ui child is detached, so stop_ui / `ui --stop` POST /shutdown (same-origin guarded)
 ├── tests/                  # Vitest (core, db-extra, coach/git/claude-history, share, mcp, mcpb, web,
@@ -924,6 +924,16 @@ file, no symlink, ≤ 2 MB), `addStep` refuses an anchor the document does not c
 `courses.json` + `courses/<id>/index.html`; restore whitelists entry names and never overwrites.
 Tools: `create_course` (returns `course_dir`, `document_path`, `seed_context`, a `reply_check` that
 has the model write the file), `add_course_step`, `update_course_progress`, `get_courses`.
+**Abandoned is set aside, not lost**: `courses.resumeCourse` is the way back, and
+`setCourseStatus(…, "active")` goes through it (so `update_course_progress` with `status: "active"`
+is the tool's resume). The steps keep their status, so the course opens on its first `todo` step;
+one with no `todo` step left comes back `completed` (an active course with nothing to do would hold
+the cues forever under `nudge_in_course=pause`); a course already there is not written to. The
+surfaces: the skill (`references/course.md` §5 *None active, one set aside*: offered as choices,
+never resumed silently; the user naming it is the yes), `/devcoach:course continue`, the dashboard
+(`POST /courses/:id/resume`; an abandoned course's page has a *Resume course* bar and no step
+actions), `devcoach course <id> --resume` and the app's **Resume**. Reopening a completed course
+is a step reopened (*↺ Reopen*), which makes it active again.
 **Language**: a course is written in the `language` setting; `references/course.md` has the model
 read it from `get_briefing` before the first question (title and goal are `create_course`
 arguments), and `create_course` returns it (`language`, the briefing's shape) and names it in its
@@ -1041,7 +1051,9 @@ it before changing anything here, `describe_capabilities` for `desktop`, `mcp`, 
   `references/app.md` (one JSON block, which `scripts/app-harness.mjs` also reads) and the server.
   **Never from an app**: `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`
   (the coach's own: pacing, profile) and everything that deletes. The template asks for the
-  `menu-bar` permission only; no `full-access`.
+  `menu-bar` permission only; no `full-access`. It declares `update_course_progress` for one call,
+  **Resume** on an abandoned course (`{course_id, status: "active"}`): a test holds that it ticks
+  no step off.
 
 **The template is shipped, not generated**: `assets/app/index.html` (one file, vanilla JS, mirrored
 by `plugin:sync` into both skill folders, copied by `devcoach install`; Biome lints the mirrors, so

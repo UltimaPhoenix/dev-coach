@@ -86,7 +86,7 @@ shows the other icon the next time you open the app.
 | **Today** | Lesson counts, today's lessons, the lessons waiting for your answer (✅ 💡 ❌), the course in progress with its next step. |
 | **Lessons** | Each level in its colour. Search, filter (starred, couldn't follow, shared with you, level) or click a tag, then read a lesson, its code in colour where the block names its language, star it, answer it. |
 | **Knowledge** | Your topics by group, each with its confidence. |
-| **Courses** | Every course with its steps and progress. **Open course** opens it on the [dashboard](./courses.md#the-dashboard). |
+| **Courses** | Every course with its steps and progress. **Open course** opens it on the [dashboard](./courses.md#the-dashboard). A course you abandoned has **Resume**, which makes it active again where you left it. |
 | **Settings** (the gear, or the menu bar item) | Pacing, the look of the lesson card, language, your name for sharing. Each change is saved at once. |
 | **Menu bar** (the tray on Windows) | While the app is open: today's count, the next step of your course, the settings. It never reminds you of anything. |
 

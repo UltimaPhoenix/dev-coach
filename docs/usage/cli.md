@@ -49,7 +49,7 @@ older plugin then only reads your data.
 | `feedback <id> <answer>` | Record your answer: `know`, `understood`, `dont_know`, or `clear` to remove it. `know` raises the topic's confidence by one point; changing it to anything else takes the point back. |
 | `delete <id>` | Delete a lesson for good. |
 | `courses` | Your step-by-step [courses](./courses.md), with their IDs and progress. |
-| `course <id>` | One course: its goal, the lesson it grew from, its steps and where its document is. |
+| `course <id>` | One course: its goal, the lesson it grew from, its steps and where its document is. `--resume` takes up a course you abandoned, where you left it. |
 
 </RefTable>
 
@@ -113,7 +113,9 @@ They combine: `devcoach lessons --period week --level senior --starred`.
 
 ### Courses
 
-`devcoach courses` lists them with their IDs; `devcoach course <id>` shows one.
+`devcoach courses` lists them with their IDs; `devcoach course <id>` shows one. A course you abandoned
+says so, and `devcoach course <id> --resume` makes it active again with its steps as you left them;
+one whose steps are all done or skipped comes back completed.
 
 <Terminal
   command="devcoach course from-a-cache-miss-to-a-stampede"
