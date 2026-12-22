@@ -37,6 +37,14 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   Desktop), the answer still holds the whole lesson, which the card's page needs. If you built
   something on `log_lesson`'s answer: every other field of the lesson is gone from it, and
   `get_lessons` with the lesson's `lesson_id` returns them.
+- **The coaching instructions your agent loads are a quarter shorter.** The first lesson of a
+  session loads devcoach's instructions into the conversation, and every later reply of that
+  session reads them again. They held everything devcoach can do. What a lesson does not need
+  now waits in files the agent opens only when you ask for it: questions about your lessons and
+  your level, reviewing your profile, courses, sharing, your own app, and what may follow your
+  feedback on a lesson (a star, a new topic to track). Nothing changes in what you can ask.
+  After an update, `devcoach install` offers to update the copy of the instructions it wrote;
+  the plugin brings its own.
 
 ## [3.0.1] — 2026-12-21
 

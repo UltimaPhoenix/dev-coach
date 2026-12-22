@@ -26,6 +26,8 @@ const read = (...path: string[]): string => readFileSync(join(root, ...path), "u
 /** A checkout may hold CRLF (Windows, core.autocrlf): what is asserted about the words is not about that. */
 const lf = (text: string): string => text.replaceAll("\r\n", "\n");
 const source = lf(read("assets", "SKILL.md"));
+/** The body's size for the server's transport, in characters; the shell's text is longer. */
+const BODY_CEILING = 13_400;
 const references = readdirSync(join(root, "assets", "references")).map((name) => ({
   name,
   text: lf(read("assets", "references", name)),
@@ -77,6 +79,58 @@ describe("the skill body names operations, not a transport", () => {
     expect(source).toContain("3. **A cue you decline is a `skip_lesson` call.**");
     expect(source).toContain("**From the cue (or prime) to the card: zero visible text.**");
     expect(source).toContain("then the body you\nsaved, word for word");
+  });
+});
+
+// The body is what a lesson pays for: it enters the conversation the first time the skill is
+// loaded and every later call of the session reads it again. What a lesson does not need (the
+// questions about the log, what may follow feedback, courses, sharing, the app) is in a
+// reference file, read when the user asks for it.
+describe("the skill's body holds the lesson, and sends elsewhere for the rest", () => {
+  /** The skill as it enters a conversation: without the front matter, which is never loaded with it. */
+  const bodyOf = (skill: string): string => skill.slice(skill.indexOf("\n---\n", 4) + 5);
+  const names = references.map((reference) => reference.name);
+
+  it("stays within its size, for each transport", () => {
+    // Characters. Raise a ceiling only for a rule a lesson cannot do without: anything else
+    // belongs in a reference. `npm run battery -- cost` says what a body of another size costs.
+    expect(bodyOf(lf(readSkill("mcp"))).length).toBeLessThan(BODY_CEILING);
+    expect(bodyOf(lf(readSkill("cli"))).length).toBeLessThan(BODY_CEILING + 800);
+  });
+
+  it("reaches every reference file: from the body, or from the reference that needs it", () => {
+    const reachedFrom = (text: string): string[] =>
+      names.filter((name) => text.includes(`references/${name}`));
+    const fromBody = reachedFrom(source);
+    expect(fromBody).toEqual(
+      expect.arrayContaining([
+        "after-lesson.md",
+        "app.md",
+        "card-display.md",
+        "course.md",
+        "onboarding.md",
+        "queries.md",
+        "review.md",
+        "sharing.md",
+      ]),
+    );
+    const further = references
+      .filter((reference) => fromBody.includes(reference.name))
+      .flatMap((reference) => reachedFrom(reference.text));
+    expect(names.filter((name) => ![...fromBody, ...further].includes(name))).toEqual([]);
+  });
+
+  it("keeps out of the body what its references say", () => {
+    // each of these was a section of the body: the reference is now the one place that says it
+    expect(source).not.toContain("## Profile queries");
+    expect(source).not.toContain("**Starring:**");
+    expect(source).not.toContain("**Profile expansion:**");
+    const reference = (name: string): string =>
+      references.find((one) => one.name === name)?.text ?? "";
+    expect(reference("queries.md")).toContain('`get_lessons({feedback: "dont_know"})`');
+    expect(reference("after-lesson.md")).toContain("**Starring:**");
+    expect(reference("after-lesson.md")).toContain("**Profile expansion:**");
+    expect(reference("after-lesson.md")).toContain("`references/calibration.md`");
   });
 });
 

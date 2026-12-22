@@ -4533,11 +4533,13 @@
         "path": null,
         "files": [
           "SKILL.md",
+          "references/after-lesson.md",
           "references/app.md",
           "references/calibration.md",
           "references/card-display.md",
           "references/course.md",
           "references/onboarding.md",
+          "references/queries.md",
           "references/review.md",
           "references/sharing.md",
           "formats/bands.md",
@@ -4568,11 +4570,13 @@
         "path": null,
         "files": [
           "SKILL.md",
+          "references/after-lesson.md",
           "references/app.md",
           "references/calibration.md",
           "references/card-display.md",
           "references/course.md",
           "references/onboarding.md",
+          "references/queries.md",
           "references/review.md",
           "references/sharing.md",
           "formats/bands.md",
@@ -4595,7 +4599,7 @@
       "content": [
         {
           "type": "text",
-          "text": "get_skill: no file references/no-such-file.md. The files are: SKILL.md, references/app.md, references/calibration.md, references/card-display.md, references/course.md, references/onboarding.md, references/review.md, references/sharing.md, formats/bands.md, formats/boxed.md, formats/quote-color.md, formats/quote.md, app/index.html"
+          "text": "get_skill: no file references/no-such-file.md. The files are: SKILL.md, references/after-lesson.md, references/app.md, references/calibration.md, references/card-display.md, references/course.md, references/onboarding.md, references/queries.md, references/review.md, references/sharing.md, formats/bands.md, formats/boxed.md, formats/quote-color.md, formats/quote.md, app/index.html"
         }
       ],
       "isError": true

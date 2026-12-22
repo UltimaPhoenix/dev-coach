@@ -52,7 +52,8 @@ dev-coach/
 ├── tsconfig.json  biome.json  vitest.config.ts  tsup.config.ts  tsup.mcpb.config.ts  .node-version (26)
 ├── assets/                 # tracked single source of truth
 │   ├── SKILL.md            # coaching instructions (slim body; served as the MCP prompt). Names operations, never a transport
-│   ├── references/         # skill progressive disclosure: onboarding.md, calibration.md, review.md, sharing.md, course.md
+│   ├── references/         # skill progressive disclosure: onboarding.md, calibration.md, review.md, queries.md, after-lesson.md,
+│   │                       #   sharing.md, course.md, app.md, card-display.md (what a lesson does not need: read when it is asked for)
 │   ├── commands/           # the plugin's slash commands, ONE source each: operations named, never a transport
 │   │                       #   (`operations:` in the front matter, the `<!-- devcoach:transport -->` slot, only/end marks)
 │   ├── transports/         # ONE short file per transport: how an operation is called there and how its answer comes back
@@ -714,6 +715,24 @@ assumed; the plugin's hook then draws for each attached surface. `npm run test:m
 plugin test`; CI runs it with the published Claude Code) holds the returned tree valid on
 `terminal`, `desktop`, `vscode` and `mobile`, and the format read from `log_lesson`'s JSON-text
 result. The kit judges the tree, not the paint: how the app draws it was not seen.
+
+**The skill's body is what a lesson needs; everything else is a reference file.** The body
+(`assets/SKILL.md` under its front matter) enters the conversation the first time the skill is
+loaded, and every later model call of the session reads it again: its size is paid by every
+lesson, and by every turn after one. So it holds the hard rules, how an operation is called and
+the lesson (read the briefing, choose, save, show, feedback), and it sends elsewhere for the rest
+with ONE table, *Everything else*: the profile and notebook reviews (`references/review.md`), the
+questions about the user's own record (`queries.md`: their week, their level, their courses, the
+dashboard), courses, sharing, the app, and what may follow a lesson's feedback
+(`after-lesson.md`: the star, a new topic to track, the notebook checkpoint, which goes on to
+`calibration.md`). A rule about one of those lives in its reference and nowhere else: the body
+carries no copy that could drift (the course's "teach in chat only on request" and the app's
+"the ready one unless they ask" were such copies). `tests/skill.test.ts` holds a ceiling on the
+body's size for each transport (`BODY_CEILING`), that every reference file is reached from the
+body or from the reference that needs it, and that the moved sections stay out. Before raising
+the ceiling, ask whether a lesson needs the new text: if only a request of the user does, it
+is a reference. Claude Code keeps about 5,000 tokens of a skill after it compacts a
+conversation: a body under that stays whole.
 
 **The skill names operations; one file per transport says how to call one.** `assets/SKILL.md`
 and `assets/references/*.md` say *what* to ask devcoach for — `get_briefing`,
