@@ -419,7 +419,7 @@ prose without a tip while the user read an Italian card with one.
 (a Compose file is `yaml`), bare only for what is not code. The dashboard and the app colour a
 block by that name and never guess (a guess colours prose), and the name is all devcoach can
 give a terminal or a chat that draws the card: a YAML block once came out plain. The server
-cannot check this either, so it is wording: SKILL.md (*Lesson format*), `formats/quote.md` and
+cannot check this either, so it is wording: SKILL.md (*A lesson*, step 3), `formats/quote.md` and
 `bands.md`, `references/card-display.md` and the `body` `.describe()`, the one text the cue's
 no-skill path reads; `references/course.md` says the same for `class="language-…"` and lists
 what the highlighter knows. `tests/skill.test.ts` holds the wording and checks every language
@@ -720,15 +720,26 @@ result. The kit judges the tree, not the paint: how the app draws it was not see
 (`assets/SKILL.md` under its front matter) enters the conversation the first time the skill is
 loaded, and every later model call of the session reads it again: its size is paid by every
 lesson, and by every turn after one. So it holds the hard rules, how an operation is called and
-the lesson (read the briefing, choose, save, show, feedback), and it sends elsewhere for the rest
-with ONE table, *Everything else*: the profile and notebook reviews (`references/review.md`), the
+the lesson, and it sends elsewhere for the rest. **The lesson is ONE section, *A lesson*, with
+each rule once**: when a lesson is due, then five steps in the order they happen: *Read* (the
+briefing, field by field: no profile yet, a read-only database, the rate limit and cues off,
+taught topics, the profile, the notebook, the clock), *Choose* (the order of what to teach, the
+depth for each confidence band, when to decline), *Save* (`log_lesson`'s fields, the code rule,
+the tone), *Show* (the format the briefing hands over, the saved body word for word, the
+language, the feedback line), *Feedback* (how an answer is read and recorded, the one offer of
+a course). It used to be eight sections that said some rules two or three times (silence, the
+card at the bottom, what the card holds, never mention the rate limit), and copies drift: put a
+new rule in the step it belongs to, once, and check that no other step already says it. The
+three hard rules above it are word for word what they were. Everything else has ONE table,
+*Everything else*: the profile and notebook reviews (`references/review.md`), the
 questions about the user's own record (`queries.md`: their week, their level, their courses, the
 dashboard), courses, sharing, the app, and what may follow a lesson's feedback
 (`after-lesson.md`: the star, a new topic to track, the notebook checkpoint, which goes on to
 `calibration.md`). A rule about one of those lives in its reference and nowhere else: the body
 carries no copy that could drift (the course's "teach in chat only on request" and the app's
 "the ready one unless they ask" were such copies). `tests/skill.test.ts` holds a ceiling on the
-body's size for each transport (`BODY_CEILING`), that every reference file is reached from the
+body's size for each transport (`BODY_CEILING`), that the lesson is that one section with its
+steps in order and a set of rules written once, that every reference file is reached from the
 body or from the reference that needs it, and that the moved sections stay out. Before raising
 the ceiling, ask whether a lesson needs the new text: if only a request of the user does, it
 is a reference. Claude Code keeps about 5,000 tokens of a skill after it compacts a
