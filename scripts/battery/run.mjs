@@ -16,7 +16,8 @@ const HELP = `usage: npm run battery -- <command>
   build [--bump]       build everything from the code and refresh the lab (--bump: next test number)
   all                  every check that spends no tokens
   sessions <group…>    real Claude Code sessions (SPENDS TOKENS)
-                         groups: base, courses, config, maps, permissions, app, installed, all
+                         groups: base, paths, uses, courses, config, maps, permissions, app,
+                         installed, all
                          --model haiku|sonnet|opus (haiku unless you say) · --repeat N
   cost [<folder>…]     what the lessons of those sessions cost: calls, tokens, sizes (no tokens spent)
                          nothing named: the last round · --context 25000,400000 · --later-calls N · --json

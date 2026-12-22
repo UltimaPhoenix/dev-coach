@@ -302,6 +302,13 @@ describe("the other ways a turn ends", () => {
     const plain = stream()
       .call(13_000, 9_000, 50, text(words(300)))
       .ends();
+    // A lesson shared as text is a card too, but an old one: nothing was taught in that turn.
+    const share = stream()
+      .call(13_000, 9_000, 50, mcp("s1", "share_lesson", { lesson_id: "x" }))
+      .answers("s1", 1_500)
+      .call(22_000, 700, 500, text(CARD))
+      .ends();
+    expect(episodesOf(readConversation(share.text()))).toEqual([]);
     expect(episodesOf(readConversation(query.text()))).toEqual([]);
     expect(episodesOf(readConversation(plain.text()))).toEqual([]);
   });
@@ -446,6 +453,25 @@ describe("what is printed", () => {
     expect(lines).not.toContain(SAID);
     expect(JSON.stringify(cost)).not.toContain(SAID);
     for (const episode of cost.episodes) expect(briefly(episode)).not.toContain(SAID);
+  });
+
+  it("shows a kind apart for each way to it: a hook asked, or nobody did", () => {
+    const asked = primedLesson().text();
+    const byHand = stream()
+      .call(13_000, 9_000, 300, text(words(700)), mcp("h1", "log_lesson", { body: words(900) }))
+      .answers("h1", 2_400)
+      .call(22_300, 1_500, 400, text(CARD))
+      .ends()
+      .text();
+    const cost = costOf([asked, byHand]);
+    expect(cost.kinds.lesson).toMatchObject({ all: 2, calls: 2.5 });
+    expect(cost.kinds.lesson.ways.hook).toMatchObject({ all: 1, calls: 4 });
+    expect(cost.kinds.lesson.ways.nobody).toMatchObject({ all: 1, calls: 1 });
+    const lines = report(cost).join("\n");
+    expect(lines).toContain("A lesson saved with log_lesson, that a hook asked for: 1");
+    expect(lines).toContain("A lesson saved with log_lesson, that no hook asked for: 1");
+    expect(lines).not.toContain("A lesson saved with log_lesson: 2");
+    expect(costOf([asked]).kinds.lesson.ways).toBeUndefined();
   });
 
   it("says so when there is nothing to count", () => {

@@ -27,7 +27,7 @@ npm run battery -- coverage          # write the coverage table again
 | When | What to run |
 |---|---|
 | At every change | `all` |
-| The skill, a hook or the pacing changed | + `sessions base maps permissions` |
+| The skill, a hook or the pacing changed | + `sessions base paths uses maps permissions` |
 | Courses, card formats or language changed | + `sessions courses config` |
 | Before a release | + `sessions all`, then `sessions base courses --model sonnet` |
 
@@ -71,7 +71,9 @@ is large, a flow with a shorter text where it is small.
 
 A turn counts as a **lesson** (`log_lesson` was called), a **decline** (`skip_lesson`), a **card**
 (a lesson card in the reply and no devcoach call at all) or **asked, and nothing done** (a hook
-asked and the turn shows nothing of it). A lesson mixed with other work in the same calls is
+asked and the turn shows nothing of it). Where a kind came both ways, it is shown apart for each:
+the lessons a hook asked for (the prompt hook's prime, or the stop hook's cue) and the ones nobody
+asked for but the user, in words. A lesson mixed with other work in the same calls is
 counted apart and kept out of the means. A session kept by an older battery has no output for each
 call: the turn's output is then shared among its calls by their characters, and the line says so.
 The prices are a table in `cost.mjs`, with the day they were read.

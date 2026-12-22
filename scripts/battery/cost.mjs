@@ -297,15 +297,20 @@ const callsATool = (call) => call.blocks.some((block) => block.id);
 const doesOtherWork = (call) => call.blocks.some((block) => block.id && !block.uses.length);
 const totalOf = (call) => call.input + call.written + call.read;
 
+/** What is no operation of devcoach's: loading its skill, finding its tools, reading its files. */
+const NO_OPERATION = ["Skill", "ToolSearch", "Read"];
+
 /**
  * What a turn is for devcoach. `lesson`: saved with log_lesson. `decline`: skip_lesson. `card`: a
- * lesson card in the reply and no devcoach call at all. `silent`: a hook asked and nothing shows
- * it. Anything else devcoach did (a course, a question about the log) is no lesson: null.
+ * lesson card in the reply and no operation of devcoach's at all. `silent`: a hook asked and
+ * nothing shows it. Anything else devcoach did (a course, a share, a question about the log) is
+ * no lesson: null.
  */
 function kindOf(calls, asked) {
   const uses = calls.flatMap(usesIn);
   if (uses.includes("log_lesson")) return "lesson";
   if (uses.includes("skip_lesson")) return "decline";
+  if (uses.some((use) => !NO_OPERATION.includes(use))) return null;
   if (calls.some(cardIn)) return "card";
   return !uses.length && asked.length ? "silent" : null;
 }
@@ -496,7 +501,14 @@ export function priceAt(summary, context, prices, laterCalls = 0) {
   return (readAgain * read + added * write + summary.output * output) / 1e6;
 }
 
-/** Everything the command prints, as data: one summary for each kind of episode found. */
+/** The two ways to a lesson: a hook asked for it, or nobody did (the user asked, in words). */
+const WAYS = { hook: "that a hook asked for", nobody: "that no hook asked for" };
+const wayOf = (episode) => (episode.askedBy === "nobody" ? "nobody" : "hook");
+
+/**
+ * Everything the command prints, as data: one summary for each kind of episode found, and under
+ * `ways` the same kind apart for each way to it, where a kind came both ways.
+ */
 export function costOf(texts) {
   const conversations = texts.map(readConversation);
   const ratio = charsPerToken(conversations);
@@ -506,7 +518,13 @@ export function costOf(texts) {
   const kinds = {};
   for (const kind of Object.keys(KINDS)) {
     const those = episodes.filter((episode) => episode.kind === kind);
-    if (those.length) kinds[kind] = summaryOf(those, ratio.value);
+    if (!those.length) continue;
+    kinds[kind] = summaryOf(those, ratio.value);
+    const ways = Object.entries(Object.groupBy(those, wayOf));
+    if (ways.length > 1)
+      kinds[kind].ways = Object.fromEntries(
+        ways.map(([way, list]) => [way, summaryOf(list, ratio.value)]),
+      );
   }
   const models = [...new Set(episodes.map((episode) => episode.model))];
   return { conversations: texts.length, models, charsPerToken: ratio, kinds, episodes };
@@ -527,9 +545,9 @@ function pricesOf(summary, contexts, laterCalls) {
   return lines;
 }
 
-function linesOf(kind, summary, { contexts, laterCalls }) {
+function linesOf(name, summary, { contexts, laterCalls }) {
   const { all, counted, measured } = summary;
-  const title = `${KINDS[kind]}: ${all}`;
+  const title = `${name}: ${all}`;
   if (!counted) return ["", `${title} (all mixed with other work: none can be counted)`];
   const asked = Object.entries(summary.askedBy).map(([who, count]) => `${who} ${count}`);
   const readAgain = summary.calls * summary.context + summary.own;
@@ -578,8 +596,16 @@ export function report(cost, { contexts = CONTEXTS, laterCalls = 0 } = {}) {
       : `Characters for one token: ${ratio.value} (assumed: no result here can be measured)`,
   );
   if (laterCalls) lines.push(`Priced with ${laterCalls} later calls that read again what stays.`);
-  for (const [kind, summary] of Object.entries(kinds))
-    lines.push(...linesOf(kind, summary, { contexts, laterCalls }));
+  for (const [kind, summary] of Object.entries(kinds)) {
+    // A kind that came both ways is shown for each: a lesson a hook asks for and one the user
+    // asks for do not cost the same.
+    const apart = Object.entries(summary.ways ?? {}).map(([way, one]) => [
+      `${KINDS[kind]}, ${WAYS[way]}`,
+      one,
+    ]);
+    for (const [name, one] of apart.length ? apart : [[KINDS[kind], summary]])
+      lines.push(...linesOf(name, one, { contexts, laterCalls }));
+  }
   return lines;
 }
 
