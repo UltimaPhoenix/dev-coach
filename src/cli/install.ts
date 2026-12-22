@@ -17,11 +17,22 @@ import { createInterface } from "node:readline/promises";
 import { currentTransport, devcoachCommand, type Transport } from "../api/transport";
 import {
   claudeDesktopConfigPath,
+  devcoachDesktopEntry,
   devcoachDesktopExtension,
   doubleRegistrationAdvice,
 } from "../core/claude-desktop";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
+import {
+  type ClaudePlugin,
+  claudePluginOf,
+  lastingNode,
+  PLUGIN_SERVER,
+  pluginServed,
+  removePluginServer,
+  startsPlugin,
+  writePluginServer,
+} from "../core/plugin-server";
 import {
   classifyPath,
   describeRuntime,
@@ -170,6 +181,31 @@ function detectInstallMethod(): ServerCommand {
     execPath: stableExecPath(),
     platform: process.platform,
   });
+}
+
+/**
+ * The Claude Code plugin this runs from, on a computer with no `devcoach` command; else null.
+ * Here and below, what serves a plugin's user in Claude Desktop is a workaround: dev-coach#268.
+ */
+function servingPlugin(): ClaudePlugin | null {
+  return terminalCommand() ? null : claudePluginOf(describeRuntime().entry);
+}
+
+/**
+ * What Claude Desktop starts: the `devcoach` command, as every host does. With no command, and run
+ * from a Claude Code plugin, that plugin's own copy — never a second devcoach through npx.
+ */
+function desktopServer(method: ServerCommand): { command: string; args: string[] } {
+  const plugin = servingPlugin();
+  return plugin
+    ? { command: lastingNode(), args: [writePluginServer(plugin), "mcp"] }
+    : { command: method.command, args: method.args };
+}
+
+/** True when Claude Desktop's entry is the one that starts a plugin's copy (dev-coach#268). */
+function desktopStartsPlugin(): boolean {
+  const entry = devcoachDesktopEntry();
+  return entry !== null && startsPlugin(entry);
 }
 
 /** The prefix of a shell-form hook on this computer — see `hookPrefixFor`. */
@@ -1046,10 +1082,14 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
   const m = { command: method.command, args: method.args };
   const skills: SkillRun = { force: o.force, declined: new Set() };
   let needsRestart = false;
+  const starts =
+    !doCode && servingPlugin()
+      ? "your Claude Code plugin's own copy"
+      : `${m.command} ${m.args.join(" ")}`;
 
   log(
     c.bold("Setting up devcoach") +
-      c.dim(viaServer ? `  (${m.command} ${m.args.join(" ")})` : "  (CLI setup: no MCP server)"),
+      c.dim(viaServer ? `  (${starts})` : "  (CLI setup: no MCP server)"),
   );
   if (method.note) log(c.yellow(`  ${method.note}`));
   log();
@@ -1110,7 +1150,10 @@ export async function cmdInstall(o: InstallOpts): Promise<void> {
           log(`  ${c.red("✗")} ${line}`);
       }
     } else {
-      log(`  MCP server…  ${installTo(claudeDesktopConfigPath(), m, o.force)}`);
+      const server = desktopServer(method);
+      // dev-coach#268: an entry that starts a plugin's copy is devcoach's own, so it is renewed.
+      const force = o.force || desktopStartsPlugin();
+      log(`  MCP server…  ${installTo(claudeDesktopConfigPath(), server, force)}`);
       needsRestart = true;
     }
     log();
@@ -1385,7 +1428,7 @@ function desktopBesidePlugin(plugins: string[]): string[] {
       `(${withServer.join(", ")}): devcoach's tools are listed twice there. Replies are still ` +
       "counted once: the hooks are the plugin's alone.",
     "The chat needs this entry. If you only open Code sessions in the app, remove it: " +
-      c.bold("devcoach uninstall --claude-desktop"),
+      c.bold(`${terminalCommand() ? "devcoach" : "npx -y devcoach"} uninstall --claude-desktop`),
   ];
 }
 
@@ -1408,10 +1451,29 @@ function doctorClaudeDesktop(r: Reporter, codePlugins: string[]): void {
   }
   if (!entry) {
     // Not an error: most setups use devcoach from Claude Code only.
-    log(c.dim(`    not registered — add it with ${c.bold("devcoach install --claude-desktop")}`));
+    const plugin = servingPlugin();
+    const how = plugin
+      ? `${c.bold(`/${plugin.id.split("@")[0]}:app connect`)} in Claude Code (it starts the plugin's own devcoach)`
+      : c.bold("devcoach install --claude-desktop");
+    log(c.dim(`    not registered — add it with ${how}`));
     return;
   }
   r.ok(`registered: ${[entry.command, ...entry.args].join(" ")}`);
+  // dev-coach#268
+  if (startsPlugin(entry)) {
+    const served = pluginServed();
+    if (served?.folder) r.ok(`it starts the devcoach of the Claude Code plugin ${served.id}`);
+    else if (served)
+      r.bad(
+        `the Claude Code plugin it starts (${served.id}) is not installed — reinstall ` +
+          "the plugin, or remove this entry from the file",
+      );
+    else
+      r.bad(
+        `the file it runs is gone (${displayPath(PLUGIN_SERVER)}) — connect devcoach again: ` +
+          "/devcoach:app connect in Claude Code, or devcoach install --claude-desktop",
+      );
+  }
   const logPath = claudeDesktopLogPath();
   const hostLog = existsSync(logPath)
     ? readHostLog(tailOf(logPath))
@@ -1875,7 +1937,10 @@ function copiesHere(runtime: RuntimeInfo): Copy[] {
   ];
   for (const [use, value] of entries) {
     const entry = asServerEntry(value);
-    const target = entry ? entryTarget(entry, resolveCommand) : null;
+    // dev-coach#268: an entry that starts a plugin's copy names no package of its own.
+    const served = entry && startsPlugin(entry) ? pluginServed()?.folder : null;
+    if (served) found.push({ use, file: served, version: pluginVersionAt(served, null) });
+    const target = entry && !startsPlugin(entry) ? entryTarget(entry, resolveCommand) : null;
     if (target) found.push({ use, ...target });
   }
   const extension = devcoachDesktopExtension();
@@ -2272,7 +2337,8 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
   // Bare `devcoach uninstall` mirrors bare `install`: the Claude pair. --all covers every client.
   const anyExplicit = o.claudeCode || o.claudeDesktop || o.gemini || o.codex;
   const doCode = o.all || o.claudeCode || !anyExplicit;
-  const doDesktop = o.all || o.claudeDesktop || !anyExplicit;
+  // dev-coach#268: with the data goes the file that entry runs, so the entry goes too.
+  const doDesktop = o.all || o.claudeDesktop || !anyExplicit || (o.data && desktopStartsPlugin());
   const doGemini = o.all || o.gemini;
   const doCodex = o.all || o.codex;
 
@@ -2310,6 +2376,8 @@ export async function cmdUninstall(o: UninstallOpts): Promise<void> {
   if (doDesktop) {
     log(c.bold("Claude Desktop"));
     log(`  MCP server…  ${removeMcpEntry(claudeDesktopConfigPath())}`);
+    // dev-coach#268: a config that could not be read may still have the entry that runs the file
+    if (readJsonFile<McpConfig>(claudeDesktopConfigPath()).ok) removePluginServer();
     log(`  ${c.yellow("→")} Restart Claude Desktop to drop the server.`);
     log();
   }

@@ -66,7 +66,8 @@ jobs:
       # node --test suite — no install needed, it only imports Node built-ins.
       - run: npm test --prefix website
       # The Claude Desktop extension is a separate self-contained bundle (tsup.mcpb.config.ts); its
-      # build script proves it resolves with no node_modules and answers an MCP initialize.
+      # build script proves it resolves with no node_modules, answers an MCP initialize, and
+      # opens with the strict zip reader Claude Desktop uses. The release builds the same file.
       - name: Build + smoke the Claude Desktop extension (.mcpb)
         if: matrix.node == '24'
         run: node scripts/build-mcpb.mjs
@@ -194,7 +195,7 @@ jobs:
         run: echo "PKG_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - name: SonarQube Cloud scan
         if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
         with:
           args: -Dsonar.projectVersion=${{ env.PKG_VERSION }}
 
@@ -244,7 +245,7 @@ jobs:
           node scripts/sync-plugin.mjs
       - run: npm run build
       - run: npm publish --access public --tag next
-      - run: npm run mcpb:sign && npm run plugin:zip && npm run gemini:zip && npm run standalone
+      - run: npm run mcpb && npm run plugin:zip && npm run gemini:zip && npm run standalone
       - name: Publish the rolling GitHub prerelease `next`
         env:
           GH_TOKEN: ${{ github.token }}
@@ -464,7 +465,7 @@ jobs:
               description: 'Published to npm',
             });
 
-  # ── GitHub Release with the signed .mcpb attached ──────────────────────────
+  # ── GitHub Release with the .mcpb attached (unsigned: scripts/build-mcpb.mjs says why) ──
   release:
     needs: [check, bump]
     if: >-
@@ -473,9 +474,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      MCPB_CERT_PEM: ${{ secrets.MCPB_CERT }}
-      MCPB_KEY_PEM: ${{ secrets.MCPB_KEY }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -485,15 +483,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - name: Configure signing certificate (real cert if secrets set, else self-signed)
-        run: |
-          if [ -n "$MCPB_CERT_PEM" ] && [ -n "$MCPB_KEY_PEM" ]; then
-            printf '%s' "$MCPB_CERT_PEM" > "$RUNNER_TEMP/mcpb-cert.pem"
-            printf '%s' "$MCPB_KEY_PEM"  > "$RUNNER_TEMP/mcpb-key.pem"
-            echo "MCPB_CERT=$RUNNER_TEMP/mcpb-cert.pem" >> "$GITHUB_ENV"
-            echo "MCPB_KEY=$RUNNER_TEMP/mcpb-key.pem"   >> "$GITHUB_ENV"
-          fi
-      - run: npm run mcpb:sign
+      - run: npm run mcpb
       # Claude Code plugin zips: the plugin built around the self-contained bundle, as an
       # offline-installable marketplace and as the plugin-root archive both marketplaces pin.
       # plugin:zip re-syncs the plugin and bundles before packing.

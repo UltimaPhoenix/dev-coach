@@ -123,7 +123,7 @@ You can also ask in words: *open the devcoach dashboard*, *back up devcoach to ~
 | `/devcoach:share` | [Shares a lesson](../usage/sharing.md): the last one, or *about* a topic. |
 | `/devcoach:import` | Saves a lesson someone shared with you. |
 | `/devcoach:course` | Starts or continues a step-by-step [course](../usage/courses.md). |
-| `/devcoach:app` | Builds [your own app](../usage/app.md) *(experimental)*. The app needs devcoach installed [in Claude Desktop](./claude-desktop.md) too: the plugin alone is not enough. |
+| `/devcoach:app` | Builds [your own app](../usage/app.md) *(experimental)*. The app reads devcoach through Claude Desktop: `/devcoach:app connect` connects the plugin's own copy to it. |
 
 </RefTable>
 
@@ -162,6 +162,9 @@ Coming from an older devcoach, or from the `UltimaPhoenix/dev-coach` marketplace
 ```text title="Type in Claude Code"
 /plugin uninstall devcoach@ultimaphoenix
 ```
+
+If you connected the plugin to Claude Desktop for [your own app](../usage/app.md), run
+`npx -y devcoach uninstall --claude-desktop` too: it takes that entry away.
 
 Your lessons, profile, notebook and courses stay in `~/.devcoach/`. To delete them too, back up first if
 you might come back (`npx -y devcoach backup`), then run this; it asks before deleting:

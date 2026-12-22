@@ -43,7 +43,7 @@ Claude Desktop ([if that one is too old](#installed-as-the-extension)).
 1. Download `devcoach-<version>.mcpb` from the
    [latest release](https://github.com/UltimaPhoenix/dev-coach/releases/latest).
 2. **Double-click the file**, or drag it onto Claude Desktop's Settings window.
-3. Review the details and install. **Unverified publisher** is expected: the file is self-signed.
+3. Review the details and install. The file is not signed, so no publisher is verified.
 
 :::warning[Did you run `devcoach install` on this computer?]
 

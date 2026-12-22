@@ -1,10 +1,15 @@
 ---
-description: Build your own devcoach desktop app (experimental; it needs devcoach installed in Claude Desktop), or change the one you have
-argument-hint: "[what you want in it | what to change]"
+description: Build your own devcoach desktop app (experimental; it needs devcoach connected to Claude Desktop), or change the one you have
+argument-hint: "[what you want in it | what to change | connect]"
 allowed-tools: mcp__plugin_devcoach_devcoach__create_app, mcp__devcoach__create_app, mcp__plugin_devcoach_devcoach__get_settings, mcp__devcoach__get_settings
 ---
 
 Each operation named below is the devcoach tool of the same name: run it by calling that tool with the arguments given.
+
+If $ARGUMENTS is `connect`, they only want devcoach connected to the Claude desktop app: call
+`create_app`, and when `desktop_app.ready` is true say it is connected already. When it is false, say
+what `tell_the_user` says; typing this command is their yes, so run `desktop_app.connect` in the shell
+exactly as it is (null: the step is theirs), tell them to restart the Claude desktop app, and stop.
 
 Build the user's own devcoach app, or change the one they have, following the devcoach skill's
 `references/app.md` exactly ($ARGUMENTS says what they want in it, or what to change). The app is an
@@ -19,8 +24,9 @@ stop, unless they ask you to prepare the page for them to publish elsewhere: the
 `create_app` with what they asked for (`views`, `ask`, `courses`, `menu_bar`, `icon`; `server` only
 if devcoach has another name in the Claude desktop app): it uploads nothing, writes the page, ready,
 and returns its `path` and `desktop_app`. When `desktop_app.ready` is false, tell them what
-`tell_the_user` says before anything is published: the app needs devcoach inside the Claude desktop
-app, and devcoach in Claude Code does not count. Before publishing, say what it is and wait for a
+`tell_the_user` says before anything is published, and on their yes run `desktop_app.connect` as it
+is: it connects the devcoach they already have, because the app needs it inside the Claude desktop
+app and devcoach in Claude Code does not count. Never offer another way to install devcoach. Before publishing, say what it is and wait for a
 yes: the page's code is uploaded to claude.ai, private to them; their lessons are not, the app
 reads them from devcoach on this machine; what they ask the coach inside the app goes to Claude on
 their account. Publish that file as it is, never retyped and never restyled, with the title

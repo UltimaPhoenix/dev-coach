@@ -792,6 +792,40 @@ describe("web lesson sharing", () => {
     expect((await get("/static/vendor/purify.min.js")).status).toBe(200);
   });
 
+  it("no text of a lesson can drive htmx: no data attribute, a closed box, no other origin", async () => {
+    seed("quiet", "Quiet");
+    const code = (await (await get("/lessons/quiet/share?format=text")).text())
+      .trim()
+      .split("\n")
+      .at(-1);
+    const pages = {
+      "/lessons/quiet": ["summary-content", "body-content"],
+      [`/lessons/import?code=${encodeURIComponent(code ?? "")}`]: [
+        "summary-content",
+        "body-content",
+      ],
+      "/settings": ["notebook-preview-settings"],
+    };
+    for (const [path, boxes] of Object.entries(pages)) {
+      const page = await (await get(path)).text();
+      const inserts = page.match(/innerHTML = DOMPurify\.sanitize\(.*$/gm) ?? [];
+      expect(inserts, path).toHaveLength(boxes.length);
+      for (const line of inserts) {
+        expect(line).toContain("ALLOW_DATA_ATTR: false");
+        expect(line).toContain("FORBID_ATTR: ['style', 'popover', 'popovertarget']");
+      }
+      for (const id of boxes) expect(page).toContain(`id="${id}" hx-disable`);
+      const config = /<meta name="htmx-config" content='([^']+)'/.exec(page)?.[1] ?? "{}";
+      expect(JSON.parse(config)).toEqual({
+        selfRequestsOnly: true,
+        allowEval: false,
+        allowScriptTags: false,
+      });
+    }
+    const css = await (await get("/static/style.css")).text();
+    expect(css).toMatch(/\.markdown-body \{\s*contain: layout paint;/);
+  });
+
   it("a lesson's page and the import preview load the whole highlighter, the library first", async () => {
     const stored = parseLesson({
       id: "docker",
