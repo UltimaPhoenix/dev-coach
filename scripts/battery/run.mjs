@@ -18,6 +18,8 @@ const HELP = `usage: npm run battery -- <command>
   sessions <group…>    real Claude Code sessions (SPENDS TOKENS)
                          groups: base, courses, config, maps, permissions, app, installed, all
                          --model haiku|sonnet|opus (haiku unless you say) · --repeat N
+  cost [<folder>…]     what the lessons of those sessions cost: calls, tokens, sizes (no tokens spent)
+                         nothing named: the last round · --context 25000,400000 · --later-calls N · --json
   coverage             write COVERAGE.md again from the history
   record <area>        record a check made by hand, or judged by an agent
                          --agent … --outcome ok|failed [--note "…"] [--model …]
@@ -167,7 +169,8 @@ else if (command === "sessions") {
   const sessions = script("sessions");
   sessions.args.push(...rest);
   report([await launch("sessions", { ...sessions, agent: "claude-code" })]);
-} else if (command === "coverage") console.log(tilde(writeCoverage()));
+} else if (command === "cost") process.exit(runHere("cost", rest).status ?? 1);
+else if (command === "coverage") console.log(tilde(writeCoverage()));
 else if (command === "list") {
   console.log("No tokens:", Object.keys(CHECKS).join(", "), "\nSessions:");
   runHere("sessions", ["--list"]);

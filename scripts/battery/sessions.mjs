@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
+import { briefly, episodesOf, readConversation } from "./cost.mjs";
 import { LAB, REPO, workdir } from "./shared.mjs";
 
 const PLUGINS = join(REPO, "dist-plugin");
@@ -539,6 +540,7 @@ async function converse(claude, turns, session) {
   const lines = [];
   say(turns[0]);
   for await (const line of createInterface({ input: claude.stdout })) {
+    if (!isWorthKeeping(line)) continue;
     lines.push(line);
     const event = parsed(line);
     if (!event) continue;
@@ -640,6 +642,12 @@ function fillData(place, scenario) {
 }
 
 // ── The claude command ────────────────────────────────────────────────────────
+/** What cost.mjs counts: a hook's answer says what it added, a call's last event its real output. */
+const FOR_THE_COST = ["--include-hook-events", "--include-partial-messages"];
+/** Of the events that stream a message piece by piece, only the one that closes it says something new. */
+const isWorthKeeping = (line) =>
+  !line.startsWith('{"type":"stream_event"') || line.includes('"type":"message_delta"');
+
 const TOOLS = [
   "create_app",
   "get_onboarding",
@@ -693,6 +701,7 @@ function claudeArguments(place, scenario, model) {
     "--output-format",
     "stream-json",
     "--verbose",
+    ...FOR_THE_COST,
     "--no-session-persistence",
     "--model",
     model,
@@ -772,6 +781,7 @@ async function runSession(id, scenario, model) {
   session.notebook = existsSync(notebook) ? readFileSync(notebook, "utf8").length : 0;
   session.appLines =
     scenario.group === "app" ? changedAppLines(join(place.cwd, "index.html")) : null;
+  session.episodes = episodesOf(readConversation(lines.join("\n")));
   keepConversation(id, lines);
   return session;
 }
@@ -802,6 +812,7 @@ function showRun(id, session, count) {
   if (session.missing.length)
     for (const [i, text] of session.final.entries())
       console.log(`    end of turn ${i + 1}: ${text.replace(/\s+/g, " ").slice(-320)}`);
+  for (const episode of session.episodes) console.log(`    cost of the ${briefly(episode)}`);
   const difference = firstDifference(session);
   if (difference) console.log(`    reworded, read it: ${difference}`);
   const unnamed = unnamedFences(session);
