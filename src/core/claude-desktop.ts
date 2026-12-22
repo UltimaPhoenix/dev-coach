@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
+import { pluginServed, startsPlugin } from "./plugin-server";
 
 /** Claude Desktop's own folder for this OS. */
 export function claudeDesktopDir(): string {
@@ -68,9 +69,15 @@ export function devcoachDesktopEntry(configPath = claudeDesktopConfigPath()): De
 /**
  * The version of the devcoach an entry starts, read from its package: the command is a link into
  * the package (Homebrew, npm, Scoop), or the entry passes the package's script to node. Null where
- * no file says it, as for `npx -y devcoach mcp`.
+ * no file says it, as for `npx -y devcoach mcp`. An entry that starts a plugin's copy: the plugin's.
  */
 export function desktopEntryVersion(entry: DesktopEntry): string | null {
+  // dev-coach#268
+  if (startsPlugin(entry)) {
+    const manifest = join(pluginServed()?.folder ?? "", ".claude-plugin", "plugin.json");
+    const version = readManifest(manifest)?.version;
+    return typeof version === "string" ? version : null;
+  }
   for (const candidate of [...entry.args, entry.command]) {
     if (!isAbsolute(candidate)) continue;
     try {
@@ -98,7 +105,9 @@ export interface DesktopDevcoach {
 /**
  * What a page of the Claude desktop app would find under `host:devcoach`: the extension, the
  * entry, both (Desktop then starts neither), or nothing. The server a Claude Code plugin starts is
- * not there: it lives inside Claude Code.
+ * not there: it lives inside Claude Code (the desktop app lists its extensions and the servers of
+ * claude_desktop_config.json, read in its code, 19.39161). An entry that starts a plugin's copy with
+ * nothing left to start is as good as none (dev-coach#268): the page finds no server there.
  */
 export function devcoachInDesktop(desktopDir = claudeDesktopDir()): DesktopDevcoach {
   if (!existsSync(desktopDir)) return { presence: "no_claude_desktop", version: null };
@@ -106,7 +115,8 @@ export function devcoachInDesktop(desktopDir = claudeDesktopDir()): DesktopDevco
   const entry = devcoachDesktopEntry(join(desktopDir, "claude_desktop_config.json"));
   if (extension && entry) return { presence: "both", version: extension.version };
   if (extension) return { presence: "extension", version: extension.version };
-  if (entry) return { presence: "entry", version: desktopEntryVersion(entry) };
+  const starts = entry && (!startsPlugin(entry) || pluginServed()?.folder);
+  if (starts) return { presence: "entry", version: desktopEntryVersion(entry) };
   return { presence: "missing", version: null };
 }
 

@@ -15,6 +15,29 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   one you pick. On the dashboard an abandoned course can still be read, and its steps are ticked
   off again once it is resumed.
 
+## [3.0.1] — 2026-12-21
+
+### Security
+- **A lesson's text can no longer act on the dashboard.** The markup of a lesson, one somebody
+  shared with you included, could make the dashboard act or load another site's page into itself
+  when the lesson, or the preview of its import, was opened. Lessons, previews and the notebook now
+  keep only inert markup, inside their own box; the share page on the docs site does the same.
+  Pictures in a lesson still load from where they are. Update before opening lessons from people
+  you do not know.
+
+### Fixed
+- **The Claude Desktop extension installs again.** The release's `.mcpb` was self-signed, and the
+  signature tool appends its block after the zip without declaring it, so Claude Desktop refused
+  the file before showing it: *"Invalid comment length. Expected: 2264. Found: 0"*. The `.mcpb` is
+  no longer signed (Claude Desktop never showed the signature as valid anyway), and every build
+  now opens the file with the same strict zip reader before it is published.
+- **The devcoach app uses the devcoach you already have.** When Claude Desktop had no devcoach,
+  the coach and the app's own page sent you to download the `.mcpb`, whatever you had installed.
+  Now the step follows your install. With the Claude Code plugin, say yes (or run `/devcoach:app
+  connect`) and Claude Desktop starts the plugin's own copy: nothing is downloaded, and it follows
+  the plugin's updates. With the `devcoach` command, it is `devcoach install --claude-desktop`.
+  `devcoach doctor` says the same, and says when that plugin is no longer installed.
+
 ### Documentation
 - **The home page says what you build up.** Two cards after the screens: a profile that follows
   your answers, and one profile for all the agents on your computer, which you can back up and

@@ -7,10 +7,16 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { appReadiness } from "../../core/app-needs";
-import { devcoachInDesktop } from "../../core/claude-desktop";
+import {
+  appReadiness,
+  connectStep,
+  devcoachCommand,
+  type OnThisMachine,
+} from "../../core/app-needs";
+import { devcoachDesktopEntry, devcoachInDesktop } from "../../core/claude-desktop";
 import * as db from "../../core/db";
-import { describeRuntime } from "../../core/runtime";
+import { claudePluginOf } from "../../core/plugin-server";
+import { describeRuntime, hasCommand } from "../../core/runtime";
 import { readSkillApp, readSkillReference } from "../../skill";
 import { VERSION } from "../../version";
 import { defineOperation, fail, ok } from "../operation";
@@ -33,7 +39,9 @@ function declaration(server: string, asksClaude: boolean): Record<string, unknow
 const CHECK =
   "0) Read `desktop_app` first. If its `ready` is false, the app would open and not work: before " +
   "anything is published, tell the user what `tell_the_user` says, in their language, with its " +
-  "commands and links as they are, and ask whether to build it now or once that is done. ";
+  "commands and links as they are, and wait for their answer. On a yes to connecting, run " +
+  "`connect` in your shell, exactly as it is (null, or no shell: the step is theirs), then have " +
+  "them restart the Claude desktop app. Never offer another way to install devcoach. ";
 
 const NEXT =
   `The page is ready: publish the FILE at \`path\`, whole and unchanged. ${CHECK}Do not write, ` +
@@ -69,6 +77,22 @@ const OWN =
   "tool that is not in it. 5) Hand it over as the ready app: the link, open it in the Claude " +
   "desktop app, Install as app.";
 
+/** What this machine has for the app: the command a terminal runs, the plugin this is, the entry. */
+function onThisMachine(): OnThisMachine {
+  const { entry: folder, where } = describeRuntime();
+  const plugin = claudePluginOf(folder); // dev-coach#268
+  // This very copy may be the command's, on a PATH shorter than a terminal's.
+  const own = hasCommand(where.channel)
+    ? { path: "devcoach", version: VERSION, channel: where.channel }
+    : null;
+  return {
+    command: devcoachCommand() ?? own,
+    plugin: plugin && { ...plugin, folder },
+    entry: devcoachDesktopEntry(),
+    canary: /-next\./.test(VERSION),
+  };
+}
+
 export const createApp = defineOperation({
   name: "create_app",
   title: "Create the devcoach App",
@@ -78,8 +102,8 @@ export const createApp = defineOperation({
     "page, a dashboard or a widget of their own over their devcoach data ('make me a devcoach " +
     "app'). devcoach ships the page, designed and tested: this writes a ready copy on this machine " +
     "and returns its path, what to declare, the steps, and whether the Claude desktop app has " +
-    "devcoach in it (`desktop_app`): the app works only with devcoach installed there (the " +
-    "devcoach extension, or `devcoach install --claude-desktop`). Never write such a page " +
+    "devcoach in it (`desktop_app`): the app works only with devcoach connected there, and " +
+    "`connect` does it with the devcoach they already have, on their yes. Never write such a page " +
     "yourself. When the user asks for " +
     "something this app is not (their own layout, a widget), ask ONE question before any call: " +
     "start from this ready app and change it (recommended), or a page of their own from " +
@@ -128,6 +152,7 @@ export const createApp = defineOperation({
       version: z.string().nullable(),
       ready: z.boolean(),
       tell_the_user: z.array(z.string()),
+      connect: z.string().nullable(),
     }),
     reply_check: z.string(),
   }),
@@ -142,6 +167,8 @@ export const createApp = defineOperation({
     if (!template || !declared || !CONFIG.test(template) || !MANIFEST.test(template)) {
       return fail("create_app: this devcoach was installed without its app page. Reinstall it.");
     }
+    const found = devcoachInDesktop();
+    const here = onThisMachine();
     const config = {
       server,
       views: [...new Set(args.views ?? VIEWS)],
@@ -149,6 +176,7 @@ export const createApp = defineOperation({
       courses,
       menuBar,
       icon: args.icon ?? "auto",
+      connect: connectStep(found, here),
     };
     const page = template
       .replace(CONFIG, (_, open, close) => `${open}${JSON.stringify(config)}${close}`)
@@ -163,8 +191,6 @@ export const createApp = defineOperation({
     } catch (err) {
       return fail(`create_app: could not write ${path} (${(err as Error).message}).`, err);
     }
-    const found = devcoachInDesktop();
-    const channel = describeRuntime().where.channel;
     return ok({
       path,
       title: "devcoach",
@@ -174,7 +200,7 @@ export const createApp = defineOperation({
       desktop_app: {
         devcoach: found.presence,
         version: found.version,
-        ...appReadiness(found, channel, /-next\./.test(VERSION)),
+        ...appReadiness(found, here),
       },
       reply_check: args.custom ? OWN : NEXT,
     });

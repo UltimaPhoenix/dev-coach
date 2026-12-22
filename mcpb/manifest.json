@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "devcoach",
   "display_name": "devcoach",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Learn from the code your AI writes: one short, local lesson on what you don't know yet.",
   "long_description": "devcoach is a local MCP server that acts as your personal technical mentor. It tracks what you know, topic by topic, and teaches you one short lesson when you ask for it, drawn from your conversation and pitched at your level. It runs on Claude Desktop's bundled Node runtime and stores everything locally in ~/.devcoach.",
   "author": {

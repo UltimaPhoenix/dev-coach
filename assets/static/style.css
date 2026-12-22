@@ -130,7 +130,10 @@
 
 /* ── Markdown body ──────────────────────────────────────────────────────── */
 
+/* contain: a lesson's text may be someone else's, and its classes are live (Tailwind): nothing in
+   the box is placed, or painted, outside it. */
 .markdown-body {
+  contain: layout paint;
   color: var(--md-text);
   font-size: 1rem;
   line-height: 1.75;

@@ -36,20 +36,21 @@ What §1 needs and the yes of §2 hold for all three.
 
 Check these first:
 
-- **The Claude desktop app, with devcoach connected in it** as a local MCP server (the
-  devcoach extension, or the entry `devcoach install` writes). A page reaches a local server
-  only inside that app, and only for the artifact's owner. That is why each user builds their
-  own app, and why one cannot be handed to somebody else. devcoach in Claude Code is not it: a
-  plugin's server lives inside Claude Code, where the app cannot reach it. A setup with no MCP
-  server in Claude Code can have the app all the same: Claude Desktop gets its own devcoach, and
-  Claude Code stays as it is.
+- **The Claude desktop app, with devcoach connected to it** as a local MCP server. A page reaches
+  a local server only inside that app, and only for the artifact's owner. That is why each user
+  builds their own app, and why one cannot be handed to somebody else. devcoach in Claude Code is
+  not it: a plugin's server lives inside Claude Code, where the app cannot reach it. A setup with
+  no MCP server in Claude Code can have the app all the same, and Claude Code stays as it is.
   **Do not assume it: `create_app` looks.** Its answer has `desktop_app`: what the Claude
   desktop app on this machine has (`devcoach`: `extension`, `entry`, `both`, `missing` or
   `no_claude_desktop`), that devcoach's `version` where a file says it, and `ready`. When
   `ready` is false, say what `tell_the_user` says before anything is published, in the user's
-  language, with its commands and links as they are, and ask whether to build now or once that
-  is done: until then the app opens and says that devcoach is not connected. Run a command of
-  those lines only if the user asks you to; the extension is theirs to download and install.
+  language, with its commands and links as they are, and wait for their answer.
+  **The app uses the devcoach they already have**, the way they installed it: the plugin's own
+  copy, their `devcoach` command, or the extension. `connect` is the command that does it here: on
+  their yes, run it in your shell exactly as it is (null, or no shell: the step is theirs), then
+  have them restart the Claude desktop app. Never offer another way to install devcoach beside it,
+  and never run `connect` without the yes: it changes the Claude desktop app's configuration.
   `create_app` uploads nothing, so call it before the yes of §2, and after the question of
   *Which app* when there is one.
 - **A way to publish an artifact from this session** and to declare what its page may use. If

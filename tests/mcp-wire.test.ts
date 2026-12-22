@@ -493,7 +493,10 @@ describe("the MCP wire, as recorded", () => {
     await call("get_skill", { file: "formats/boxed.md" });
     await call("get_skill", { file: "references/no-such-file.md" });
     await call("get_skill", { file: "../SKILL.md" }); // refused by the schema (the SDK answers)
+    // The command it spells depends on the `devcoach` this machine has: none, here.
+    vi.stubEnv("PATH", "");
     await call("create_app", { views: ["lessons"], courses: false, icon: "black" });
+    vi.unstubAllEnvs();
     // The page's size and sum change with the page: tests/app.test.ts holds them.
     const app = recorded.at(-1)?.result as { structuredContent: JsonObject };
     Object.assign(app.structuredContent, { bytes: "<its size>", sha256: "<its sum>" });
