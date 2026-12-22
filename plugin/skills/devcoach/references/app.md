@@ -159,7 +159,7 @@ change that page here. It is theirs to reshape, within these rules:
 |---|---|
 | **The template uses** | reads: `get_lessons`, `get_profile`, `get_courses`, `get_stats`, `get_settings`, `get_skill` · on a click: `star_lesson`, `submit_feedback`, `open_ui`, `update_settings` (its settings page), `create_course`, `save_course_document`, `add_course_step`, `update_course_progress` (resume an abandoned course) |
 | **May be added when the user asks** | `add_topic`; with `update_course_progress`, already declared, a step ticked off |
-| **Never from an app** | `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`: they are the coach's own, they move the lesson pacing or rewrite the profile · `delete_lesson`, `remove_topic`, `remove_group`, `import_lesson`, `stop_ui`: the dashboard and the chat do these |
+| **Never from an app** | `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`: they are the coach's own, they move the lesson pacing or rewrite the profile · `delete_lesson`, `remove_topic`, `remove_group`, `import_lesson`, `import_course`, `stop_ui`: the dashboard and the chat do these |
 
 What the reads answer:
 

@@ -1380,7 +1380,7 @@
     {
       "name": "import_lesson",
       "title": "Import Lesson",
-      "description": "Store a lesson someone shared. Pass whatever the user handed you, verbatim: the devcoach:lesson:1:… code, the whole copied card, the share link, a URL to the lesson text, the contents of a .devcoach.md file, or a lessons JSON export. The lesson joins the coaching log as their own (feedback works as usual) but never counts against the daily limit; re-importing the same share is reported as a duplicate, not an error.",
+      "description": "Store a lesson someone shared. Pass whatever the user handed you, verbatim: the devcoach:lesson:1:… code, the whole copied card, the share link, a URL to the lesson text, the contents of a .devcoach.md file, or a lessons JSON export. The lesson joins the coaching log as their own (feedback works as usual) but never counts against the daily limit; re-importing the same share is reported as a duplicate, not an error. A course invitation (devcoach:course:1:…) goes to import_course.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1616,7 +1616,7 @@
             "description": "The lesson-style topic id the course belongs to"
           },
           "goal": {
-            "description": "One sentence: what the user will be able to do",
+            "description": "One sentence: what the user will be able to do. Always give it; required with no lesson_id. It is kept on the course, and says what it is for when it is shared",
             "type": [
               "string",
               "null"
@@ -2225,7 +2225,7 @@
     {
       "name": "update_course_progress",
       "title": "Update Course Progress",
-      "description": "With position: set that step to todo | done | skipped (the course completes itself once every step is done or skipped). Without position: set the course to active | completed | abandoned. active takes a course back up where it was left, the way back from abandoned (only when the user asks): its steps keep their status, so it reopens on the first todo step; one with no todo step left becomes completed.",
+      "description": "With goal: keep on the course the sentence that says what it is for (alone, or beside a status); only one the user confirmed. With position: set that step to todo | done | skipped (the course completes itself once every step is done or skipped). Without position: set the course to active | completed | abandoned. active takes a course back up where it was left, the way back from abandoned (only when the user asks): its steps keep their status, so it reopens on the first todo step; one with no todo step left becomes completed.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2248,13 +2248,22 @@
             ]
           },
           "status": {
-            "type": "string",
-            "description": "Step: todo | done | skipped — course: active | completed | abandoned"
+            "description": "Step: todo | done | skipped — course: active | completed | abandoned",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goal": {
+            "description": "One sentence: what the course teaches somebody to do. Replaces the goal it has. Never the user's progress, answers or project: it travels when the course is shared",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "course_id",
-          "status"
+          "course_id"
         ]
       },
       "annotations": {
@@ -2603,6 +2612,337 @@
         },
         "required": [
           "courses"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "share_course",
+      "title": "Share Course",
+      "description": "Invite another person to a course. What travels is what the course is about: its title, topic and goal and, unless include_lesson is false, the lesson it grew from (shared like a lesson, without context). The course page, its steps, the progress and the answers to the prerequisite questions never travel: the other person's coach writes their own course. A course that has neither a goal nor a lesson to share is refused, with how to give it a goal. transport 'text' (default) returns the invitation plus a one-line code to paste anywhere; 'link' a server-less URL that shows it. Pick the course with get_courses first.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "description": "Course id (from get_courses)"
+          },
+          "transport": {
+            "default": "text",
+            "description": "text = the invitation + code to paste; link = share URL",
+            "type": "string",
+            "enum": [
+              "text",
+              "link"
+            ]
+          },
+          "include_lesson": {
+            "default": true,
+            "description": "Include the lesson the course grew from (false = the title and the goal alone)",
+            "type": "boolean"
+          },
+          "shared_by": {
+            "description": "Sender name. Omit → the share_name setting, then git user.name. Empty string → anonymous.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "course_id"
+        ]
+      },
+      "annotations": {
+        "title": "Share Course",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "transport": {
+            "type": "string",
+            "enum": [
+              "text",
+              "link"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shared_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lesson_included": {
+            "type": "boolean"
+          },
+          "reply_check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "transport",
+          "code",
+          "text",
+          "link",
+          "shared_by",
+          "goal",
+          "lesson_included",
+          "reply_check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "import_course",
+      "title": "Import Course Invitation",
+      "description": "Take in a course invitation someone shared. Pass what the user handed you, verbatim: the devcoach:course:1:… code, the whole copied invitation, its share link or a URL to its text. No course is created: the lesson the course starts from joins the coaching log as a shared lesson (an invitation may have none: nothing is saved then), and the answer carries the title, topic and goal for the course flow, which starts only when the user says so.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "payload": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The code, link, URL or the whole invitation text — verbatim"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      },
+      "annotations": {
+        "title": "Import Course Invitation",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "course": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "topic_id": {
+                "type": "string"
+              },
+              "goal": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "title",
+              "topic_id",
+              "goal"
+            ],
+            "additionalProperties": false
+          },
+          "shared_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lesson": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "timestamp": {
+                    "type": "string"
+                  },
+                  "topic_id": {
+                    "type": "string"
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "junior",
+                      "mid",
+                      "senior"
+                    ]
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "task_context": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "project": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "repository": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "branch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "commit_hash": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "folder": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "repository_platform": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "github",
+                          "gitlab",
+                          "bitbucket",
+                          "local"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "starred": {
+                    "type": "boolean"
+                  },
+                  "feedback": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "know",
+                          "understood",
+                          "dont_know"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "imported": {
+                    "type": "boolean"
+                  },
+                  "shared_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "timestamp",
+                  "topic_id",
+                  "categories",
+                  "title",
+                  "level",
+                  "summary",
+                  "body",
+                  "task_context",
+                  "project",
+                  "repository",
+                  "branch",
+                  "commit_hash",
+                  "folder",
+                  "repository_platform",
+                  "starred",
+                  "feedback",
+                  "imported",
+                  "shared_by"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lesson_outcome": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "already_in_log",
+              "invalid",
+              "none"
+            ]
+          },
+          "reply_check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "course",
+          "shared_by",
+          "lesson",
+          "lesson_outcome",
+          "reply_check"
         ],
         "additionalProperties": false
       }

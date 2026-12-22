@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { startServer } from "./mcp-client.mjs";
 
 /** How many operations devcoach offers, as MCP tools and through the shell alike. */
-export const OPERATIONS = 33;
+export const OPERATIONS = 35;
 
 /** What a client that draws the lesson card itself says about itself (MCP Apps). */
 export const MCP_APPS = {

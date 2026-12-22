@@ -2193,6 +2193,40 @@
       "content": [
         {
           "type": "text",
+          "text": "create_course: a course with no lesson needs a goal, or nothing says what it is for — say in one sentence what the user will be able to do, and pass it as goal"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "create_course",
+    "arguments": {
+      "title": "Plain course",
+      "topic_id": "typescript",
+      "goal": " "
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "create_course: a course with no lesson needs a goal, or nothing says what it is for — say in one sentence what the user will be able to do, and pass it as goal"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "create_course",
+    "arguments": {
+      "title": "Plain course",
+      "topic_id": "typescript",
+      "goal": "Type a function that takes a callback"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
           "text": "<JSON.stringify(structuredContent), byte for byte>"
         }
       ],
@@ -2201,7 +2235,7 @@
         "lesson_id": null,
         "topic_id": "typescript",
         "title": "Plain course",
-        "goal": null,
+        "goal": "Type a function that takes a callback",
         "prerequisites": [],
         "status": "active",
         "created_at": "2026-12-06T10:30:00+00:00",
@@ -2703,7 +2737,7 @@
         "lesson_id": null,
         "topic_id": "typescript",
         "title": "Plain course",
-        "goal": null,
+        "goal": "Type a function that takes a callback",
         "prerequisites": [],
         "status": "abandoned",
         "created_at": "2026-12-06T10:30:00+00:00",
@@ -2731,7 +2765,7 @@
         "lesson_id": null,
         "topic_id": "typescript",
         "title": "Plain course",
-        "goal": null,
+        "goal": "Type a function that takes a callback",
         "prerequisites": [],
         "status": "active",
         "created_at": "2026-12-06T10:30:00+00:00",
@@ -2759,7 +2793,7 @@
         "lesson_id": null,
         "topic_id": "typescript",
         "title": "Plain course",
-        "goal": null,
+        "goal": "Type a function that takes a callback",
         "prerequisites": [],
         "status": "abandoned",
         "created_at": "2026-12-06T10:30:00+00:00",
@@ -2870,7 +2904,7 @@
             "lesson_id": null,
             "topic_id": "typescript",
             "title": "Plain course",
-            "goal": null,
+            "goal": "Type a function that takes a callback",
             "prerequisites": [],
             "status": "abandoned",
             "created_at": "2026-12-06T10:30:00+00:00",
@@ -3043,7 +3077,7 @@
             "lesson_id": null,
             "topic_id": "typescript",
             "title": "Plain course",
-            "goal": null,
+            "goal": "Type a function that takes a callback",
             "prerequisites": [],
             "status": "abandoned",
             "created_at": "2026-12-06T10:30:00+00:00",
@@ -3087,6 +3121,585 @@
         }
       ],
       "isError": true
+    }
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "dalle-query-ai-join"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "text",
+        "code": "<course-invitation-code>",
+        "text": "> `🎓 devcoach` · course · sqlite\n>\n> **Dalle query ai join**\n>\n> 🎯 Leggere un piano di esecuzione\n>\n> Starts from the lesson **Narrow before you index**: noUncheckedIndexedAccess makes an index a possibly-undefined read.\n\nAda   Lovelace invites you to this course with devcoach. Your own coach writes it for you, from what you already know: paste this to your agent or run: devcoach import\n<course-invitation-code>",
+        "link": null,
+        "shared_by": "Ada   Lovelace",
+        "goal": "Leggere un piano di esecuzione",
+        "lesson_included": true,
+        "reply_check": "Reply with `text` verbatim as the final message: the invitation as markdown, then the last line (devcoach:course:1:…) inside a fenced code block, character for character — never paraphrase, wrap, truncate or split it. Then say in one line what travelled: the title, the topic and the goal, and the lesson it started from — never the course page, its steps, the progress or the answers to the prerequisite questions."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.course",
+        "version": 1,
+        "course": {
+          "title": "Dalle query ai join",
+          "topic_id": "sqlite",
+          "goal": "Leggere un piano di esecuzione"
+        },
+        "lesson": {
+          "format": "devcoach.lesson",
+          "version": 1,
+          "lesson": {
+            "title": "Narrow before you index",
+            "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+            "body": "`xs[i]` can be undefined.",
+            "topic_id": "typescript",
+            "categories": [
+              "typescript"
+            ],
+            "level": "junior"
+          },
+          "origin": {
+            "id": "explicit-context",
+            "timestamp": "2026-12-06T10:30:00Z"
+          },
+          "shared_by": "Ada   Lovelace",
+          "shared_at": "2026-12-06T10:30:00Z",
+          "app_version": "<version>"
+        },
+        "shared_by": "Ada   Lovelace",
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "transport": "link",
+      "shared_by": ""
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "link",
+        "code": "<course-invitation-code>",
+        "text": null,
+        "link": "https://ultimaphoenix.github.io/dev-coach/lesson#<course-invitation-code>",
+        "shared_by": null,
+        "goal": "Leggere un piano di esecuzione",
+        "lesson_included": true,
+        "reply_check": "Reply with `link` on its own line, unchanged. Then say in one line what travelled: the title, the topic and the goal, and the lesson it started from — never the course page, its steps, the progress or the answers to the prerequisite questions."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.course",
+        "version": 1,
+        "course": {
+          "title": "Dalle query ai join",
+          "topic_id": "sqlite",
+          "goal": "Leggere un piano di esecuzione"
+        },
+        "lesson": {
+          "format": "devcoach.lesson",
+          "version": 1,
+          "lesson": {
+            "title": "Narrow before you index",
+            "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+            "body": "`xs[i]` can be undefined.",
+            "topic_id": "typescript",
+            "categories": [
+              "typescript"
+            ],
+            "level": "junior"
+          },
+          "origin": {
+            "id": "explicit-context",
+            "timestamp": "2026-12-06T10:30:00Z"
+          },
+          "shared_by": null,
+          "shared_at": "2026-12-06T10:30:00Z",
+          "app_version": "<version>"
+        },
+        "shared_by": null,
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "include_lesson": false
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "text",
+        "code": "<course-invitation-code>",
+        "text": "> `🎓 devcoach` · course · sqlite\n>\n> **Dalle query ai join**\n>\n> 🎯 Leggere un piano di esecuzione\n\nAda   Lovelace invites you to this course with devcoach. Your own coach writes it for you, from what you already know: paste this to your agent\n<course-invitation-code>",
+        "link": null,
+        "shared_by": "Ada   Lovelace",
+        "goal": "Leggere un piano di esecuzione",
+        "lesson_included": false,
+        "reply_check": "Reply with `text` verbatim as the final message: the invitation as markdown, then the last line (devcoach:course:1:…) inside a fenced code block, character for character — never paraphrase, wrap, truncate or split it. Then say in one line what travelled: the title, the topic and the goal — never the course page, its steps, the progress or the answers to the prerequisite questions."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.course",
+        "version": 1,
+        "course": {
+          "title": "Dalle query ai join",
+          "topic_id": "sqlite",
+          "goal": "Leggere un piano di esecuzione"
+        },
+        "lesson": null,
+        "shared_by": "Ada   Lovelace",
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "plain-course"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "text",
+        "code": "<course-invitation-code>",
+        "text": "> `🎓 devcoach` · course · typescript\n>\n> **Plain course**\n>\n> 🎯 Type a function that takes a callback\n\nAda   Lovelace invites you to this course with devcoach. Your own coach writes it for you, from what you already know: paste this to your agent\n<course-invitation-code>",
+        "link": null,
+        "shared_by": "Ada   Lovelace",
+        "goal": "Type a function that takes a callback",
+        "lesson_included": false,
+        "reply_check": "Reply with `text` verbatim as the final message: the invitation as markdown, then the last line (devcoach:course:1:…) inside a fenced code block, character for character — never paraphrase, wrap, truncate or split it. Then say in one line what travelled: the title, the topic and the goal — never the course page, its steps, the progress or the answers to the prerequisite questions."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.course",
+        "version": 1,
+        "course": {
+          "title": "Plain course",
+          "topic_id": "typescript",
+          "goal": "Type a function that takes a callback"
+        },
+        "lesson": null,
+        "shared_by": "Ada   Lovelace",
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "no-such-course"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "share_course: course 'no-such-course' not found — call get_courses to pick one"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "transport": "file"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Input validation error: Invalid arguments for tool share_course: transport: Invalid option: expected one of \"text\"|\"link\""
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "import_course",
+    "arguments": {
+      "payload": "Join me:\n\n<course-invitation-code>\n"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "course": {
+          "title": "Dalle query ai join",
+          "topic_id": "sqlite",
+          "goal": "Leggere un piano di esecuzione"
+        },
+        "shared_by": "Ada   Lovelace",
+        "lesson": {
+          "id": "explicit-context-shared",
+          "timestamp": "2026-12-06T10:30:00+00:00",
+          "topic_id": "typescript",
+          "categories": [
+            "typescript"
+          ],
+          "title": "Narrow before you index",
+          "level": "junior",
+          "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+          "body": "`xs[i]` can be undefined.",
+          "task_context": null,
+          "project": null,
+          "repository": null,
+          "branch": null,
+          "commit_hash": null,
+          "folder": null,
+          "repository_platform": null,
+          "starred": false,
+          "feedback": null,
+          "imported": true,
+          "shared_by": "Ada   Lovelace"
+        },
+        "lesson_outcome": "imported",
+        "reply_check": "Nothing is created yet: do NOT write a course from this answer. Tell the user in two lines who invites them (shared_by; null = someone) to which course (course.title) and its goal (course.goal). Say that the lesson it starts from is in their log now (lesson.title). Then ask ONE yes/no question: start this course now? Yes → the course flow of the devcoach skill (references/course.md, from an invitation): the seed is lesson.id; course.title and course.goal are the target; explore the prerequisites one question per message before create_course — the course is written for this user, never copied. No → say they can start it any time by handing you the invitation again."
+      }
+    }
+  },
+  {
+    "call": "import_course",
+    "arguments": {
+      "payload": "<course-invitation-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "course": {
+          "title": "Dalle query ai join",
+          "topic_id": "sqlite",
+          "goal": "Leggere un piano di esecuzione"
+        },
+        "shared_by": "Ada   Lovelace",
+        "lesson": {
+          "id": "explicit-context-shared",
+          "timestamp": "2026-12-06T10:30:00+00:00",
+          "topic_id": "typescript",
+          "categories": [
+            "typescript"
+          ],
+          "title": "Narrow before you index",
+          "level": "junior",
+          "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+          "body": "`xs[i]` can be undefined.",
+          "task_context": null,
+          "project": null,
+          "repository": null,
+          "branch": null,
+          "commit_hash": null,
+          "folder": null,
+          "repository_platform": null,
+          "starred": false,
+          "feedback": null,
+          "imported": true,
+          "shared_by": "Ada   Lovelace"
+        },
+        "lesson_outcome": "already_in_log",
+        "reply_check": "Nothing is created yet: do NOT write a course from this answer. Tell the user in two lines who invites them (shared_by; null = someone) to which course (course.title) and its goal (course.goal). Say that the lesson it starts from was already in their log (lesson.title). Then ask ONE yes/no question: start this course now? Yes → the course flow of the devcoach skill (references/course.md, from an invitation): the seed is lesson.id; course.title and course.goal are the target; explore the prerequisites one question per message before create_course — the course is written for this user, never copied. No → say they can start it any time by handing you the invitation again."
+      }
+    }
+  },
+  {
+    "call": "import_course",
+    "arguments": {
+      "payload": "<share-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "import_course: no course invitation here — expected a devcoach:course code or its share link (a devcoach:lesson code goes to import_lesson)"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "import_course",
+    "arguments": {
+      "payload": "<course-invitation-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "import_course: This course invitation is damaged or incomplete — copy it again."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "import_lesson",
+    "arguments": {
+      "payload": "<course-invitation-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "import_lesson: this is a course invitation, not a lesson — pass it to import_course"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "delete_lesson",
+    "arguments": {
+      "lesson_id": "explicit-context-shared"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "true"
+        }
+      ]
+    }
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "old-course",
+      "include_lesson": false
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "share_course: this course has no goal and no lesson would travel, so nothing would say what it is for. Write ONE sentence on what it teaches, from its title, topic and steps (never the user's progress, answers or project), show it to the user for a yes or a correction, save it with update_course_progress({course_id: \"old-course\", goal}), then call share_course again — or leave the starting lesson in (include_lesson: true)"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "old-course"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "share_course: this course has no goal and no lesson would travel, so nothing would say what it is for. Write ONE sentence on what it teaches, from its title, topic and steps (never the user's progress, answers or project), show it to the user for a yes or a correction, save it with update_course_progress({course_id: \"old-course\", goal}), then call share_course again"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "old-course"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress: nothing to change — pass a status (with position, a step's), or a goal"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "old-course",
+      "position": 1,
+      "goal": "a step has none"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress: nothing to change — pass a status (with position, a step's), or a goal"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "no-such-course",
+      "goal": "Type a callback"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "update_course_progress: course 'no-such-course' not found — call get_courses"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "call": "update_course_progress",
+    "arguments": {
+      "course_id": "old-course",
+      "goal": "Type  a\ncallback"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "id": "old-course",
+        "lesson_id": null,
+        "topic_id": "typescript",
+        "title": "Old course",
+        "goal": "Type a callback",
+        "prerequisites": [],
+        "status": "active",
+        "created_at": "2026-12-06T10:30:00+00:00",
+        "updated_at": "2026-12-06T10:30:00+00:00",
+        "completed_at": null,
+        "steps": []
+      }
+    }
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "old-course"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "text",
+        "code": "<course-invitation-code>",
+        "text": "> `🎓 devcoach` · course · typescript\n>\n> **Old course**\n>\n> 🎯 Type a callback\n\nAda   Lovelace invites you to this course with devcoach. Your own coach writes it for you, from what you already know: paste this to your agent\n<course-invitation-code>",
+        "link": null,
+        "shared_by": "Ada   Lovelace",
+        "goal": "Type a callback",
+        "lesson_included": false,
+        "reply_check": "Reply with `text` verbatim as the final message: the invitation as markdown, then the last line (devcoach:course:1:…) inside a fenced code block, character for character — never paraphrase, wrap, truncate or split it. Then say in one line what travelled: the title, the topic and the goal — never the course page, its steps, the progress or the answers to the prerequisite questions."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.course",
+        "version": 1,
+        "course": {
+          "title": "Old course",
+          "topic_id": "typescript",
+          "goal": "Type a callback"
+        },
+        "lesson": null,
+        "shared_by": "Ada   Lovelace",
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "import_course",
+    "arguments": {
+      "payload": "<course-invitation-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "course": {
+          "title": "Old course",
+          "topic_id": "typescript",
+          "goal": "Type a callback"
+        },
+        "shared_by": "Ada   Lovelace",
+        "lesson": null,
+        "lesson_outcome": "none",
+        "reply_check": "Nothing is created yet: do NOT write a course from this answer. Tell the user in two lines who invites them (shared_by; null = someone) to which course (course.title) and its goal (course.goal). It comes without a lesson, so nothing was saved: do not say that anything was. Then ask ONE yes/no question: start this course now? Yes → the course flow of the devcoach skill (references/course.md, from an invitation): the seed is a free concept on course.topic_id, with no lesson_id; course.title and course.goal are the target; explore the prerequisites one question per message before create_course — the course is written for this user, never copied. No → say they can start it any time by handing you the invitation again."
+      }
+    }
+  },
+  {
+    "call": "import_course",
+    "arguments": {
+      "payload": "<course-invitation-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "course": {
+          "title": "Old course",
+          "topic_id": "typescript",
+          "goal": null
+        },
+        "shared_by": "Ada   Lovelace",
+        "lesson": null,
+        "lesson_outcome": "none",
+        "reply_check": "Nothing is created yet: do NOT write a course from this answer. Tell the user who invites them (shared_by; null = someone) to which course (course.title). It comes without a lesson, so nothing was saved: do not say that anything was. Then ask ONE yes/no question: start this course now? Yes → the invitation does not say what the course is for, so first ask, alone in its message, what they want to be able to do at the end: their answer is the goal of the course. Then the course flow of the devcoach skill (references/course.md, from an invitation): the seed is a free concept on course.topic_id, with no lesson_id; explore the prerequisites one question per message before create_course — the course is written for this user, never copied. No → say they can start it any time by handing you the invitation again."
+      }
     }
   },
   {
@@ -3494,7 +4107,7 @@
             "lesson_id": null,
             "topic_id": "typescript",
             "title": "Plain course",
-            "goal": null,
+            "goal": "Type a function that takes a callback",
             "prerequisites": [],
             "status": "abandoned",
             "created_at": "2026-12-06T10:30:00+00:00",
@@ -3551,6 +4164,66 @@
         "origin": {
           "id": "n-plus-one",
           "timestamp": "2026-12-06T10:30:00Z"
+        },
+        "shared_by": "Ada   Lovelace",
+        "shared_at": "2026-12-06T10:30:00Z",
+        "app_version": "<version>"
+      }
+    ]
+  },
+  {
+    "call": "share_course",
+    "arguments": {
+      "course_id": "dalle-query-ai-join",
+      "transport": "link"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "<JSON.stringify(structuredContent), byte for byte>"
+        }
+      ],
+      "structuredContent": {
+        "transport": "link",
+        "code": "<course-invitation-code>",
+        "text": null,
+        "link": "https://ultimaphoenix.github.io/dev-coach/lesson#<course-invitation-code>",
+        "shared_by": "Ada   Lovelace",
+        "goal": "Leggere un piano di esecuzione",
+        "lesson_included": true,
+        "reply_check": "Reply with `link` on its own line, unchanged. Then say in one line what travelled: the title, the topic and the goal, and the lesson it started from — never the course page, its steps, the progress or the answers to the prerequisite questions."
+      }
+    },
+    "share_code_decodes_to": [
+      {
+        "format": "devcoach.course",
+        "version": 1,
+        "course": {
+          "title": "Dalle query ai join",
+          "topic_id": "sqlite",
+          "goal": "Leggere un piano di esecuzione"
+        },
+        "lesson": {
+          "format": "devcoach.lesson",
+          "version": 1,
+          "lesson": {
+            "title": "Narrow before you index",
+            "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
+            "body": "`xs[i]` can be undefined.",
+            "topic_id": "typescript",
+            "categories": [
+              "typescript"
+            ],
+            "level": "junior"
+          },
+          "origin": {
+            "id": "explicit-context",
+            "timestamp": "2026-12-06T10:30:00Z"
+          },
+          "shared_by": "Ada   Lovelace",
+          "shared_at": "2026-12-06T10:30:00Z",
+          "app_version": "<version>"
         },
         "shared_by": "Ada   Lovelace",
         "shared_at": "2026-12-06T10:30:00Z",
@@ -3769,10 +4442,26 @@
     }
   },
   {
+    "call": "import_course",
+    "arguments": {
+      "payload": "<course-invitation-code>"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "import_course failed: SchemaTooNewError: The coaching database was upgraded by devcoach <version> (schema v99); this is devcoach <version> (schema v8). Reads work; writes need devcoach ≥ 2.10.0 — update this install, or use the newer channel."
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
     "call": "create_course",
     "arguments": {
       "title": "Refused",
-      "topic_id": "sqlite"
+      "topic_id": "sqlite",
+      "goal": "g"
     },
     "result": {
       "content": [
@@ -4658,7 +5347,8 @@
     "call": "create_course",
     "arguments": {
       "title": "Boom",
-      "topic_id": "sqlite"
+      "topic_id": "sqlite",
+      "goal": "g"
     },
     "result": {
       "content": [

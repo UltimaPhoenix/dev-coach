@@ -9,8 +9,8 @@ description: >
   devcoach hook cue requests a lesson; (4) you just completed substantial
   technical work (code, review, commit, debugging, config, queries, infra):
   evaluate silently whether ONE lesson is due, even if coaching never came up;
-  (5) they want to share or import a lesson: a `devcoach:lesson:` code, share
-  link, URL or `.devcoach.md` file; (6) they want to be taught properly
+  (5) they want to share or import a lesson or a course: a `devcoach:lesson:`
+  code, share link, URL or `.devcoach.md` file; (6) they want to be taught properly
   ("explain this step by step", "start a course", "teach me X from the basics",
   `/devcoach:course`) or ask about courses. Do NOT use for ordinary development
   work that merely contains words like profile, lessons or notebook: only for
@@ -238,8 +238,9 @@ the topic, offer *"Want to save this one? ⭐"* — `star_lesson` only if the us
 never silently. A star is also the one moment to offer sharing (see
 `references/sharing.md`).
 
-**Sharing:** user-initiated — the user asks to share a lesson, hands you one to import,
-or asks to see one they were given; the only unprompted offer is the one after a star.
+**Sharing:** user-initiated — the user asks to share a lesson or a course, hands you one to
+import, or asks to see one they were given; the only unprompted offer is the one after a star.
+A course travels as an invitation (its title, goal and starting lesson), never as the course.
 Before the first share/import of a session, read `references/sharing.md` in this skill's
 directory and follow it (transport, privacy, verbatim codes, what to say on a duplicate).
 
@@ -268,6 +269,9 @@ checkpoints, never touch the notebook.
   `share_lesson({lesson_id})` (see Sharing)
 - "Import this lesson" / a pasted `devcoach:lesson:` code, link or URL →
   `import_lesson({payload})` verbatim
+- "Share my course on X" → `get_courses` then `share_course({course_id})`; a pasted
+  `devcoach:course:` code or link → `import_course({payload})` verbatim, then ONE question:
+  start it now? (see Sharing)
 - "Make me a devcoach app" / "change my devcoach app" → `references/app.md`
 - "Open the dashboard" → `open_ui` (optional `port`); report the URL
 - "Close / stop the dashboard" → `stop_ui` (same `port`) — it stops whichever dashboard listens

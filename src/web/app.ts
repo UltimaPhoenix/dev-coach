@@ -14,6 +14,7 @@ import * as db from "../core/db";
 import { detectGitUserName } from "../core/git";
 import { hasCode, hasHighlighter, highlighterBlock } from "../core/highlighter";
 import {
+  type CourseWithSteps,
   isNumberSetting,
   type KnowledgeEntry,
   type Lesson,
@@ -26,9 +27,15 @@ import {
 } from "../core/models";
 import { type Channel, describeRuntime, doctorHint } from "../core/runtime";
 import {
+  buildCourseSharePayload,
   buildSharePayload,
   decodeShareCode,
+  encodeCourseShareCode,
   encodeShareCode,
+  findCourseInvitation,
+  invitationContents,
+  noGoalToShare,
+  renderCourseShareText,
   renderShareLink,
   renderShareMarkdownFile,
   renderShareText,
@@ -36,12 +43,17 @@ import {
   type SharedLesson,
   ShareInputError,
   sharedLessonFilename,
+  shareLinkFor,
 } from "../core/share";
-import { fetchSharedInput, isHttpUrl } from "../core/share-fetch";
+import { fetchSharedInput, needsFetch } from "../core/share-fetch";
 import { VERSION } from "../version";
 import {
+  type CourseShareState,
   courseDetailPage,
+  courseInvitationPage,
+  courseShareFragment,
   coursesPage,
+  type InvitationLessonOutcome,
   importPage,
   type LessonsSelected,
   lessonDetailPage,
@@ -179,6 +191,55 @@ function shareState(
       link: renderShareLink(payload, code),
     },
   };
+}
+
+/**
+ * The course share popover's state: the invitation is built and encoded once for the current
+ * name and choice. Only the title, the topic, the goal and (when chosen) the lesson the course
+ * grew from go into it; `buildCourseSharePayload` reads nothing else of the course, and makes no
+ * invitation when neither a goal nor a lesson would travel.
+ */
+function courseShareState(
+  course: CourseWithSteps,
+  seed: Lesson | null,
+  settingName: string | null,
+  o: { name?: string | null; includeLesson?: boolean; open?: boolean },
+): CourseShareState {
+  const sharedBy = resolveSharedBy({
+    explicit: o.name ?? null,
+    setting: settingName,
+    gitUserName: gitUserName(),
+  });
+  const includeLesson = o.includeLesson ?? true;
+  const payload = buildCourseSharePayload(course, includeLesson ? seed : null, { sharedBy });
+  const code = payload && encodeCourseShareCode(payload);
+  return {
+    id: course.id,
+    open: o.open ?? false,
+    name: sharedBy ?? "",
+    hasLesson: seed !== null,
+    includeLesson,
+    invitation:
+      payload && code
+        ? {
+            text: renderCourseShareText(payload, code),
+            link: shareLinkFor(code),
+            contents: invitationContents(payload),
+          }
+        : null,
+    refusal: noGoalToShare(course.title),
+  };
+}
+
+/** What became of the lesson a course invitation starts from, for the invitation page. */
+function invitationOutcome(lesson: coach.SharedImportResult | null): {
+  outcome: InvitationLessonOutcome;
+  lessonId: string | null;
+} {
+  if (!lesson) return { outcome: "none", lessonId: null };
+  const lessonId = lesson.lesson?.id ?? null;
+  if (lesson.inserted) return { outcome: "imported", lessonId };
+  return { outcome: lesson.duplicated ? "already_in_log" : "invalid", lessonId };
 }
 
 /** Where `/` lands: the lessons list is the daily activity, but only once there is one to show. */
@@ -390,8 +451,21 @@ export function createApp(opts: AppOptions = {}): Hono {
     const upload = file instanceof File && file.size > 0 ? await file.text() : null;
     let text = upload ?? textField(body, "text").trim();
     try {
-      if (isHttpUrl(text) && !text.includes("#devcoach:lesson:"))
-        text = await fetchSharedInput(text);
+      if (needsFetch(text)) text = await fetchSharedInput(text);
+      // A course invitation: the lesson it starts from joins the log, the course is the
+      // visitor's own coach's to write. The page says so (a re-post stores nothing twice).
+      const invitation = findCourseInvitation(text);
+      if (invitation) {
+        const r = db.withConnection((conn) => coach.importCourseInvitation(conn, invitation));
+        return c.html(
+          courseInvitationPage({
+            code: encodeCourseShareCode(r.invitation),
+            invitation: r.invitation,
+            stored: invitationOutcome(r.lesson),
+            uiTheme: uiTheme(),
+          }),
+        );
+      }
       const r = db.withConnection((conn) => coach.importSharedInput(conn, text));
       if (r.kind === "lessons" || !r.lesson) {
         return c.redirect(
@@ -418,6 +492,20 @@ export function createApp(opts: AppOptions = {}): Hono {
     let error: string | null = null;
     if (code) {
       try {
+        // The share page sends a course invitation here too: shown, never stored from a GET.
+        const invitation = findCourseInvitation(code);
+        if (invitation) {
+          return c.html(
+            courseInvitationPage({
+              // Written again from what was read: the page offers it to copy into a chat, so words
+              // a link put around the code must not travel with it, unseen.
+              code: encodeCourseShareCode(invitation),
+              invitation,
+              stored: null,
+              uiTheme: uiTheme(),
+            }),
+          );
+        }
         preview = decodeShareCode(code);
       } catch (err) {
         error = err instanceof ShareInputError ? err.message : "That code could not be read.";
@@ -701,12 +789,15 @@ export function createApp(opts: AppOptions = {}): Hono {
     const found = db.withConnection((conn) => {
       const course = courses.getCourse(conn, id);
       if (!course) return null;
+      const seed = course.lesson_id ? db.getLessonById(conn, course.lesson_id) : null;
+      const settings = db.getSettings(conn);
       return {
         course,
-        lessonTitle: course.lesson_id
-          ? (db.getLessonById(conn, course.lesson_id)?.title ?? null)
-          : null,
-        uiTheme: db.getSettings(conn).ui_theme,
+        lessonTitle: seed?.title ?? null,
+        uiTheme: settings.ui_theme,
+        share: courseShareState(course, seed, settings.share_name, {
+          open: c.req.query("share") === "1",
+        }),
       };
     });
     if (!found) return c.html("<h1>Course not found</h1>", 404);
@@ -719,6 +810,48 @@ export function createApp(opts: AppOptions = {}): Hono {
         document: courses.documentState(found.course),
       }),
     );
+  });
+
+  // A course's invitation (see core/share.ts): `?format=text|link` → text/plain, no format → the
+  // #share-payloads fragment the popover re-renders. The popover's POST carries the name, the
+  // lesson choice (an unchecked box posts nothing: left out) and `persist`, as the lesson's does.
+  // A GET keeps the lesson unless `include_lesson=0`. With neither a goal nor a lesson there is
+  // nothing to share: 422 and how to get a goal. The popover's lesson left out is the one
+  // refusal the fragment shows itself, its buttons off (HTMX does not swap an error in).
+  // Same-origin only, reads included.
+  app.on(["GET", "POST"], "/courses/:course_id/share", async (c: Context) => {
+    if (isCrossSite(c)) return c.text("Forbidden", 403);
+    let name: string | undefined;
+    let includeLesson: boolean;
+    let persist = false;
+    if (c.req.method === "POST") {
+      const body = await c.req.parseBody();
+      name = textField(body, "name");
+      includeLesson = textField(body, "include_lesson") === "1";
+      persist = textField(body, "persist") === "1";
+    } else {
+      name = c.req.query("name");
+      includeLesson = c.req.query("include_lesson") !== "0";
+    }
+    const found = db.withConnection((conn) => {
+      const course = courses.getCourse(conn, c.req.param("course_id") ?? "");
+      if (!course) return null;
+      if (persist && name !== undefined) {
+        db.setSetting(conn, "share_name", db.normalizeShareName(name));
+      }
+      const seed = course.lesson_id ? db.getLessonById(conn, course.lesson_id) : null;
+      return { course, seed, settingName: db.getSettings(conn).share_name };
+    });
+    if (!found) return c.text("Course not found", 404);
+    const state = courseShareState(found.course, found.seed, found.settingName, {
+      name,
+      includeLesson,
+    });
+    const format = c.req.query("format");
+    if (!state.invitation && (format || !state.hasLesson)) return c.text(state.refusal, 422);
+    if (format === "text") return c.text(state.invitation?.text ?? "");
+    if (format === "link") return c.text(state.invitation?.link ?? "");
+    return c.html(courseShareFragment(state));
   });
 
   app.post("/courses/:course_id/steps/:position", async (c) => {

@@ -34,9 +34,13 @@ import {
 } from "./models";
 import {
   isSameSharedLesson,
+  normalizeGoal,
   parseSharedInput,
+  type SharedCourse,
+  SharedCourseSchema,
   type SharedLesson,
   SharedLessonSchema,
+  ShareInputError,
   sharedLessonIdCandidates,
   sharedLessonToLesson,
 } from "./share";
@@ -266,6 +270,37 @@ export function importSharedInput(db: DatabaseSync, text: string): SharedImportR
     };
   }
   return importSharedLesson(db, input.payload);
+}
+
+// ── Course invitations (import side) ─────────────────────────────────────────
+
+export interface CourseInvitationImport {
+  /** The invitation as it reads once someone else's text is made inert. */
+  invitation: SharedCourse;
+  /** The lesson the course starts from, stored like any shared lesson; null = the goal alone. */
+  lesson: SharedImportResult | null;
+}
+
+/**
+ * Take a course invitation in: no course is created (the user's own coach writes theirs, when
+ * they want it), only the lesson it starts from joins the log, as a shared lesson named after
+ * the invitation's sender. The text is stripped of escape sequences and control characters first.
+ */
+export function importCourseInvitation(
+  db: DatabaseSync,
+  shared: SharedCourse,
+): CourseInvitationImport {
+  const clean = SharedCourseSchema.safeParse(stripControlCharsDeep(shared));
+  if (!clean.success) {
+    throw new ShareInputError("This is not a valid devcoach course invitation.");
+  }
+  const { course } = clean.data;
+  const invitation = {
+    ...clean.data,
+    course: { ...course, goal: normalizeGoal(course.goal) },
+  };
+  const seed = invitation.lesson && { ...invitation.lesson, shared_by: invitation.shared_by };
+  return { invitation, lesson: seed ? importSharedLesson(db, seed) : null };
 }
 
 export function listTaughtTopics(db: DatabaseSync): string[] {

@@ -62,7 +62,11 @@ function shellArguments({ section, check, fresh }) {
 async function courseDocument({ section, check, note, fresh }) {
   section("the document of a course, and the files of the skill");
   const devcoach = withProfile(fresh("document"));
-  const course = devcoach.api("create_course", { title: "Course", topic_id: "sql" }).result;
+  const course = devcoach.api("create_course", {
+    title: "Course",
+    topic_id: "sql",
+    goal: "Read a query plan",
+  }).result;
   const save = (course_id, html) => devcoach.api("save_course_document", { course_id, html });
   for (const [what, id, html] of [
     ["an id with ../", "../../outside", ONE_SECTION],
@@ -112,7 +116,11 @@ async function courseDocument({ section, check, note, fresh }) {
 function oddFolderName({ section, check, fresh }) {
   section("a data folder with spaces, # and accents in its path");
   const devcoach = withProfile(fresh("C# test ü %20"));
-  const course = devcoach.api("create_course", { title: "Course", topic_id: "sql" }).result;
+  const course = devcoach.api("create_course", {
+    title: "Course",
+    topic_id: "sql",
+    goal: "Read a query plan",
+  }).result;
   devcoach.api("save_course_document", { course_id: course.id, html: ONE_SECTION });
   const link = course.how_to_open.file;
   check(

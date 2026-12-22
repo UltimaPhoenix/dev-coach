@@ -2,6 +2,7 @@
 // notebook) at the path create_course returns; add_course_step registers each section as a
 // step, update_course_progress tracks it, get_courses reads it all back. The dashboard shows
 // the document in a sandboxed frame — devcoach never inlines or sanitises it.
+import type { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import * as courses from "../../core/courses";
@@ -10,9 +11,11 @@ import {
   CourseStatusSchema,
   CourseStepKindSchema,
   CourseStepStatusSchema,
+  type CourseWithSteps,
   type Language,
 } from "../../core/models";
 import { type Channel, dashboardCommand, describeRuntime } from "../../core/runtime";
+import { normalizeGoal } from "../../core/share";
 import { courseForModel, stepForModel } from "../for-model";
 import { defineOperation, fail, ok, READ_ONLY } from "../operation";
 import { languageOutput, languagePayload } from "../state";
@@ -87,7 +90,13 @@ export const createCourse = defineOperation({
   input: z.object({
     title: z.string().min(1).describe("Course title, e.g. 'From sums to logarithms'"),
     topic_id: z.string().min(1).describe("The lesson-style topic id the course belongs to"),
-    goal: z.string().nullish().describe("One sentence: what the user will be able to do"),
+    goal: z
+      .string()
+      .nullish()
+      .describe(
+        "One sentence: what the user will be able to do. Always give it; required with no " +
+          "lesson_id. It is kept on the course, and says what it is for when it is shared",
+      ),
     lesson_id: z
       .string()
       .nullish()
@@ -123,6 +132,13 @@ export const createCourse = defineOperation({
   annotations: { readOnly: false, destructive: false, idempotent: false, openWorld: false },
   run(args) {
     try {
+      const goal = normalizeGoal(args.goal);
+      if (!args.lesson_id && !goal) {
+        return fail(
+          "create_course: a course with no lesson needs a goal, or nothing says what it is for — " +
+            "say in one sentence what the user will be able to do, and pass it as goal",
+        );
+      }
       const created = db.withConnection((c) => {
         const seed = args.lesson_id ? db.getLessonById(c, args.lesson_id) : null;
         if (args.lesson_id && !seed) {
@@ -133,7 +149,7 @@ export const createCourse = defineOperation({
         const course = courses.createCourse(c, {
           title: args.title,
           topic_id: args.topic_id,
-          goal: args.goal ?? null,
+          goal,
           lesson_id: args.lesson_id ?? null,
           prerequisites: args.prerequisites,
         });
@@ -247,6 +263,8 @@ export const updateCourseProgress = defineOperation({
   name: "update_course_progress",
   title: "Update Course Progress",
   description:
+    "With goal: keep on the course the sentence that says what it is for (alone, or beside a " +
+    "status); only one the user confirmed. " +
     "With position: set that step to todo | done | skipped (the course completes itself once " +
     "every step is done or skipped). Without position: set the course to active | completed | " +
     "abandoned. active takes a course back up where it was left, the way back from abandoned " +
@@ -262,18 +280,32 @@ export const updateCourseProgress = defineOperation({
       .describe("Step number (1-based); omit for the course"),
     status: z
       .string()
+      .nullish()
       .describe("Step: todo | done | skipped — course: active | completed | abandoned"),
+    goal: z
+      .string()
+      .nullish()
+      .describe(
+        "One sentence: what the course teaches somebody to do. Replaces the goal it has. Never " +
+          "the user's progress, answers or project: it travels when the course is shared",
+      ),
   }),
   output: courseOutput,
   annotations: { readOnly: false, destructive: false, idempotent: true, openWorld: false },
   run(args) {
     try {
+      const goal = normalizeGoal(args.goal);
+      if (args.status == null && (!goal || args.position != null)) {
+        return fail(
+          "update_course_progress: nothing to change — pass a status (with position, a step's), " +
+            "or a goal",
+        );
+      }
       const out = db.withConnection((c) => {
-        if (args.position != null) {
-          const status = CourseStepStatusSchema.parse(args.status);
-          return courses.setStepStatus(c, args.course_id, args.position, status);
-        }
-        return courses.setCourseStatus(c, args.course_id, CourseStatusSchema.parse(args.status));
+        // The status first: one that is refused leaves the goal as it was.
+        const course = args.status == null ? null : moveCourse(c, args, args.status);
+        if (!goal || (args.status != null && !course)) return course;
+        return courses.setCourseGoal(c, args.course_id, goal);
       });
       if (!out) {
         return fail(
@@ -288,6 +320,17 @@ export const updateCourseProgress = defineOperation({
     }
   },
 });
+
+/** A step's status when a position is given, else the course's own; null = there is none. */
+function moveCourse(
+  conn: DatabaseSync,
+  to: { course_id: string; position?: number | null },
+  status: string,
+): CourseWithSteps | null {
+  return to.position == null
+    ? courses.setCourseStatus(conn, to.course_id, CourseStatusSchema.parse(status))
+    : courses.setStepStatus(conn, to.course_id, to.position, CourseStepStatusSchema.parse(status));
+}
 
 export const getCourses = defineOperation({
   name: "get_courses",

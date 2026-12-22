@@ -18,7 +18,7 @@ import {
   type Settings,
 } from "../core/models";
 import type { DoctorHint } from "../core/runtime";
-import type { SharedLesson } from "../core/share";
+import type { SharedCourse, SharedLesson } from "../core/share";
 import { localDate, localDateTime } from "../core/time";
 import { LOGO } from "./logo";
 
@@ -1332,6 +1332,30 @@ const LEVEL_BADGE: Record<string, string> = {
     "text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/30 border-red-300 dark:border-red-700",
 };
 
+/** Renders a shared lesson's markdown (someone else's text: sanitized) into the page's two slots. */
+function sharedLessonScripts(lesson: { summary: string; body: string | null } | null): Html {
+  return html`${HIGHLIGHTER_SCRIPTS}
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/vendor/purify.min.js"></script>
+<script src="/static/share.js"></script>
+<script>
+  updateHljsTheme();
+  marked.setOptions({
+    highlight: function(code, lang) {
+      const language = lang && hljs.getLanguage(lang) ? lang : 'plaintext';
+      return hljs.highlight(code, { language }).value;
+    },
+    breaks: true, gfm: true,
+  });
+  ${
+    lesson
+      ? raw(`${showMarkdown("summary-content", lesson.summary)}
+  ${showMarkdown("body-content", lesson.body)}`)
+      : ""
+  }
+</script>`;
+}
+
 /**
  * The receiving end of a share link (the docs page sends the browser here with `?code=`) and
  * the plain paste form. Rendering is read-only: the lesson is stored only when the visitor
@@ -1390,26 +1414,7 @@ export function importPage(d: {
 </div>`;
 
   const head = html`<link id="hljs-theme" rel="stylesheet" href="/static/vendor/hljs-dark.min.css" />`;
-  const scripts = html`${HIGHLIGHTER_SCRIPTS}
-<script src="/static/vendor/marked.min.js"></script>
-<script src="/static/vendor/purify.min.js"></script>
-<script src="/static/share.js"></script>
-<script>
-  updateHljsTheme();
-  marked.setOptions({
-    highlight: function(code, lang) {
-      const language = lang && hljs.getLanguage(lang) ? lang : 'plaintext';
-      return hljs.highlight(code, { language }).value;
-    },
-    breaks: true, gfm: true,
-  });
-  ${
-    p
-      ? raw(`${showMarkdown("summary-content", p.lesson.summary)}
-  ${showMarkdown("body-content", p.lesson.body ?? "")}`)
-      : ""
-  }
-</script>`;
+  const scripts = sharedLessonScripts(p?.lesson ?? null);
 
   return layout({
     title: p ? `${p.lesson.title} — devcoach` : "Import a lesson — devcoach",
@@ -1640,6 +1645,8 @@ export function readOnlyPage(message: string): Html {
 export interface CourseDetailData {
   course: CourseWithSteps;
   lessonTitle: string | null;
+  /** The share popover: the course's invitation, rendered for the current name. */
+  share: CourseShareState;
   /** 1-based position of the step shown in the frame. */
   selected: number;
   document: CourseDocumentState;
@@ -1686,9 +1693,10 @@ export function courseDetailPage(d: CourseDetailData): Html {
   <span class="text-sm font-semibold text-gray-900 dark:text-white truncate min-w-0">${c.title}</span>
   ${statusBadge(c.status)}
   <span class="text-xs text-gray-500 dark:text-gray-400 shrink-0">${done}/${c.steps.length} steps</span>
+  ${courseShareButton(c.id, d.share)}
   ${moreMenu(
     html`<button type="button" @click="confirmOpen = true; open = false" class="w-full text-left px-3 py-2 rounded-lg text-sm transition flex items-center gap-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 hover:!bg-rose-50 dark:hover:!bg-rose-900/30 hover:text-rose-700 dark:hover:text-rose-300"><span class="w-4 h-4 inline-flex items-center justify-center shrink-0 text-[13px] leading-none" aria-hidden="true">🗑</span>Delete course…</button>`,
-    "ml-auto shrink-0",
+    "shrink-0",
   )}
 </div>
 ${c.status === "abandoned" ? resumeNotice(c) : ""}
@@ -1763,11 +1771,200 @@ ${dangerDialog(
     currentPath: "/courses",
     uiTheme: d.uiTheme,
     body,
-    scripts:
-      d.document === "writing"
-        ? LOOK_AGAIN
-        : html`<script src="/static/course-viewer.js"></script>`,
+    scripts: html`<script src="/static/share.js"></script>${
+      d.document === "writing" ? LOOK_AGAIN : html`<script src="/static/course-viewer.js"></script>`
+    }`,
     wide: true,
+  });
+}
+
+// ── Course invitations (share a course: what it is about, never the course) ──
+
+/** Everything the course share popover needs, pre-rendered server-side for the current choices. */
+export interface CourseShareState {
+  id: string;
+  open: boolean;
+  name: string;
+  /** The course grew from a lesson that is still in the log, so it can travel with the invitation. */
+  hasLesson: boolean;
+  includeLesson: boolean;
+  /** What the buttons copy; null = neither a goal nor a lesson would travel: nothing to share. */
+  invitation: { text: string; link: string; contents: string } | null;
+  /** Why there is nothing to share, and what to say in chat to change that. */
+  refusal: string;
+}
+
+const SHARE_ACTION =
+  "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-800 enabled:hover:bg-accent-100 dark:enabled:hover:bg-accent-900/40 text-gray-700 dark:text-gray-200 enabled:hover:text-accent-700 dark:enabled:hover:text-accent-300 disabled:opacity-50 disabled:cursor-not-allowed transition";
+
+/** The invitation's copy buttons and what travels; re-rendered by HTMX when a choice changes. */
+export function courseShareFragment(sh: CourseShareState): Html {
+  const inv = sh.invitation;
+  const off = inv ? "" : "disabled";
+  const sender = sh.name
+    ? html`Shared by <span class="text-gray-600 dark:text-gray-300">${sh.name}</span>`
+    : "Shared anonymously";
+  return html`<div id="share-payloads" data-text="${inv?.text ?? ""}" data-link="${inv?.link ?? ""}" class="space-y-2">
+  <div class="flex flex-wrap gap-2">
+    <button type="button" onclick="copyShare('text', this)" class="${SHARE_ACTION}" ${off}>📋 Copy text</button>
+    <button type="button" onclick="copyShare('link', this)" class="${SHARE_ACTION}" ${off}>🔗 Copy link</button>
+  </div>
+  ${inv ? html`<p class="text-[11px] text-gray-400 dark:text-gray-500">${sender} · travels: ${inv.contents}.</p>` : html`<p role="status" class="text-xs leading-snug text-gray-600 dark:text-gray-300">${sh.refusal}</p>`}
+</div>`;
+}
+
+export function courseSharePanel(courseId: string, sh: CourseShareState): Html {
+  const action = `/courses/${encodeURIComponent(courseId)}/share`;
+  return html`
+        <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">Share this course</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">An invitation: their own coach writes the course for them, from what they already know. Your course page, its steps, your progress and your answers stay here.</p>
+        <form method="post" action="${action}" hx-post="${action}" hx-target="#share-payloads" hx-swap="outerHTML" hx-trigger="input delay:300ms, change" onsubmit="return false" class="space-y-2.5">
+          <input type="hidden" name="persist" value="0" x-ref="persist" />
+          <div>
+            <label for="share-name" class="block text-xs text-gray-400 dark:text-gray-500 mb-1">Your name</label>
+            <input id="share-name" type="text" name="name" value="${sh.name}" maxlength="80" placeholder="anonymous" autocomplete="off" @input="$refs.persist.value = '0'" @change="$refs.persist.value = '1'" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-accent-500" />
+          </div>
+          ${sh.hasLesson ? html`<label class="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-300 cursor-pointer"><input type="checkbox" name="include_lesson" value="1" ${sh.includeLesson ? "checked" : ""} class="mt-0.5" /><span>Include the lesson it started from <span class="text-gray-400 dark:text-gray-500">(the lesson only — never its project or paths)</span></span></label>` : ""}
+        </form>
+        ${courseShareFragment(sh)}
+`;
+}
+
+/**
+ * ↗ Share on the course's bar. A course with nothing to share keeps it, turned off: pressing it
+ * opens the one line that says why and what to tell the coach (a `disabled` button would say
+ * nothing to a keyboard or a finger).
+ */
+function courseShareButton(courseId: string, sh: CourseShareState): Html {
+  const canShare = sh.invitation !== null || sh.hasLesson;
+  const look = canShare
+    ? "text-gray-700 dark:text-gray-200 hover:border-accent-400"
+    : "text-gray-400 dark:text-gray-500 cursor-not-allowed";
+  return html`<div class="relative shrink-0 ml-auto" x-data="{ open: ${String(sh.open)} }" @click.outside="open = false" @keydown.escape="open = false">
+    <button type="button" @click="open = !open" title="${canShare ? "Invite someone to this course" : sh.refusal}" ${canShare ? "" : raw('aria-disabled="true" aria-describedby="share-refusal"')} class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 ${look}">↗ Share</button>
+    <div x-show="open" x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" class="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg w-80 p-4 space-y-3" style="display:none">
+      ${canShare ? courseSharePanel(courseId, sh) : html`<p id="share-refusal" class="text-xs leading-snug text-gray-600 dark:text-gray-300">${sh.refusal}</p>`}
+    </div>
+  </div>`;
+}
+
+/** What became of the lesson an invitation starts from, once it was taken in. */
+export type InvitationLessonOutcome = "imported" | "already_in_log" | "invalid" | "none";
+
+const INVITATION_BANNERS: Record<InvitationLessonOutcome, { text: string; tone: string }> = {
+  imported: {
+    text: "✓ The lesson it starts from is in your log now. It never counts against your daily limit.",
+    tone: "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700 text-green-700 dark:text-green-300",
+  },
+  already_in_log: {
+    text: "The lesson it starts from was already in your log.",
+    tone: "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300",
+  },
+  invalid: {
+    text: "The lesson it starts from could not be stored.",
+    tone: "bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-700 text-rose-700 dark:text-rose-300",
+  },
+  none: {
+    text: "It comes without a lesson, so nothing was saved. Keep the invitation: your agent needs it.",
+    tone: "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300",
+  },
+};
+
+function invitationBanner(stored: {
+  outcome: InvitationLessonOutcome;
+  lessonId: string | null;
+}): Html {
+  const banner = INVITATION_BANNERS[stored.outcome];
+  const open = stored.lessonId
+    ? html` <a href="/lessons/${encodeURIComponent(stored.lessonId)}" class="underline">Open it</a>`
+    : "";
+  return html`<div class="mb-4 px-4 py-2 rounded-lg border text-sm ${banner.tone}">${banner.text}${open}</div>`;
+}
+
+/**
+ * A course someone shared: the invitation, never a course. Opened from a share link (`stored`
+ * null: nothing is saved until the visitor clicks) or after an import (the lesson it starts
+ * from, when it has one, is in the log). The course itself is written by the visitor's own coach, in their agent.
+ */
+export function courseInvitationPage(d: {
+  code: string;
+  invitation: SharedCourse;
+  stored: { outcome: InvitationLessonOutcome; lessonId: string | null } | null;
+  uiTheme: string;
+}): Html {
+  const inv = d.invitation;
+  const seed = inv.lesson?.lesson ?? null;
+  const who = inv.shared_by ?? "Someone";
+  const stored = d.stored;
+  const flash = stored ? invitationBanner(stored) : "";
+  const body = html`
+<div class="mb-4"><a href="/lessons" class="text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-white text-sm transition">← Back to lessons</a></div>
+<div class="max-w-3xl mx-auto bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-6">
+  <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-4">${who} invites you to a course</p>
+  ${flash}
+  <h1 class="text-xl font-bold text-gray-900 dark:text-white mb-2">🎓 ${inv.course.title}</h1>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400 mb-5">
+    <span>🏷 <span class="text-cyan-600 dark:text-cyan-400">${inv.course.topic_id}</span></span>
+    <span>🤝 shared by <span class="text-gray-700 dark:text-gray-200">${inv.shared_by ?? "anonymous"}</span> · ${localDate(inv.shared_at)}</span>
+  </div>
+  ${
+    inv.course.goal?.trim()
+      ? html`<div class="my-5 pl-4 border-l-4 border-accent-400 dark:border-accent-500 bg-accent-50 dark:bg-accent-950/40 rounded-r-lg py-3 pr-4">
+    <p class="text-xs font-semibold uppercase tracking-wide text-accent-500 dark:text-accent-400 mb-1">Goal</p>
+    <p class="text-sm text-accent-900 dark:text-accent-100">${inv.course.goal}</p>
+  </div>`
+      : ""
+  }
+  ${
+    seed
+      ? html`<div class="mt-5 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+    <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-2">Starts from the lesson</p>
+    <div class="flex flex-wrap items-center gap-3 mb-2">
+      <p class="font-semibold text-gray-800 dark:text-gray-100 flex-1 min-w-0">${seed.title}</p>
+      <span class="text-xs font-semibold px-2 py-0.5 rounded-full border ${LEVEL_BADGE[seed.level] ?? ""} shrink-0">${seed.level}</span>
+    </div>
+    <div id="summary-content" hx-disable class="markdown-body text-sm"></div>
+    <details class="mt-2" ${seed.body ? "" : "hidden"}>
+      <summary class="cursor-pointer text-sm text-accent-600 dark:text-accent-400 hover:text-accent-500 select-none">Full lesson</summary>
+      <div id="body-content" hx-disable class="markdown-body mt-3"></div>
+    </details>
+  </div>`
+      : ""
+  }
+  ${
+    inv.course.goal?.trim() || seed
+      ? ""
+      : html`<p class="my-5 text-sm text-gray-600 dark:text-gray-300">The invitation does not say what the course is for: your coach first asks what you want to be able to do.</p>`
+  }
+  <div class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-800 space-y-3">
+    <p class="text-sm text-gray-600 dark:text-gray-300">A course is written for one person. <strong class="text-gray-800 dark:text-gray-100">Your coach writes yours</strong>: it asks what you already know, one question at a time, then writes the course here, under Courses. Nothing of ${who === "Someone" ? "the sender" : who}'s course came with this invitation — not its page, not its steps, not their answers.</p>
+    <div id="share-payloads" data-text="${d.code}" class="flex flex-wrap items-center gap-3">
+      <button type="button" onclick="copyShare('text', this)" class="bg-accent-600 hover:bg-accent-500 text-white font-semibold rounded-lg px-4 py-2 text-sm transition">📋 Copy invitation</button>
+      <p class="text-xs text-gray-400 dark:text-gray-500">Then paste it to your agent: it offers to start the course.</p>
+    </div>
+    ${
+      seed && !stored
+        ? html`<form method="post" action="/lessons/import" class="flex flex-wrap items-center gap-3">
+      <input type="hidden" name="from" value="lessons" />
+      <input type="hidden" name="text" value="${d.code}" />
+      <button type="submit" class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium border transition bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-accent-400">＋ Add the lesson to my lessons</button>
+      <p class="text-xs text-gray-400 dark:text-gray-500">Nothing is saved until you click.</p>
+    </form>`
+        : ""
+    }
+  </div>
+</div>`;
+
+  const head = html`<link id="hljs-theme" rel="stylesheet" href="/static/vendor/hljs-dark.min.css" />`;
+  const scripts = sharedLessonScripts(seed);
+
+  return layout({
+    title: `${inv.course.title} — devcoach`,
+    currentPath: "/lessons",
+    uiTheme: d.uiTheme,
+    head,
+    body,
+    scripts,
   });
 }
 

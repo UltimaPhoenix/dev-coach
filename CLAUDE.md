@@ -75,7 +75,7 @@ dev-coach/
 │   │   ├── time.ts         # the local clock: localDate/localDateTime/localIso, startOfLocalDay, lastLocalDays, rangeStart/rangeEnd, localClock
 │   ├── api/                # what devcoach does for an agent, whichever transport carries the call (see "Operations" below)
 │   │   ├── operation.ts    # the contract: Operation, OperationResult (ok / fail), runOperation, envelope
-│   │   ├── operations/     # the registry: index.ts = OPERATIONS (31, in listing order) + findOperation; one file per domain
+│   │   ├── operations/     # the registry: index.ts = OPERATIONS (35, in listing order) + findOperation; one file per domain
 │   │   │                   #   (lessons, knowledge, settings, dashboard, onboarding, reads, sharing, courses, backup, skill, diagnostics) + shapes.ts (shared output schemas)
 │   │   ├── state.ts        # the payload builders: briefingPayload / onboardingPayload / profilePayload, onboardingNextStep,
 │   │   │                   #   languagePayload, lessonFormatPayload — read by the get_* operations and by the MCP resources
@@ -165,7 +165,7 @@ dev-coach/
 
 What the coaching skill asks devcoach for is an **operation**: a name, a title, a description, a
 Zod `input` (`.describe()` on every field), an optional `output` schema, four annotations
-(`readOnly`, `destructive`, `idempotent`, `openWorld`) and `run(args)`. The 31 of them live in
+(`readOnly`, `destructive`, `idempotent`, `openWorld`) and `run(args)`. The 35 of them live in
 `src/api/operations/` and `OPERATIONS` (`index.ts`) is the whole table, in the order clients list
 them. Nothing under `src/api/` knows a transport: no MCP SDK type, no stdout, no `process.exit`
 (`tests/operations.test.ts` scans the imports: `api/` never reaches `mcp/`, `cli/`, the MCP SDK or
@@ -319,14 +319,15 @@ for the user: the skill pre-approves its own turn, and Claude Code's "don't ask 
 it), and names both flavours enabled at once: two sets of hooks count every turn twice, and
 the agent is told two ways to reach devcoach.
 
-## Exposed MCP tools (33)
+## Exposed MCP tools (35)
 
 `log_lesson`, `skip_lesson`, `update_knowledge`, `get_lessons`, `star_lesson`, `delete_lesson`,
 `submit_feedback`, `add_topic`, `remove_topic`, `add_group`, `remove_group`, `update_settings`,
 `open_ui`, `complete_onboarding`, `preview_deep_scan`, `get_briefing`, `get_onboarding`, `get_profile`,
 `share_lesson`, `import_lesson`, `stop_ui`, `create_course`, `add_course_step`,
 `update_course_progress`, `get_courses`, `get_settings`, `get_stats`, `get_diagnostics`, `get_skill`,
-`export_backup`, `restore_backup`, `create_app` — the operations of the registry, one tool each.
+`export_backup`, `restore_backup`, `create_app`, `save_course_document`, `share_course`,
+`import_course` — the operations of the registry, one tool each.
 
 **What waits on somebody else** is an issue of this repository labelled `upstream`: it links the
 report made there and lists what changes here once it is solved; the code beside a workaround names
@@ -922,6 +923,7 @@ status todo|done|skipped). `core/courses.ts` owns every path check: ids match `^
 filesystem access, `courseDocument(id)` re-validates on every read (under the course dir, regular
 file, no symlink, ≤ 2 MB), `addStep` refuses an anchor the document does not contain. Backups carry
 `courses.json` + `courses/<id>/index.html`; restore whitelists entry names and never overwrites.
+Sharing one = an invitation, never this document (see *Lesson sharing*).
 Tools: `create_course` (returns `course_dir`, `document_path`, `seed_context`, a `reply_check` that
 has the model write the file), `add_course_step`, `update_course_progress`, `get_courses`.
 **Abandoned is set aside, not lost**: `courses.resumeCourse` is the way back, and
@@ -1102,7 +1104,7 @@ context keys only with `includeContext`. `resolveSharedBy`: explicit → anonymo
 setting → git `user.name` → null. Storage: `coach.importSharedLesson` keeps the sender's id, suffixes
 `-shared`/`-shared-2`… only on collision with a different lesson, and reports a re-import of the same
 share as `duplicated` (`isSameSharedLesson`: imported + same title/topic/sender — no `LIKE`).
-Surfaces: CLI `share`/`import` (no arg = clipboard), MCP `share_lesson`/`import_lesson`
+Surfaces (a course: see the end of this section): CLI `share`/`import` (no arg = clipboard), MCP `share_lesson`/`import_lesson`
 (`reply_check`: code verbatim in a fenced block), the skill (`assets/references/sharing.md` holds the
 flows: pick lesson → transport → privacy → verbatim reply; import outcomes; "show me the lesson X
 shared" = card without `log_lesson`; the ONE unprompted offer, right after `star_lesson`), the plugin
@@ -1132,6 +1134,45 @@ fetch has no such hook and an undici Agent from npm is NOT interoperable with th
 tried and reverted), follows ≤ 3 redirects by hand and reads the body with a byte cap;
 `share_name` is normalised by one helper (`normalizeShareName`, `SHARE_NAME_MAX`). Roadmap, not built:
 short links (secret Gist) and ephemeral one-use links.
+
+**A course is shared as an invitation, never as the course** (user decision, 2026-12-21: "not the
+content, only the goal or the starting lesson"). A course is written for one person, after their
+prerequisite answers, so what travels is what it is about: `SharedCourseSchema` (format
+`devcoach.course`, version 1) = `course {title, topic_id, goal}` + `lesson` (the seed as a full
+lesson share, always without context — the receiver's course draws on the receiver's work — or
+null) + `shared_by`, `shared_at`, `app_version`. `buildCourseSharePayload` copies those three
+fields by name: the document, the steps, the progress, the prerequisite answers (they say what the
+sender did not know), the course id and paths never travel (`tests/share.test.ts` looks for each).
+Same codec and caps (`devcoach:course:1:<base64url(deflate)>`, `inflateCodeJson`,
+`decodeLastCode`), same share page (the link stays `…/lesson#devcoach:course:1:…`), two encodings:
+text and link, no file. `findCourseInvitation(text)` is asked FIRST wherever a user may hand over
+anything (CLI `import`, `POST /lessons/import`, `GET /lessons/import?code=`), then
+`parseSharedInput`; `needsFetch` (`share-fetch.ts`) keeps both kinds of link local.
+**An invitation always says what the course is for: its goal or its lesson** (user decision,
+2026-12-21: sharing works only when the course already has one of the two). A course need not have a
+lesson, so `buildCourseSharePayload` answers null when neither would travel and the types make every
+surface handle it: `share_course` fails naming the operation that saves a goal, the CLI exits 1, the
+route answers 422, **↗ Share** stays visible turned off (`aria-disabled`, it opens the line), and the
+popover's copy buttons go off when the lesson is unticked. The three that cannot write a goal say one
+line, `noGoalToShare`: what to tell the coach in chat. No field and no flag for it, on purpose: the
+sentence is the coach's to write from the course (title, topic, steps) and the user's to confirm, and
+`update_course_progress({course_id, goal})` keeps it in `courses.goal`, so every surface can share
+the course afterwards. `create_course` refuses a course with neither a `lesson_id` nor a `goal`
+(checked in `run`; the app's template catches a plan with no goal before the document is written).
+Rows made earlier, and courses whose lesson was deleted, are why the check cannot live there alone.
+What travelled is said from `invitationContents`, so nothing speaks of a lesson that is not there.
+Import (`coach.importCourseInvitation`) creates no course: the seed, if there is one, joins the log through
+`importSharedLesson` with the invitation's sender, duplicates included, and the title, topic and
+goal are the answer. The course flow is user-initiated, so `import_course`'s `reply_check` has the
+coach ask ONE question, start it now?, and a yes runs `references/course.md` §1 *From an
+invitation* (the prerequisites come first; with neither a goal nor a lesson, an invitation made by
+hand, what the user wants to be able to do is asked before them). The dashboard and the CLI cannot write a course: they
+store the lesson and say to paste the invitation to the agent. Two operations, one per thing:
+`share_course` / `import_course`; `import_lesson` refuses an invitation and names `import_course`.
+Surfaces: CLI `share --course <id> [--without-lesson]`, the course page's **↗ Share** popover
+(`courseSharePanel`, `GET|POST /courses/:id/share`, same guard and `persist` rule as the lesson's),
+`courseInvitationPage`, the skill (`references/sharing.md`), `/devcoach:share course …`,
+`/devcoach:import`, the docs page (`decodeAnyShareCode`, the invitation's own view).
 
 ## Cue engine (`core/coach.ts`)
 

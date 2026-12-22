@@ -1,5 +1,5 @@
 ---
-description: The 33 tools, 12 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
+description: The 35 tools, 12 resources and 1 prompt of devcoach's MCP server, with their arguments, results and errors, and the client entry that starts it.
 ---
 
 import Link from "@docusaurus/Link";
@@ -17,7 +17,7 @@ devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach
 [Model Context Protocol](https://modelcontextprotocol.io).
 
 <Cards columns={3}>
-  <Card title="33 tools" label="Actions" to="#tools">
+  <Card title="35 tools" label="Actions" to="#tools">
     Lessons, feedback and the knowledge map, onboarding, sharing, courses, the dashboard, backups and the diagnosis.
   </Card>
   <Card title="12 resources" label="Read-only data" to="#resources">
@@ -34,7 +34,7 @@ devcoach's MCP server runs on your machine over **stdio**, starts with `devcoach
 
 ## Tools {/* #tools */}
 
-There are 33. Each one declares a title and MCP annotations, and checks its arguments with a Zod
+There are 35. Each one declares a title and MCP annotations, and checks its arguments with a Zod
 schema. A result that is an object also comes back as `structuredContent`; `get_lessons` returns its
 list as JSON text.
 
@@ -58,7 +58,7 @@ The tag under each tool name below is the annotation the tool declares to your c
 - <Tag>write</Tag> changes devcoach's data, or starts or stops the dashboard.
 - <Tag kind="warn">destructive</Tag> deletes data; `complete_onboarding` replaces the whole knowledge
   map, and `restore_backup` your settings and your notebook.
-- <Tag>· open-world</Tag> reaches outside devcoach's database: a web address for `import_lesson`,
+- <Tag>· open-world</Tag> reaches outside devcoach's database: a web address for `import_lesson` and `import_course`,
   the dashboard process on `127.0.0.1` for `open_ui` and `stop_ui`.
 
 Each name links to the tool's entry under [Tool details](#tool-details).
@@ -127,8 +127,10 @@ Each name links to the tool's entry under [Tool details](#tool-details).
 | [`create_course`](#create_course) | Start a course from a seed lesson or from a concept | write |
 | [`save_course_document`](#save_course_document) | Store a course's document, for a caller with no file tools | write |
 | [`add_course_step`](#add_course_step) | Register a section of the course document as a step | write |
-| [`update_course_progress`](#update_course_progress) | Set the status of a step, or of the whole course | write |
+| [`update_course_progress`](#update_course_progress) | Set the status of a step or of the whole course, or save the course's goal | write |
 | [`get_courses`](#get_courses) | List courses with their steps | *read-only* |
+| [`share_course`](#share_course) | Invite another person to a course | *read-only* |
+| [`import_course`](#import_course) | Take in a course invitation someone shared | write · open-world |
 
 </RefTable>
 
@@ -174,7 +176,7 @@ call only the ones its declaration lists. The same split holds for any client th
 |---|---|
 | **The app's template calls** | `get_lessons`, `get_profile`, `get_courses`, `get_stats`, `get_settings`, `get_skill`; on a click: `star_lesson`, `submit_feedback`, `open_ui`, `update_settings`, `create_course`, `save_course_document`, `add_course_step`, `update_course_progress` (to resume an abandoned course) |
 | **An app may add** | `add_topic` |
-| **Never from an app** | `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`: they move the lesson pacing or rewrite the profile. `delete_lesson`, `remove_topic`, `remove_group`, `import_lesson`, `stop_ui`, `export_backup`, `restore_backup`, `create_app`: the dashboard and the chat do these. |
+| **Never from an app** | `log_lesson`, `skip_lesson`, `complete_onboarding`, `update_knowledge`: they move the lesson pacing or rewrite the profile. `delete_lesson`, `remove_topic`, `remove_group`, `import_lesson`, `import_course`, `stop_ui`, `export_backup`, `restore_backup`, `create_app`: the dashboard and the chat do these. |
 
 </RefTable>
 
@@ -422,7 +424,8 @@ duplicate is not an error.
 
 Start a [course](../usage/courses.md) from a seed lesson (`lesson_id`) or from a concept, with the
 prerequisite chain explored with you (`[{concept, known}]`). The id is a slug of the title (`-2`, `-3`
-on a clash); an unknown `lesson_id` fails. Returns:
+on a clash); an unknown `lesson_id` fails. `goal` is one sentence, what you will be able to do: a course
+with no `lesson_id` is refused without it. Returns:
 
 - the course and `course_dir`
 - `document_path`: where the model writes the single HTML document itself
@@ -463,6 +466,8 @@ when the document has code.
   abandoned course is resumed: its steps keep their status, so it opens on the first `todo` step,
   and a course with no `todo` step left becomes `completed` instead. The skill resumes a course only
   when you ask for it.
+- With `goal`: save on the course the sentence that says what it is for, alone or beside a `status`. It
+  replaces the goal the course has.
 
 Returns the course with its steps.
 
@@ -471,6 +476,26 @@ Returns the course with its steps.
 Courses with their steps and `course_dir`, filtered by `course_id`, seed `lesson_id` or `status`.
 `document` says where the course's page stands: `ready`, `writing` (created in the last half hour,
 its page not there yet) or `missing` (left unfinished).
+
+#### `share_course` <Tag kind="calm">read-only</Tag> {/* #share_course */}
+
+[Invite another person to a course](../usage/sharing.md#sharing-a-course) (`course_id`). What travels is
+the title, the topic, the goal and the lesson the course started from, without its context;
+`include_lesson: false` leaves the lesson out. The course page, its steps, the progress and the answers
+to the prerequisite questions never travel. With no goal and no lesson to send it fails, and says how to
+save a goal with [`update_course_progress`](#update_course_progress). `transport` is `text` (default: the invitation plus one
+`devcoach:course:1:…` line) or `link` (the same page a lesson link opens). `shared_by` works as in
+[`share_lesson`](#share_lesson). Returns the `code`, the chosen form, `goal`, `lesson_included`
+and a `reply_check`.
+
+#### `import_course` <Tag>write · open-world</Tag> {/* #import_course */}
+
+Take in a course invitation: `payload` is the code, the whole text, the share link or a web address
+(the same limits as [`import_lesson`](#import_lesson)), verbatim. No course is created. The lesson it
+starts from, if it has one, is stored like any shared lesson. Returns the invitation's `course` (`title`, `topic_id`,
+`goal`), `shared_by`, the stored `lesson` or null, `lesson_outcome` (`imported`, `already_in_log`,
+`invalid`, `none`) and a `reply_check` that has the coach ask whether to start the course.
+`import_lesson` refuses an invitation and names this tool.
 
 #### `open_ui` <Tag>write · open-world</Tag> {/* #open_ui */}
 

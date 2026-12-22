@@ -65,12 +65,13 @@ const NEVER = [
   "remove_topic",
   "remove_group",
   "import_lesson",
+  "import_course",
   "stop_ui",
 ];
 
 describe("the app template and the tools it may call", () => {
   it("the declaration, the template and the server name the same tools", () => {
-    expect(serverTools).toHaveLength(33);
+    expect(serverTools).toHaveLength(35);
     expect(declared.filter((tool) => !serverTools.includes(tool))).toEqual([]);
     expect([...used].sort()).toEqual([...declared].sort());
   });
@@ -89,6 +90,17 @@ describe("the app template and the tools it may call", () => {
       expect(used, tool).not.toContain(tool);
       expect(reference, tool).toContain(`\`${tool}\``);
     }
+  });
+
+  it("a plan with no goal is caught before the document is written, not by create_course after", () => {
+    // devcoach refuses a course with neither a goal nor a lesson, and writing one takes minutes
+    const planning = template.slice(
+      template.indexOf("const planCourse"),
+      template.indexOf("const writeCourse"),
+    );
+    expect(planning).toContain("if (!goal) throw new Error(T.noGoal)");
+    expect(template).toMatch(/noGoal: "[^"]*goal[^"]*Try again/);
+    expect(template).toContain("goal: plan.goal, lesson_id");
   });
 
   it("the page asks for the menu bar and nothing else: no access to files or commands", () => {

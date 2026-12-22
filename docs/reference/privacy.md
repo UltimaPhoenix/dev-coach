@@ -241,6 +241,10 @@ and level), and:
 - **The share link is server-less.** The lesson rides in the URL fragment, which browsers never send to
   the site; the docs page decodes it in your browser.
 
+A [course you share](../usage/sharing.md#sharing-a-course) is an invitation: its title, topic and goal,
+and the lesson it started from, if it has one, shared as above but never with where it happened. The course page, its
+steps, your progress and your answers to the coach's questions stay on your machine.
+
 <details>
 <summary>What a real share carries, decoded</summary>
 

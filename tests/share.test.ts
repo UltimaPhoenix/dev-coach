@@ -5,29 +5,40 @@ import { deflateSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Lesson, parseLesson } from "../src/core/models";
 import {
+  buildCourseSharePayload,
   buildSharePayload,
+  COURSE_SHARE_CODE_PREFIX,
+  decodeCourseShareCode,
   decodeShareCode,
+  encodeCourseShareCode,
   encodeShareCode,
+  findCourseInvitation,
+  invitationContents,
   isSameSharedLesson,
   MAX_CODE_CHARS,
   MAX_ID_CANDIDATES,
+  noGoalToShare,
   parseSharedInput,
   parseShareMarkdownFile,
+  renderCourseShareText,
   renderShareLink,
   renderShareMarkdownFile,
   renderShareText,
   resolveSharedBy,
   SHARE_CODE_PREFIX,
   SHARE_PAGE_URL,
+  type SharedCourse,
   ShareInputError,
   sharedLessonFilename,
   sharedLessonIdCandidates,
   sharedLessonToLesson,
+  shareLinkFor,
 } from "../src/core/share";
 import {
   fetchSharedInput,
   isHttpUrl,
   isPrivateAddress,
+  needsFetch,
   nodeTransport,
   type SharedResponse,
   type SharedTransport,
@@ -341,6 +352,184 @@ describe("share code limits", () => {
     expect(() => decodeShareCode(`${SHARE_CODE_PREFIX}${"A".repeat(MAX_CODE_CHARS + 1)}`)).toThrow(
       /too large/,
     );
+  });
+});
+
+describe("course invitation", () => {
+  // A course as the database holds it: everything that must stay home is filled in.
+  const course = {
+    id: "from-a-miss-to-a-stampede",
+    lesson_id: "promise-allsettled-vs-all",
+    topic_id: "redis",
+    title: "From a miss to a stampede",
+    goal: "Flatten the spike.",
+    prerequisites: [{ concept: "the thundering herd", known: false }],
+    status: "active" as const,
+    created_at: "2026-09-01T10:00:00Z",
+    updated_at: "2026-09-02T10:00:00Z",
+    completed_at: null,
+    steps: [
+      {
+        course_id: "from-a-miss-to-a-stampede",
+        position: 1,
+        title: "One key, many readers",
+        kind: "concept" as const,
+        anchor: "step-1",
+        status: "done" as const,
+        done_at: "2026-09-02T10:00:00Z",
+      },
+    ],
+  };
+
+  /** The invitation of a course that can have one (its goal, or its lesson, says what it is for). */
+  const invite = (...args: Parameters<typeof buildCourseSharePayload>): SharedCourse => {
+    const invitation = buildCourseSharePayload(...args);
+    if (!invitation) throw new Error("this course has nothing to be shared by");
+    return invitation;
+  };
+
+  it("carries what the course is about and its lesson without context — never the course", () => {
+    const p = invite(course, lesson(), { sharedBy: "Ada", now });
+    expect(p).toMatchObject({
+      format: "devcoach.course",
+      version: 1,
+      course: { title: course.title, topic_id: "redis", goal: "Flatten the spike." },
+      shared_by: "Ada",
+      shared_at: "2026-09-11T17:30:00Z",
+    });
+    // the lesson is a lesson share of its own, by the lesson rules, with no context at all
+    expect(p.lesson).toEqual(
+      buildSharePayload(lesson(), { includeContext: false, sharedBy: "Ada", now }),
+    );
+    const json = JSON.stringify(p);
+    for (const secret of [
+      "the thundering herd", // the answers to the prerequisite questions
+      "One key, many readers", // the steps
+      "step-1",
+      "2026-09-02", // the progress
+      "from-a-miss-to-a-stampede", // the course's own id and folder
+      "/Users/someone", // a local path
+      "refactoring the uploader", // the seed's context
+      "dev-coach",
+      "abc123",
+      "know", // the sender's feedback on the lesson
+    ]) {
+      expect(json).not.toContain(secret);
+    }
+    expect(Object.keys(p.course).sort()).toEqual(["goal", "title", "topic_id"]);
+    expect(invite(course, null, { sharedBy: null, now }).lesson).toBeNull();
+  });
+
+  it("round-trips through its own code, one base64url line beside the lesson codes", () => {
+    const p = invite(course, lesson(), { sharedBy: "Ada", now });
+    const code = encodeCourseShareCode(p);
+    expect(code.startsWith(COURSE_SHARE_CODE_PREFIX)).toBe(true);
+    expect(code).toMatch(/^devcoach:course:1:[A-Za-z0-9_-]+$/);
+    expect(decodeCourseShareCode(code)).toEqual(p);
+    expect(code.length).toBeLessThan(2000);
+    expect(() => decodeShareCode(code)).toThrow(/not a devcoach lesson code/);
+    expect(() =>
+      decodeCourseShareCode(
+        encodeShareCode(buildSharePayload(lesson(), { includeContext: false, sharedBy: null })),
+      ),
+    ).toThrow(/not a devcoach course invitation/);
+  });
+
+  it("refuses newer, damaged, oversized and foreign invitations with friendly errors", () => {
+    const p = invite(course, null, { sharedBy: null, now });
+    const encoded = encodeCourseShareCode(p).slice(COURSE_SHARE_CODE_PREFIX.length);
+    expect(() => decodeCourseShareCode(`devcoach:course:2:${encoded}`)).toThrow(/newer devcoach/);
+    expect(() => decodeCourseShareCode("devcoach:course:1:AAAA")).toThrow(/damaged or incomplete/);
+    const notJson = Buffer.from(deflateSync(new TextEncoder().encode("{oops"))).toString(
+      "base64url",
+    );
+    expect(() => decodeCourseShareCode(`devcoach:course:1:${notJson}`)).toThrow(/damaged/);
+    const wrong = Buffer.from(
+      deflateSync(new TextEncoder().encode(JSON.stringify({ ...p, course: { title: "" } }))),
+    ).toString("base64url");
+    expect(() => decodeCourseShareCode(`devcoach:course:1:${wrong}`)).toThrow(
+      /not a valid devcoach course invitation/,
+    );
+    expect(() =>
+      decodeCourseShareCode(`devcoach:course:1:${"A".repeat(MAX_CODE_CHARS + 1)}`),
+    ).toThrow(/too large to be one/);
+    const bomb = Buffer.from(deflateSync(new Uint8Array(2 * 1024 * 1024).fill(32))).toString(
+      "base64url",
+    );
+    expect(() => decodeCourseShareCode(`devcoach:course:1:${bomb}`)).toThrow(/too large/);
+  });
+
+  it("is found in the code, the whole text, the link or a wrapped paste — and only there", () => {
+    const p = invite(course, lesson(), { sharedBy: "Ada", now });
+    const code = encodeCourseShareCode(p);
+    const text = renderCourseShareText(p, code);
+    for (const input of [
+      code,
+      text,
+      shareLinkFor(code),
+      `see
+${code.slice(0, 50)}
+${code.slice(50)}
+`,
+    ]) {
+      expect(findCourseInvitation(input)).toEqual(p);
+    }
+    expect(
+      findCourseInvitation(
+        renderShareText(buildSharePayload(lesson(), { includeContext: false, sharedBy: null })),
+      ),
+    ).toBeNull();
+    expect(() => findCourseInvitation("devcoach:course:1:AAAA")).toThrow(ShareInputError);
+    // a share link is decoded locally, never fetched; any other URL is
+    expect(needsFetch(shareLinkFor(code))).toBe(false);
+    expect(needsFetch(`${SHARE_PAGE_URL}#devcoach:lesson:1:abc`)).toBe(false);
+    expect(needsFetch("https://gist.example.test/raw")).toBe(true);
+    expect(needsFetch("devcoach:course:1:abc")).toBe(false);
+  });
+
+  it("text = a quoted card on one line per part, a hint, and the code as the very last line", () => {
+    const p = invite(
+      { ...course, title: "From a miss\nto a stampede", goal: "Flatten\n\nthe spike." },
+      lesson(),
+      { sharedBy: "Ada", now },
+    );
+    const code = encodeCourseShareCode(p);
+    const lines = renderCourseShareText(p, code).split("\n");
+    expect(lines.at(-1)).toBe(code);
+    expect(lines.at(-2)).toMatch(
+      /^Ada invites you to this course with devcoach\. Your own coach writes it/,
+    );
+    const card = lines.slice(0, lines.indexOf(""));
+    expect(card.every((line) => line.startsWith(">"))).toBe(true);
+    expect(card).toContain("> **From a miss to a stampede**");
+    expect(card).toContain("> 🎯 Flatten the spike.");
+    expect(
+      card.some((line) => line.startsWith("> Starts from the lesson **Promise.allSettled")),
+    ).toBe(true);
+    // no lesson: not a word of one, and no `devcoach import`, which would have nothing to store
+    const seedless = invite(course, null, { sharedBy: null, now });
+    const plain = renderCourseShareText(seedless);
+    expect(plain).toContain("> 🎯 Flatten the spike.");
+    expect(plain).not.toMatch(/lesson|devcoach import/);
+    expect(
+      renderCourseShareText(invite({ ...course, goal: null }, lesson(), { sharedBy: null, now })),
+    ).not.toContain("🎯");
+    expect(plain).toContain("An invitation to this course, shared with devcoach.");
+    expect(shareLinkFor(code)).toBe(`${SHARE_PAGE_URL}#${code}`);
+  });
+
+  it("always says what the course is for: with neither a goal nor a lesson there is none", () => {
+    const o = { sharedBy: "Ada", now };
+    for (const goal of [null, "", "  \n "]) {
+      expect(buildCourseSharePayload({ ...course, goal }, null, o)).toBeNull();
+      expect(invite({ ...course, goal }, lesson(), o).course.goal).toBeNull();
+    }
+    expect(invite(course, null, o).lesson).toBeNull();
+    expect(invitationContents(invite(course, null, o))).toBe("the title, the topic and the goal");
+    expect(invitationContents(invite({ ...course, goal: null }, lesson(), o))).toBe(
+      "the title and the topic, and the lesson it started from",
+    );
+    expect(noGoalToShare("A\nB")).toContain('“write a goal for my course "A B" and share it”');
   });
 });
 
