@@ -28,6 +28,16 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   one you pick. On the dashboard an abandoned course can still be read, and its steps are ticked
   off again once it is resumed.
 
+### Changed
+- **Saving a lesson costs fewer tokens.** When your agent saved a lesson, devcoach answered with
+  the whole lesson the agent had just written: about 600 tokens that the agent read at once and
+  that every later reply of the session read again. `log_lesson` now answers with what was saved
+  by name (`id`, `topic_id`, `timestamp`), the card's format and the reminder to show the card.
+  Nothing changes in what is saved or shown. Where devcoach draws the card itself (Claude
+  Desktop), the answer still holds the whole lesson, which the card's page needs. If you built
+  something on `log_lesson`'s answer: every other field of the lesson is gone from it, and
+  `get_lessons` with the lesson's `lesson_id` returns them.
+
 ## [3.0.1] — 2026-12-21
 
 ### Security

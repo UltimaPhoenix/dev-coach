@@ -438,7 +438,16 @@ deliberately does **not** echo the rendered card (the echo made the model re-pri
 tool-approval pause → double card); instead the `structuredContent` carries a `reply_check`
 self-check ("tool ARGUMENTS are invisible to the user … write the card as the final text") — it
 must live there because Claude Code surfaces structured output to the model and drops the
-plain-text content blocks. `skip_lesson` is the explicit no-op: it records
+plain-text content blocks. **Nor does it send the lesson back**: the answer is `id`, `topic_id`
+and `timestamp` as saved, `lesson_format` and `reply_check` (about 850 characters, where the
+whole lesson made it 2,400 to 3,000). The model wrote the lesson in the call's arguments a
+moment before, read the echo at once, and every later call of the session read it again. The
+whole lesson is in the answer only with `card_shown`, where the card's page draws it from there.
+`tests/operations.test.ts` holds a ceiling on the answer's size (`LOG_LESSON_ANSWER_CEILING`): a
+field added to it is paid at every lesson, so it must be something the reply needs or a caller
+cannot know from what it sent (`topic_id` is there for a host built on devcoach, which needs
+the stored spelling). `npm run battery -- cost` measures what an answer of another size costs.
+`skip_lesson` is the explicit no-op: it records
 why no lesson was warranted and re-arms the pacing (clears `cue_state.pending`).
 `log_lesson`'s `timestamp` is not an argument — always server-stamped with the real current time
 (a model has no clock; `min_gap_minutes` depends on this being accurate). `complete_onboarding`

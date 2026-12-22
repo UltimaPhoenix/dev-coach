@@ -34,6 +34,10 @@ const run = (name: string, input: unknown = {}): Promise<OperationResult> =>
 const printed = async (name: string, input: unknown = {}) =>
   JSON.parse(JSON.stringify(envelope(await run(name, input))));
 
+/** Characters. The answer is about 850 today; a new field must be worth what every lesson pays for it. */
+const LOG_LESSON_ANSWER_CEILING = 1_200;
+const sum = <T>(list: T[], pick: (one: T) => number) => list.reduce((n, one) => n + pick(one), 0);
+
 const lesson = (id: string) => ({
   id,
   topic_id: "sqlite",
@@ -159,11 +163,30 @@ describe("what an operation answers, and its JSON envelope", () => {
     // …and the two texts are what the MCP tool has always carried beside it
     expect(saved.text).toHaveLength(2);
     expect(saved.text?.[0]).toBe(`Lesson saved. ${result.reply_check}`);
-    const { reply_check, lesson_format, ...lessonOnly } = result;
-    expect(JSON.parse(saved.text?.[1] as string)).toEqual(lessonOnly);
+    const { reply_check, lesson_format, ...named } = result;
+    expect(JSON.parse(saved.text?.[1] as string)).toEqual(named);
+    // what was saved, by name: the lesson the caller has just sent is not sent back
+    expect(Object.keys(named).sort()).toEqual(["id", "timestamp", "topic_id"]);
     // the envelope is the result alone
     expect(envelope(saved)).toEqual({ ok: true, result });
     expect(Object.keys(await printed("log_lesson", lesson("neutral-2")))).toEqual(["ok", "result"]);
+  });
+
+  it("log_lesson's answer stays small, however long the lesson is", async () => {
+    // The model reads this answer at every lesson and every later call of the session reads it
+    // again: it holds what the reply needs and what a caller cannot know, never the lesson.
+    const long = { ...lesson("long-one"), body: "A paragraph of the lesson. ".repeat(200) };
+    const saved = await run("log_lesson", long);
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    expect(JSON.stringify(saved.result).length).toBeLessThan(LOG_LESSON_ANSWER_CEILING);
+    expect(sum(saved.text ?? [], (text) => text.length)).toBeLessThan(LOG_LESSON_ANSWER_CEILING);
+    await run("update_settings", { key: "language", value: "pt-BR" });
+    const worded = await run("log_lesson", { ...long, id: "long-two" });
+    await run("update_settings", { key: "language", value: "auto" });
+    expect(JSON.stringify(worded.ok && worded.result).length).toBeLessThan(
+      LOG_LESSON_ANSWER_CEILING,
+    );
   });
 
   it("a list, a boolean, a number and a sentence are results too", async () => {

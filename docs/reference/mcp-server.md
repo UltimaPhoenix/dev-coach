@@ -189,9 +189,12 @@ time, and keeps the body without the card around it (quote markers, header, titl
 A lesson that answers a cue [restarts the count](configuration.md#rate-limits) toward the next one.
 Its arguments are under [Data models](#data-models). Returns:
 
-- the saved [lesson](#data-models)
+- `id`, `topic_id` and `timestamp`, as saved. The lesson itself is not sent back: the agent has
+  just written it, and `get_lessons` with its `lesson_id` reads it
 - `lesson_format`, the name of the format in use: the Claude Code plugin reads it to draw the card
-- `card_shown: true` where [devcoach displays the card itself](#the-lesson-card-as-an-mcp-app)
+- `card_shown: true` where [devcoach displays the card itself](#the-lesson-card-as-an-mcp-app).
+  There, and only there, the answer also holds the whole saved [lesson](#data-models): the card's
+  page draws it
 - `reply_check`, a reminder for the model: the user does not see a tool's arguments, so the card goes
   in the last text of the reply, word for word as it was saved
 
@@ -681,7 +684,7 @@ arguments:
   its repository's or folder's name). Where git gives none, `repository`, `branch` and
   `repository_platform` fall back to your most used values.
 
-Lessons returned by `log_lesson`, `get_lessons`, `import_lesson` and the lesson resources add five fields:
+Lessons returned by `get_lessons`, `import_lesson` and the lesson resources add five fields:
 
 <RefTable>
 

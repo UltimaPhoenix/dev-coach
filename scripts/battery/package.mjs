@@ -78,6 +78,11 @@ async function theServer({ rpc, call, hello }) {
     "without MCP Apps the model writes the card",
     !saved.card_shown && /write the card now/.test(saved.reply_check),
   );
+  check(
+    "and log_lesson names what it saved, without sending the lesson back",
+    saved.id === "plain-one" && Boolean(saved.topic_id) && saved.body === undefined,
+    Object.keys(saved).join(", "),
+  );
 }
 
 /** Makes a course over MCP, checking each step, and returns its id. */
@@ -166,6 +171,10 @@ async function theCard({ rpc, call }) {
   check(
     "with MCP Apps log_lesson says the card is shown",
     saved.card_shown === true && /Do NOT write the card/.test(saved.reply_check),
+  );
+  check(
+    "and its answer holds the lesson, which the card's page draws",
+    typeof saved.title === "string" && typeof saved.body === "string",
   );
   const page = (await rpc("resources/read", { uri: CARD_PAGE })).contents?.[0];
   check(

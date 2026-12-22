@@ -890,26 +890,7 @@
           "text = JSON.stringify of": {
             "id": "n-plus-one",
             "timestamp": "2026-12-06T10:30:00+00:00",
-            "topic_id": "sqlite",
-            "categories": [
-              "sqlite",
-              "performance"
-            ],
-            "title": "One query per row is the N+1 problem",
-            "level": "mid",
-            "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
-            "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
-            "task_context": null,
-            "project": "shop",
-            "repository": "acme/shop",
-            "branch": "main",
-            "commit_hash": "0123456789abcdef0123456789abcdef01234567",
-            "folder": "<home>/workspace",
-            "repository_platform": "github",
-            "starred": false,
-            "feedback": null,
-            "imported": false,
-            "shared_by": null
+            "topic_id": "sqlite"
           }
         }
       ],
@@ -917,25 +898,6 @@
         "id": "n-plus-one",
         "timestamp": "2026-12-06T10:30:00+00:00",
         "topic_id": "sqlite",
-        "categories": [
-          "sqlite",
-          "performance"
-        ],
-        "title": "One query per row is the N+1 problem",
-        "level": "mid",
-        "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
-        "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
-        "task_context": null,
-        "project": "shop",
-        "repository": "acme/shop",
-        "branch": "main",
-        "commit_hash": "0123456789abcdef0123456789abcdef01234567",
-        "folder": "<home>/workspace",
-        "repository_platform": "github",
-        "starred": false,
-        "feedback": null,
-        "imported": false,
-        "shared_by": null,
         "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
         "lesson_format": "quote-color"
       }
@@ -972,25 +934,7 @@
           "text = JSON.stringify of": {
             "id": "explicit-context",
             "timestamp": "2026-12-06T10:30:00+00:00",
-            "topic_id": "typescript",
-            "categories": [
-              "typescript"
-            ],
-            "title": "Narrow before you index",
-            "level": "junior",
-            "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
-            "body": "`xs[i]` can be undefined.",
-            "task_context": "reviewing a sum() helper",
-            "project": "explicit-project",
-            "repository": "o/r",
-            "branch": "feat/x",
-            "commit_hash": "c0ffee",
-            "folder": "/explicit/folder",
-            "repository_platform": "gitlab",
-            "starred": false,
-            "feedback": null,
-            "imported": false,
-            "shared_by": null
+            "topic_id": "typescript"
           }
         }
       ],
@@ -998,24 +942,6 @@
         "id": "explicit-context",
         "timestamp": "2026-12-06T10:30:00+00:00",
         "topic_id": "typescript",
-        "categories": [
-          "typescript"
-        ],
-        "title": "Narrow before you index",
-        "level": "junior",
-        "summary": "noUncheckedIndexedAccess makes an index a possibly-undefined read.",
-        "body": "`xs[i]` can be undefined.",
-        "task_context": "reviewing a sum() helper",
-        "project": "explicit-project",
-        "repository": "o/r",
-        "branch": "feat/x",
-        "commit_hash": "c0ffee",
-        "folder": "/explicit/folder",
-        "repository_platform": "gitlab",
-        "starred": false,
-        "feedback": null,
-        "imported": false,
-        "shared_by": null,
         "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
         "lesson_format": "quote-color"
       }
@@ -1086,26 +1012,7 @@
           "text = JSON.stringify of": {
             "id": "n-plus-one",
             "timestamp": "2026-12-06T10:30:00+00:00",
-            "topic_id": "sqlite",
-            "categories": [
-              "sqlite",
-              "performance"
-            ],
-            "title": "One query per row is the N+1 problem",
-            "level": "mid",
-            "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
-            "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
-            "task_context": null,
-            "project": "shop",
-            "repository": "acme/shop",
-            "branch": "main",
-            "commit_hash": "0123456789abcdef0123456789abcdef01234567",
-            "folder": "<home>/workspace",
-            "repository_platform": "github",
-            "starred": false,
-            "feedback": null,
-            "imported": false,
-            "shared_by": null
+            "topic_id": "sqlite"
           }
         }
       ],
@@ -1113,25 +1020,6 @@
         "id": "n-plus-one",
         "timestamp": "2026-12-06T10:30:00+00:00",
         "topic_id": "sqlite",
-        "categories": [
-          "sqlite",
-          "performance"
-        ],
-        "title": "One query per row is the N+1 problem",
-        "level": "mid",
-        "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
-        "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
-        "task_context": null,
-        "project": "shop",
-        "repository": "acme/shop",
-        "branch": "main",
-        "commit_hash": "0123456789abcdef0123456789abcdef01234567",
-        "folder": "<home>/workspace",
-        "repository_platform": "github",
-        "starred": false,
-        "feedback": null,
-        "imported": false,
-        "shared_by": null,
         "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language: a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
         "lesson_format": "quote-color"
       }
@@ -1952,26 +1840,7 @@
           "text = JSON.stringify of": {
             "id": "in-italian",
             "timestamp": "2026-12-06T10:30:00+00:00",
-            "topic_id": "sqlite",
-            "categories": [
-              "sqlite",
-              "performance"
-            ],
-            "title": "Una query per riga",
-            "level": "mid",
-            "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
-            "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
-            "task_context": null,
-            "project": "shop",
-            "repository": "acme/shop",
-            "branch": "main",
-            "commit_hash": "0123456789abcdef0123456789abcdef01234567",
-            "folder": "<home>/workspace",
-            "repository_platform": "github",
-            "starred": false,
-            "feedback": null,
-            "imported": false,
-            "shared_by": null
+            "topic_id": "sqlite"
           }
         }
       ],
@@ -1979,25 +1848,6 @@
         "id": "in-italian",
         "timestamp": "2026-12-06T10:30:00+00:00",
         "topic_id": "sqlite",
-        "categories": [
-          "sqlite",
-          "performance"
-        ],
-        "title": "Una query per riga",
-        "level": "mid",
-        "summary": "A loop that queries per row multiplies round trips; join or batch instead.",
-        "body": "The loop runs one `SELECT` per order.\n\n```sql\nSELECT * FROM items WHERE order_id = ?;\n```\n\nFetch them in one statement with `IN (…)` or a join.\n\n💡 **Senior tip:** log statements per request; a count that grows with the page size is the tell.",
-        "task_context": null,
-        "project": "shop",
-        "repository": "acme/shop",
-        "branch": "main",
-        "commit_hash": "0123456789abcdef0123456789abcdef01234567",
-        "folder": "<home>/workspace",
-        "repository_platform": "github",
-        "starred": false,
-        "feedback": null,
-        "imported": false,
-        "shared_by": null,
         "reply_check": "Saved — but saving does NOT display anything. The user sees ONLY plain text you write in your reply; the title/body inside this tool call's ARGUMENTS are invisible to them, and having composed them does not count as having shown the card. Did you already write the full card (in the lesson format the briefing gave you: its header, the title, then the body you saved) as plain reply text, outside any tool call? If yes: output nothing. If no: write the card now, as the final text of your reply. The card shows the saved body word for word, in the same language, Italian (it): a tip appears in the card only if it is in the saved body, and nothing that was not saved goes in the card. Never write it twice.",
         "lesson_format": "quote-color"
       }

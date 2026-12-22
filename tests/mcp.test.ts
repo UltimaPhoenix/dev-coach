@@ -33,6 +33,8 @@ async function connect() {
   return { client, server };
 }
 const text = (r: any): string => r.content[0].text;
+/** A lesson as the log holds it: log_lesson's answer names it and does not send it back. */
+const stored = (id: string) => db.withConnection((c) => db.getLessonById(c, id));
 
 describe("mcp server", () => {
   it("lists 35 tools, 11 resources + 1 template, 1 prompt", async () => {
@@ -211,9 +213,22 @@ describe("mcp server", () => {
         body: "Full lesson body.",
       },
     });
-    expect(log.structuredContent.id).toBe("t1");
-    expect(log.structuredContent.body).toBe("Full lesson body.");
-    expect(log.structuredContent.feedback).toBeNull();
+    // The answer says what was saved, by name: the lesson the model has just written is not
+    // sent back to it (about 600 tokens that every later call of the session read again).
+    expect(Object.keys(log.structuredContent).sort()).toEqual([
+      "id",
+      "lesson_format",
+      "reply_check",
+      "timestamp",
+      "topic_id",
+    ]);
+    expect(log.structuredContent).toMatchObject({ id: "t1", topic_id: "python" });
+    expect(JSON.parse(log.content[1].text)).toEqual({
+      id: "t1",
+      timestamp: log.structuredContent.timestamp,
+      topic_id: "python",
+    });
+    expect(stored("t1")).toMatchObject({ body: "Full lesson body.", feedback: null });
     // timestamp is not a tool argument — always the real current time, so rate
     // limiting sees an accurate "last lesson" instant instead of a model's guess.
     expect(Date.now() - new Date(log.structuredContent.timestamp).getTime()).toBeLessThan(60_000);
@@ -431,9 +446,9 @@ describe("mcp server", () => {
       "",
       "💡 **Senior tip:** keep write transactions short.",
     ].join("\n");
-    expect(log.structuredContent.body).toBe(clean);
-    // …and that is what the database (hence the dashboard and every share) holds.
-    expect(db.withConnection((c) => db.getLessonById(c, "quoted-card"))?.body).toBe(clean);
+    expect(log.structuredContent.id).toBe("quoted-card");
+    // The clean lesson is what the database (hence the dashboard and every share) holds.
+    expect(stored("quoted-card")?.body).toBe(clean);
   });
 
   it("the briefing hands over the lesson format, and a saved lesson names it for the painter", async () => {
@@ -586,7 +601,8 @@ describe("mcp server", () => {
       },
     });
     expect(elicit).not.toHaveBeenCalled();
-    expect(log.structuredContent.feedback).toBeNull(); // saved without inline feedback
+    expect(log.structuredContent.id).toBe("e1");
+    expect(stored("e1")?.feedback).toBeNull(); // saved without inline feedback
     await client.close();
     await server.close();
   });
@@ -754,9 +770,12 @@ describe("mcp server error paths", () => {
         folder: "/explicit",
       },
     });
-    expect(log.structuredContent.project).toBe("explicitP");
-    expect(log.structuredContent.repository_platform).toBe("gitlab");
-    expect(log.structuredContent.folder).toBe("/explicit");
+    expect(log.structuredContent.id).toBe("full");
+    expect(stored("full")).toMatchObject({
+      project: "explicitP",
+      repository_platform: "gitlab",
+      folder: "/explicit",
+    });
     await client.close();
     await server.close();
   });

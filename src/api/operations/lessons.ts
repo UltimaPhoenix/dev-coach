@@ -31,13 +31,25 @@ const CARD_SHOWN_REPLY_CHECK =
   'the lesson twice. Write only the feedback line, as plain text: "Did that land? ✅ knew it ' +
   "(y) · 💡 understood (u) · ❌ couldn't follow (n)\".";
 
-const logLessonOutput = lessonOutput.extend({
-  reply_check: z.string(),
-  // True when the client displays the card itself (an MCP App): the model then writes none.
-  card_shown: z.literal(true).optional(),
-  // The format the card is written in: what the client's painter draws it as.
-  lesson_format: LessonFormatSchema,
-});
+/**
+ * What log_lesson answers with. The model has just written the lesson in the call's own
+ * arguments, so the answer does not send it back (it was about 600 tokens that every later call
+ * of the session read again): the lesson's id and topic as stored, when it was saved, the format
+ * of its card and the check on the reply. The whole lesson is there only where the client draws
+ * the card (`card_shown`): the card's page reads it from this answer.
+ * A field added here is one more thing a model reads at every lesson: keep it to what the reply
+ * or a caller built on devcoach cannot know from the arguments.
+ */
+const logLessonOutput = lessonOutput
+  .partial()
+  .required({ id: true, timestamp: true, topic_id: true })
+  .extend({
+    reply_check: z.string(),
+    // True when the client displays the card itself (an MCP App): the model then writes none.
+    card_shown: z.literal(true).optional(),
+    // The format the card is written in: what the client's painter draws it as.
+    lesson_format: LessonFormatSchema,
+  });
 
 /**
  * The self-check log_lesson answers with. The card must show the lesson that was saved: a model
@@ -67,7 +79,8 @@ export const logLesson = defineOperation({
       "Save a delivered lesson to the coaching log. Git metadata (project, repository, branch, " +
       "commit_hash, folder, repository_platform) is auto-detected from the workspace when omitted. " +
       `timestamp is always stamped ${wording().description.stampedBy} with the current time — there is no argument for it. ` +
-      "Returns the saved Lesson with all resolved fields."
+      "Answers with the lesson's id, topic_id and timestamp as saved, not with the lesson: " +
+      "get_lessons({lesson_id}) reads it back."
     );
   },
   input: z.object({
@@ -156,9 +169,12 @@ export const logLesson = defineOperation({
       // conditional self-check instead of hook machinery: a model that skipped the
       // card prints it now; one that printed it stops. Never echo the rendered card
       // here — after the tool-approval pause the model re-printed the echo,
-      // doubling the card. The two texts are what the MCP tool has always carried
-      // beside the result: the check again, and the lesson without it.
-      const saved = lessonForModel(lesson);
+      // doubling the card. Nor the lesson: the model wrote it a moment ago, and only the
+      // card's page needs it back. The two texts are what the MCP tool has always
+      // carried beside the result: the check again, and what was saved without it.
+      const lessonAsSaved = lessonForModel(lesson);
+      const { id, timestamp, topic_id } = lessonAsSaved;
+      const saved = isCardShown ? lessonAsSaved : { id, timestamp, topic_id };
       const answer = {
         ...saved,
         reply_check: replyCheck,
