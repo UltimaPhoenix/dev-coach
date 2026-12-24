@@ -394,12 +394,13 @@ export function buildPromptPrime(
   transport: Transport = currentTransport(),
 ): string {
   const { cue } = wording(transport);
+  const notebook = isNotebookDue ? ` ${notebookStep(transport)}` : "";
   return (
     "devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve " +
     "it before finishing:\n" +
     `- If this task is technical: ${SKILL_INVOCATION[client].prime} and follow it exactly ` +
     "to close your reply — the skill is the single source of truth for the entire lesson " +
-    `flow.${isNotebookDue ? ` ${notebookStep(transport)}` : ""}\n` +
+    `flow.${notebook}\n` +
     `- If it is not technical: silently ${cue.declineCue} and output nothing about it.\n` +
     `- Either way, work in silence: ${cue.neverNarrate} ('checking your profile…').`
   );
