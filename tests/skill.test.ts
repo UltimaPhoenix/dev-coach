@@ -26,6 +26,8 @@ const read = (...path: string[]): string => readFileSync(join(root, ...path), "u
 /** A checkout may hold CRLF (Windows, core.autocrlf): what is asserted about the words is not about that. */
 const lf = (text: string): string => text.replaceAll("\r\n", "\n");
 const source = lf(read("assets", "SKILL.md"));
+/** The body's size for the server's transport, in characters; the shell's text is longer. */
+const BODY_CEILING = 11_900;
 const references = readdirSync(join(root, "assets", "references")).map((name) => ({
   name,
   text: lf(read("assets", "references", name)),
@@ -76,7 +78,112 @@ describe("the skill body names operations, not a transport", () => {
     expect(source).toContain("2. **The card is written exactly once, and nothing follows it.**");
     expect(source).toContain("3. **A cue you decline is a `skip_lesson` call.**");
     expect(source).toContain("**From the cue (or prime) to the card: zero visible text.**");
-    expect(source).toContain("then the body you\nsaved, word for word");
+    expect(source.replace(/\s+/g, " ")).toContain("then the body you saved, word for word");
+  });
+});
+
+// The body is what a lesson pays for: it enters the conversation the first time the skill is
+// loaded and every later call of the session reads it again. What a lesson does not need (the
+// questions about the log, what may follow feedback, courses, sharing, the app) is in a
+// reference file, read when the user asks for it.
+describe("the skill's body holds the lesson, and sends elsewhere for the rest", () => {
+  /** The skill as it enters a conversation: without the front matter, which is never loaded with it. */
+  const bodyOf = (skill: string): string => skill.slice(skill.indexOf("\n---\n", 4) + 5);
+  const names = references.map((reference) => reference.name);
+
+  it("stays within its size, for each transport", () => {
+    // Characters. Raise a ceiling only for a rule a lesson cannot do without: anything else
+    // belongs in a reference. `npm run battery -- cost` says what a body of another size costs.
+    expect(bodyOf(lf(readSkill("mcp"))).length).toBeLessThan(BODY_CEILING);
+    expect(bodyOf(lf(readSkill("cli"))).length).toBeLessThan(BODY_CEILING + 800);
+  });
+
+  it("reaches every reference file: from the body, or from the reference that needs it", () => {
+    const reachedFrom = (text: string): string[] =>
+      names.filter((name) => text.includes(`references/${name}`));
+    const fromBody = reachedFrom(source);
+    expect(fromBody).toEqual(
+      expect.arrayContaining([
+        "after-lesson.md",
+        "app.md",
+        "card-display.md",
+        "course.md",
+        "onboarding.md",
+        "queries.md",
+        "review.md",
+        "sharing.md",
+      ]),
+    );
+    const further = references
+      .filter((reference) => fromBody.includes(reference.name))
+      .flatMap((reference) => reachedFrom(reference.text));
+    expect(names.filter((name) => ![...fromBody, ...further].includes(name))).toEqual([]);
+  });
+
+  it("holds the lesson as one section, five steps in order, each rule once", () => {
+    const lesson = source.slice(
+      source.indexOf("## A lesson"),
+      source.indexOf("## Everything else"),
+    );
+    const steps = ["**When.**", "**1. Read.**", "**2. Choose**", "**3. Save.**", "**4. Show.**"];
+    const at = [...steps, "**5. Feedback.**"].map((step) => lesson.indexOf(step));
+    expect(at.every((position) => position > 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    // the sections it replaces said some of these twice, and the two copies had begun to differ
+    for (const title of [
+      "## Onboarding",
+      "## Read-only database",
+      "## Before delivering a lesson",
+      "## When to activate",
+      "## Choosing what to teach",
+      "## Lesson format",
+      "## Logging and feedback",
+      "## Operating notes",
+    ])
+      expect(source, title).not.toContain(title);
+    const body = source.replace(/\s+/g, " ");
+    for (const once of [
+      "zero visible text",
+      "word for word",
+      "ONE silent call",
+      "raise the bar",
+      "names its language on the opening fence",
+      "Never mix two formats",
+      "prefer a different angle",
+      "never touch the notebook",
+      "Never call `update_knowledge`",
+      "is the only line allowed after the card",
+      "The lesson never replaces the answer",
+    ])
+      expect(body.split(once), once).toHaveLength(2);
+  });
+
+  it("stays whole when Claude Code compacts the conversation", () => {
+    // Claude Code keeps about 5,000 tokens of a loaded skill after a compaction (its
+    // documentation); a devcoach result measures about 2.6 characters a token in the battery's
+    // sessions. A longer body would lose its tail there: the feedback step, the table.
+    const kept = 5_000 * 2.6;
+    for (const transport of ["mcp", "cli"]) {
+      const skill = lf(readSkill(transport));
+      expect(skill.slice(skill.indexOf("\n---\n", 4) + 5).length, transport).toBeLessThan(kept);
+    }
+  });
+
+  it("keeps out of the body what its references say", () => {
+    // each of these was a section of the body: the reference is now the one place that says it
+    expect(source).not.toContain("## Profile queries");
+    expect(source).not.toContain("**Starring:**");
+    expect(source).not.toContain("**Profile expansion:**");
+    const reference = (name: string): string =>
+      references.find((one) => one.name === name)?.text ?? "";
+    expect(reference("queries.md")).toContain('`get_lessons({feedback: "dont_know"})`');
+    expect(reference("after-lesson.md")).toContain("**Starring:**");
+    expect(reference("after-lesson.md")).toContain("**Profile expansion:**");
+    // the notebook's update comes with the briefing when it is due; asked for, it is here
+    expect(reference("review.md")).toContain("`get_briefing({notebook_update: true})`");
+    expect(reference("review.md")).toContain("`references/calibration.md`");
+    expect(source).not.toMatch(/ordinary reply/);
+    expect(reference("sharing.md")).toContain("is an ordinary reply, not a lesson");
   });
 });
 
@@ -135,7 +242,7 @@ describe("the transport, written into the skill", () => {
     const at = source.indexOf(TRANSPORT_SLOT);
     expect(at).toBeGreaterThan(source.indexOf("3. **A cue you decline"));
     expect(at).toBeGreaterThan(source.indexOf("## Operations"));
-    expect(at).toBeLessThan(source.indexOf("## Onboarding"));
+    expect(at).toBeLessThan(source.indexOf("## A lesson"));
   });
 
   it("the skill a model reads carries the MCP transport's text in the slot", () => {
@@ -165,7 +272,7 @@ describe("the transport, written into the skill", () => {
         "only for\n  the user's own coaching data.\nallowed-tools: Bash(devcoach *)",
       ),
     ).toBe(true);
-    expect(composed).toContain("comes back:\n\nRun `devcoach api <operation>`.\n\n## Onboarding");
+    expect(composed).toContain("comes back:\n\nRun `devcoach api <operation>`.\n\n## A lesson");
     expect(composed).not.toContain(TRANSPORT_SLOT);
     // a replacement text is taken literally, whatever it holds
     expect(composeSkill(`a\n${TRANSPORT_SLOT}\nb`, "cost: $1 and $& and $`")).toBe(
@@ -208,9 +315,7 @@ describe("the skill, written for the CLI transport", () => {
     expect(frontMatter.startsWith("---\nname: devcoach\ndescription: >")).toBe(true);
     expect(frontMatter.endsWith("allowed-tools: Bash(devcoach api *)")).toBe(true);
     // the body around the slot is the same skill, word for word
-    expect(cli.slice(cli.indexOf("## Onboarding"))).toBe(
-      source.slice(source.indexOf("## Onboarding")),
-    );
+    expect(cli.slice(cli.indexOf("## A lesson"))).toBe(source.slice(source.indexOf("## A lesson")));
     expect(readSkillFiles("cli")[0]).toEqual({ path: "SKILL.md", content: readSkill("cli") });
     expect(readSkillFiles("cli").slice(1)).toEqual(readSkillFiles("mcp").slice(1));
   });
@@ -229,9 +334,7 @@ describe("the skill, written for the CLI transport", () => {
     expect(cli).toContain("**A call is silent, like the rest of the flow**");
     // nothing of the other transport
     for (const word of [/\bMCP\b/, /devcoach:\/\//, /\bisError\b/, /tool of the same name/])
-      expect(cli.slice(cli.indexOf("## Operations"), cli.indexOf("## Onboarding"))).not.toMatch(
-        word,
-      );
+      expect(cli.slice(cli.indexOf("## Operations"), cli.indexOf("## A lesson"))).not.toMatch(word);
   });
 
   it("names another command where a wrapper brings its own", () => {
@@ -280,15 +383,14 @@ describe("every code block names its language", () => {
       expect(flat(text), name).toContain("names its language on the opening fence");
       expect(fenceLanguages(text), name).toContain("yaml");
     }
-    // in the skill it is a rule of the lesson format: which name, why, and what stays bare
-    const format = flat(
-      source.slice(source.indexOf("## Lesson format"), source.indexOf("## Logging and feedback")),
-    );
-    expect(format).toContain("**Code:** every fenced code block names its language");
-    expect(format).toContain("the language the text is written in, not the tool or the file");
-    expect(format).toContain("a Compose file or a CI workflow is `yaml`");
-    expect(format).toContain("That name is what gets the code coloured");
-    expect(format).toContain("Leave a fence bare only for what is not code");
+    // in the skill it is a rule of what is saved: which name, why, and what stays bare
+    const save = flat(source.slice(source.indexOf("**3. Save.**"), source.indexOf("**4. Show.**")));
+    expect(save).toContain("**Code:** every fenced code block names its language");
+    expect(save).toContain("the language the text is written in, not the tool or the file");
+    expect(save).toContain("a Compose file or a CI workflow is ` ```yaml `");
+    expect(save).toContain("never `docker-compose` or `yaml:ci.yml`");
+    expect(save).toContain("That name is what gets the code coloured");
+    expect(save).toContain("Leave a fence bare only for what is not code");
     // the two written formats and the `body` field say it short: which name, and what stays bare
     const short = lessonPaths.filter(({ name }) => /^formats|body$/.test(name));
     expect(short).toHaveLength(3);

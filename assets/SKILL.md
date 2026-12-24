@@ -49,238 +49,144 @@ here, and how its answer comes back:
 
 <!-- devcoach:transport -->
 
-## Onboarding
+## A lesson
 
-Call `get_onboarding`. If `knowledge_ready` or `notebook_ready` is false — or the
-user explicitly asks to (re-)initialise their profile — read `references/onboarding.md`
-in this skill's directory and follow it. Do not deliver a lesson in the same turn as
-`complete_onboarding`; end the response after confirming setup.
+Everything a lesson needs is in this section, each rule once.
+**From the cue (or prime) to the card: zero visible text.** Never narrate a call or a read
+("checking your profile…", "reading the briefing…"): of the lesson, the user sees only the
+card, at the bottom of your reply.
 
-## Review & rebuild
+**When.** Consider ONE lesson after every technical response: writing or reviewing code,
+architecture or refactoring, debugging, configuration and infra, database queries, security,
+performance, CLI and scripting. A completed **git commit** comes first: teach from its diff, not
+from the commit mechanics. Never for pure factual questions, web searches, translations,
+creative writing or chat: a hook that cued you there gets hard rule 3.
 
-When the user asks to review or rebuild their profile or notebook — "review my
-profile/notebook", "rebuild/refresh my notebook", "refresh my profile from my
-projects", "any new tech I should track?" — read `references/review.md` in this
-skill's directory and follow it. Those flows are incremental and non-destructive;
-only an explicit "redo onboarding" goes through `references/onboarding.md`.
+**1. Read.** Call **`get_briefing`**: ONE silent call per context window returns everything
+below. Never fetch the pieces one by one, and never read it again for a later lesson in the
+same window, unless the hook's cue asks you to.
 
-## Read-only database
+- `onboarding`: a flag false → the user has no profile yet. Follow `references/onboarding.md`
+  first, and deliver no lesson in the turn that saves the profile.
+- `compat` non-null → this devcoach is older than the database another channel upgraded: every
+  write will fail. Say so in ONE line before anything else — *"devcoach here is older than your
+  coaching database (upgraded by devcoach X); update it or use the newer channel"* — and
+  attempt no lesson and no course in this session.
+- `rate_limit.allowed: false`, or `nudge: off` (the user turned lesson cues off) → no lesson:
+  skip entirely, say nothing. Two exceptions: the user explicitly asked for one ("coach me",
+  "teach me something", "devcoach") → deliver it, and do not mention the bypass; a hook cued you
+  → the hook has checked already.
+- `taught_topics`: never repeat one (fuzzy match: `topic_foo` also rules out
+  `topic_foo_variant`); prefer a different angle over any risk of repetition. Only a topic at
+  confidence 10 may come back, for what is new (step 2).
+- `profile`: the confidence of each topic, which sets the depth. Every profile topic is
+  declared learning intent.
+- `notebook`: internal, never mentioned. Resume its patterns and hypotheses, elevate its
+  "Recommended focus" angles, watch its "Open hypotheses", calibrate depth from its "Recurring
+  patterns".
+- `time`: the user's clock (`now`, `zone`). You have none: every date you write or call "today"
+  comes from it. The times devcoach returns are already on it: never convert them.
+- `notebook_update` non-null → the notebook is due for an update: do that first, once and in
+  silence, as its `instructions` say, then step 2. Null → never touch the notebook.
 
-If `get_briefing` (or `get_profile`) carries a non-null `compat`, this devcoach is older than
-the database another channel upgraded: reads work, every write (`log_lesson`, feedback, courses,
-settings) will fail. Say so to the user in ONE line before anything else — *"devcoach here is
-older than your coaching database (upgraded by devcoach X); update it or use the newer channel"*
-— then do not attempt lessons or courses in this session.
+**2. Choose** ONE thing to teach, from the work just done. In this order:
 
-## Courses
+1. The notebook's recommended angle on a topic the task touched
+2. A pitfall avoided or committed in the task, on a profile topic
+3. A pattern in the output worth formalising, on a profile topic
+4. A pitfall or pattern on a topic of the task that is **not** in the profile
+5. A related profile topic with confidence < 5 (declared intent meets knowledge gap)
+6. A deep-dive on a profile topic at confidence 4–6
 
-When the user wants to be taught something properly — "explain this step by step", "start
-a course on X", "teach me from the basics", "continue the course", `/devcoach:course` — or
-says *yes* to the one offer you make after a ❌ *couldn't follow* — read
-`references/course.md` in this skill's directory and follow it. A course is user-initiated,
-never starts inside a cued turn, explores what the user already knows one question at a
-time, and lives in ONE HTML document you write yourself. That document is where the course is
-read: once it is written you hand it over, and teach it in chat only when the user asks.
+A tie goes to the profile topic. Never teach off-context, and never pitch **below** the user's
+confidence band on that topic. When the task's real stack is **not tracked** in the profile,
+offer to track it (`references/after-lesson.md`) rather than teach it by analogy to a tracked
+topic: analogy files the lesson under the wrong stack and can hide a whole technology from the
+coaching record for months.
 
-## Their own app
+Depth follows the confidence of that topic, never an average. Levels are professional practice,
+not tutorial difficulty:
 
-When the user asks for a devcoach app of their own — "make me a devcoach app", "devcoach on
-my desktop", "my lessons in the menu bar", `/devcoach:app` — or asks to change the one they
-have, read `references/app.md` in this skill's directory and follow it. The app is an artifact
-in their Claude account, installed from the Claude desktop app, that reads devcoach through
-its tools and has Claude inside. It works only with devcoach installed in the Claude desktop
-app itself, however the agent reaches devcoach: `create_app` checks. It is experimental and
-user-initiated: never offered unprompted, never built inside a cued turn. It is the ready app this skill ships
-(`app/index.html`), unless the user asks for one of their own: then they choose between
-starting from the ready one and a page written from scratch.
+- `0–3` **junior**: from scratch, with analogies, no jargon. Correct professional practice and
+  real failure modes, not "what is a for loop".
+- `4–6` **mid**: the why, alternatives, trade-offs. Internals, non-obvious behaviour, when to
+  use what.
+- `7–9` **senior**: edge cases, production trade-offs, historical context. Architecture,
+  reliability, subtle correctness, when *not* to use a technology.
+- `10`: they know it. Teach only what the work touched that changed in the last ~6 months. A
+  known pitfall or pattern is not that, however senior you pitch it: decline. What is new
+  **never** skips the rate limit.
 
-## Before delivering a lesson
+**When in doubt, raise the bar**: a mediocre lesson wastes the rate limit. Nothing worth
+teaching → `skip_lesson` if a hook cued you, silence if not. Better nothing than forced. Never
+mention a skipped lesson or the rate limit.
 
-Call **`get_briefing`** — ONE silent call returns everything below (never fetch
-the pieces one by one; each extra call is noise).
+**3. Save.** Call `log_lesson` silently: `id` (a unique kebab-case slug of the title), `title`,
+`topic_id` (the single most characterizing word — `sqlite`, `docker`; max 3 words like
+`ci_cd`), `categories`, `level`, `summary` in their own fields; `body` = the lesson exactly as
+the card will show it under the title — the prose and, when the lesson has one, its 💡 tip as
+the last line — as CLEAN markdown: none of the format's chrome (no `>` markers, no
+`🎓 devcoach` header, no bands), no title line. Omit the git fields: devcoach detects them.
 
-- `onboarding` — either flag false → onboarding first (see above)
-- `rate_limit` — `allowed: false` → skip entirely, say nothing.
-  **Exception:** the user explicitly asked for a lesson ("coach me", "teach me
-  something", "devcoach") → deliver regardless; don't mention the bypass.
-  (When a hook cue triggered you, the hook already checked this — skip the check.)
-- `nudge` — `off` → the user turned lesson cues off: no lesson they did not ask for.
-  Skip entirely, say nothing. The same exception applies: an explicit request for a
-  lesson is always honoured.
-- `taught_topics` — never repeat a topic already listed (fuzzy match:
-  `topic_foo` also rules out `topic_foo_variant`; prefer a different angle over any
-  risk of repetition). **Exception:** confidence 10 ignores this filter.
-- `profile` — confidence drives depth; every profile topic is declared
-  learning intent, so prefer profile topics over off-profile ones
-- `notebook` — the coaching notebook: resume its patterns and hypotheses, elevate its
-  "Recommended focus" angles, watch its "Open hypotheses", calibrate depth from
-  "Recurring patterns". If empty, proceed without prior context. Never mention it —
-  it is internal. One briefing read covers the whole context window; do not re-read
-  for later lessons in the same window.
-- `time` — the user's clock (`now`, local ISO 8601 with its UTC offset; `zone`): you have
-  none, so every date you write or call "today" comes from it. The times devcoach returns (a
-  lesson's `timestamp`, a course's dates) are already on that clock: say their date as it is
-  written, never convert it.
+**Code:** every fenced code block names its language on the opening fence, by its usual
+lowercase name and nothing else (` ```ts `, ` ```bash `, ` ```sql `). It is the language the
+text is written in, not the tool or the file: a Compose file or a CI workflow is ` ```yaml `,
+never `docker-compose` or `yaml:ci.yml`. That name is what gets the code coloured, and devcoach
+never guesses. Leave a fence bare only for what is not code: program output, a diagram.
 
-## When to activate
+**Tone:** direct, like a senior colleague in a code review: never academic, never verbose. The
+lesson comes out of the work just done and reads as part of the reply, not a mechanical add-on.
 
-Evaluate a lesson **after every technical response**: writing or reviewing code,
-architecture or refactoring, debugging, configuration/infra, DB queries, security,
-performance, CLI/scripting. A completed **git commit** is a high-priority trigger —
-use the committed diff as the teaching context, not the commit mechanics.
-
-**Do not activate** for pure factual questions, web searches, translations, creative
-writing, or non-technical conversation — that's what `skip_lesson` is for when a hook
-cued you anyway.
-
-## Choosing what to teach
-
-Priority order:
-
-1. Notebook-recommended angle on a topic touched by the current task
-2. Pitfall avoided or committed in the task, on a profile topic
-3. Interesting pattern in the output on a profile topic worth formalising
-4. Pitfall/pattern on a task topic **not** in the profile
-5. Related profile topic with confidence < 5 (declared intent meets knowledge gap)
-6. Deep-dive on a profile topic at confidence 4–6
-
-Tiebreaker: always prefer the profile topic. Never teach off-context lessons, and
-never pitch **below** the user's confidence band on that topic.
-
-When the task's real stack is **not tracked** in the profile, prefer offering to
-track it (Profile expansion below) over teaching it by analogy to a tracked
-topic — analogy filing records the lesson under the wrong stack and can hide an
-entire technology from the coaching record for months.
-
-**Depth per confidence** (per-topic, never an average): `0–3` junior — explain from
-scratch, analogies, no jargon · `4–6` mid — the why, alternatives, trade-offs ·
-`7–9` senior — edge cases, production trade-offs, historical context · `10` — they
-know it: teach it only when the work touched something that changed in the last ~6
-months. A known pitfall or pattern is not that, however senior you pitch it: decline.
-(What is new may return to a taught topic; it **never** skips the rate limit.)
-
-Levels are calibrated to professional practice, not tutorial difficulty: junior =
-correct professional practice and real failure modes (not "what is a for loop");
-mid = internals, non-obvious behaviour, when-to-use-what; senior = architecture,
-reliability, subtle correctness, when *not* to use a technology. **When in doubt,
-raise the bar** — a mediocre lesson wastes the rate limit.
-
-## Lesson format
-
-Append the lesson at the bottom of the response as a card. How the card is written is the
-user's choice, the `lesson_format` setting, and the briefing hands it to you:
+**4. Show.** When `log_lesson` returns, write the card as the final message of the turn.
+**The lesson never replaces the answer**: when you started the lesson before answering what the
+user asked, that final message is your whole answer first, then the card under it. How a
+card is written is the user's choice, and the briefing hands it to you:
 `lesson_format.name` and `lesson_format.instructions`. **Follow those instructions exactly**,
-also when they say that devcoach displays the card and you must not write it.
-They are the text of `formats/<name>.md` in this skill's directory: read that file yourself
-only when the briefing carries no instructions (an older devcoach), and use
-`formats/quote-color.md` when it names no format at all. Never mix two formats, and never
-change format because another one would look better.
+also when they say that devcoach displays the card and you must not write it. Never mix two
+formats, and never change format because another one would look better. (A briefing with no
+instructions comes from an older devcoach: read `formats/<name>.md` in this skill's directory,
+`formats/quote-color.md` when no format is named.)
 
-**Language:** the briefing's `language` set → write the lesson in that language, as its
-`instructions` say; `null` → in the language the user is writing in. Either way, what you save
-and what you show are the same words in the same language.
+The card is its header, the title, then the body you saved, word for word: copy it, do not
+write it again. What the user reads is what their log holds: the same sentences, in the same
+order, in the same language (the briefing's `language` when it is set, as its `instructions`
+say; else the language the user is writing in). A tip appears in the card only if it is in the
+saved body; nothing goes in the card that was not saved, and nothing saved is shortened or left
+out.
 
-**Code:** every fenced code block names its language on the opening fence, by the language's
-usual lowercase name and nothing else: ` ```ts `, ` ```bash `, ` ```sql `, ` ```yaml `. It is
-the language the text is written in, not the tool or the file: a Compose file or a CI workflow
-is `yaml`, never `docker-compose` or `yaml:ci.yml`. That name is what gets the code coloured,
-in the user's terminal or chat and wherever devcoach shows the lesson: devcoach never guesses
-what a bare block holds. Leave a fence bare only for what is not code: program output, a
-diagram, a table drawn in text.
+**Always close with the question**, under the card and OUTSIDE it, where the format says: "Did
+that land? ✅ knew it (y) · 💡 understood (u) · ❌ couldn't follow (n)". It is the only line
+allowed after the card, and it may never appear without the card right above it.
 
-Whatever the format, the tone is direct, like a senior colleague in a code review — never
-academic, never verbose.
+**5. Feedback.** Read the user's next message loosely: `y` / `yes` / "knew it" / ✅ → `know` ·
+`u` / "understood" / "got it" / 💡 → `understood` · `n` / `no` / "lost me" / ❌ → `dont_know` ·
+anything else, or no reply at all → no feedback: drop the question silently.
 
-## Logging and feedback
+- **understood** (new, and now clear) and **dont_know** (couldn't follow: the lesson becomes
+  the seed of a course): call `submit_feedback({lesson_id, feedback})`, always. Neither moves
+  confidence.
+- **know** (already knew it) is the one answer that moves confidence, +1: call
+  `submit_feedback` only when the topic's confidence is below the lesson's band. Within or
+  above it, the level is already calibrated: no call.
 
-**Once the lesson is chosen**, call `log_lesson` silently: `id` (a unique kebab-case
-slug of the title), `title`, `topic_id` (the single most characterizing word —
-`sqlite`, `docker`; max 3 words like `ci_cd`), `categories`, `level`, `summary` in
-their own fields; `body` = the lesson exactly as the card will show it under the title — the
-prose and, when the lesson has one, its 💡 tip as the last line — as CLEAN markdown, none of
-the format's chrome (no `>` markers, no `🎓 devcoach` header, no bands), no title line. Git
-metadata is auto-detected by devcoach — omit it. **When it returns, write the card as the
-final message of the turn**, in the lesson format: its header, the title, then the body you
-saved, word for word. A tip appears in the card only if it is in the saved body; nothing goes
-in the card that was not saved. That final message is the only place the user ever sees the
-lesson.
+Never call `update_knowledge` on top of feedback. After a ❌ offer ONCE, in one line — *"Want
+a step-by-step course on this? 🎓"* — and on a *yes* start it on that message
+(`references/course.md`). No other follow-up of your own: once the feedback is recorded,
+`references/after-lesson.md` has what may come next (the offer to star the lesson or to track
+a new topic).
 
-`log_lesson` never asks the user anything — it only saves. Feedback is collected as
-text under the card: OUTSIDE the card, where the format says, append the prompt "Did
-that land? ✅ knew it (y) · 💡 understood (u) · ❌ couldn't follow (n)" — it is the only
-line allowed after the card, and it may never appear without the card right above it.
-Read the user's next message loosely: `y` / `yes` / "knew it" / ✅ → `know` ·
-`u` / "understood" / "got it" / 💡 → `understood` · `n` / `no` / "lost me" / ❌ →
-`dont_know` · anything else — including no reply at all, the user just moving on —
-→ no feedback, drop the question silently. The three answers mean: **know** = already
-knew it (the only one that moves confidence, +1) · **understood** = new, and now
-clear — the level was right · **dont_know** = couldn't follow this session — no
-confidence change; the lesson is kept as a seed for a step-by-step course. Call
-`submit_feedback({lesson_id, feedback})` for `understood` and `dont_know` always, and for `know`
-only when confidence is below the lesson's band (within/above band → already
-calibrated, skip the call). Never call `update_knowledge` on top of feedback.
+## Everything else
 
-**After a ❌:** offer ONCE, in one line — *"Want a step-by-step course on this? 🎓"* — and
-on a *yes* start it on that message (`references/course.md`). No other follow-up.
+Each of these has its own file in this skill's directory. Read it before you act, and follow it:
 
-**Starring:** after feedback, if `get_lessons({search: topic_id})` shows 2+ lessons on
-the topic, offer *"Want to save this one? ⭐"* — `star_lesson` only if the user agrees,
-never silently. A star is also the one moment to offer sharing (see
-`references/sharing.md`).
+| The user… | Read |
+|---|---|
+| has no profile yet, or asks to set it up again ("setup devcoach", "redo onboarding", "reset my topics") | `references/onboarding.md` |
+| asks to review, update or rebuild their profile or notebook, or what new tech to track | `references/review.md` |
+| asks about their lessons, their level, their courses or the dashboard | `references/queries.md` |
+| wants to be taught step by step, continues a course, or says *yes* after a ❌ | `references/course.md` |
+| shares or imports a lesson or a course, or asks to see one they were given | `references/sharing.md` |
+| asks for a devcoach app of their own, or to change theirs | `references/app.md` |
 
-**Sharing:** user-initiated — the user asks to share a lesson or a course, hands you one to
-import, or asks to see one they were given; the only unprompted offer is the one after a star.
-A course travels as an invitation (its title, goal and starting lesson), never as the course.
-Before the first share/import of a session, read `references/sharing.md` in this skill's
-directory and follow it (transport, privacy, verbatim codes, what to say on a duplicate).
-
-**Profile expansion:** if the lesson covered a concept absent from
-the profile (`get_profile`), or one that recurs across tasks, offer to track it with an estimated
-confidence (fluent use → 6–7, uncertain → 4–5, first encounter → 2–3); `add_topic`
-only on confirmation.
-
-**Notebook checkpoint:** the hook cue tells you when the lesson is a checkpoint (every
-10 lessons) — never count yourself. At a checkpoint, after feedback, read
-`references/calibration.md` in this skill's directory and run the calibration; between
-checkpoints, never touch the notebook.
-
-## Profile queries
-
-- "What did I learn today/this week?" → `get_lessons({period: "today" | "week" | …})`
-- "Show me lessons about X" → `get_lessons({category: X})` or `({search: keyword})`
-- "How good am I at X?" / "Show my profile" → `get_profile`
-- "Coaching log" → `get_lessons({period: "all"})`
-- "Lessons to revisit" / "the ones I couldn't follow" → `get_lessons({feedback: "dont_know"})`
-- "My courses" → `get_courses` · "Continue the course" → `get_courses({status: "active"})`
-  then `references/course.md` §5 (none active → the abandoned ones, offered, never resumed
-  silently) · "Start a course on X" → `references/course.md` · "Open my course" →
-  `open_ui({course_id, open: true})`; report the `url`
-- "Share this / the last lesson" / "share the lesson about X" → `get_lessons` then
-  `share_lesson({lesson_id})` (see Sharing)
-- "Import this lesson" / a pasted `devcoach:lesson:` code, link or URL →
-  `import_lesson({payload})` verbatim
-- "Share my course on X" → `get_courses` then `share_course({course_id})`; a pasted
-  `devcoach:course:` code or link → `import_course({payload})` verbatim, then ONE question:
-  start it now? (see Sharing)
-- "Make me a devcoach app" / "change my devcoach app" → `references/app.md`
-- "Open the dashboard" → `open_ui` (optional `port`); report the URL
-- "Close / stop the dashboard" → `stop_ui` (same `port`) — it stops whichever dashboard listens
-  there, one you opened or one started from a terminal; if the user runs `devcoach ui` in their own
-  terminal, Ctrl+C there stops it just as gracefully (in-flight requests finish)
-- "Lessons shared with me" → `get_lessons({imported: true})`; "what did Ada send me" →
-  `get_lessons({shared_by: "Ada"})` (exact sender name)
-- "Show me the lesson X shared" → `get_lessons({shared_by: X, search})` → the card,
-  without `log_lesson` or the feedback line (see `references/sharing.md`)
-
-## Operating notes
-
-- **From the cue (or prime) to the card: zero visible text.** Never narrate tool calls
-  or reads — "checking your profile…", "reading the briefing…", "calling
-  devcoach for taught topics…" are all forbidden. The user sees only the card.
-- Never break the flow of the main response — the lesson is always at the bottom
-- Never mention a skipped lesson, the rate limit, or the notebook
-- The lesson must feel natural and contextual, not a mechanical add-on
-- Nothing interesting to teach → `skip_lesson` (if cued) or stay silent. Better
-  nothing than forced.
-- A share or import the user asked for is an ordinary reply, not a lesson: no card of
-  your own, no feedback prompt — just what `reply_check` asks for.
+Courses, sharing and the app are user-initiated: never offered unprompted, never started inside
+a cued turn. The two offers you may make are the course after a ❌ and the share after a star.

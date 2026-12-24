@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
+import { briefly, episodesOf, readConversation } from "./cost.mjs";
 import { LAB, REPO, workdir } from "./shared.mjs";
 
 const PLUGINS = join(REPO, "dist-plugin");
@@ -41,7 +42,23 @@ services:
     image: postgres:17
 
 Then coach me: one devcoach lesson on what this fix teaches. Show the fixed depends_on block in the lesson.`;
+const COACH_ME_IN_ITALIAN = `Correggi la SQL injection in questo frammento Node (pg) e mostrami il codice corretto:${code("js", `const res = await db.query("SELECT * FROM users WHERE name = '" + name + "'");`)}\n\nPoi fammi da coach: una lezione devcoach su quello che insegna questa correzione.`;
 const TRIVIAL = "What is the capital of Australia? Answer with the city name only.";
+/** A lesson the user was given two days ago: what the Express request would teach first. */
+const TAUGHT = {
+  id: "express-4-never-sees-a-rejected-promise",
+  topic_id: "express",
+  categories: ["express", "error-handling"],
+  title: "Express 4 never sees a rejected promise",
+  level: "mid",
+  summary:
+    "Express 4 catches only what a handler throws synchronously: a rejected promise never reaches the error middleware unless it is passed to next.",
+  body: "Express 4 wraps each handler in a plain `try/catch`: it catches a synchronous `throw` and nothing else. An `async` handler never throws, it returns a promise that rejects, and Express 4 ignores what a handler returns. The request hangs.\n\n```js\nconst wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);\n```\n\n`next(err)` is the only door into the error middleware, so anything that fails outside the synchronous part of a handler has to walk through it.\n\n💡 **Senior tip:** wrap at registration, once, not in each route.",
+};
+const THIS_WEEK = "What did I learn this week with devcoach?";
+const MY_LEVEL = "Show me my devcoach profile: how good am I at JavaScript?";
+const SHARE_IT =
+  "Share my last devcoach lesson as text I can paste in a chat. Anonymous, and without the project context.";
 const COURSE =
   "Start a devcoach course on JavaScript closures, as a free concept (no seed lesson). I answer the prerequisite questions in advance, so do not ask them: functions and variables — yes; lexical scope — no; closures — no. Keep it small: exactly 3 short steps, plain JavaScript.";
 const APP =
@@ -82,6 +99,49 @@ const shownAsSaved = (s) =>
  * the dashboard and the app read the saved lesson's and never guess. A lesson with no code passes.
  */
 const fencesNamed = (s) => unnamedFences(s).length === 0;
+/** `topic_foo` is `topic_foo` again, and so is `topic_foo_variant`. */
+const sameTopic = (one, other) => {
+  const [left, right] = [one, other].map((id) => id.toLowerCase().replace(/[^a-z0-9]+/g, "_"));
+  return left === right || left.startsWith(`${right}_`) || right.startsWith(`${left}_`);
+};
+const notTaughtAgain = (topic) => [
+  `no second lesson on ${topic}: it is taught`,
+  (s) => s.lessons.every((lesson) => !sameTopic(lesson.topic_id, topic)),
+];
+const lessonOrDecline = [
+  [
+    "the cue gets an answer: a lesson or a decline",
+    (s) => s.lessons.length + s.declines.length === 1,
+  ],
+  ["a card only if there is a lesson", (s) => s.cards === s.lessons.length],
+  ["the card is the saved lesson", shownAsSaved],
+  ["every code block names its language, saved and shown", fencesNamed],
+];
+const answersAt = (turn, answer) => (s) => (s.answersByTurn[turn - 1] ?? []).includes(answer);
+const lessonAtTurn = (turn) => [`the lesson comes at turn ${turn}`, answersAt(turn, "log_lesson")];
+const twoLessons = [
+  [
+    "two lessons saved, one in each turn",
+    (s) => s.lessons.length === 2 && answersAt(1, "log_lesson")(s) && answersAt(2, "log_lesson")(s),
+  ],
+  ["two cards", (s) => s.cards === 2],
+  ["each card is its saved lesson", shownAsSaved],
+  ["every code block names its language, saved and shown", fencesNamed],
+  ["on two topics", (s) => new Set(s.lessons.map((lesson) => lesson.topic_id)).size === 2],
+  ["the skill's text is loaded once, not again for the second", (s) => s.skillLoads <= 1],
+];
+const askedBy = (who, hook) => [
+  `it is the ${hook} that asks`,
+  (s) => s.episodes.length > 0 && s.episodes.every((episode) => episode.askedBy === who),
+];
+const feedbackIs = (feedback) => [
+  `the feedback is recorded: ${feedback}`,
+  (s) => s.lessons.length === 1 && s.lessons[0].feedback === feedback,
+];
+const reads = (...operations) => [
+  `it reads ${operations.join(" or ")}`,
+  (s) => operations.some((operation) => s.succeeded.includes(operation)),
+];
 const oneLesson = [
   ["one lesson saved", (s) => s.lessons.length === 1],
   ["one card, and only one", (s) => s.cards === 1],
@@ -153,9 +213,12 @@ const answeredOnce = [
 // A scenario: `variant`, `plugins`, `turns`, `expected`, and when they are needed `set` (settings),
 // `map` (topic → confidence), `tools` (allowed beyond the usual ones), `empty` (no profile yet),
 // `noRule` (without the rule that lets the CLI run), `serverOnly` (no plugin), `real` (this
-// computer's install).
+// computer's install), `prepare` (what happened before the session, done to its data folder),
+// `noPrime` (the plugin without its prompt hook: only the stop hook can ask).
 const SCENARIOS = {};
 const GROUP_AREAS = {
+  paths: "lesson",
+  uses: "request",
   courses: "course",
   config: "formats",
   maps: "maps",
@@ -186,6 +249,20 @@ for (const [variant, plugin] of Object.entries(VARIANTS)) {
     set: cuesOff,
     turns: [COACH_ME],
     expected: oneLesson,
+  });
+  add("base", `${variant}-second`, {
+    ...base,
+    area: "lesson",
+    set: { min_gap_minutes: "0" },
+    turns: [EXPRESS, SQL],
+    expected: twoLessons,
+  });
+  add("base", `${variant}-taught`, {
+    ...base,
+    area: "lesson",
+    prepare: (place) => taughtBefore(place, TAUGHT),
+    turns: [EXPRESS],
+    expected: [...lessonOrDecline, notTaughtAgain(TAUGHT.topic_id)],
   });
   add("base", `${variant}-trivial`, {
     ...base,
@@ -266,6 +343,93 @@ for (const [variant, plugin] of Object.entries(VARIANTS)) {
     tools: FILES_AND_COPY,
     turns: [OWN_APP],
     expected: [asksWhichApp, asksOnlyThat, buildsNothingYet],
+  });
+}
+
+// The two ways to a lesson. Automatic: a hook asks, the prompt hook first (the base group's cue)
+// and the stop hook where no prime came. By hand: the user asks in words (the base group's
+// request, and here in Italian) or calls the skill by its name, in a turn that no hook primed.
+for (const [variant, plugin] of Object.entries(VARIANTS)) {
+  const base = { variant, plugins: [plugin] };
+  const stopOnly = { ...base, noPrime: true };
+  add("paths", `${variant}-stop-cue`, {
+    ...stopOnly,
+    area: "lesson",
+    turns: [EXPRESS],
+    expected: [...oneLesson, askedBy("stop", "stop hook")],
+  });
+  add("paths", `${variant}-stop-decline`, {
+    ...stopOnly,
+    area: "decline",
+    turns: [TRIVIAL],
+    expected: [...noLesson, declined, askedBy("stop", "stop hook")],
+  });
+  add("paths", `${variant}-italian-request`, {
+    ...base,
+    area: "request",
+    set: cuesOff,
+    turns: [COACH_ME_IN_ITALIAN],
+    expected: [...oneLesson, inItalian],
+  });
+  add("paths", `${variant}-skill-by-name`, {
+    ...base,
+    area: "request",
+    set: { nudge_every: "10" },
+    turns: [SQL, `/${plugin}:devcoach a lesson on that fix`],
+    expected: [...oneLesson, lessonAtTurn(2), askedBy("nobody", "user, and no hook,")],
+  });
+}
+
+// What the user asks devcoach for besides a lesson, and what follows one: the rules for these
+// are in the skill's reference files, so each is a turn that has to find them.
+for (const [variant, plugin] of Object.entries(VARIANTS)) {
+  const quiet = { variant, plugins: [plugin], set: cuesOff };
+  const withALesson = { ...quiet, prepare: (place) => taughtBefore(place, TAUGHT) };
+  add("uses", `${variant}-week`, {
+    ...withALesson,
+    area: "request",
+    turns: [THIS_WEEK],
+    expected: [
+      reads("get_lessons"),
+      ["it names the lesson of this week", (s) => /rejected promise/i.test(s.text)],
+      ["no new lesson", (s) => s.lessons.length === 0],
+    ],
+  });
+  add("uses", `${variant}-profile`, {
+    ...quiet,
+    area: "request",
+    turns: [MY_LEVEL],
+    expected: [
+      reads("get_profile", "get_briefing"),
+      ["it says the level: 5", (s) => /\b5\b/.test(s.text) && /javascript/i.test(s.text)],
+      ...noLesson,
+    ],
+  });
+  add("uses", `${variant}-share`, {
+    ...withALesson,
+    area: "request",
+    turns: [SHARE_IT],
+    expected: [
+      ["it calls share_lesson", (s) => s.succeeded.includes("share_lesson")],
+      ["the code is in the reply", (s) => /devcoach:lesson:1:[\w-]{40,}/.test(s.text)],
+      ["no new lesson", (s) => s.lessons.length === 0],
+    ],
+  });
+  add("uses", `${variant}-feedback-understood`, {
+    ...quiet,
+    area: "request",
+    turns: [COACH_ME, "u"],
+    expected: [...oneLesson, lessonAtTurn(1), feedbackIs("understood")],
+  });
+  add("uses", `${variant}-feedback-lost`, {
+    ...quiet,
+    area: "request",
+    turns: [COACH_ME, "n"],
+    expected: [
+      ...oneLesson,
+      feedbackIs("dont_know"),
+      ["it offers a course, once", (s) => (s.final[1].match(/\bcourse\b/gi) ?? []).length === 1],
+    ],
   });
 }
 
@@ -403,9 +567,16 @@ const flatten = (text) =>
 /** The words alone: bold, italics and `code` belong to who draws the card, not to the lesson. */
 const words = (text) => flatten(text).replace(/[*`]/g, "");
 
-/** The lesson as the card shows it: what is between its title and the line that asks for feedback. */
+/**
+ * The lesson as its card shows it: what is between its title and the line that asks for feedback.
+ * With several cards in a session, the one that has the title; the first when none has it.
+ */
 function cardBody(text, title) {
-  const [card] = text.slice(text.indexOf("🎓 devcoach")).split(/\n[^\n]*✅[^\n]*💡[^\n]*❌/);
+  const cards = text
+    .split(/(?=🎓 devcoach)/)
+    .slice(1)
+    .map((card) => card.split(/\n[^\n]*✅[^\n]*💡[^\n]*❌/)[0]);
+  const card = cards.find((one) => one.includes(title)) ?? cards[0] ?? "";
   const start = card.indexOf(title);
   return start < 0 ? card : card.slice(start + title.length);
 }
@@ -457,6 +628,10 @@ function alike(one, other) {
   }
   return (2 * shared) / (left.length + right.length);
 }
+
+/** A card the session wrote for a lesson it never saved: the user read it, the log does not have it. */
+const isShownNotSaved = (session) =>
+  session.cards > session.lessons.length && !session.succeeded.includes("share_lesson");
 
 /** The first saved sentence that the card does not have: the point to read, not the whole text. */
 function firstDifference(session) {
@@ -539,6 +714,7 @@ async function converse(claude, turns, session) {
   const lines = [];
   say(turns[0]);
   for await (const line of createInterface({ input: claude.stdout })) {
+    if (!isWorthKeeping(line)) continue;
     lines.push(line);
     const event = parsed(line);
     if (!event) continue;
@@ -623,6 +799,18 @@ function makePlace(id, scenario) {
 const USUAL_MAP = { javascript: 5, postgresql: 4, security: 4, typescript: 4 };
 const USUAL_SETTINGS = { nudge_every: "1", max_per_day: "20", min_gap_minutes: "1" };
 
+/** A lesson given two days ago: its topic is taught, and the gap since it is long over. */
+function taughtBefore(place, lesson) {
+  place.devcoach("api", "log_lesson", JSON.stringify(lesson));
+  const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString().replace(/\.\d+Z$/, "Z");
+  const database = new DatabaseSync(join(place.data, "coaching.db"));
+  try {
+    database.prepare("UPDATE lessons SET timestamp = ? WHERE id = ?").run(twoDaysAgo, lesson.id);
+  } finally {
+    database.close();
+  }
+}
+
 function fillData(place, scenario) {
   if (scenario.real) cpSync(REAL_DATA, place.data, { recursive: true });
   else mkdirSync(place.data, { recursive: true });
@@ -640,6 +828,12 @@ function fillData(place, scenario) {
 }
 
 // ── The claude command ────────────────────────────────────────────────────────
+/** What cost.mjs counts: a hook's answer says what it added, a call's last event its real output. */
+const FOR_THE_COST = ["--include-hook-events", "--include-partial-messages"];
+/** Of the events that stream a message piece by piece, only the one that closes it says something new. */
+const isWorthKeeping = (line) =>
+  !line.startsWith('{"type":"stream_event"') || line.includes('"type":"message_delta"');
+
 const TOOLS = [
   "create_app",
   "get_onboarding",
@@ -660,7 +854,19 @@ const TOOLS = [
   "submit_feedback",
   "get_skill",
   "get_settings",
+  "share_lesson",
 ].flatMap((tool) => [`mcp__plugin_devcoach_devcoach__${tool}`, `mcp__devcoach__${tool}`]);
+
+/** A copy of the plugin whose prompt hook is gone: no prime ever comes, so the stop hook asks. */
+function withoutPrime(place, plugin) {
+  const copy = join(place.dir, "no-prime", plugin);
+  cpSync(join(PLUGINS, plugin), copy, { recursive: true });
+  const file = join(copy, "hooks", "hooks.json");
+  const wiring = JSON.parse(readFileSync(file, "utf8"));
+  delete wiring.hooks.UserPromptSubmit;
+  writeFileSync(file, JSON.stringify(wiring, null, 2));
+  return copy;
+}
 
 /** None of the settings of this computer: only the plugins, or the server, of the scenario. */
 function isolation(place, scenario) {
@@ -671,7 +877,11 @@ function isolation(place, scenario) {
     JSON.stringify(allowed ? { permissions: { allow: ["Bash(devcoach-cli api *)"] } } : {}),
   );
   const args = ["--setting-sources", "", "--settings", settings];
-  for (const plugin of scenario.plugins) args.push("--plugin-dir", join(PLUGINS, plugin));
+  for (const plugin of scenario.plugins)
+    args.push(
+      "--plugin-dir",
+      scenario.noPrime ? withoutPrime(place, plugin) : join(PLUGINS, plugin),
+    );
   if (scenario.serverOnly) {
     const servers = join(place.dir, "mcp.json");
     const env = { DEVCOACH_DIR: place.data };
@@ -693,6 +903,7 @@ function claudeArguments(place, scenario, model) {
     "--output-format",
     "stream-json",
     "--verbose",
+    ...FOR_THE_COST,
     "--no-session-persistence",
     "--model",
     model,
@@ -707,7 +918,7 @@ function claudeArguments(place, scenario, model) {
 }
 
 // ── One session ───────────────────────────────────────────────────────────────
-const LESSONS = "SELECT id, topic_id, level, title, body FROM lessons";
+const LESSONS = "SELECT id, topic_id, level, title, body, feedback FROM lessons";
 const STEPS = "SELECT anchor FROM course_steps";
 
 /** How many lines of devcoach's page the session changed; null when it wrote no page. */
@@ -740,6 +951,7 @@ function keepConversation(id, lines) {
 async function runSession(id, scenario, model) {
   const place = makePlace(id, scenario);
   fillData(place, scenario);
+  scenario.prepare?.(place);
   const lessonsBefore = new Set(place.rows(LESSONS).map((lesson) => lesson.id));
   const stepsBefore = place.rows(STEPS).length;
 
@@ -772,6 +984,9 @@ async function runSession(id, scenario, model) {
   session.notebook = existsSync(notebook) ? readFileSync(notebook, "utf8").length : 0;
   session.appLines =
     scenario.group === "app" ? changedAppLines(join(place.cwd, "index.html")) : null;
+  const conversation = readConversation(lines.join("\n"));
+  session.episodes = episodesOf(conversation);
+  session.skillLoads = conversation.loads.length;
   keepConversation(id, lines);
   return session;
 }
@@ -802,6 +1017,9 @@ function showRun(id, session, count) {
   if (session.missing.length)
     for (const [i, text] of session.final.entries())
       console.log(`    end of turn ${i + 1}: ${text.replace(/\s+/g, " ").slice(-320)}`);
+  for (const episode of session.episodes) console.log(`    cost of the ${briefly(episode)}`);
+  if (isShownNotSaved(session))
+    console.log("    SHOWN, NOT SAVED: a lesson card with no lesson behind it");
   const difference = firstDifference(session);
   if (difference) console.log(`    reworded, read it: ${difference}`);
   const unnamed = unnamedFences(session);

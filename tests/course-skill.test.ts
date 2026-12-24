@@ -73,7 +73,10 @@ describe("course skill: where a written course is followed", () => {
   });
 
   it("no copy of the rule teaches by default", () => {
-    expect(flat(skill)).toContain("teach it in chat only when the user asks");
+    // The skill's body holds no copy of the rule: it sends to the reference, which has it once.
+    expect(flat(skill)).toContain("`references/course.md`");
+    expect(flat(skill)).not.toMatch(/step per message|teach (it|a step|one step) in (the )?chat/i);
+    expect(flat(course)).toContain("you teach it in chat only when they ask for that");
     const body = flat(command);
     expect(body).toContain("do NOT start teaching it on your own");
     expect(body).toContain("If the user already said what they want next, do that at once");

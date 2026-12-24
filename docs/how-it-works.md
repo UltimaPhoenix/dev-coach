@@ -223,5 +223,5 @@ teaches below your level and, when in doubt, aims higher. Its notes in the
 | 💡 understood (`u`) | Nothing: the level was right |
 | ❌ couldn't follow (`n`) | Nothing for now. The lesson is kept as the start of a step-by-step course, which the coach offers once |
 
-Every ten lessons the coach also looks back at your answers and may correct your map:
+About twice a month the coach also looks back at your answers and may correct your map:
 [The feedback loop](./usage/coaching.md#the-feedback-loop).

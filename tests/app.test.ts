@@ -588,7 +588,11 @@ describe("the skill that builds the app", () => {
     expect(text).toContain("**From scratch**: a page of their own design");
     expect(flat(command)).toContain("build that one and ask nothing about it");
     expect(flat(command)).toContain("ask one question first");
-    expect(flat(read("assets", "SKILL.md"))).toContain("unless the user asks for one of their own");
+    // SKILL.md only sends here: which app is this file's to say, and nobody else's.
+    expect(text).toContain("It is the answer unless the user asked for something else.");
+    expect(flat(read("assets", "SKILL.md"))).not.toMatch(
+      /ready (app|one)|page written from scratch/i,
+    );
   });
 
   it("does not assume the Claude desktop app has devcoach: create_app looks", () => {
@@ -610,8 +614,10 @@ describe("the skill that builds the app", () => {
   });
 
   it("is reached from SKILL.md and from /devcoach:app", () => {
-    expect(flat(read("assets", "SKILL.md"))).toContain(
-      "read `references/app.md` in this skill's directory",
+    const skill = flat(read("assets", "SKILL.md"));
+    expect(skill).toContain("Read it before you act, and follow it");
+    expect(skill).toContain(
+      "| asks for a devcoach app of their own, or to change theirs | `references/app.md` |",
     );
     expect(command).toMatch(/^---\ndescription: .+/);
     expect(flat(command)).toContain("following the devcoach skill's `references/app.md` exactly");

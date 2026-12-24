@@ -167,19 +167,24 @@ Answer the question under the card. A bare `y`, `u` or `n` is enough:
 at the lesson's level is not recorded either. The dashboard and the terminal record every answer, and there
 ✅ always adds the point.
 
-**Every ten lessons** the coach looks at the last ten and may move a topic one point: up when its
-answers were all ✅ or 💡, down when it had two or more lessons and a ❌. It may also add a topic that
-keeps coming up.
+**About twice a month** the coach looks back at the lessons since the last time and may move a topic
+one point: up when its answers were all ✅ or 💡, down when it had two or more lessons and a ❌. A topic
+you gave no answer on stays where it is. It may also add a topic that keeps coming up.
 
 **To change an answer**, use the lesson's page on the [dashboard](./web-ui.md#lesson-detail-lessonsid)
 or `devcoach feedback <id> know|understood|dont_know`. Moving off ✅ takes its point back.
 
 ## The coaching notebook
 
-Your agent keeps notes on how you learn in `~/.devcoach/learning-state.md`. It writes them at onboarding
-and updates them every ten lessons. The file is yours to edit: write what didn't click or what is now
-clear, and later lessons take it into account. Open it in any editor, or say *review my notebook* and
-your agent goes through it with you. The dashboard's Settings page shows it, read-only.
+Your agent keeps notes on how you learn in `~/.devcoach/learning-state.md`. It writes them at onboarding,
+and updates them when it gives you a lesson: after ten lessons, or after two weeks when there were fewer,
+and never twice in the same week. Say *update my devcoach notebook* to have it done now. The file is
+outside your project, so your agent may ask you before it writes there.
+
+The file is yours to edit: write what didn't click or what is now clear, and later lessons take it into
+account. Open it in any editor, or say *review my notebook* and your agent goes through it with you. A
+change of yours counts as an update: the next one looks at the lessons that come after it. The dashboard's
+Settings page shows the notebook, read-only.
 
 ## Sharing a lesson with a teammate
 

@@ -18,6 +18,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
+import { isNotebookUpdateDue } from "../core/notebook";
 import { localIso } from "../core/time";
 import { currentTransport, type Transport, wording } from "./transport";
 
@@ -220,11 +221,6 @@ export function decideOnboard(payload: HookPayload): StopCue | null {
   return deliverCue("claude", buildOnboardCue());
 }
 
-// The notebook's observations are refreshed only every Nth delivered lesson, not after
-// each one. The hook owns the count (the DB is the source of truth) so the model never
-// has to count.
-const NOTEBOOK_UPDATE_EVERY = 10;
-
 /**
  * How each client's model loads the devcoach skill: Claude Code has the Skill tool,
  * Gemini CLI the activate_skill tool, Codex picks skills by name. Only this sentence
@@ -247,38 +243,45 @@ const SKILL_INVOCATION: Record<HookClient, { cue: string; prime: string }> = {
 };
 
 /**
+ * What either hook adds when the notebook is due for an update (core/notebook.ts). How it is done
+ * comes with the briefing, which a conversation reads once: one that has been open for days read
+ * it before the update was due, so it is asked to read it again.
+ */
+function notebookStep(transport: Transport): string {
+  return (
+    "The coaching notebook is due for an update too: before you choose what to teach, " +
+    `${wording(transport).cue.readBriefing}, even if you have done so before in this ` +
+    "conversation, and do what its `notebook_update` says."
+  );
+}
+
+/** A decision's line in the trace, saying when the notebook's update went with it. */
+const noteOf = (note: string, isNotebookDue: boolean): string =>
+  isNotebookDue ? `${note}, notebook update due` : note;
+
+/**
  * The cue is pure delegation: the devcoach *skill* is the single source of truth for
  * the full coaching flow — the cue makes the model load it deterministically via the
  * client's skill mechanism and repeats NONE of its rules (a duplicated copy drifts;
  * a drifted "output nothing" once ate the card entirely). It carries only what the
- * skill cannot know — the notebook-checkpoint count — plus a fallback that keeps the
+ * skill cannot know — that the notebook is due for its update — plus a fallback that keeps the
  * cue self-contained when the skill is not installed. The fallback is the one part that
  * says how an operation is called: those words are the transport's (see ./transport).
  */
 export function buildLessonCue(
-  nextLessonNumber: number,
+  isNotebookDue: boolean,
   client: HookClient = "claude",
   transport: Transport = currentTransport(),
 ): string {
   const { cue } = wording(transport);
-  const updateDue = nextLessonNumber % NOTEBOOK_UPDATE_EVERY === 0;
-  const nextCheckpoint =
-    Math.ceil(nextLessonNumber / NOTEBOOK_UPDATE_EVERY) * NOTEBOOK_UPDATE_EVERY;
-  const notebookStep = updateDue
-    ? `This is lesson #${nextLessonNumber} — a notebook checkpoint (every ${NOTEBOOK_UPDATE_EVERY} ` +
-      "lessons): after log_lesson returns the feedback, also read references/calibration.md in the " +
-      "devcoach skill and run its notebook-update step (a direct file write), recording " +
-      `"(updated after ${nextLessonNumber} lessons)".`
-    : "Skip the notebook update this time — it is refreshed only every " +
-      `${NOTEBOOK_UPDATE_EVERY} lessons (next checkpoint at lesson #${nextCheckpoint}).`;
-
   return (
     "devcoach: a lesson is due for the technical work just completed. Do it now — do not " +
     "acknowledge this message and do not explain what you are about to do.\n\n" +
     `${SKILL_INVOCATION[client].cue} NOW and follow it exactly — the skill is the single ` +
     "source of truth for the entire flow, including the explicit no-op when the completed " +
     "work does not warrant a lesson.\n" +
-    `${notebookStep}\n\n` +
+    (isNotebookDue ? `${notebookStep(transport)}\n` : "") +
+    "\n" +
     `If the devcoach skill is not available, fall back to: ${cue.readBriefing}; ` +
     "pick ONE untaught profile topic at or above the user's confidence band; " +
     `${cue.saveLesson(
@@ -300,7 +303,7 @@ export function buildLessonCue(
 type StopDecision =
   | { kind: "silent"; note: string }
   | { kind: "onboard"; note: string }
-  | { kind: "cue"; nextLessonNumber: number; note: string };
+  | { kind: "cue"; isNotebookDue: boolean; note: string };
 
 /**
  * The whole per-stop decision on ONE connection inside ONE IMMEDIATE transaction:
@@ -327,9 +330,9 @@ function evaluateStop(
     return { kind: "onboard", note: "onboarding cue (empty knowledge)" };
   }
   const d = coach.evaluateCue(conn, payload.session_id, { planMode: plan });
-  return d.cue
-    ? { kind: "cue", nextLessonNumber: d.nextLessonNumber, note: d.reason }
-    : { kind: "silent", note: d.reason };
+  if (!d.cue) return { kind: "silent", note: d.reason };
+  const isNotebookDue = isNotebookUpdateDue(conn);
+  return { kind: "cue", isNotebookDue, note: noteOf(d.reason, isNotebookDue) };
 }
 
 function stopDecision(
@@ -353,7 +356,7 @@ function stopDecision(
     case "cue":
       return deliverCue(
         opts.client,
-        buildLessonCue(decision.nextLessonNumber, opts.client),
+        buildLessonCue(decision.isNotebookDue, opts.client),
         "🎓 devcoach: checking whether a lesson is due…",
       );
     default:
@@ -386,16 +389,18 @@ export function decideStop(payload: HookPayload, client: HookClient = "claude"):
 }
 
 export function buildPromptPrime(
+  isNotebookDue: boolean,
   client: HookClient = "claude",
   transport: Transport = currentTransport(),
 ): string {
   const { cue } = wording(transport);
+  const notebook = isNotebookDue ? ` ${notebookStep(transport)}` : "";
   return (
     "devcoach: the lesson pacing threshold will be reached at the end of this turn. Resolve " +
     "it before finishing:\n" +
     `- If this task is technical: ${SKILL_INVOCATION[client].prime} and follow it exactly ` +
     "to close your reply — the skill is the single source of truth for the entire lesson " +
-    "flow.\n" +
+    `flow.${notebook}\n` +
     `- If it is not technical: silently ${cue.declineCue} and output nothing about it.\n` +
     `- Either way, work in silence: ${cue.neverNarrate} ('checking your profile…').`
   );
@@ -426,22 +431,28 @@ export function decidePrompt(
   const hookName = client === "claude" ? "prompt-hook" : `${client}-prompt-hook`;
   if (payload.permission_mode === "plan") return null;
   if (!existsSync(db.DB_PATH)) return null;
-  let wouldCue: boolean;
+  let prime: { isNotebookDue: boolean } | null;
   try {
     // Read-only on a newer database: a primed lesson could not be saved — never prime.
-    wouldCue = db.withConnection(
-      (conn) => db.compatOf(conn) === null && coach.primeCue(conn, payload.session_id),
+    prime = db.withConnection((conn) =>
+      db.compatOf(conn) === null && coach.primeCue(conn, payload.session_id)
+        ? { isNotebookDue: isNotebookUpdateDue(conn) }
+        : null,
     );
   } catch (err) {
     hookDebugLog(hookName, payload.session_id, `error: ${err}`);
     return null;
   }
-  hookDebugLog(hookName, payload.session_id, wouldCue ? "priming" : "no prime");
-  if (!wouldCue) return null;
+  hookDebugLog(
+    hookName,
+    payload.session_id,
+    prime ? noteOf("priming", prime.isNotebookDue) : "no prime",
+  );
+  if (!prime) return null;
   return {
     hookSpecificOutput: {
       hookEventName: PROMPT_EVENT_NAME[client],
-      additionalContext: buildPromptPrime(client),
+      additionalContext: buildPromptPrime(prime.isNotebookDue, client),
     },
   };
 }

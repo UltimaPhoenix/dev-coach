@@ -52,7 +52,8 @@ dev-coach/
 ├── tsconfig.json  biome.json  vitest.config.ts  tsup.config.ts  tsup.mcpb.config.ts  .node-version (26)
 ├── assets/                 # tracked single source of truth
 │   ├── SKILL.md            # coaching instructions (slim body; served as the MCP prompt). Names operations, never a transport
-│   ├── references/         # skill progressive disclosure: onboarding.md, calibration.md, review.md, sharing.md, course.md
+│   ├── references/         # skill progressive disclosure: onboarding.md, calibration.md, review.md, queries.md, after-lesson.md,
+│   │                       #   sharing.md, course.md, app.md, card-display.md (what a lesson does not need: read when it is asked for)
 │   ├── commands/           # the plugin's slash commands, ONE source each: operations named, never a transport
 │   │                       #   (`operations:` in the front matter, the `<!-- devcoach:transport -->` slot, only/end marks)
 │   ├── transports/         # ONE short file per transport: how an operation is called there and how its answer comes back
@@ -65,6 +66,7 @@ dev-coach/
 │   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult; lesson_format/language checks
 │   │   ├── db.ts           # node:sqlite schema + migrations + query helpers + DEFAULT_PROFILE
 │   │   ├── coach.ts        # rate limit, cue engine (evaluateCue/explainCue), profile, stats
+│   │   ├── notebook.ts     # when the coaching notebook is due for its update (isNotebookUpdateDue)
 │   │   ├── git.ts  detect.ts  prompts.ts   # prompts.ts: the lesson card (formatLessonForDisplay) + stripCardChrome
 │   │   ├── share.ts  share-fetch.ts   # lesson sharing: payload, code/link/.devcoach.md codecs, parseSharedInput; URL fetch
 │   │   ├── claude-history.ts   # cross-project stack scan of ~/.claude (projects map, manifests, activity, memories)
@@ -418,7 +420,7 @@ prose without a tip while the user read an Italian card with one.
 (a Compose file is `yaml`), bare only for what is not code. The dashboard and the app colour a
 block by that name and never guess (a guess colours prose), and the name is all devcoach can
 give a terminal or a chat that draws the card: a YAML block once came out plain. The server
-cannot check this either, so it is wording: SKILL.md (*Lesson format*), `formats/quote.md` and
+cannot check this either, so it is wording: SKILL.md (*A lesson*, step 3), `formats/quote.md` and
 `bands.md`, `references/card-display.md` and the `body` `.describe()`, the one text the cue's
 no-skill path reads; `references/course.md` says the same for `class="language-…"` and lists
 what the highlighter knows. `tests/skill.test.ts` holds the wording and checks every language
@@ -438,7 +440,23 @@ deliberately does **not** echo the rendered card (the echo made the model re-pri
 tool-approval pause → double card); instead the `structuredContent` carries a `reply_check`
 self-check ("tool ARGUMENTS are invisible to the user … write the card as the final text") — it
 must live there because Claude Code surfaces structured output to the model and drops the
-plain-text content blocks. `skip_lesson` is the explicit no-op: it records
+plain-text content blocks. **Nor does it send the lesson back**: the answer is `id`, `topic_id`
+and `timestamp` as saved, `lesson_format` and `reply_check` (about 950 characters, where the
+whole lesson made it 2,400 to 3,000). The model wrote the lesson in the call's arguments a
+moment before, read the echo at once, and every later call of the session read it again. The
+whole lesson is in the answer only with `card_shown`, where the card's page draws it from there.
+**The reply check says to copy** ("copy it from what you sent, sentence by sentence, changing
+nothing"): the echo was also what the model copied the card from. Without it, and without
+those words, the battery's sessions showed the card written again from memory (67 cards of 91
+word for word with the saved lesson, 7 rewritten, against 78 of 84 and 2 with the echo); with
+the words and no echo, 44 of 47 and none rewritten. Sending back the body alone did less (41
+of 48, 4 rewritten) and costs more. Do not shorten that sentence without measuring the same
+thing: `npm run battery -- sessions` prints "reworded, read it" for each card that differs.
+`tests/operations.test.ts` holds a ceiling on the answer's size (`LOG_LESSON_ANSWER_CEILING`): a
+field added to it is paid at every lesson, so it must be something the reply needs or a caller
+cannot know from what it sent (`topic_id` is there for a host built on devcoach, which needs
+the stored spelling). `npm run battery -- cost` measures what an answer of another size costs.
+`skip_lesson` is the explicit no-op: it records
 why no lesson was warranted and re-arms the pacing (clears `cue_state.pending`).
 `log_lesson`'s `timestamp` is not an argument — always server-stamped with the real current time
 (a model has no clock; `min_gap_minutes` depends on this being accurate). `complete_onboarding`
@@ -491,7 +509,7 @@ user-invocable slash commands, **not** auto-injected — so coaching is driven b
   is a pure-delegation directive
   that **invokes the devcoach skill via the Skill tool** and repeats NONE of its rules (a duplicated
   copy once drifted to a flat "output NOTHING else" with no recovery clause — the card got saved but
-  never printed; a test locks the cue rule-free). It carries only the notebook-checkpoint count, the
+  never printed; a test locks the cue rule-free). It carries only that the notebook is due for its update, the
   5-line fallback for missing skills (the sole place allowed to instruct), and `skip_lesson` as the
   explicit no-op. The `systemMessage` toast is neutral ("checking whether a lesson is due…") so a
   silent skip doesn't read as a failed lesson.
@@ -705,6 +723,40 @@ assumed; the plugin's hook then draws for each attached surface. `npm run test:m
 plugin test`; CI runs it with the published Claude Code) holds the returned tree valid on
 `terminal`, `desktop`, `vscode` and `mobile`, and the format read from `log_lesson`'s JSON-text
 result. The kit judges the tree, not the paint: how the app draws it was not seen.
+
+**The skill's body is what a lesson needs; everything else is a reference file.** The body
+(`assets/SKILL.md` under its front matter) enters the conversation the first time the skill is
+loaded, and every later model call of the session reads it again: its size is paid by every
+lesson, and by every turn after one. So it holds the hard rules, how an operation is called and
+the lesson, and it sends elsewhere for the rest. **The lesson is ONE section, *A lesson*, with
+each rule once**: when a lesson is due, then five steps in the order they happen: *Read* (the
+briefing, field by field: no profile yet, a read-only database, the rate limit and cues off,
+taught topics, the profile, the notebook, the clock), *Choose* (the order of what to teach, the
+depth for each confidence band, when to decline), *Save* (`log_lesson`'s fields, the code rule,
+the tone), *Show* (the format the briefing hands over, the saved body word for word, the
+language, the feedback line), *Feedback* (how an answer is read and recorded, the one offer of
+a course). It used to be eight sections that said some rules two or three times (silence, the
+card at the bottom, what the card holds, never mention the rate limit), and copies drift: put a
+new rule in the step it belongs to, once, and check that no other step already says it. The
+three hard rules above it are word for word what they were. **Two sentences of *Show* were
+added after the battery's sessions, and are not to be folded away**: "copy it, do not write it
+again … nothing saved is shortened or left out" (with the rule left in one short clause, more
+cards came out as a shorter rewrite of the saved lesson: 11 of 168 against 3 of 174), and "the
+lesson never replaces the answer" (a model that starts the lesson before answering sometimes
+ended the turn with the card alone: 2 replies of 60, none of 60 once the sentence was there). Everything else has ONE table,
+*Everything else*: the profile and notebook reviews (`references/review.md`), the
+questions about the user's own record (`queries.md`: their week, their level, their courses, the
+dashboard), courses, sharing, the app, and what may follow a lesson's feedback
+(`after-lesson.md`: the star, a new topic to track). `calibration.md`, how the notebook is
+updated, travels in the briefing (see *The notebook's update*). A rule about one of those lives in its reference and nowhere else: the body
+carries no copy that could drift (the course's "teach in chat only on request" and the app's
+"the ready one unless they ask" were such copies). `tests/skill.test.ts` holds a ceiling on the
+body's size for each transport (`BODY_CEILING`), that the lesson is that one section with its
+steps in order and a set of rules written once, that every reference file is reached from the
+body or from the reference that needs it, and that the moved sections stay out. Before raising
+the ceiling, ask whether a lesson needs the new text: if only a request of the user does, it
+is a reference. Claude Code keeps about 5,000 tokens of a skill after it compacts a
+conversation: a body under that stays whole.
 
 **The skill names operations; one file per transport says how to call one.** `assets/SKILL.md`
 and `assets/references/*.md` say *what* to ask devcoach for — `get_briefing`,
@@ -1174,6 +1226,36 @@ Surfaces: CLI `share --course <id> [--without-lesson]`, the course page's **↗ 
 `courseInvitationPage`, the skill (`references/sharing.md`), `/devcoach:share course …`,
 `/devcoach:import`, the docs page (`decodeAnyShareCode`, the invitation's own view).
 
+## The notebook's update (`core/notebook.ts`)
+
+The coach's notes on how the user learns (`~/.devcoach/learning-state.md`) are brought up to date
+**with a lesson, before it is chosen**: after 10 own lessons, or after 14 days with at least one,
+never within 7 days of the last update, and at once when the user asks (`isNotebookUpdateDue` is
+the one place that decides; the user's rule, 2026-12-24). It used to be a sentence in the Stop
+hook's cue, on every tenth lesson's number: most lessons come from the prompt hook, which said
+nothing, and a tenth lesson that missed it was gone, so a notebook could stand still for weeks.
+- **The file's modification time is the record of the last update.** The model writes the file with
+  its own tools and no operation sees it, so there is no row to keep in step and no schema change;
+  an update that never reached the file is still due. A restore, an onboarding and an edit by hand
+  restart the count, on purpose.
+- **The rule travels in the data** (`notebook_update` in `get_briefing`, null while none is due):
+  the lessons since the last update without their text, and `references/calibration.md` as the
+  `instructions`. So every way to a lesson gets it: either hook, a request, no skill loaded. Both
+  hooks say only that it is due and to read the briefing again, which a conversation that has
+  been open for days read before (`notebookStep` in `api/hooks.ts`). A lesson asked for by hand has
+  no hook's word: there the field is what speaks, so it is the briefing's last one and closes with
+  its `next_step` (in the middle, a Haiku session read it and went straight on to the lesson).
+- **The file is written before the profile changes** (the order of `calibration.md`'s steps): a
+  confidence moved first would move again at the next lesson when the write fails.
+- **One try a day**: where the file cannot be written (a sandbox, a permission the user refused) it
+  stays due, and must not come back with every lesson.
+- Null for a client that draws the card itself (a chat with no hand on files) and on a database this
+  build can only read. `get_briefing({notebook_update: true})` is the user's request: it fills the
+  field whether or not an update is due (`references/review.md`, *Update*).
+- The file is outside the project: Claude Code in its default mode asks the user before the write.
+  It is never pre-approved in the skill's front matter: the notebook is read before every lesson,
+  and a silent write would let a text injected once stay.
+
 ## Cue engine (`core/coach.ts`)
 
 `evaluateCue(db, sessionId, {planMode})` — the Stop hook's decision, mutating: plan-mode gate
@@ -1353,9 +1435,18 @@ runs from (`DEVCOACH_REPO` names another).
 2. `npm run battery -- all`: lint/types/tests, the package from scratch, edge cases, hooks for each
    install method, the lab in a fake home, the app page in a browser, Claude Desktop's wiring, the
    extension. No tokens, and nothing installed here is touched.
-3. When the skill, a hook or the pacing changed: `npm run battery -- sessions base maps permissions`
-   (real sessions, SPENDS TOKENS, Haiku unless `--model` says otherwise; `--repeat 3` before calling
-   a lone ✗ a defect). Courses, formats or language: `sessions courses config`.
+3. When the skill, a hook or the pacing changed: `npm run battery -- sessions base paths uses maps
+   permissions` (real sessions, SPENDS TOKENS, Haiku unless `--model` says otherwise; `--repeat 3`
+   before calling a lone ✗ a defect). Courses, formats or language: `sessions courses config`.
+   `base` is the lesson a hook asks for at the prompt and the one the user asks for; `paths` the
+   other ways to one (the stop hook where no prime came, a request in Italian, the skill called by
+   name); `uses` what the user asks besides (their week, their level, a share, feedback).
+   Then `npm run battery -- cost`: what the lessons and declines of that round cost (extra model
+   calls, tokens read again, new, written, what stays in the conversation), priced at several
+   context sizes, apart for the lessons a hook asked for and the ones nobody did. It spends no
+   tokens and prints no word of a conversation; it reads Claude Code's own transcripts too.
+   A change to the skill, to a cue or to what an operation answers is measured with it, before
+   and after, on the same scenarios.
 4. To use it for real: `npm run lab` (macOS) installs the build one way at a time and puts everything
    back. It changes the real configuration, so an agent never picks a menu action without the
    user's yes for that time; `--status` and `--dry-run` are free.

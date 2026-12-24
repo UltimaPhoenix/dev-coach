@@ -28,6 +28,42 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   one you pick. On the dashboard an abandoned course can still be read, and its steps are ticked
   off again once it is resumed.
 
+### Changed
+- **Saving a lesson costs fewer tokens.** When your agent saved a lesson, devcoach answered with
+  the whole lesson the agent had just written: about 600 tokens that the agent read at once and
+  that every later reply of the session read again. `log_lesson` now answers with what was saved
+  by name (`id`, `topic_id`, `timestamp`), the card's format and the reminder to show the card,
+  which now also says to copy the saved lesson as it is. Nothing changes in what is saved or
+  shown. Where devcoach draws the card itself (Claude Desktop), the answer still holds the whole
+  lesson, which the card's page needs. If you built something on `log_lesson`'s answer: every other
+  field of the lesson is gone from it, and `get_lessons` with the lesson's `lesson_id` returns them.
+- **The coaching instructions your agent loads are almost a third shorter.** The first lesson of a
+  session loads devcoach's instructions into the conversation, and every later reply of that
+  session reads them again. They held everything devcoach can do. What a lesson does not need
+  now waits in files the agent opens only when you ask for it: questions about your lessons and
+  your level, reviewing your profile, courses, sharing, your own app, and what may follow your
+  feedback on a lesson (a star, a new topic to track). The rules of a lesson are the same ones,
+  each written once, in the order a lesson happens. Nothing changes in what you can ask.
+  With the change above, the first lesson of a session takes about 2,500 fewer tokens on average
+  (8,500 instead of 11,000, −23%) and about 3,000 fewer at most (−25%), and every later reply of
+  that session reads that much less again. Measured on 172 lessons in test sessions of Claude Code
+  on Haiku 5.5; 98 more on Sonnet 5.6 saved as much (−24% on average).
+  After an update, `devcoach install` offers to update the copy of the instructions it wrote;
+  the plugin brings its own.
+
+### Fixed
+- **The coaching notebook is kept up to date.** The coach's notes on how you learn were due for an
+  update at every tenth lesson, but only one of the ways a lesson starts said so. A tenth lesson
+  that came another way skipped the update, nothing asked for it again, and the notes could stand
+  still for weeks. The coach now updates them with a lesson, however that lesson was asked for:
+  after ten lessons, or after two weeks when there were fewer, and never twice in the same week. An
+  update that does not go through is tried again another day. Say *update my devcoach notebook* to
+  have it done now. The file is outside your project, so your agent may ask you before it writes
+  there.
+- **A topic you gave no answer on keeps its confidence.** With its notes the coach also reviews your
+  profile, and the instructions left it open whether lessons without an answer counted as understood.
+  They do not.
+
 ## [3.0.1] — 2026-12-21
 
 ### Security

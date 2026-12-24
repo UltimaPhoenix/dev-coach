@@ -211,6 +211,10 @@ describe("log_lesson as an MCP App", () => {
     expect(saved.structuredContent.reply_check).toContain("Do NOT write the card");
     expect(saved.structuredContent.reply_check).toContain("Did that land?");
     expect(saved.structuredContent.lesson_format).toBe("quote-color");
+    // The page draws the card from this answer: here, and only here, it holds the whole lesson.
+    const args = lessonArgs("app-shown");
+    expect(saved.structuredContent).toMatchObject({ title: args.title, body: args.body });
+    expect(lessonOf(saved.structuredContent)).toMatchObject({ title: args.title });
     await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "app-shown" } });
   });
 
@@ -225,6 +229,9 @@ describe("log_lesson as an MCP App", () => {
     });
     expect(saved.structuredContent.card_shown).toBeUndefined();
     expect(saved.structuredContent.reply_check).toContain("write the card now");
+    // The model writes the card from what it has just sent: the lesson does not come back.
+    expect(saved.structuredContent.body).toBeUndefined();
+    expect(saved.structuredContent.title).toBeUndefined();
     await client.callTool({ name: "delete_lesson", arguments: { lesson_id: "app-text" } });
   });
 });

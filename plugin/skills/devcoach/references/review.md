@@ -10,6 +10,7 @@ Route by intent:
 
 ```
 review my profile / notebook      →  Review (below)
+update my notebook                →  Update (below)
 rebuild / refresh my notebook     →  Rebuild notebook (below)
 new tech to track?                →  New tech check (below)
 redo onboarding / reset topics    →  references/onboarding.md, Steps 1–4 (confirm first — it wipes)
@@ -28,6 +29,15 @@ redo onboarding / reset topics    →  references/onboarding.md, Steps 1–4 (co
    edits into a revised full markdown and save it with ONE direct Write to
    `notebook_path` (from step 1) at the end — never one write per edit.
 4. Close with the New tech check below.
+
+## Update
+
+Call `get_briefing({notebook_update: true})`: its `notebook_update` then has the lessons since the
+last update, and in `instructions` how to do it (the text of `references/calibration.md`), even
+when no update is due. Follow them, then tell the user in a few lines what changed in the notebook
+and in the profile, or that the file could not be saved. No lessons since → say so, with the date
+in `last_update`. Null → there is no notebook yet: the notebook-composition part of Step 4 in
+`references/onboarding.md`.
 
 ## Rebuild notebook
 

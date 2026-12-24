@@ -189,9 +189,12 @@ time, and keeps the body without the card around it (quote markers, header, titl
 A lesson that answers a cue [restarts the count](configuration.md#rate-limits) toward the next one.
 Its arguments are under [Data models](#data-models). Returns:
 
-- the saved [lesson](#data-models)
+- `id`, `topic_id` and `timestamp`, as saved. The lesson itself is not sent back: the agent has
+  just written it, and `get_lessons` with its `lesson_id` reads it
 - `lesson_format`, the name of the format in use: the Claude Code plugin reads it to draw the card
-- `card_shown: true` where [devcoach displays the card itself](#the-lesson-card-as-an-mcp-app)
+- `card_shown: true` where [devcoach displays the card itself](#the-lesson-card-as-an-mcp-app).
+  There, and only there, the answer also holds the whole saved [lesson](#data-models): the card's
+  page draws it
 - `reply_check`, a reminder for the model: the user does not see a tool's arguments, so the card goes
   in the last text of the reply, word for word as it was saved
 
@@ -268,6 +271,11 @@ Everything the skill reads before a lesson, in one call:
 - `notebook`, the text, and `notebook_path`, the file the model edits directly
 - `time`: your clock, `now` (local time with its offset from UTC) and `zone` (`null` when the system
   has none). A model has no clock: this is the date it writes in the notebook and calls "today"
+- `notebook_update`: `null`, or what the model needs to update the notebook when
+  [it is due](../usage/coaching.md#the-coaching-notebook): `last_update`, `lessons_since` (how many),
+  the `lessons` (date, topic, title, level and your answer, not the text; the latest 30 at most), the
+  `instructions` to follow and the `next_step`. Pass `notebook_update: true` to have it whenever you
+  ask for an update
 
 Same payload as `devcoach://briefing`.
 
@@ -304,7 +312,8 @@ Same payload as `devcoach://briefing`.
   "compat": null,
   "notebook": "# devcoach — Coaching Notebook\n_Last updated: 2026-04-28T12:00:00Z_\n\n## Observations\n…",
   "notebook_path": "~/.devcoach/learning-state.md",
-  "time": { "now": "2026-04-28T14:05:12+02:00", "zone": "Europe/Rome" }
+  "time": { "now": "2026-04-28T14:05:12+02:00", "zone": "Europe/Rome" },
+  "notebook_update": null
 }
 ```
 
@@ -681,7 +690,7 @@ arguments:
   its repository's or folder's name). Where git gives none, `repository`, `branch` and
   `repository_platform` fall back to your most used values.
 
-Lessons returned by `log_lesson`, `get_lessons`, `import_lesson` and the lesson resources add five fields:
+Lessons returned by `get_lessons`, `import_lesson` and the lesson resources add five fields:
 
 <RefTable>
 

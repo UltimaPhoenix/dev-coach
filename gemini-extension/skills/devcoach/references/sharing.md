@@ -6,6 +6,8 @@ to invite someone to a course ("share my course on X"), hands you a lesson or an
 they were given (a `devcoach:lesson:` or `devcoach:course:` code, a share link, a URL, a
 `.devcoach.md` file), or asks to see a lesson someone shared with them. Sharing is
 **user-initiated**: the only time you bring it up yourself is the single offer after a star.
+A share or an import the user asked for is an ordinary reply, not a lesson: no card of your
+own and no feedback line, only what its `reply_check` asks for.
 
 Route by intent:
 

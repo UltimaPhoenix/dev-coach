@@ -22,10 +22,24 @@ export const getBriefing = defineOperation({
       `the user's local time.${wording().description.sameData.briefing}`
     );
   },
-  input: z.object({}),
+  input: z.object({
+    notebook_update: z
+      .boolean()
+      .optional()
+      .describe(
+        "true when the user asks to update their coaching notebook now: the answer's " +
+          "`notebook_update` is filled in even when no update is due",
+      ),
+  }),
   annotations: READ_ONLY,
-  run: (_args, context) =>
-    stateResult("get_briefing", briefingPayload(context?.cardShownByClient === true)),
+  run: ({ notebook_update }, context) =>
+    stateResult(
+      "get_briefing",
+      briefingPayload({
+        isCardShownByClient: context?.cardShownByClient === true,
+        isNotebookUpdateAsked: notebook_update === true,
+      }),
+    ),
 });
 
 export const getOnboarding = defineOperation({

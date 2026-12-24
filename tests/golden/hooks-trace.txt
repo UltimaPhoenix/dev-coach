@@ -36,13 +36,13 @@
 <time> gemini-stop-hook golden plan mode (not counted)
 <time> codex-stop-hook golden plan mode (not counted)
 <time> lesson-ready golden plan mode (not counted)
-<time> stop-hook golden cue (1/1)
-<time> prompt-hook golden priming
-<time> gemini-stop-hook golden cue (1/1)
-<time> gemini-prompt-hook golden priming
-<time> codex-stop-hook golden cue (1/1)
-<time> codex-prompt-hook golden priming
-<time> lesson-ready golden cue (1/1)
+<time> stop-hook golden cue (1/1), notebook update due
+<time> prompt-hook golden priming, notebook update due
+<time> gemini-stop-hook golden cue (1/1), notebook update due
+<time> gemini-prompt-hook golden priming, notebook update due
+<time> codex-stop-hook golden cue (1/1), notebook update due
+<time> codex-prompt-hook golden priming, notebook update due
+<time> lesson-ready golden cue (1/1), notebook update due
 <time> stop-hook golden lesson cues are off — lessons only on request
 <time> prompt-hook golden no prime
 <time> gemini-stop-hook golden lesson cues are off — lessons only on request

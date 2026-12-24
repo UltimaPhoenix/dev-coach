@@ -51,10 +51,16 @@ describe("devcoach api: one call, one envelope", () => {
 
     const inline = await answerApi(["log_lesson", JSON.stringify(lesson("inline"))], noStdin);
     expect(inline.code).toBe(0);
-    expect(envelopeOf(inline.stdout).result).toMatchObject({
-      id: "inline",
-      title: "Lesson inline",
-    });
+    // The answer names what was saved and does not send the lesson back.
+    const answer = envelopeOf(inline.stdout).result;
+    expect(answer).toMatchObject({ id: "inline", topic_id: "sqlite" });
+    expect(Object.keys(answer).sort()).toEqual([
+      "id",
+      "lesson_format",
+      "reply_check",
+      "timestamp",
+      "topic_id",
+    ]);
 
     const piped = await answerApi(["log_lesson", "-"], stdin(JSON.stringify(lesson("piped"))));
     expect(piped.code).toBe(0);
@@ -335,16 +341,15 @@ describe.skipIf(process.platform === "win32")("single quotes hand the JSON over 
       ];
       for (const script of scripts) {
         const home = mkdtempSync(join(tmpdir(), "dc-api-"));
-        const out = execFileSync(shell, ["-c", script], {
-          cwd: root,
-          encoding: "utf8",
-          env: { ...process.env, HOME: home, USERPROFILE: home, NO_COLOR: "1" },
-        });
-        const saved = JSON.parse(out);
-        expect(saved.ok).toBe(true);
-        expect(saved.result.body).toBe(hostile);
-        expect(saved.result.title).toBe(args.title);
-        expect(saved.result.summary).toBe(args.summary);
+        const env = { ...process.env, HOME: home, USERPROFILE: home, NO_COLOR: "1" };
+        const answerTo = (command: string) =>
+          JSON.parse(execFileSync(shell, ["-c", command], { cwd: root, encoding: "utf8", env }));
+        expect(answerTo(script)).toMatchObject({ ok: true, result: { id: "quoting-probe" } });
+        // log_lesson does not send the lesson back: what it stored is read from the log.
+        const [saved] = answerTo(`${BIN} api get_lessons '{"lesson_id":"quoting-probe"}'`).result;
+        expect(saved.body).toBe(hostile);
+        expect(saved.title).toBe(args.title);
+        expect(saved.summary).toBe(args.summary);
       }
     });
   }
