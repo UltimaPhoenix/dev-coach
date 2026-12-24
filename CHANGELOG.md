@@ -46,8 +46,8 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   each written once, in the order a lesson happens. Nothing changes in what you can ask.
   With the change above, the first lesson of a session takes about 2,500 fewer tokens on average
   (8,500 instead of 11,000, −23%) and about 3,000 fewer at most (−25%), and every later reply of
-  that session reads that much less again. Measured on 172 lessons in test sessions of Claude Code,
-  on Haiku 5.5.
+  that session reads that much less again. Measured on 172 lessons in test sessions of Claude Code
+  on Haiku 5.5; 98 more on Sonnet 5.6 saved as much (−24% on average).
   After an update, `devcoach install` offers to update the copy of the instructions it wrote;
   the plugin brings its own.
 
