@@ -6,7 +6,8 @@ reply: no lesson card of your own and no feedback line, unless the line says so.
 
 - "What did I learn today/this week?" → `get_lessons({period: "today" | "week" | …})`
 - "Show me lessons about X" → `get_lessons({category: X})` or `({search: keyword})`
-- "How good am I at X?" / "Show my profile" → `get_profile`
+- "How good am I at X?" / "Show my profile" → `get_profile` (a non-null `compat` in its answer:
+  say the one line of the skill's step 1 first, then the profile, which still reads)
 - "Coaching log" → `get_lessons({period: "all"})`
 - "Lessons to revisit" / "the ones I couldn't follow" → `get_lessons({feedback: "dont_know"})`
 - "My courses" → `get_courses` · "Continue the course" → `get_courses({status: "active"})`

@@ -151,9 +151,9 @@ user asked, that final message is your whole answer first, then the card under i
 card is written is the user's choice, and the briefing hands it to you:
 `lesson_format.name` and `lesson_format.instructions`. **Follow those instructions exactly**,
 also when they say that devcoach displays the card and you must not write it. Never mix two
-formats, and never change format because another one would look better. (A briefing with no instructions comes from an
-older devcoach: read `formats/<name>.md` in this skill's directory, `formats/quote-color.md`
-when no format is named.)
+formats, and never change format because another one would look better. (A briefing with no
+instructions comes from an older devcoach: read `formats/<name>.md` in this skill's directory,
+`formats/quote-color.md` when no format is named.)
 
 The card is its header, the title, then the body you saved, word for word: copy it, do not
 write it again. What the user reads is what their log holds: the same sentences, in the same
@@ -162,9 +162,9 @@ say; else the language the user is writing in). A tip appears in the card only i
 saved body; nothing goes in the card that was not saved, and nothing saved is shortened or left
 out.
 
-Under the card, OUTSIDE it, where the format says: "Did that land? ✅ knew it (y) · 💡
-understood (u) · ❌ couldn't follow (n)". It is the only line allowed after the card, and it
-may never appear without the card right above it.
+**Always close with the question**, under the card and OUTSIDE it, where the format says: "Did
+that land? ✅ knew it (y) · 💡 understood (u) · ❌ couldn't follow (n)". It is the only line
+allowed after the card, and it may never appear without the card right above it.
 
 **5. Feedback.** Read the user's next message loosely: `y` / `yes` / "knew it" / ✅ → `know` ·
 `u` / "understood" / "got it" / 💡 → `understood` · `n` / `no` / "lost me" / ❌ → `dont_know` ·

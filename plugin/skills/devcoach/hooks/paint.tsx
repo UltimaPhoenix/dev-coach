@@ -1,7 +1,7 @@
 // The drawing of the lesson card, in devcoach's own colour, where Claude Code lets a plugin draw.
 //
-// The model writes the card as one markdown quote (see SKILL.md, "Lesson format"). Claude Code
-// draws any quote with a grey rail and italics. This hook draws the same card with a teal rail
+// The model writes the card as one markdown quote (see formats/quote.md). Claude Code draws any
+// quote with a grey rail and italics. This hook draws the same card with a teal rail
 // (`quote-color`) or inside a teal frame (`boxed`), a teal label and upright text. Only the
 // drawing changes: the stored message stays as written, and where this file is not loaded the
 // card is simply the quote.
