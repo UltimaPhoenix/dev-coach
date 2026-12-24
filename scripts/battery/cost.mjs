@@ -49,8 +49,8 @@ const CARD_HEADER = /^(?:> ?)*(?:`🎓 devcoach`|###\s*─+\s*🎓 devcoach)/m;
 const SKILL_TEXT = /^Base directory for this skill: [^\n]*devcoach/;
 const SKILL_FILE = /skills[\\/]+devcoach[^"]*\.(?:md|html)/;
 /** How the hooks open what they ask, where a transcript keeps their text and not their answer. */
-const ASKED_AT_STOP = "devcoach: a lesson is due";
-const ASKED_AT_PROMPT = "devcoach: the lesson pacing threshold";
+export const ASKED_AT_STOP = "devcoach: a lesson is due";
+export const ASKED_AT_PROMPT = "devcoach: the lesson pacing threshold";
 
 const parsed = (line) => {
   try {

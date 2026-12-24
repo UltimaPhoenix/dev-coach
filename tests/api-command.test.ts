@@ -341,18 +341,12 @@ describe.skipIf(process.platform === "win32")("single quotes hand the JSON over 
       ];
       for (const script of scripts) {
         const home = mkdtempSync(join(tmpdir(), "dc-api-"));
-        const out = execFileSync(shell, ["-c", script], {
-          cwd: root,
-          encoding: "utf8",
-          env: { ...process.env, HOME: home, USERPROFILE: home, NO_COLOR: "1" },
-        });
         const env = { ...process.env, HOME: home, USERPROFILE: home, NO_COLOR: "1" };
-        expect(JSON.parse(out)).toMatchObject({ ok: true, result: { id: "quoting-probe" } });
+        const answerTo = (command: string) =>
+          JSON.parse(execFileSync(shell, ["-c", command], { cwd: root, encoding: "utf8", env }));
+        expect(answerTo(script)).toMatchObject({ ok: true, result: { id: "quoting-probe" } });
         // log_lesson does not send the lesson back: what it stored is read from the log.
-        const read = `${BIN} api get_lessons '{"lesson_id":"quoting-probe"}'`;
-        const [saved] = JSON.parse(
-          execFileSync(shell, ["-c", read], { cwd: root, encoding: "utf8", env }),
-        ).result;
+        const [saved] = answerTo(`${BIN} api get_lessons '{"lesson_id":"quoting-probe"}'`).result;
         expect(saved.body).toBe(hostile);
         expect(saved.title).toBe(args.title);
         expect(saved.summary).toBe(args.summary);

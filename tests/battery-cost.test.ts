@@ -2,11 +2,13 @@
 // here are written by hand in the two shapes Claude Code produces (the stream of a battery
 // session, a saved transcript): no model is called.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  ASKED_AT_PROMPT,
+  ASKED_AT_STOP,
   briefly,
   charsPerToken,
   costOf,
@@ -365,6 +367,17 @@ describe("a Claude Code transcript", () => {
       message: { id: "m6", usage: usage(1, 1, 1), content: [mcp("t9", "skip_lesson", {})] },
     }),
   ].join("\n");
+
+  it("knows the hooks by the words they really open with", () => {
+    // A transcript keeps a hook's text, not which hook it was. The recorded output of the hooks
+    // holds the two openings, so new words there cannot make the count wrong in silence.
+    const golden = join(import.meta.dirname, "golden", "hooks-output.json");
+    const recorded = JSON.parse(readFileSync(golden, "utf8"))["lesson due"];
+    const asks = (hook: string): string =>
+      JSON.parse(recorded[hook].stdout).hookSpecificOutput.additionalContext;
+    expect(asks("stop-hook").startsWith(ASKED_AT_STOP)).toBe(true);
+    expect(asks("prompt-hook").startsWith(ASKED_AT_PROMPT)).toBe(true);
+  });
 
   it("starts a turn at what the user typed, and reads the usage from the call's lines", () => {
     const lesson = only(transcript);

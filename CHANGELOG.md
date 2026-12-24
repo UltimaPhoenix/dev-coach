@@ -34,17 +34,18 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   that every later reply of the session read again. `log_lesson` now answers with what was saved
   by name (`id`, `topic_id`, `timestamp`), the card's format and the reminder to show the card,
   which now also says to copy the saved lesson as it is. Nothing changes in what is saved or
-  shown. Where devcoach draws the card itself (Claude
-  Desktop), the answer still holds the whole lesson, which the card's page needs. If you built
-  something on `log_lesson`'s answer: every other field of the lesson is gone from it, and
-  `get_lessons` with the lesson's `lesson_id` returns them.
-- **The coaching instructions your agent loads are a third shorter.** The first lesson of a
+  shown. Where devcoach draws the card itself (Claude Desktop), the answer still holds the whole
+  lesson, which the card's page needs. If you built something on `log_lesson`'s answer: every other
+  field of the lesson is gone from it, and `get_lessons` with the lesson's `lesson_id` returns them.
+- **The coaching instructions your agent loads are almost a third shorter.** The first lesson of a
   session loads devcoach's instructions into the conversation, and every later reply of that
   session reads them again. They held everything devcoach can do. What a lesson does not need
   now waits in files the agent opens only when you ask for it: questions about your lessons and
   your level, reviewing your profile, courses, sharing, your own app, and what may follow your
   feedback on a lesson (a star, a new topic to track). The rules of a lesson are the same ones,
   each written once, in the order a lesson happens. Nothing changes in what you can ask.
+  With the change above, the first lesson of a session adds about 8,500 tokens to the conversation,
+  where it added about 11,000 (measured in test sessions of Claude Code on Haiku 5.5).
   After an update, `devcoach install` offers to update the copy of the instructions it wrote;
   the plugin brings its own.
 
