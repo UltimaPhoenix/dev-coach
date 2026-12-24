@@ -5,14 +5,16 @@
 // name (plugin:devcoach:devcoach under the Claude Code plugin, devcoach as a plain MCP entry) —
 // a model guessing it wrong fails the read. Builders never throw; failures come back as { error }.
 import { existsSync, readFileSync, statSync } from "node:fs";
+import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { scanClaudeHistory } from "../core/claude-history";
 import * as coach from "../core/coach";
 import * as db from "../core/db";
 import { detectStack, mergeStacks } from "../core/detect";
 import { detectGitContext } from "../core/git";
-import { type LessonFormat, languageOf, writtenAs } from "../core/models";
-import { localClock } from "../core/time";
+import { formatIsoZ, type LessonFormat, languageOf, writtenAs } from "../core/models";
+import { isNotebookUpdateDue, notebookUpdatedAt } from "../core/notebook";
+import { localClock, localDate, localIso } from "../core/time";
 import { readLessonFormat, readSkillReference } from "../skill";
 import { projectsForModel } from "./for-model";
 
@@ -65,6 +67,47 @@ export function languagePayload(setting: string): z.infer<typeof languageOutput>
   };
 }
 
+/** The most lessons an update is handed: after a long silence, the latest ones say enough. */
+const UPDATE_LESSONS_LIMIT = 30;
+
+/**
+ * What the model needs to bring the notebook up to date: the lessons since the last update, and
+ * how. Like the lesson's format and language, the rule travels in the data: whichever way the
+ * lesson was asked for (either hook, the user, no skill loaded), the model reads the briefing
+ * before it. The lessons come without their text, which the update does not need: a dozen whole
+ * lessons would stay in the conversation until its end. Null when there is no notebook.
+ */
+function notebookUpdatePayload(conn: DatabaseSync, isAsked: boolean): Payload | null {
+  const updatedAt = notebookUpdatedAt();
+  if (updatedAt === null) return null;
+  const since = formatIsoZ(updatedAt);
+  const lessons = db.getLessons(conn, {
+    date_from: since,
+    imported: false,
+    page: 1,
+    per_page: UPDATE_LESSONS_LIMIT,
+  });
+  return {
+    last_update: localIso(since),
+    lessons_since: db.countLessonsSince(conn, since),
+    lessons: lessons.map(({ timestamp, topic_id, title, level, feedback }) => ({
+      date: localDate(timestamp),
+      topic_id,
+      title,
+      level,
+      feedback,
+    })),
+    instructions: readSkillReference("calibration.md"),
+    // For a lesson the user asks for by hand: no hook announces the update there, and a session
+    // that read all of the above went straight on to the lesson. The silence is said here too,
+    // because "do this first" alone made one session in five tell the user about it.
+    next_step: isAsked
+      ? "Update the notebook as `instructions` say, then tell the user in a few lines what changed."
+      : "Do this first, and in silence: update the notebook as `instructions` say, writing nothing " +
+        "about it to the user, now or later. Only then go on to the lesson.",
+  };
+}
+
 export function profilePayload(): Payload {
   try {
     return db.withConnection((c) => ({ ...coach.getProfile(c), compat: db.compatOf(c) }));
@@ -73,7 +116,18 @@ export function profilePayload(): Payload {
   }
 }
 
-export function briefingPayload(isCardShownByClient = false): Payload {
+/** What the briefing depends on beside the database: the client, and what the user asked for. */
+export interface BriefingOptions {
+  /** The client draws the lesson's card itself: a chat, whose model has no hand on files. */
+  isCardShownByClient?: boolean;
+  /** The user asked for the notebook's update: it is handed over whether or not one is due. */
+  isNotebookUpdateAsked?: boolean;
+}
+
+export function briefingPayload({
+  isCardShownByClient = false,
+  isNotebookUpdateAsked = false,
+}: BriefingOptions = {}): Payload {
   try {
     let notebook = "";
     try {
@@ -82,7 +136,7 @@ export function briefingPayload(isCardShownByClient = false): Payload {
     } catch {
       // notebook unreadable — deliver the rest of the briefing without it
     }
-    const data = db.withConnection((c) => {
+    const { notebook_update, ...data } = db.withConnection((c) => {
       const knowledgeReady = db.isOnboardingComplete(c).knowledge_ready;
       const notebookReady = notebook.length > 0;
       const rate = coach.checkRateLimit(c);
@@ -92,6 +146,9 @@ export function briefingPayload(isCardShownByClient = false): Payload {
       };
       if (rate.reason != null) rateLimit.reason = rate.reason;
       const settings = db.getSettings(c);
+      const compat = db.compatOf(c);
+      const isUpdateWanted =
+        isNotebookUpdateAsked || (!isCardShownByClient && isNotebookUpdateDue(c));
       return {
         onboarding: {
           knowledge_ready: knowledgeReady,
@@ -107,12 +164,22 @@ export function briefingPayload(isCardShownByClient = false): Payload {
         language: languagePayload(settings.language),
         taught_topics: coach.listTaughtTopics(c),
         profile: coach.getProfile(c),
+        // Non-null when the notebook is to be updated now: with which lessons, and how.
+        notebook_update:
+          isUpdateWanted && !compat ? notebookUpdatePayload(c, isNotebookUpdateAsked) : null,
         // Non-null when this devcoach is older than the file: reads work, writes will fail.
-        compat: db.compatOf(c),
+        compat,
       };
     });
-    // The model has no clock: `time` is what it dates the notebook with and calls "today".
-    return { ...data, notebook, notebook_path: db.LEARNING_STATE_PATH, time: localClock() };
+    return {
+      ...data,
+      notebook,
+      notebook_path: db.LEARNING_STATE_PATH,
+      // The model has no clock: `time` is what it dates the notebook with and calls "today".
+      time: localClock(),
+      // Last, because what is read last is what is done next.
+      notebook_update,
+    };
   } catch (err) {
     return { error: String(err) };
   }

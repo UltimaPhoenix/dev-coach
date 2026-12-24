@@ -456,7 +456,6 @@ describe("db knowledge + groups + settings", () => {
     }
     const cue = coach.evaluateCue(c, "s1", opts);
     expect(cue.cue).toBe(true);
-    expect(cue.nextLessonNumber).toBe(1);
     expect(db.getCueState(c).pending).toBe(true);
     // retry window: threshold drops to min(3, nudge_every)
     expect(coach.evaluateCue(c, "s1", opts).reason).toContain("paced (1/3");

@@ -1,38 +1,40 @@
 # devcoach — Dynamic calibration
 
-Read this file when the hook cue marks the lesson as a notebook checkpoint (every
-10 lessons — never count yourself), then run the four steps below.
+The instructions of the briefing's `notebook_update`: devcoach decides when an update is due
+(never count yourself). Run the five steps below once, in silence, then go back to what you
+were doing.
 
-## Step 1 — Fetch the window
+## Step 1 — The window
 
-Call `get_lessons()` (default `limit: 10`, newest first) to get the last 10 lessons.
-Call `get_profile` for the current knowledge map.
+`notebook_update.lessons` is the window: the user's lessons since the last update, newest first,
+without their text. The same briefing has the knowledge map (`profile`), the notebook as it is
+(`notebook`), its `notebook_path` and the clock (`time`). Fetch nothing else.
 
 ## Step 2 — Per-topic signal analysis
 
-Group the 10 lessons by `topic_id`. For each topic that appeared:
+Group the lessons of the window by `topic_id`. For each topic that appeared, decide:
 
 | Signal | Condition | Action |
 |---|---|---|
-| Consistent mastery | All feedback `know` or `understood`, no `dont_know` | `update_knowledge({topic, delta: +1})` if confidence < 9 |
+| New topic | `topic_id` absent from `profile`, whatever the answers | `add_topic` — see Step 3 |
+| Consistent mastery | At least one answer, all `know` or `understood`, no `dont_know` | `update_knowledge({topic, delta: +1})` if confidence < 9 |
 | Persistent gap | 2+ lessons on same topic, any `dont_know` | `update_knowledge({topic, delta: -1})` if confidence > 1 |
 | Recurring topic | 3+ lessons on same topic, mixed or no feedback | no confidence change — note in notebook |
-| New topic | `topic_id` absent from `get_profile` | `add_topic` — see Step 3 |
 
 Apply at most **one** `update_knowledge` call per topic per calibration run.
 Never call `update_knowledge` on a topic with confidence 10 (already mastered).
 
 ## Step 3 — New topic discovery
 
-For each lesson whose `topic_id` is not in `get_profile`:
-- 2+ lessons share this `topic_id` in the window → call `add_topic({topic: topic_id, confidence: 5})`;
+For each lesson whose `topic_id` is not in `profile`:
+- 2+ lessons share this `topic_id` in the window → `add_topic({topic: topic_id, confidence: 5})`,
+  or `4` when Step 2 finds a persistent gap;
   assign it to the same group as the closest related existing topic, or `"Other"` if unclear.
 - Only 1 lesson on this `topic_id` → note under **Open hypotheses** in the notebook; do not add yet.
 
 ## Step 4 — Update the coaching notebook
 
-Call `get_briefing` for the current notebook text and its `notebook_path` — one
-call covers both. Merge findings into the relevant sections and write the complete
+Merge findings into the relevant sections and write the complete
 revised markdown directly to `notebook_path` (your own Write/Edit tool), overwriting the
 file in one go:
 
@@ -44,7 +46,20 @@ file in one go:
 
 Always update `_Last updated` to the briefing's `time.now`, the user's local time (you have
 no clock of your own).
-Never delete prior entries — integrate new observations alongside existing ones.
+Never delete prior entries — integrate new observations alongside existing ones. The file is
+read before every lesson: when it is longer than about 60 lines, shorten it by merging entries
+that say the same thing.
+
+## Step 5 — Change the profile
+
+Only now, with the write's answer in hand: never send these calls together with the write. A
+saved file is how devcoach knows that these lessons have been counted.
+
+- Saved → make the `update_knowledge` and `add_topic` calls you decided on in Steps 2 and 3.
+- Refused or failed → make none of them and go on without a word: devcoach hands you the same
+  lessons another day.
+
+---
 
 Notebook observations can **raise or lower** the effective teaching angle
 independently of the numeric score:

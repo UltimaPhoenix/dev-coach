@@ -66,6 +66,7 @@ dev-coach/
 │   │   ├── models.ts       # Zod: Lesson, KnowledgeEntry/Group, Profile, Settings, RateLimitResult; lesson_format/language checks
 │   │   ├── db.ts           # node:sqlite schema + migrations + query helpers + DEFAULT_PROFILE
 │   │   ├── coach.ts        # rate limit, cue engine (evaluateCue/explainCue), profile, stats
+│   │   ├── notebook.ts     # when the coaching notebook is due for its update (isNotebookUpdateDue)
 │   │   ├── git.ts  detect.ts  prompts.ts   # prompts.ts: the lesson card (formatLessonForDisplay) + stripCardChrome
 │   │   ├── share.ts  share-fetch.ts   # lesson sharing: payload, code/link/.devcoach.md codecs, parseSharedInput; URL fetch
 │   │   ├── claude-history.ts   # cross-project stack scan of ~/.claude (projects map, manifests, activity, memories)
@@ -508,7 +509,7 @@ user-invocable slash commands, **not** auto-injected — so coaching is driven b
   is a pure-delegation directive
   that **invokes the devcoach skill via the Skill tool** and repeats NONE of its rules (a duplicated
   copy once drifted to a flat "output NOTHING else" with no recovery clause — the card got saved but
-  never printed; a test locks the cue rule-free). It carries only the notebook-checkpoint count, the
+  never printed; a test locks the cue rule-free). It carries only that the notebook is due for its update, the
   5-line fallback for missing skills (the sole place allowed to instruct), and `skip_lesson` as the
   explicit no-op. The `systemMessage` toast is neutral ("checking whether a lesson is due…") so a
   silent skip doesn't read as a failed lesson.
@@ -746,8 +747,8 @@ ended the turn with the card alone: 2 replies of 60, none of 60 once the sentenc
 *Everything else*: the profile and notebook reviews (`references/review.md`), the
 questions about the user's own record (`queries.md`: their week, their level, their courses, the
 dashboard), courses, sharing, the app, and what may follow a lesson's feedback
-(`after-lesson.md`: the star, a new topic to track, the notebook checkpoint, which goes on to
-`calibration.md`). A rule about one of those lives in its reference and nowhere else: the body
+(`after-lesson.md`: the star, a new topic to track). `calibration.md`, how the notebook is
+updated, travels in the briefing (see *The notebook's update*). A rule about one of those lives in its reference and nowhere else: the body
 carries no copy that could drift (the course's "teach in chat only on request" and the app's
 "the ready one unless they ask" were such copies). `tests/skill.test.ts` holds a ceiling on the
 body's size for each transport (`BODY_CEILING`), that the lesson is that one section with its
@@ -1224,6 +1225,36 @@ Surfaces: CLI `share --course <id> [--without-lesson]`, the course page's **↗ 
 (`courseSharePanel`, `GET|POST /courses/:id/share`, same guard and `persist` rule as the lesson's),
 `courseInvitationPage`, the skill (`references/sharing.md`), `/devcoach:share course …`,
 `/devcoach:import`, the docs page (`decodeAnyShareCode`, the invitation's own view).
+
+## The notebook's update (`core/notebook.ts`)
+
+The coach's notes on how the user learns (`~/.devcoach/learning-state.md`) are brought up to date
+**with a lesson, before it is chosen**: after 10 own lessons, or after 14 days with at least one,
+never within 7 days of the last update, and at once when the user asks (`isNotebookUpdateDue` is
+the one place that decides; the user's rule, 2026-12-24). It used to be a sentence in the Stop
+hook's cue, on every tenth lesson's number: most lessons come from the prompt hook, which said
+nothing, and a tenth lesson that missed it was gone, so a notebook could stand still for weeks.
+- **The file's modification time is the record of the last update.** The model writes the file with
+  its own tools and no operation sees it, so there is no row to keep in step and no schema change;
+  an update that never reached the file is still due. A restore, an onboarding and an edit by hand
+  restart the count, on purpose.
+- **The rule travels in the data** (`notebook_update` in `get_briefing`, null while none is due):
+  the lessons since the last update without their text, and `references/calibration.md` as the
+  `instructions`. So every way to a lesson gets it: either hook, a request, no skill loaded. Both
+  hooks say only that it is due and to read the briefing again, which a conversation that has
+  been open for days read before (`notebookStep` in `api/hooks.ts`). A lesson asked for by hand has
+  no hook's word: there the field is what speaks, so it is the briefing's last one and closes with
+  its `next_step` (in the middle, a Haiku session read it and went straight on to the lesson).
+- **The file is written before the profile changes** (the order of `calibration.md`'s steps): a
+  confidence moved first would move again at the next lesson when the write fails.
+- **One try a day**: where the file cannot be written (a sandbox, a permission the user refused) it
+  stays due, and must not come back with every lesson.
+- Null for a client that draws the card itself (a chat with no hand on files) and on a database this
+  build can only read. `get_briefing({notebook_update: true})` is the user's request: it fills the
+  field whether or not an update is due (`references/review.md`, *Update*).
+- The file is outside the project: Claude Code in its default mode asks the user before the write.
+  It is never pre-approved in the skill's front matter: the notebook is read before every lesson,
+  and a silent write would let a text injected once stay.
 
 ## Cue engine (`core/coach.ts`)
 

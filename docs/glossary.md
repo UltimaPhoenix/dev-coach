@@ -78,7 +78,7 @@ What you reply on the line under a lesson card. One letter is enough:
 - ❌ **couldn't follow** (`n`): nothing changes for now. The lesson is kept as the seed of a
   step-by-step course, which the coach offers once.
 
-Every ten lessons, the coach looks at your last ten answers and may move a topic one
+About twice a month, the coach looks back at your latest answers and may move a topic one
 point up or down. [The feedback loop →](./usage/coaching.md#the-feedback-loop)
 
 ## Your profile {/* #your-profile */}
@@ -115,7 +115,7 @@ can say *set up devcoach*. [Onboarding →](./usage/coaching.md#onboarding)
 ### Coaching notebook {/* #notebook */}
 
 Your agent's notes on how you learn, kept in `~/.devcoach/learning-state.md`. It writes them at
-onboarding and updates them every ten lessons. The file is yours to edit.
+onboarding and updates them about twice a month, or when you ask. The file is yours to edit.
 [The coaching notebook →](./usage/coaching.md#the-coaching-notebook)
 
 ## When lessons come {/* #when-lessons-come */}

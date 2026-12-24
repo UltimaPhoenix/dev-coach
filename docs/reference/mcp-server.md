@@ -271,6 +271,11 @@ Everything the skill reads before a lesson, in one call:
 - `notebook`, the text, and `notebook_path`, the file the model edits directly
 - `time`: your clock, `now` (local time with its offset from UTC) and `zone` (`null` when the system
   has none). A model has no clock: this is the date it writes in the notebook and calls "today"
+- `notebook_update`: `null`, or what the model needs to update the notebook when
+  [it is due](../usage/coaching.md#the-coaching-notebook): `last_update`, `lessons_since` (how many),
+  the `lessons` (date, topic, title, level and your answer, not the text; the latest 30 at most), the
+  `instructions` to follow and the `next_step`. Pass `notebook_update: true` to have it whenever you
+  ask for an update
 
 Same payload as `devcoach://briefing`.
 
@@ -307,7 +312,8 @@ Same payload as `devcoach://briefing`.
   "compat": null,
   "notebook": "# devcoach — Coaching Notebook\n_Last updated: 2026-04-28T12:00:00Z_\n\n## Observations\n…",
   "notebook_path": "~/.devcoach/learning-state.md",
-  "time": { "now": "2026-04-28T14:05:12+02:00", "zone": "Europe/Rome" }
+  "time": { "now": "2026-04-28T14:05:12+02:00", "zone": "Europe/Rome" },
+  "notebook_update": null
 }
 ```
 

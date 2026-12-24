@@ -1,17 +1,18 @@
 // The golden record of what every hook hands back to its agent: the exact stdout of the eight
 // hook subcommands (Claude Code, Gemini CLI, Codex CLI, the legacy pair) in each state that
-// changes the answer — no database, no profile, a lesson due, a notebook checkpoint, a stop that
+// changes the answer — no database, no profile, a lesson due, a notebook update due, a stop that
 // must stay silent. The cue and prime texts are tuned word by word; tests/golden/hooks-output.json
 // was recorded before the decisions were pulled out of the process wrapper, and must not move.
 // It moved once since, on purpose: Claude Code's stop-stage cue became context added to the Stop
 // event instead of a `decision: "block"` (the same texts, another envelope; Codex and Gemini as
-// they were).
+// they were). And once more: the notebook's update is asked for when it is due (core/notebook.ts),
+// by the prompt hooks too, and the cue no longer counts lessons.
 // The decisions themselves (src/api/hooks.ts) are held to the same record: what a hook process
 // prints is the object its decision returns, and nothing else.
 // That record is the MCP transport's wording, today's. A setup that reaches devcoach through the
 // shell sets DEVCOACH_TRANSPORT=cli, and the same hooks then say how to run the operations as
 // commands: tests/golden/hooks-output.cli.json holds those words just as firmly.
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { HOOK_NAMES, hookNamed } from "../src/api/hooks";
@@ -162,9 +163,15 @@ function recordEveryState(): { recorded: Recorded; trace: string } {
   record("lesson due, forced continuation", payload({ stop_hook_active: true }), freshCounters);
   record("lesson due, plan mode", payload({ permission_mode: "plan" }), freshCounters);
 
-  // Nine lessons delivered: the next one is a notebook checkpoint, and the cue says so.
+  // Lessons since the notebook was last written, long ago: its update goes with the next one.
+  writeFileSync(db.LEARNING_STATE_PATH, "# devcoach — Coaching Notebook\n");
+  utimesSync(
+    db.LEARNING_STATE_PATH,
+    new Date(Date.UTC(2026, 0, 1)),
+    new Date(Date.UTC(2026, 0, 1)),
+  );
   addLessons(9);
-  record("lesson due, notebook checkpoint", payload(), freshCounters);
+  record("lesson due, notebook update due", payload(), freshCounters);
 
   // Cues turned off, and a hook nobody knows.
   db.withConnection((c) => db.setSetting(c, "nudge_every", "0"));

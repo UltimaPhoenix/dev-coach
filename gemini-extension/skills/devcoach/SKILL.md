@@ -74,7 +74,7 @@ creative writing or chat: a hook that cued you there gets hard rule 3.
 
 **1. Read.** Call **`get_briefing`**: ONE silent call per context window returns everything
 below. Never fetch the pieces one by one, and never read it again for a later lesson in the
-same window.
+same window, unless the hook's cue asks you to.
 
 - `onboarding`: a flag false → the user has no profile yet. Follow `references/onboarding.md`
   first, and deliver no lesson in the turn that saves the profile.
@@ -96,6 +96,8 @@ same window.
   patterns".
 - `time`: the user's clock (`now`, `zone`). You have none: every date you write or call "today"
   comes from it. The times devcoach returns are already on it: never convert them.
+- `notebook_update` non-null → the notebook is due for an update: do that first, once and in
+  silence, as its `instructions` say, then step 2. Null → never touch the notebook.
 
 **2. Choose** ONE thing to teach, from the work just done. In this order:
 
@@ -181,8 +183,7 @@ Never call `update_knowledge` on top of feedback. After a ❌ offer ONCE, in one
 a step-by-step course on this? 🎓"* — and on a *yes* start it on that message
 (`references/course.md`). No other follow-up of your own: once the feedback is recorded,
 `references/after-lesson.md` has what may come next (the offer to star the lesson or to track
-a new topic, the notebook checkpoint when the hook cue announced one). Between checkpoints,
-never touch the notebook.
+a new topic).
 
 ## Everything else
 
@@ -191,7 +192,7 @@ Each of these has its own file in this skill's directory. Read it before you act
 | The user… | Read |
 |---|---|
 | has no profile yet, or asks to set it up again ("setup devcoach", "redo onboarding", "reset my topics") | `references/onboarding.md` |
-| asks to review or rebuild their profile or notebook, or what new tech to track | `references/review.md` |
+| asks to review, update or rebuild their profile or notebook, or what new tech to track | `references/review.md` |
 | asks about their lessons, their level, their courses or the dashboard | `references/queries.md` |
 | wants to be taught step by step, continues a course, or says *yes* after a ❌ | `references/course.md` |
 | shares or imports a lesson or a course, or asks to see one they were given | `references/sharing.md` |

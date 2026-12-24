@@ -179,7 +179,9 @@ describe("the skill's body holds the lesson, and sends elsewhere for the rest", 
     expect(reference("queries.md")).toContain('`get_lessons({feedback: "dont_know"})`');
     expect(reference("after-lesson.md")).toContain("**Starring:**");
     expect(reference("after-lesson.md")).toContain("**Profile expansion:**");
-    expect(reference("after-lesson.md")).toContain("`references/calibration.md`");
+    // the notebook's update comes with the briefing when it is due; asked for, it is here
+    expect(reference("review.md")).toContain("`get_briefing({notebook_update: true})`");
+    expect(reference("review.md")).toContain("`references/calibration.md`");
     expect(source).not.toMatch(/ordinary reply/);
     expect(reference("sharing.md")).toContain("is an ordinary reply, not a lesson");
   });

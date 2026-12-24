@@ -31,7 +31,7 @@ Your coaching data lives in `~/.devcoach/`: a SQLite database (`coaching.db`), t
     },
     {
       name: "learning-state.md",
-      note: "the coaching notebook. Your agent writes it at onboarding and updates it every ten lessons. The dashboard's Settings page shows it, read-only; to change it, edit this file.",
+      note: "the coaching notebook. Your agent writes it at onboarding and updates it about twice a month. The dashboard's Settings page shows it, read-only; to change it, edit this file.",
     },
     {
       name: "courses/",

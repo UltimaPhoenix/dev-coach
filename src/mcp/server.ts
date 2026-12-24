@@ -323,7 +323,7 @@ export function createServer(): McpServer {
       "Everything needed before delivering a lesson in ONE read: onboarding status, " +
         "rate limit, taught topics, knowledge profile, and the coaching notebook.",
     ),
-    (uri) => jsonResource(uri, briefingPayload(showsCards())),
+    (uri) => jsonResource(uri, briefingPayload({ isCardShownByClient: showsCards() })),
   );
 
   server.registerResource(

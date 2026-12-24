@@ -51,6 +51,19 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   After an update, `devcoach install` offers to update the copy of the instructions it wrote;
   the plugin brings its own.
 
+### Fixed
+- **The coaching notebook is kept up to date.** The coach's notes on how you learn were due for an
+  update at every tenth lesson, but only one of the ways a lesson starts said so. A tenth lesson
+  that came another way skipped the update, nothing asked for it again, and the notes could stand
+  still for weeks. The coach now updates them with a lesson, however that lesson was asked for:
+  after ten lessons, or after two weeks when there were fewer, and never twice in the same week. An
+  update that does not go through is tried again another day. Say *update my devcoach notebook* to
+  have it done now. The file is outside your project, so your agent may ask you before it writes
+  there.
+- **A topic you gave no answer on keeps its confidence.** With its notes the coach also reviews your
+  profile, and the instructions left it open whether lessons without an answer counted as understood.
+  They do not.
+
 ## [3.0.1] — 2026-12-21
 
 ### Security

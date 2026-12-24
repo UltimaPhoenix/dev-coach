@@ -13,8 +13,3 @@ never silently. A star is also the one moment to offer sharing (see
 the profile (`get_profile`), or one that recurs across tasks, offer to track it with an estimated
 confidence (fluent use → 6–7, uncertain → 4–5, first encounter → 2–3); `add_topic`
 only on confirmation.
-
-**Notebook checkpoint:** the hook cue tells you when the lesson is a checkpoint (every
-10 lessons) — never count yourself. At a checkpoint, after feedback, read
-`references/calibration.md` in this skill's directory and run the calibration; between
-checkpoints, never touch the notebook.

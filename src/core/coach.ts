@@ -317,7 +317,6 @@ export interface CueDecision {
   cue: boolean;
   /** Human-readable outcome — surfaced by `doctor` and DEVCOACH_HOOK_DEBUG. */
   reason: string;
-  nextLessonNumber: number;
 }
 
 /** The counter key of a stop whose client sent no session id. */
@@ -373,7 +372,7 @@ export function evaluateCue(
   sessionId: string | null,
   opts: { planMode: boolean },
 ): CueDecision {
-  const none = (reason: string): CueDecision => ({ cue: false, reason, nextLessonNumber: 0 });
+  const none = (reason: string): CueDecision => ({ cue: false, reason });
   if (opts.planMode) return none("plan mode (not counted)");
   if (!isOnboardingComplete(db).knowledge_ready) return none("onboarding not complete");
 
@@ -388,11 +387,7 @@ export function evaluateCue(
   if (!rate.allowed) return none(`rate limited: ${rate.reason ?? "denied"}`);
 
   markCuePending(db, session, settings.nudge_scope);
-  return {
-    cue: true,
-    reason: `cue (${pacing})`,
-    nextLessonNumber: Number(getStats(db).total_lessons ?? 0) + 1,
-  };
+  return { cue: true, reason: `cue (${pacing})` };
 }
 
 /** The stop of a turn a hook forced: it neither counts nor cues; see `closeAnsweredTurn`. */

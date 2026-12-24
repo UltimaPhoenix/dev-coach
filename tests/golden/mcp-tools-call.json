@@ -90,7 +90,8 @@
         "time": {
           "now": "2026-12-06T10:30:00+00:00",
           "zone": "UTC"
-        }
+        },
+        "notebook_update": null
       }
     }
   },
@@ -1100,7 +1101,8 @@
         "time": {
           "now": "2026-12-06T10:30:00+00:00",
           "zone": "UTC"
-        }
+        },
+        "notebook_update": null
       }
     }
   },
@@ -1932,7 +1934,8 @@
         "time": {
           "now": "2026-12-06T10:30:00+00:00",
           "zone": "UTC"
-        }
+        },
+        "notebook_update": null
       }
     }
   },
@@ -3777,7 +3780,8 @@
         "time": {
           "now": "2026-12-06T10:30:00+00:00",
           "zone": "UTC"
-        }
+        },
+        "notebook_update": null
       }
     }
   },

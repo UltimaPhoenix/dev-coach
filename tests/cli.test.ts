@@ -115,35 +115,6 @@ describe("cli", () => {
     expect(lr.out).toContain("notebook");
   });
 
-  it("lesson-ready gates the notebook update to every 10 lessons", async () => {
-    const seed = (n: number) =>
-      db.withConnection((c) => {
-        c.exec("DELETE FROM lessons");
-        for (let i = 0; i < n; i++) {
-          db.insertLesson(
-            c,
-            parseLesson({
-              id: `seed-${i}`,
-              timestamp: "2026-01-01T00:00:00Z",
-              topic_id: "python",
-              categories: [],
-              title: "T",
-              level: "mid",
-              summary: "s",
-            }),
-          );
-        }
-        db.upsertKnowledge(c, "python", 4);
-        db.setSetting(c, "nudge_every", "1"); // isolate the notebook-checkpoint gate
-      });
-    seed(5); // next lesson is #6 → not a checkpoint → skip the notebook update
-    expect((await run(["lesson-ready"])).out).toContain("Skip the notebook update this time");
-    seed(9); // next lesson is #10 → checkpoint → update the notebook
-    const due = await run(["lesson-ready"]);
-    expect(due.out).toContain("notebook checkpoint");
-    expect(due.out).toContain("references/calibration.md");
-  });
-
   it("lesson-ready paces the cue by nudge_every (interaction counter)", async () => {
     db.withConnection((c) => {
       c.exec("DELETE FROM lessons; DELETE FROM nudge_state;");
