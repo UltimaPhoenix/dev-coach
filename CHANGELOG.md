@@ -44,8 +44,10 @@ Notable changes to devcoach. Versions follow [Semantic Versioning](https://semve
   your level, reviewing your profile, courses, sharing, your own app, and what may follow your
   feedback on a lesson (a star, a new topic to track). The rules of a lesson are the same ones,
   each written once, in the order a lesson happens. Nothing changes in what you can ask.
-  With the change above, the first lesson of a session adds about 8,500 tokens to the conversation,
-  where it added about 11,000 (measured in test sessions of Claude Code on Haiku 5.5).
+  With the change above, the first lesson of a session takes about 2,500 fewer tokens on average
+  (8,500 instead of 11,000, −23%) and about 3,000 fewer at most (−25%), and every later reply of
+  that session reads that much less again. Measured on 172 lessons in test sessions of Claude Code,
+  on Haiku 5.5.
   After an update, `devcoach install` offers to update the copy of the instructions it wrote;
   the plugin brings its own.
 
